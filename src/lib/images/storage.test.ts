@@ -46,6 +46,7 @@ const baseEnv = {
   COGNITO_CLIENT_ID: "client123",
   COGNITO_DOMAIN: "monmon.auth.us-west-2.amazoncognito.com",
   ADMIN_EMAILS: "owner@example.com",
+  PASSWORD_RESET_SECRET: "test-password-reset-secret-0123456789",
   SHIPPO_API_TOKEN: "shippo_test_abc123",
   NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
 };
