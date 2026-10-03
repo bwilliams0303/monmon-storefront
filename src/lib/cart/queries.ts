@@ -57,7 +57,7 @@ export type CartLineDetail = {
 
 export type CartDetail = {
   lines: CartLineDetail[];
-  /** Sum of lines that can be bought as asked, plus short lines at their cart quantity. */
+  /** Sum of line totals at current prices (unavailable lines count as 0). */
   subtotalCents: number;
   /** True when every line is "ok" (and there is at least one). */
   canCheckout: boolean;
