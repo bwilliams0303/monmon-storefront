@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { formatPrice, priceLabel } from "@/lib/catalog/format";
 import {
   findVariant,
@@ -23,6 +23,8 @@ type Props = {
   /** Already validated on the server (see resolveSelection). */
   initialColor: string | undefined;
   initialSize: string | undefined;
+  /** Rendered right under the price (the rating summary). */
+  afterPrice?: ReactNode;
 };
 
 const LOW_STOCK_THRESHOLD = 5;
@@ -39,6 +41,7 @@ export function ProductPurchase({
   images,
   initialColor,
   initialSize,
+  afterPrice,
 }: Props) {
   const [color, setColor] = useState(initialColor);
   const [size, setSize] = useState(initialSize);
@@ -143,6 +146,7 @@ export function ProductPurchase({
             ? formatPrice(variant.priceCents)
             : priceLabel(variants.map((v) => v.priceCents))}
         </p>
+        {afterPrice}
 
         <fieldset className="mt-6">
           <legend className="text-sm font-medium text-neutral-900">
