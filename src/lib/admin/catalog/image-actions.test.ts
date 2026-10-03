@@ -25,6 +25,7 @@ vi.mock("./images", () => ({
 
 import { ImageValidationError } from "@/lib/images";
 import { uploadImageAction } from "./image-actions";
+import { MAX_UPLOAD_FILE_BYTES, tooLargeMessage } from "./upload-limits";
 
 function upload(file: File | undefined, extra: Record<string, string> = {}) {
   const form = new FormData();
@@ -43,12 +44,13 @@ beforeEach(() => {
 });
 
 describe("uploadImageAction", () => {
-  it("rejects a file over 20 MB before reading it", async () => {
-    const big = new File([new Uint8Array(20 * 1024 * 1024 + 1)], "huge.jpg", { type: "image/jpeg" });
+  it("rejects a file over the upload limit before reading it, with a friendly message", async () => {
+    const big = new File([new Uint8Array(MAX_UPLOAD_FILE_BYTES + 1)], "huge.jpg", { type: "image/jpeg" });
     const arrayBuffer = vi.spyOn(big, "arrayBuffer");
     const result = await upload(big);
     expect(result.status).toBe("error");
-    expect(result.message).toMatch(/too big/);
+    expect(result.message).toBe(tooLargeMessage("huge.jpg"));
+    expect(result.message).toMatch(/too large even after resizing/);
     expect(arrayBuffer).not.toHaveBeenCalled();
     expect(uploadProductImage).not.toHaveBeenCalled();
   });

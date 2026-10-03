@@ -50,7 +50,7 @@ describe("submitReviewAction", () => {
   describe("rate limit", () => {
     const fields = { productId: "1", rating: "5", title: "Hi", body: "A review body." };
     beforeEach(() => {
-      getDb.mockReturnValue({});
+      getDb.mockReturnValue({} as never);
       getSession.mockResolvedValue({ email: "a@example.test" });
       upsertCustomer.mockResolvedValue({ id: 42 });
       submitReview.mockReset();

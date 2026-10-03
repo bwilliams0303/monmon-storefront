@@ -3,9 +3,9 @@
 import { useRef, useState } from "react";
 import type { ActionState } from "@/lib/admin/catalog/parse";
 import { uploadImageAction } from "@/lib/admin/catalog/image-actions";
+import { MAX_UPLOAD_FILE_BYTES, tooLargeMessage } from "@/lib/admin/catalog/upload-limits";
+import { resizeForUpload } from "./resize-image";
 import { inputClass, labelClass, primaryButtonClass } from "./styles";
-
-const MAX_BYTES = 20 * 1024 * 1024;
 
 type Props = {
   productId: number;
@@ -14,7 +14,8 @@ type Props = {
 
 /**
  * Uploads photos one request per file, so many photos at once never hit the request
- * size limit. Each file is checked for size here too, to avoid sending a huge file at all.
+ * size limit. Each photo is downscaled in the browser first (resize-image.ts) and is checked
+ * for size here too, to avoid sending a file the server would reject.
  */
 export function ImageUploader({ productId, colors }: Props) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -34,12 +35,11 @@ export function ImageUploader({ productId, colors }: Props) {
     setBusy(true);
     setResults([]);
     const outcomes: ActionState[] = [];
-    for (const file of files) {
-      if (file.size > MAX_BYTES) {
-        outcomes.push({
-          status: "error",
-          message: `"${file.name}" is too big (20 MB is the most). Photos must be JPEG, PNG, WebP or AVIF.`,
-        });
+    for (const original of files) {
+      // Shrunk here so the request fits under the production (Lambda) body limit.
+      const file = await resizeForUpload(original);
+      if (file.size > MAX_UPLOAD_FILE_BYTES) {
+        outcomes.push({ status: "error", message: tooLargeMessage(original.name) });
       } else {
         const body = new FormData();
         body.set("productId", String(productId));
@@ -76,7 +76,8 @@ export function ImageUploader({ productId, colors }: Props) {
           className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-neutral-400 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium"
         />
         <p className="mt-1 text-xs text-neutral-600">
-          JPEG, PNG, WebP or AVIF, up to 20 MB each. You can pick several at once.
+          JPEG, PNG, WebP or AVIF. Big photos are shrunk automatically before they upload. You can pick
+          several at once.
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
