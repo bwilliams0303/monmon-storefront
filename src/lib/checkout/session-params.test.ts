@@ -89,6 +89,10 @@ describe("buildSessionParams", () => {
     expect(params.allow_promotion_codes).toBe(true);
   });
 
+  it("accepts card payments only (no delayed payment methods)", () => {
+    expect(params.allowed_payment_method_types).toEqual(["card"]);
+  });
+
   it("expires at Stripe's 30 minute minimum", () => {
     expect(params.expires_at).toBe(now + 30 * 60);
   });
