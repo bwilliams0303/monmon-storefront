@@ -1,0 +1,8 @@
+// Values are never kept in code. Set them per stage with `sst secret set <Name> <value>`.
+
+export const databaseUrl = new sst.Secret("DatabaseUrl");
+export const stripeSecretKey = new sst.Secret("StripeSecretKey");
+export const stripeWebhookSecret = new sst.Secret("StripeWebhookSecret");
+export const shippoApiToken = new sst.Secret("ShippoApiToken");
+// Comma-separated list of admin email addresses.
+export const adminEmails = new sst.Secret("AdminEmails");
