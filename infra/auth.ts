@@ -153,8 +153,9 @@ export const webClient = userPool.addClient("Web", {
 });
 
 // Managed login (v2) needs a branding record per client; start from Cognito's defaults.
+// The pool id is read through the domain URL so the domain (version 2) exists first.
 new aws.cognito.ManagedLoginBranding("WebBranding", {
-  userPoolId: userPool.id,
+  userPoolId: $resolve([userPool.domainUrl!, userPool.id]).apply(([, id]) => id),
   clientId: webClient.id,
   useCognitoProvidedValues: true,
 });
