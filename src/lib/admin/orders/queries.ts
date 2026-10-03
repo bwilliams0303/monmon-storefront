@@ -22,7 +22,7 @@ function filterCondition(filter: OrderFilter): SQL | undefined {
 
 /** One page of orders, newest first. `hasNext` comes from fetching one extra row. */
 export async function listOrders(db: Db, filter: OrderFilter, page: number) {
-  const itemCount = sql<number>`(select coalesce(sum(${orderItems.quantity}), 0)::int from ${orderItems} where ${orderItems.orderId} = ${orders.id})`;
+  const itemCount = sql<number>`(select coalesce(sum(${orderItems.quantity}), 0)::int from ${orderItems} where ${orderItems.orderId} = "orders"."id")`;
   const rows = await db
     .select({
       id: orders.id,
