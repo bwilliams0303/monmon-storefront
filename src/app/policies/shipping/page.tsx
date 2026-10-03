@@ -1,0 +1,78 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { formatPrice } from "@/lib/catalog/format";
+import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
+import { STORE_CONFIG } from "@/lib/store-config";
+import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
+
+// TODO (before launch): have this reviewed before launch; not legal advice.
+// Business facts come from src/lib/policies/business-facts.ts; the shipping
+// price and free-shipping threshold come from src/lib/store-config.ts.
+
+export const metadata: Metadata = {
+  title: "Shipping policy",
+  description: `Where ${BUSINESS_FACTS.storeName} ships, what shipping costs, and how long orders take.`,
+  alternates: { canonical: "/policies/shipping" },
+};
+
+export default function ShippingPolicyPage() {
+  const flatRate = formatPrice(STORE_CONFIG.shippingFlatRateCents);
+  const threshold = formatPrice(STORE_CONFIG.freeShippingThresholdCents);
+
+  return (
+    <PolicyPage title="Shipping policy">
+      <PolicySection title="Where we ship">
+        <p>
+          We ship within the United States only. We can&apos;t ship to other countries yet. We
+          ship to street addresses; please check your address carefully at checkout.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="What shipping costs">
+        <PolicyList>
+          <li>Shipping is a flat {flatRate} per order.</li>
+          <li>
+            Shipping is free when your order is {threshold} or more, before any discount code and
+            before tax.
+          </li>
+        </PolicyList>
+        <p>
+          The shipping cost is shown at checkout before you pay. Sales tax is calculated at
+          checkout from your shipping address.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="How long it takes">
+        <PolicyList>
+          <li>Processing: we pack and ship orders within {BUSINESS_FACTS.processingTime}.</li>
+          <li>
+            Delivery: once shipped, most orders arrive within {BUSINESS_FACTS.transitTime}.
+          </li>
+        </PolicyList>
+        <p>
+          These are estimates, not guarantees. Busy seasons, weather and carrier delays can add
+          time.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Tracking">
+        <p>
+          When your order ships we email you a tracking number. If you have an account, you can
+          also find it on your order page.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Lost, delayed or damaged packages">
+        <p>
+          If your package hasn&apos;t arrived a week after the estimate, or it arrives damaged,
+          email us at {BUSINESS_FACTS.contactEmail} with your order number and we will make it
+          right. See our{" "}
+          <Link href="/policies/returns" className="underline underline-offset-2">
+            returns policy
+          </Link>{" "}
+          for returns and exchanges.
+        </p>
+      </PolicySection>
+    </PolicyPage>
+  );
+}
