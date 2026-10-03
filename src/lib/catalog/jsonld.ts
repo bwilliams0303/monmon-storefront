@@ -8,6 +8,15 @@ type JsonLdVariant = {
   available: number;
 };
 
+type JsonLdReview = {
+  /** First name or "Verified buyer". */
+  author: string;
+  rating: number;
+  title: string;
+  body: string;
+  createdAt: Date;
+};
+
 type ProductJsonLdInput = {
   name: string;
   description: string;
@@ -16,14 +25,24 @@ type ProductJsonLdInput = {
   /** Absolute image URLs. */
   images: string[];
   variants: JsonLdVariant[];
+  /** Approved reviews only. */
+  reviews?: {
+    count: number;
+    average: number;
+    /** The newest few; at most MAX_JSON_LD_REVIEWS are used. */
+    items: JsonLdReview[];
+  };
 };
+
+const MAX_JSON_LD_REVIEWS = 5;
 
 const IN_STOCK = "https://schema.org/InStock";
 const OUT_OF_STOCK = "https://schema.org/OutOfStock";
 
 /**
  * schema.org Product with an AggregateOffer whose `offers` list one Offer per
- * variant (USD price, availability, sku).
+ * variant (USD price, availability, sku), plus aggregateRating and up to 5
+ * reviews when there is at least one approved review.
  */
 export function buildProductJsonLd(input: ProductJsonLdInput) {
   const offers = input.variants.map((v) => ({
@@ -58,6 +77,34 @@ export function buildProductJsonLd(input: ProductJsonLdInput) {
               : OUT_OF_STOCK,
             offers,
           },
+        }
+      : {}),
+    ...(input.reviews && input.reviews.count > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: (Math.round(input.reviews.average * 10) / 10).toFixed(1),
+            reviewCount: input.reviews.count,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          ...(input.reviews.items.length > 0
+            ? {
+                review: input.reviews.items.slice(0, MAX_JSON_LD_REVIEWS).map((r) => ({
+                  "@type": "Review",
+                  author: { "@type": "Person", name: r.author },
+                  datePublished: r.createdAt.toISOString().slice(0, 10),
+                  ...(r.title ? { name: r.title } : {}),
+                  reviewBody: r.body,
+                  reviewRating: {
+                    "@type": "Rating",
+                    ratingValue: r.rating,
+                    bestRating: 5,
+                    worstRating: 1,
+                  },
+                })),
+              }
+            : {}),
         }
       : {}),
   };
