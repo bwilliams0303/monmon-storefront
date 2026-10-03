@@ -78,6 +78,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                     <ProductImage
                       image={line.image}
                       sizes="80px"
+                      alt="" // the product name beside it names the item
                       className="h-full w-full object-cover"
                     />
                   ) : null}
@@ -111,7 +112,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                   </div>
 
                   {warning ? (
-                    <p className="text-sm font-medium text-red-700">{warning}</p>
+                    <p role="alert" className="text-sm font-medium text-red-700">{warning}</p>
                   ) : null}
 
                   <div className="flex items-center gap-4">
@@ -129,6 +130,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           className="text-sm text-neutral-700"
                         >
                           Quantity
+                          <span className="sr-only"> for {line.productName ?? "item"}</span>
                         </label>
                         <select
                           id={`qty-${line.variantId}`}
@@ -150,6 +152,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           className="rounded-md border border-neutral-300 px-3 py-1 text-sm text-neutral-900 hover:bg-neutral-50"
                         >
                           Update
+                          <span className="sr-only"> quantity for {line.productName ?? "item"}</span>
                         </button>
                       </form>
                     )}
