@@ -15,7 +15,7 @@ import { expireLapsedHolds, type ExpireStripe } from "./expire-holds";
 // Every test runs in a transaction that is rolled back, so nothing is left behind and
 // other tests (or dev data) are never changed.
 describe.skipIf(!databaseUrl)("expireLapsedHolds (integration)", () => {
-  const { pool, db: testDb, inRollback } = createTestDb();
+  const { pool, inRollback } = createTestDb();
   const run = tag();
 
   afterAll(async () => {
