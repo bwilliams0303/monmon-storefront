@@ -27,11 +27,15 @@ function Field(props: {
         name={id}
         required
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         className={`${inputClass} mt-1`}
         {...input}
       />
-      {hint && !error ? <p className="mt-1 text-xs text-neutral-600">{hint}</p> : null}
+      {hint && !error ? (
+        <p id={`${id}-hint`} className="mt-1 text-xs text-neutral-600">
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p id={`${id}-error`} className="mt-1 text-sm text-red-800">
           {error}

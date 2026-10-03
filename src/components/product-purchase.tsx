@@ -205,6 +205,7 @@ export function ProductPurchase({
         </fieldset>
 
         <p
+          aria-live="polite"
           className={`mt-4 text-sm ${
             variant && available <= 0 ? "font-medium text-red-700" : "text-neutral-700"
           }`}

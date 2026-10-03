@@ -11,6 +11,11 @@ export function SiteFooter() {
         <nav aria-label="Policies">
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             <li>
+              <Link href="/policies/shipping" className={linkClass}>
+                Shipping
+              </Link>
+            </li>
+            <li>
               <Link href="/policies/returns" className={linkClass}>
                 Returns
               </Link>

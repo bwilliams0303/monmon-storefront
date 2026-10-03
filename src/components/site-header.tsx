@@ -49,7 +49,8 @@ export async function SiteHeader() {
                   Account
                 </Link>
               ) : (
-                // A plain link: /auth/login redirects off-site, so it must not be prefetched.
+                // A plain link: /auth/login is the sign-in entry page, which can redirect on to
+                // /auth/login/start (off-site), so it must not be prefetched.
                 <a href="/auth/login" className={linkClass}>
                   Sign in
                 </a>

@@ -6,9 +6,11 @@ import { ProductImage } from "./product-image";
 function ProductCard({
   product,
   priority,
+  Heading,
 }: {
   product: ProductCardData;
   priority: boolean;
+  Heading: "h2" | "h3";
 }) {
   const price = priceLabel(product.prices);
   return (
@@ -23,6 +25,7 @@ function ProductCard({
               image={product.image}
               sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
               priority={priority}
+              alt="" // the product name below names the link
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : null}
@@ -32,16 +35,23 @@ function ProductCard({
             </span>
           ) : null}
         </div>
-        <h3 className="mt-3 text-sm font-medium text-neutral-900 group-hover:underline">
+        <Heading className="mt-3 text-sm font-medium text-neutral-900 group-hover:underline">
           {product.name}
-        </h3>
+        </Heading>
         {price ? <p className="mt-1 text-sm text-neutral-600">{price}</p> : null}
       </Link>
     </li>
   );
 }
 
-export function ProductGrid({ products }: { products: ProductCardData[] }) {
+/** `headingLevel` is the level of each product name: h2 under a page h1, h3 under an h2 section. */
+export function ProductGrid({
+  products,
+  headingLevel = "h2",
+}: {
+  products: ProductCardData[];
+  headingLevel?: "h2" | "h3";
+}) {
   if (products.length === 0) {
     return <p className="text-neutral-600">No products found.</p>;
   }
@@ -49,7 +59,7 @@ export function ProductGrid({ products }: { products: ProductCardData[] }) {
     <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
       {products.map((product, index) => (
         // The first row is above the fold on most screens.
-        <ProductCard key={product.id} product={product} priority={index < 2} />
+        <ProductCard key={product.id} product={product} priority={index < 2} Heading={headingLevel} />
       ))}
     </ul>
   );

@@ -38,7 +38,7 @@ export default async function HomePage() {
         >
           Featured
         </h2>
-        <ProductGrid products={featured} />
+        <ProductGrid products={featured} headingLevel="h3" />
       </section>
     </>
   );

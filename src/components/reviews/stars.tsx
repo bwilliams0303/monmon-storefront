@@ -17,7 +17,7 @@ export function Stars({ rating, className = "" }: { rating: number; className?: 
       </span>
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 overflow-hidden text-amber-500"
+        className="absolute inset-y-0 left-0 overflow-hidden text-amber-600"
         style={{ width: `${percent}%` }}
       >
         ★★★★★
