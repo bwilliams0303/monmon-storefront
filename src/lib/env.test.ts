@@ -20,7 +20,8 @@ const validEnv = {
 const original = { ...process.env };
 
 function setEnv(overrides: Record<string, string | undefined> = {}) {
-  for (const key of Object.keys(validEnv)) delete process.env[key];
+  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT"])
+    delete process.env[key];
   for (const [key, value] of Object.entries({ ...validEnv, ...overrides })) {
     if (value !== undefined) process.env[key] = value;
   }
@@ -54,6 +55,14 @@ describe("env()", () => {
   it("rejects a non-URL for URL variables", () => {
     setEnv({ IMAGES_CDN_URL: "not a url" });
     expect(() => env()).toThrow(/IMAGES_CDN_URL/);
+  });
+
+  it("treats S3_ENDPOINT as optional and validates it when set", () => {
+    expect(env().S3_ENDPOINT).toBeUndefined();
+    setEnv({ S3_ENDPOINT: "http://localhost:9090" });
+    expect(env().S3_ENDPOINT).toBe("http://localhost:9090");
+    setEnv({ S3_ENDPOINT: "not a url" });
+    expect(() => env()).toThrow(/S3_ENDPOINT/);
   });
 
   it("rejects a live Stripe key", () => {
