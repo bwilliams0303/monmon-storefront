@@ -370,6 +370,19 @@ export const passwordResetCodes = pgTable(
   (t) => [index("password_reset_codes_email_created_idx").on(t.email, t.createdAt)],
 );
 
+/**
+ * One row per allowed attempt, for the DB-backed rate limiter (src/lib/rate-limit). `key` is an
+ * HMAC of "<bucket>:<identity>", never a raw IP or email. Old rows are deleted opportunistically.
+ */
+export const rateLimitHits = pgTable(
+  "rate_limit_hits",
+  {
+    key: text("key").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("rate_limit_hits_key_created_idx").on(t.key, t.createdAt)],
+);
+
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type Variant = typeof variants.$inferSelect;
