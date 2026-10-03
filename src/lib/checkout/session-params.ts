@@ -66,6 +66,11 @@ export function buildSessionParams(input: {
   items: readonly CheckoutItem[];
   holdIds: readonly number[];
   baseUrl: string;
+  /**
+   * Signed-in shopper: their email is prefilled (and locked) in Stripe, and their
+   * customer id is stored in the session metadata so the webhook can link the order.
+   */
+  customer?: { id: number; email: string };
   /** Epoch seconds "now"; injectable for tests. */
   nowSeconds?: number;
 }): Stripe.Checkout.SessionCreateParams {
@@ -84,6 +89,10 @@ export function buildSessionParams(input: {
     expires_at: now + STRIPE_MIN_SESSION_MINUTES * 60,
     success_url: `${input.baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${input.baseUrl}/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,
-    metadata: { holdIds: input.holdIds.join(",") },
+    metadata: {
+      holdIds: input.holdIds.join(","),
+      ...(input.customer ? { customerId: String(input.customer.id) } : {}),
+    },
+    ...(input.customer ? { customer_email: input.customer.email } : {}),
   };
 }

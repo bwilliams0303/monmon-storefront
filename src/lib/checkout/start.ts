@@ -31,7 +31,13 @@ export type StartCheckoutResult =
  */
 export async function startCheckout(
   cart: readonly CartLine[],
-  deps: { db: Db; stripe: CheckoutStripe; baseUrl: string },
+  deps: {
+    db: Db;
+    stripe: CheckoutStripe;
+    baseUrl: string;
+    /** Set when the shopper is signed in (guests check out without it). */
+    customer?: { id: number; email: string };
+  },
 ): Promise<StartCheckoutResult> {
   if (cart.length === 0) return { ok: false, reason: "empty" };
 
@@ -46,6 +52,7 @@ export async function startCheckout(
         items: reserved.items,
         holdIds,
         baseUrl: deps.baseUrl,
+        customer: deps.customer,
       }),
       { idempotencyKey: `checkout-holds-${holdIds.join("-")}` },
     );

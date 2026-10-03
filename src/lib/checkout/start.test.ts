@@ -109,6 +109,25 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     expect(after.stock).toBe(5);
   });
 
+  it("passes the signed-in customer's email and id to Stripe", async () => {
+    const v = await makeVariant({ stock: 4 });
+    const { stripe, create } = fakeStripe();
+
+    await startCheckout([{ variantId: v.id, quantity: 1 }], {
+      db,
+      stripe,
+      baseUrl,
+      customer: { id: 77, email: "pat@example.com" },
+    });
+
+    const params = create.mock.calls[0][0] as {
+      customer_email?: string;
+      metadata: Record<string, string>;
+    };
+    expect(params.customer_email).toBe("pat@example.com");
+    expect(params.metadata.customerId).toBe("77");
+  });
+
   it("builds the Stripe line items from database prices and tax codes", async () => {
     const v = await makeVariant({ stock: 4, priceCents: 3333, taxCode: "txcd_20010001" });
     const { stripe, create } = fakeStripe();

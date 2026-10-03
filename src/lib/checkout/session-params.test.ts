@@ -113,3 +113,24 @@ describe("buildSessionParams", () => {
     expect(shippingAmount(params.shipping_options ?? [])).toEqual([0]);
   });
 });
+
+describe("buildSessionParams for a signed-in shopper", () => {
+  const base = {
+    items: [item()],
+    holdIds: [11],
+    baseUrl: "https://shop.example.com",
+    nowSeconds: 1_700_000_000,
+  };
+
+  it("prefills the email and stores the customer id in metadata", () => {
+    const params = buildSessionParams({ ...base, customer: { id: 42, email: "pat@example.com" } });
+    expect(params.customer_email).toBe("pat@example.com");
+    expect(params.metadata).toEqual({ holdIds: "11", customerId: "42" });
+  });
+
+  it("leaves guests alone: no email, no customer id", () => {
+    const params = buildSessionParams(base);
+    expect(params).not.toHaveProperty("customer_email");
+    expect(params.metadata).toEqual({ holdIds: "11" });
+  });
+});
