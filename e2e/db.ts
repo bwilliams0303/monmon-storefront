@@ -67,3 +67,12 @@ export async function orderItemCount(variantId: number): Promise<number> {
   );
   return Number(rows[0].n);
 }
+
+/**
+ * Clear rate-limit counters. All local and CI e2e traffic shares one client key ("local" under
+ * `next dev`, "unknown" under `next start` with no proxy), so repeated runs would otherwise hit the
+ * checkout and password-reset limits. Test databases only.
+ */
+export async function clearRateLimits(): Promise<void> {
+  await query("delete from rate_limit_hits");
+}
