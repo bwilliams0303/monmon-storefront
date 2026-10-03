@@ -350,6 +350,26 @@ export const stockHolds = pgTable(
   ],
 );
 
+/**
+ * One row per password-reset email we sent (see src/lib/auth/password-reset). Only an HMAC of
+ * the code is stored. A row with a blank hash is a "sign in with Google instead" notice: it can
+ * never match a code, but it counts toward the per-email rate limit.
+ */
+export const passwordResetCodes = pgTable(
+  "password_reset_codes",
+  {
+    id: serial("id").primaryKey(),
+    /** Lowercased. */
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("password_reset_codes_email_created_idx").on(t.email, t.createdAt)],
+);
+
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type Variant = typeof variants.$inferSelect;
@@ -373,3 +393,4 @@ export type DiscountCode = typeof discountCodes.$inferSelect;
 export type NewDiscountCode = typeof discountCodes.$inferInsert;
 export type StockHold = typeof stockHolds.$inferSelect;
 export type NewStockHold = typeof stockHolds.$inferInsert;
+export type PasswordResetCode = typeof passwordResetCodes.$inferSelect;
