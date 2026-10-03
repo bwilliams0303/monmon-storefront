@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "typecheck:infra": "tsc --noEmit -p tsconfig.infra.json",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },

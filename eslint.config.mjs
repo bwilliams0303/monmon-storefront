@@ -12,7 +12,14 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // SST generated platform files.
+    ".sst/**",
   ]),
+  {
+    // SST requires the triple-slash reference to load its generated types.
+    files: ["sst.config.ts"],
+    rules: { "@typescript-eslint/triple-slash-reference": "off" },
+  },
 ]);
 
 export default eslintConfig;
