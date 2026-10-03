@@ -1,0 +1,64 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Each test gets a fresh browser context, so the cart cookie never leaks between tests and
+// nothing in the database changes (the cart lives in a cookie).
+
+async function addToCart(page: Page, path: string) {
+  await page.goto(path);
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByRole("link", { name: "View cart" })).toBeVisible();
+}
+
+const headerCart = (page: Page) =>
+  page.getByRole("navigation", { name: "Account and cart" }).getByRole("link", { name: /^Cart/ });
+
+test("add to cart updates the header count, quantity, and removal", async ({ page }) => {
+  await page.goto("/products/pocket-tee?color=Navy&size=M");
+  await expect(headerCart(page)).toHaveText("Cart");
+
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByRole("link", { name: "View cart" })).toBeVisible();
+  await expect(headerCart(page)).toContainText("1 items");
+
+  await page.getByRole("link", { name: "View cart" }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Cart" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Pocket Tee" })).toBeVisible();
+  await expect(page.getByText("Navy / M")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Checkout" })).toBeEnabled();
+
+  await page.getByLabel("Quantity").selectOption("3");
+  await page.getByRole("button", { name: "Update" }).click();
+  await expect(page.getByLabel("Quantity")).toHaveValue("3");
+  await expect(headerCart(page)).toContainText("3 items");
+  await expect(page.getByText("$96.00").first()).toBeVisible(); // 3 x $32
+
+  await page.getByRole("button", { name: /^Remove/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your cart is empty" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Keep shopping" })).toBeVisible();
+  await expect(headerCart(page)).toHaveText("Cart");
+});
+
+test("a new browser starts with an empty cart", async ({ page }) => {
+  await page.goto("/cart");
+  await expect(page.getByRole("heading", { level: 1, name: "Your cart is empty" })).toBeVisible();
+});
+
+test("quantity above availability warns and disables Checkout", async ({ page }) => {
+  // Classic Tee White/S has exactly 1 in stock.
+  await addToCart(page, "/products/classic-tee?color=White&size=S");
+  await page.goto("/cart");
+  await expect(page.getByRole("button", { name: "Checkout" })).toBeEnabled();
+
+  await page.getByLabel("Quantity").selectOption("2");
+  await page.getByRole("button", { name: "Update" }).click();
+
+  await expect(page.getByText("Only 1 left. Lower the quantity to continue.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Checkout" })).toBeDisabled();
+
+  // Fixing the quantity re-enables it.
+  await page.getByLabel("Quantity").selectOption("1");
+  await page.getByRole("button", { name: "Update" }).click();
+  await expect(page.getByText(/Only 1 left/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Checkout" })).toBeEnabled();
+});
