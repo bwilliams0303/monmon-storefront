@@ -6,6 +6,7 @@ import { getCustomerOrder } from "@/lib/auth/orders";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
+import { getReviewTargets } from "@/lib/reviews/service";
 import { formatOrderDate, orderStatusLabel } from "../../format";
 
 export const metadata: Metadata = {
@@ -31,6 +32,7 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
   const found = await getCustomerOrder(getDb(), customer.id, id);
   if (!found) notFound();
   const { order, items } = found;
+  const reviewTargets = await getReviewTargets(getDb(), customer.id, order);
 
   const address = order.shippingAddress;
   const addressLines = address
@@ -47,6 +49,12 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
   const totals: [string, string][] = [["Subtotal", formatPrice(order.subtotalCents)]];
   if (order.discountCents > 0) totals.push(["Discount", `-${formatPrice(order.discountCents)}`]);
   totals.push(["Shipping", formatPrice(order.shippingCents)], ["Tax", formatPrice(order.taxCents)]);
+
+  const reviewLinkLabel = {
+    pending: "Edit your review (pending approval)",
+    approved: "Edit your review",
+    rejected: "Edit your review (rejected)",
+  } as const;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -70,6 +78,17 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
               <p className="font-medium text-neutral-900">{item.productName}</p>
               <p className="text-sm text-neutral-700">{item.variantLabel}</p>
               <p className="text-sm text-neutral-700">Qty {item.quantity}</p>
+              {(() => {
+                const target = item.variantId ? reviewTargets.get(item.variantId) : undefined;
+                return target ? (
+                  <Link
+                    href={`/products/${target.slug}#write-review`}
+                    className="mt-1 inline-block rounded text-sm text-neutral-700 underline hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                  >
+                    {target.status ? reviewLinkLabel[target.status] : "Write a review"}
+                  </Link>
+                ) : null;
+              })()}
             </div>
             <p className="text-sm font-medium text-neutral-900">
               {formatPrice(item.unitPriceCents * item.quantity)}
