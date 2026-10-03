@@ -8,6 +8,9 @@ import { getSession } from "@/lib/auth/dal";
 import { writeCart, readCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site";
+import { getClientIp } from "@/lib/rate-limit/client-ip";
+import { consumeRateLimit, waitText } from "@/lib/rate-limit";
+import { CHECKOUT_START_LIMIT } from "@/lib/rate-limit/limits";
 import { getStripe } from "@/lib/stripe";
 import {
   clearPendingSessionId,
@@ -28,6 +31,16 @@ export async function checkoutAction(): Promise<CheckoutState> {
   if (cart.length === 0) redirect("/cart");
 
   const db = getDb();
+
+  // Each start holds stock for 15 minutes, so a per-IP cap stops fresh-cookie hold griefing.
+  // Checked before anything is created: a limited request takes no holds at all.
+  const limit = await consumeRateLimit(db, `checkout:${await getClientIp()}`, CHECKOUT_START_LIMIT);
+  if (!limit.allowed) {
+    return {
+      error: `Too many checkout attempts. Your cart is saved; please try again in ${waitText(limit.retryAfterSeconds)}.`,
+    };
+  }
+
   const stripe = getStripe();
 
   // Clicking Checkout twice (or coming back from Stripe) must not leave the

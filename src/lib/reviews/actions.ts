@@ -6,6 +6,8 @@ import { authConfig } from "@/lib/auth/config";
 import { upsertCustomer } from "@/lib/auth/customer";
 import { getSession } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
+import { consumeRateLimit, waitText } from "@/lib/rate-limit";
+import { REVIEW_SUBMIT_LIMIT } from "@/lib/rate-limit/limits";
 import { submitReview } from "./service";
 
 export async function submitReviewAction(
@@ -18,6 +20,12 @@ export async function submitReviewAction(
   try {
     const db = getDb();
     const customer = await upsertCustomer(db, session, authConfig().adminEmails);
+    const limit = await consumeRateLimit(db, `review:${customer.id}`, REVIEW_SUBMIT_LIMIT);
+    if (!limit.allowed) {
+      return fail(
+        `You've sent a lot of reviews recently. Please try again in ${waitText(limit.retryAfterSeconds)}.`,
+      );
+    }
     const result = await submitReview(db, customer.id, formStrings(formData));
     if (result.status === "success") {
       revalidatePath(`/products/${result.productSlug}`);
