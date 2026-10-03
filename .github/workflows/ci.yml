@@ -7,6 +7,29 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Postgres + Neon wsproxy, same shape as docker-compose.yml.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: monmon
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d monmon"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+      wsproxy:
+        image: ghcr.io/neondatabase/wsproxy:latest
+        env:
+          APPEND_PORT: postgres:5432
+          ALLOW_ADDR_REGEX: ".*"
+          LOG_TRAFFIC: "false"
+        ports:
+          - 5433:80
     steps:
       - uses: actions/checkout@v4
 
@@ -18,5 +41,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run db:migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/monmon
       - run: npm test
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/monmon
       - run: npm run build
