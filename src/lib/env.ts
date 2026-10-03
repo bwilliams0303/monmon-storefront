@@ -15,6 +15,8 @@ const schema = z.object({
   AWS_REGION: z.string().min(1),
   IMAGES_BUCKET: z.string().min(1),
   IMAGES_CDN_URL: z.url(),
+  /** Local S3 emulator only (path-style addressing). Leave unset for real AWS. */
+  S3_ENDPOINT: z.url().optional(),
 
   // Email (SES)
   SES_FROM_EMAIL: z.string().min(1),

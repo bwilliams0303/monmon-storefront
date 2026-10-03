@@ -32,5 +32,15 @@ services:
       postgres:
         condition: service_healthy
 
+  # Local S3 emulator for product images (Adobe S3Mock). Dev-only: it does no
+  # authentication, so objects are readable at http://localhost:9090/<bucket>/<key>.
+  # Objects live in the container, so they are lost on `docker compose down`.
+  s3:
+    image: adobe/s3mock:5
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: monmon-images
+    ports:
+      - "9090:9090"
+
 volumes:
   monmon_pgdata:
