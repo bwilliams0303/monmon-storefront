@@ -1,0 +1,53 @@
+import Link from "next/link";
+import { getCollections } from "@/lib/catalog/queries";
+import { SITE_NAME } from "@/lib/site";
+
+const linkClass =
+  "rounded px-1 py-1 text-sm text-neutral-700 hover:text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
+
+export async function SiteHeader() {
+  const collections = await getCollections();
+
+  return (
+    <header className="border-b border-neutral-200 bg-white">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+        <Link
+          href="/"
+          className="rounded text-xl font-semibold tracking-tight text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        >
+          {SITE_NAME}
+        </Link>
+        <nav aria-label="Main" className="order-last w-full sm:order-none sm:w-auto">
+          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <li>
+              <Link href="/collections/all" className={linkClass}>
+                Shop
+              </Link>
+            </li>
+            {collections.map((collection) => (
+              <li key={collection.id}>
+                <Link href={`/collections/${collection.slug}`} className={linkClass}>
+                  {collection.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <nav aria-label="Account and cart">
+          <ul className="flex items-center gap-5">
+            <li>
+              <Link href="/account" className={linkClass}>
+                Account
+              </Link>
+            </li>
+            <li>
+              <Link href="/cart" className={linkClass}>
+                Cart
+              </Link>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+  );
+}
