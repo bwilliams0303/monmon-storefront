@@ -17,6 +17,9 @@ const siteUrl = "https://TODO-set-site-url.example.invalid";
 export const site = new sst.aws.Nextjs("Web", {
   // The link grants the server function access to the bucket (read/write/list).
   link: [imagesBucket],
+  // Order confirmation and apology emails are sent from the server function.
+  // TODO: narrow to the verified sender identity's ARN once the sender is decided.
+  permissions: [{ actions: ["ses:SendEmail"], resources: ["*"] }],
   environment: {
     DATABASE_URL: databaseUrl.value,
     STRIPE_SECRET_KEY: stripeSecretKey.value,
