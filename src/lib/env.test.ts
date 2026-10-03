@@ -76,6 +76,11 @@ describe("env()", () => {
     expect(() => env()).toThrow(/SHIPPO_API_TOKEN/);
   });
 
+  it("strips trailing slashes from COGNITO_DOMAIN", () => {
+    setEnv({ COGNITO_DOMAIN: "https://monmon.auth.us-west-2.amazoncognito.com//" });
+    expect(env().COGNITO_DOMAIN).toBe("https://monmon.auth.us-west-2.amazoncognito.com");
+  });
+
   it("parses ADMIN_EMAILS into trimmed lowercase entries", () => {
     setEnv({ ADMIN_EMAILS: " Owner@Example.com , second@example.com,, " });
     expect(env().ADMIN_EMAILS).toEqual([

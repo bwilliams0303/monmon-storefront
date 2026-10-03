@@ -24,7 +24,11 @@ const schema = z.object({
   // Auth (Cognito hosted login)
   COGNITO_USER_POOL_ID: z.string().min(1),
   COGNITO_CLIENT_ID: z.string().min(1),
-  COGNITO_DOMAIN: z.string().min(1),
+  /** Full hosted UI URL, e.g. https://monmonweb-production.auth.us-west-2.amazoncognito.com */
+  COGNITO_DOMAIN: z
+    .string()
+    .min(1)
+    .transform((value) => value.replace(/\/+$/, "")),
   ADMIN_EMAILS: z
     .string()
     .min(1)
