@@ -20,6 +20,7 @@ export default $config({
     const storage = await import("./infra/storage");
     const auth = await import("./infra/auth");
     const web = await import("./infra/web");
+    await import("./infra/cron");
 
     return {
       siteUrl: web.site.url,
