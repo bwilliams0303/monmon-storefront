@@ -6,12 +6,10 @@ import {
   stripeWebhookSecret,
 } from "./secrets";
 import { imagesBucket, imagesCdnUrl } from "./storage";
-import { hostedUiDomain, userPool, webClient } from "./auth";
+import { hostedUiDomain, siteUrl, userPool, webClient } from "./auth";
 
 // TODO: set once the domain is decided (no SES identity is created yet).
 const sesFromEmail = "TODO-set-sender@example.invalid";
-// TODO: set to the real site URL (or custom domain) before the first deploy.
-const siteUrl = "https://TODO-set-site-url.example.invalid";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {

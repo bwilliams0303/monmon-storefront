@@ -6,3 +6,7 @@ export const stripeWebhookSecret = new sst.Secret("StripeWebhookSecret");
 export const shippoApiToken = new sst.Secret("ShippoApiToken");
 // Comma-separated list of admin email addresses.
 export const adminEmails = new sst.Secret("AdminEmails");
+// Google OAuth client (Google Cloud Console > APIs & Services > Credentials). Used by the Cognito
+// "Google" identity provider.
+export const googleClientId = new sst.Secret("GoogleClientId");
+export const googleClientSecret = new sst.Secret("GoogleClientSecret");
