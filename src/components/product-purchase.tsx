@@ -12,7 +12,8 @@ import {
   selectionQuery,
 } from "@/lib/catalog/selection";
 import type { CatalogImage, CatalogVariant } from "@/lib/catalog/types";
-import { addToCart } from "./add-to-cart";
+import { STORE_CONFIG } from "@/lib/store-config";
+import { CartAddButton } from "./cart-add-button";
 import { ProductImage } from "./product-image";
 
 type Props = {
@@ -24,7 +25,6 @@ type Props = {
   initialSize: string | undefined;
 };
 
-const MAX_QUANTITY = 10;
 const LOW_STOCK_THRESHOLD = 5;
 
 const optionLabel =
@@ -44,7 +44,6 @@ export function ProductPurchase({
   const [size, setSize] = useState(initialSize);
   const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [message, setMessage] = useState("");
 
   const colors = listColors(variants);
   const sizes = listSizes(variants);
@@ -53,7 +52,7 @@ export function ProductPurchase({
   const mainImage = galleryImages[imageIndex] ?? galleryImages[0];
 
   const available = variant?.available ?? 0;
-  const maxQuantity = Math.max(1, Math.min(available, MAX_QUANTITY));
+  const maxQuantity = Math.max(1, Math.min(available, STORE_CONFIG.maxQuantityPerLine));
   const safeQuantity = Math.min(quantity, maxQuantity);
 
   function syncUrl(next: { color?: string; size?: string }) {
@@ -69,22 +68,13 @@ export function ProductPurchase({
     setColor(next);
     setImageIndex(0);
     setQuantity(1);
-    setMessage("");
     syncUrl({ color: next, size });
   }
 
   function chooseSize(next: string) {
     setSize(next);
     setQuantity(1);
-    setMessage("");
     syncUrl({ color, size: next });
-  }
-
-  function handleAddToCart() {
-    if (!variant || available <= 0) return;
-    addToCart({ variantId: variant.id, quantity: safeQuantity });
-    // TODO (Phase 4): remove once the cart exists and gives real feedback.
-    setMessage("The cart is not available yet.");
   }
 
   let availabilityText: string;
@@ -218,7 +208,7 @@ export function ProductPurchase({
           {availabilityText}
         </p>
 
-        <div className="mt-6 flex items-end gap-4">
+        <div className="mb-8 mt-6 flex items-end gap-4">
           <div>
             <label htmlFor="quantity" className="block text-sm font-medium text-neutral-900">
               Quantity
@@ -237,18 +227,15 @@ export function ProductPurchase({
               ))}
             </select>
           </div>
-          <button
-            type="button"
-            onClick={handleAddToCart}
+          <CartAddButton
+            // Remount on selection changes so old feedback is cleared.
+            key={`${variant?.id ?? "none"}-${safeQuantity}`}
+            variantId={variant?.id ?? null}
+            quantity={safeQuantity}
             disabled={!variant || available <= 0}
-            className="flex-1 rounded-md bg-neutral-900 px-6 py-3 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-700"
-          >
-            {buttonLabel}
-          </button>
+            label={buttonLabel}
+          />
         </div>
-        <p role="status" className="mt-2 min-h-5 text-sm text-neutral-700">
-          {message}
-        </p>
       </div>
     </div>
   );

@@ -1,0 +1,31 @@
+import "server-only";
+import { cookies } from "next/headers";
+import {
+  CART_COOKIE,
+  CART_COOKIE_MAX_AGE_SECONDS,
+  parseCart,
+  serializeCart,
+  type CartLine,
+} from "./cookie";
+
+/** Reads the cart cookie. Works in Server Components and Server Actions. */
+export async function readCart(): Promise<CartLine[]> {
+  const store = await cookies();
+  return parseCart(store.get(CART_COOKIE)?.value);
+}
+
+/** Writes the cart cookie. Server Actions and Route Handlers only. */
+export async function writeCart(lines: readonly CartLine[]): Promise<void> {
+  const store = await cookies();
+  if (lines.length === 0) {
+    store.delete(CART_COOKIE);
+    return;
+  }
+  store.set(CART_COOKIE, serializeCart(lines), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: CART_COOKIE_MAX_AGE_SECONDS,
+  });
+}
