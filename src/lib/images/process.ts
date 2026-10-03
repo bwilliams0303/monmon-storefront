@@ -1,5 +1,5 @@
 import "server-only";
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 
 /** Widths of the three stored variants (url_400, url_800, url_1600). */
 export const VARIANT_WIDTHS = [400, 800, 1600] as const;
@@ -56,7 +56,7 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
   const open = () =>
     sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS, failOn: "error" });
 
-  let meta: sharp.Metadata;
+  let meta: Metadata;
   try {
     meta = await open().metadata();
   } catch {
