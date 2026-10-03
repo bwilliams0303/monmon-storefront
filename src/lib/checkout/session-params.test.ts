@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { STORE_CONFIG } from "@/lib/store-config";
+import {
+  STRIPE_SHIPPING_TAX_CODE,
+  buildLineItems,
+  buildSessionParams,
+  buildShippingOptions,
+  subtotalCents,
+  type CheckoutItem,
+} from "./session-params";
+
+const item = (overrides: Partial<CheckoutItem> = {}): CheckoutItem => ({
+  variantId: 7,
+  productName: "Classic Tee",
+  variantLabel: "Black / M",
+  unitPriceCents: 2800,
+  quantity: 2,
+  stripeTaxCode: "txcd_30011000",
+  ...overrides,
+});
+
+function shippingAmount(options: ReturnType<typeof buildShippingOptions>) {
+  return options.map((o) => o.shipping_rate_data?.fixed_amount?.amount);
+}
+
+describe("buildLineItems", () => {
+  it("builds price_data from the item's database values", () => {
+    const [line] = buildLineItems([
+      item({ unitPriceCents: 1999, stripeTaxCode: "txcd_99999999" }),
+    ]);
+    expect(line.quantity).toBe(2);
+    expect(line.price_data).toMatchObject({
+      currency: "usd",
+      unit_amount: 1999,
+      tax_behavior: "exclusive",
+      product_data: {
+        name: "Classic Tee",
+        description: "Black / M",
+        tax_code: "txcd_99999999",
+        metadata: { variantId: "7" },
+      },
+    });
+  });
+
+  it("has no price id or client-controlled price field", () => {
+    const [line] = buildLineItems([item()]);
+    expect(line.price).toBeUndefined();
+    expect(Object.keys(line).sort()).toEqual(["price_data", "quantity"]);
+  });
+});
+
+describe("buildShippingOptions", () => {
+  const threshold = STORE_CONFIG.freeShippingThresholdCents;
+
+  it("charges the flat rate below the threshold", () => {
+    const options = buildShippingOptions(threshold - 1);
+    expect(shippingAmount(options)).toEqual([STORE_CONFIG.shippingFlatRateCents]);
+  });
+
+  it("is free at exactly the threshold and above", () => {
+    expect(shippingAmount(buildShippingOptions(threshold))).toEqual([0]);
+    expect(shippingAmount(buildShippingOptions(threshold + 5000))).toEqual([0]);
+  });
+
+  it("uses the shipping tax code, USD and exclusive tax", () => {
+    const [option] = buildShippingOptions(0);
+    expect(option.shipping_rate_data).toMatchObject({
+      type: "fixed_amount",
+      tax_code: STRIPE_SHIPPING_TAX_CODE,
+      tax_behavior: "exclusive",
+      fixed_amount: { currency: "usd" },
+    });
+  });
+});
+
+describe("buildSessionParams", () => {
+  const now = 1_700_000_000;
+  const params = buildSessionParams({
+    items: [item(), item({ variantId: 8, unitPriceCents: 4500, quantity: 1 })],
+    holdIds: [11, 12],
+    baseUrl: "https://shop.example.com",
+    nowSeconds: now,
+  });
+
+  it("sets payment mode, automatic tax, US-only shipping and promo codes", () => {
+    expect(params.mode).toBe("payment");
+    expect(params.automatic_tax).toEqual({ enabled: true });
+    expect(params.shipping_address_collection).toEqual({ allowed_countries: ["US"] });
+    expect(params.allow_promotion_codes).toBe(true);
+  });
+
+  it("expires at Stripe's 30 minute minimum", () => {
+    expect(params.expires_at).toBe(now + 30 * 60);
+  });
+
+  it("builds absolute URLs with the session id placeholder", () => {
+    expect(params.success_url).toBe(
+      "https://shop.example.com/checkout/success?session_id={CHECKOUT_SESSION_ID}",
+    );
+    expect(params.cancel_url).toBe(
+      "https://shop.example.com/checkout/cancel?session_id={CHECKOUT_SESSION_ID}",
+    );
+  });
+
+  it("records the hold ids and picks shipping from the subtotal", () => {
+    expect(params.metadata).toEqual({ holdIds: "11,12" });
+    // 2 x 2800 + 4500 = 10100, over the placeholder threshold
+    expect(subtotalCents([item(), item({ unitPriceCents: 4500, quantity: 1 })])).toBe(10100);
+    expect(shippingAmount(params.shipping_options ?? [])).toEqual([0]);
+  });
+});
