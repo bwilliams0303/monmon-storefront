@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { hasSessionCookie } from "@/lib/auth/dal";
 import { cartItemCount } from "@/lib/cart/cookie";
 import { readCart } from "@/lib/cart/store";
 import { getCollections } from "@/lib/catalog/queries";
@@ -8,7 +9,11 @@ const linkClass =
   "rounded px-1 py-1 text-sm text-neutral-700 hover:text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
 
 export async function SiteHeader() {
-  const [collections, cart] = await Promise.all([getCollections(), readCart()]);
+  const [collections, cart, signedIn] = await Promise.all([
+    getCollections(),
+    readCart(),
+    hasSessionCookie(),
+  ]);
   const cartCount = cartItemCount(cart);
 
   return (
@@ -39,9 +44,16 @@ export async function SiteHeader() {
         <nav aria-label="Account and cart">
           <ul className="flex items-center gap-5">
             <li>
-              <Link href="/account" className={linkClass}>
-                Account
-              </Link>
+              {signedIn ? (
+                <Link href="/account" className={linkClass}>
+                  Account
+                </Link>
+              ) : (
+                // A plain link: /auth/login redirects off-site, so it must not be prefetched.
+                <a href="/auth/login" className={linkClass}>
+                  Sign in
+                </a>
+              )}
             </li>
             <li>
               <Link href="/cart" className={linkClass}>
