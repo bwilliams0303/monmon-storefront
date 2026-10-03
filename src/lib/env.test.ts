@@ -13,6 +13,7 @@ const validEnv = {
   COGNITO_CLIENT_ID: "client123",
   COGNITO_DOMAIN: "monmon.auth.us-west-2.amazoncognito.com",
   ADMIN_EMAILS: "owner@example.com",
+  PASSWORD_RESET_SECRET: "test-password-reset-secret-0123456789",
   SHIPPO_API_TOKEN: "shippo_test_abc123",
   NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
 };
@@ -74,6 +75,15 @@ describe("env()", () => {
   it("rejects a non-test Shippo token", () => {
     setEnv({ SHIPPO_API_TOKEN: "shippo_live_abc123" });
     expect(() => env()).toThrow(/SHIPPO_API_TOKEN/);
+  });
+
+  it("requires PASSWORD_RESET_SECRET to be at least 32 characters", () => {
+    setEnv({ PASSWORD_RESET_SECRET: undefined });
+    expect(() => env()).toThrow(/PASSWORD_RESET_SECRET/);
+    setEnv({ PASSWORD_RESET_SECRET: "too-short" });
+    expect(() => env()).toThrow(/PASSWORD_RESET_SECRET/);
+    setEnv({ PASSWORD_RESET_SECRET: "x".repeat(32) });
+    expect(env().PASSWORD_RESET_SECRET).toHaveLength(32);
   });
 
   it("strips trailing slashes from COGNITO_DOMAIN", () => {
