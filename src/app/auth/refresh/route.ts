@@ -25,7 +25,8 @@ export async function GET(request: NextRequest) {
     await writeSessionCookies(resolved.refreshed);
     target = returnTo;
   } else {
-    await clearSessionCookies();
+    // Rejected token: drop it. (A network or Cognito outage keeps the cookies for a later try.)
+    if (resolved.clear) await clearSessionCookies();
     target = `/auth/login?${new URLSearchParams({ returnTo })}`;
   }
   const response = NextResponse.redirect(new URL(target, siteUrl()));
