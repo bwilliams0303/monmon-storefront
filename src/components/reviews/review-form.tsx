@@ -25,7 +25,7 @@ export function ReviewForm({ productId, existing }: Props) {
       <fieldset>
         <legend className="text-sm font-medium text-neutral-900">Your rating</legend>
         {/* Reversed so each checked input lights every star after it in the DOM, i.e. up to its value. */}
-        <div className="mt-1 flex w-fit flex-row-reverse rounded [&>label:hover~label]:text-amber-400 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-neutral-900">
+        <div className="mt-1 flex w-fit flex-row-reverse rounded [&>label:hover~label]:text-amber-500 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-neutral-900">
           {[5, 4, 3, 2, 1].map((value) => (
             <Fragment key={value}>
               <input
@@ -35,11 +35,12 @@ export function ReviewForm({ productId, existing }: Props) {
                 value={value}
                 defaultChecked={existing?.rating === value}
                 required
+                aria-describedby={errors.rating ? "rating-error" : undefined}
                 className="peer sr-only"
               />
               <label
                 htmlFor={`rating-${value}`}
-                className="cursor-pointer px-0.5 text-3xl leading-none text-neutral-300 peer-checked:text-amber-500 hover:text-amber-400"
+                className="cursor-pointer px-0.5 text-3xl leading-none text-neutral-500 peer-checked:text-amber-600 hover:text-amber-500"
               >
                 <span aria-hidden="true">★</span>
                 <span className="sr-only">
@@ -49,7 +50,11 @@ export function ReviewForm({ productId, existing }: Props) {
             </Fragment>
           ))}
         </div>
-        {errors.rating ? <p className={errorClass}>{errors.rating}</p> : null}
+        {errors.rating ? (
+          <p id="rating-error" className={errorClass}>
+            {errors.rating}
+          </p>
+        ) : null}
       </fieldset>
 
       <div>
@@ -63,9 +68,14 @@ export function ReviewForm({ productId, existing }: Props) {
           maxLength={REVIEW_TITLE_MAX}
           defaultValue={existing?.title ?? ""}
           aria-invalid={errors.title ? true : undefined}
+          aria-describedby={errors.title ? "review-title-error" : undefined}
           className={inputClass}
         />
-        {errors.title ? <p className={errorClass}>{errors.title}</p> : null}
+        {errors.title ? (
+          <p id="review-title-error" className={errorClass}>
+            {errors.title}
+          </p>
+        ) : null}
       </div>
 
       <div>
@@ -81,9 +91,14 @@ export function ReviewForm({ productId, existing }: Props) {
           maxLength={REVIEW_BODY_MAX}
           defaultValue={existing?.body ?? ""}
           aria-invalid={errors.body ? true : undefined}
+          aria-describedby={errors.body ? "review-body-error" : undefined}
           className={inputClass}
         />
-        {errors.body ? <p className={errorClass}>{errors.body}</p> : null}
+        {errors.body ? (
+          <p id="review-body-error" className={errorClass}>
+            {errors.body}
+          </p>
+        ) : null}
       </div>
 
       <button
@@ -94,11 +109,12 @@ export function ReviewForm({ productId, existing }: Props) {
         {pending ? "Saving..." : existing ? "Save changes" : "Submit review"}
       </button>
 
-      <p
-        role={state.status === "error" ? "alert" : "status"}
-        className={`text-sm ${state.status === "error" ? "text-red-700" : "text-green-800"}`}
-      >
-        {state.message}
+      {/* Both regions stay mounted so screen readers announce the text when it appears. */}
+      <p role="status" className="text-sm text-green-800">
+        {state.status === "error" ? null : state.message}
+      </p>
+      <p role="alert" className="text-sm text-red-700">
+        {state.status === "error" ? state.message : null}
       </p>
     </form>
   );
