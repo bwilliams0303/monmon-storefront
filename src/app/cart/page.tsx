@@ -116,7 +116,13 @@ export default async function CartPage(props: PageProps<"/cart">) {
 
                   <div className="flex items-center gap-4">
                     {unavailable ? null : (
-                      <form action={setQuantityAction} className="flex items-center gap-2">
+                      <form
+                        // Remount when the quantity changes so the select shows the saved value
+                        // (React resets uncontrolled fields after an action).
+                        key={`${line.variantId}-${line.quantity}`}
+                        action={setQuantityAction}
+                        className="flex items-center gap-2"
+                      >
                         <input type="hidden" name="variantId" value={line.variantId} />
                         <label
                           htmlFor={`qty-${line.variantId}`}
