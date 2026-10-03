@@ -188,6 +188,12 @@ export const orders = pgTable(
     trackingNumber: text("tracking_number"),
     trackingUrl: text("tracking_url"),
     labelUrl: text("label_url"),
+    /** Set once the customer email (confirmation, or the apology on an oversold order) went out. */
+    confirmationEmailSentAt: timestamp("confirmation_email_sent_at", {
+      withTimezone: true,
+    }),
+    /** Stripe refund issued automatically for an oversold order. */
+    stripeRefundId: text("stripe_refund_id"),
     shippedAt: timestamp("shipped_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
