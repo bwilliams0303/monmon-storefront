@@ -12,7 +12,7 @@ export default function AuthErrorPage() {
       <p className="mt-2 text-neutral-700">
         Something went wrong while signing in. Nothing was changed. Please try again.
       </p>
-      {/* A plain link: /auth/login is a route handler that redirects off-site. */}
+      {/* /auth/login is the sign-in entry page; a plain link so it isn't prefetched (it can redirect on to /auth/login/start, which goes off-site). */}
       <a
         href="/auth/login"
         className="mt-6 inline-block rounded-md bg-neutral-900 px-6 py-3 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
