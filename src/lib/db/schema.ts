@@ -5,6 +5,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -188,6 +189,14 @@ export const orders = pgTable(
     trackingNumber: text("tracking_number"),
     trackingUrl: text("tracking_url"),
     labelUrl: text("label_url"),
+    /** Shippo label purchase. Unique so one transaction can never back two orders. */
+    shippoTransactionId: text("shippo_transaction_id").unique(),
+    labelCarrier: text("label_carrier"),
+    labelService: text("label_service"),
+    labelCostCents: integer("label_cost_cents"),
+    /** Set while an admin's Buy label click is in flight; stops a second purchase. */
+    labelClaimedAt: timestamp("label_claimed_at", { withTimezone: true }),
+    shippedEmailSentAt: timestamp("shipped_email_sent_at", { withTimezone: true }),
     /** Set once the customer email (confirmation, or the apology on an oversold order) went out. */
     confirmationEmailSentAt: timestamp("confirmation_email_sent_at", {
       withTimezone: true,
@@ -206,6 +215,31 @@ export const orders = pgTable(
     index("orders_needs_attention_idx")
       .on(t.needsAttention)
       .where(sql`${t.needsAttention}`),
+  ],
+);
+
+/** Box sizes an admin picks from when buying a label. At most one default. */
+export const packagePresets = pgTable(
+  "package_presets",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    lengthIn: numeric("length_in", { precision: 6, scale: 2, mode: "number" }).notNull(),
+    widthIn: numeric("width_in", { precision: 6, scale: 2, mode: "number" }).notNull(),
+    heightIn: numeric("height_in", { precision: 6, scale: 2, mode: "number" }).notNull(),
+    weightOz: numeric("weight_oz", { precision: 7, scale: 2, mode: "number" }).notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("package_presets_single_default_idx")
+      .on(t.isDefault)
+      .where(sql`${t.isDefault}`),
+    check(
+      "package_presets_positive",
+      sql`${t.lengthIn} > 0 AND ${t.widthIn} > 0 AND ${t.heightIn} > 0 AND ${t.weightOz} > 0`,
+    ),
   ],
 );
 
@@ -331,6 +365,8 @@ export type Order = typeof orders.$inferSelect;
 export type NewOrder = typeof orders.$inferInsert;
 export type OrderItem = typeof orderItems.$inferSelect;
 export type NewOrderItem = typeof orderItems.$inferInsert;
+export type PackagePreset = typeof packagePresets.$inferSelect;
+export type NewPackagePreset = typeof packagePresets.$inferInsert;
 export type Review = typeof reviews.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
 export type DiscountCode = typeof discountCodes.$inferSelect;
