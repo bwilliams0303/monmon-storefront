@@ -9,7 +9,7 @@ import {
   tag,
   variants,
 } from "@/lib/catalog/test-db";
-import { orderItems, orders, type Db } from "@/lib/db";
+import { customers, orderItems, orders, type Db } from "@/lib/db";
 import { handleStripeEvent } from "./events";
 import { processCheckoutSession } from "./process";
 import { fakeCheckoutSession, fakeOrdersStripe } from "./test-utils";
@@ -26,6 +26,7 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
   afterAll(async () => {
     await testDb.delete(orders).where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
     await testDb.delete(products).where(like(products.slug, `${slugPrefix}%`));
+    await testDb.delete(customers).where(like(customers.cognitoSub, `${slugPrefix}%`));
     await pool.end();
   });
 
@@ -84,6 +85,53 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
     const sendEmail = vi.fn(async (message: unknown) => void message);
     return { ...fake, sendEmail, deps: { db, stripe: fake.stripe, sendEmail } };
   }
+
+  async function makeCustomer() {
+    const [customer] = await testDb
+      .insert(customers)
+      .values({
+        cognitoSub: `${slugPrefix}-customer-${++counter}`,
+        email: "buyer@example.com",
+      })
+      .returning();
+    return customer;
+  }
+
+  /** Runs one paid single-line session whose metadata carries `customerId`. */
+  async function orderWithCustomerMetadata(customerId: string | undefined) {
+    const variant = await makeVariant(5);
+    const sessionId = nextSession();
+    const { deps } = setup([
+      fakeCheckoutSession({
+        id: sessionId,
+        lines: [{ variantId: variant.id, quantity: 1 }],
+        customerId,
+      }),
+    ]);
+    const result = await processCheckoutSession(sessionId, deps);
+    expect(result.outcome).toBe("created");
+    return (await ordersFor(sessionId))[0];
+  }
+
+  it("links the order to the signed-in customer from the session metadata", async () => {
+    const customer = await makeCustomer();
+    const order = await orderWithCustomerMetadata(String(customer.id));
+    expect(order.customerId).toBe(customer.id);
+  });
+
+  it("ignores invalid customer metadata and records a guest order", async () => {
+    const customer = await makeCustomer();
+    // A well-formed id for a customer that does not exist, plus malformed values.
+    for (const bad of [String(customer.id + 100000), "abc", "0", "-3", "1e3", "12 ", "99999999999"]) {
+      const order = await orderWithCustomerMetadata(bad);
+      expect(order.customerId, `metadata ${bad}`).toBeNull();
+    }
+  });
+
+  it("leaves a guest order without a customer", async () => {
+    const order = await orderWithCustomerMetadata(undefined);
+    expect(order.customerId).toBeNull();
+  });
 
   it("creates the order, decrements stock, converts holds and sends one confirmation", async () => {
     const variant = await makeVariant(5);

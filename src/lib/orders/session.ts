@@ -76,6 +76,8 @@ export type OrderDraftLine = {
 /** Everything an order needs, taken from what Stripe actually charged. */
 export type OrderDraft = {
   sessionId: string;
+  /** From the session metadata set at checkout; null for guests or an invalid value. create.ts also checks it exists. */
+  customerId: number | null;
   paymentIntentId: string | null;
   email: string;
   currency: string;
@@ -100,6 +102,18 @@ export function inspectSession(raw: unknown): ParsedSession {
     // Every session we create carries holdIds in its metadata.
     ours: session.metadata?.holdIds !== undefined,
   };
+}
+
+const customerIdSchema = z
+  .string()
+  .regex(/^[1-9]\d{0,9}$/)
+  .transform(Number)
+  .refine((n) => n <= 2_147_483_647);
+
+/** A positive integer id, or null (guest checkout, or anything else that is not one). */
+export function parseCustomerId(value: unknown): number | null {
+  const parsed = customerIdSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 /** Throws (ZodError or Error) if the session or its line items are not in the shape we create. */
@@ -130,6 +144,7 @@ export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unkn
 
   return {
     sessionId: session.id,
+    customerId: parseCustomerId(session.metadata?.customerId),
     paymentIntentId:
       typeof session.payment_intent === "string"
         ? session.payment_intent

@@ -16,6 +16,8 @@ export type FakeSessionOptions = {
   paid?: boolean;
   email?: string;
   holdIds?: number[];
+  /** Raw `customerId` metadata, as checkout stores it for a signed-in shopper. */
+  customerId?: string;
 };
 
 /** A Checkout Session and its expanded line items, shaped like Stripe's responses. */
@@ -37,7 +39,10 @@ export function fakeCheckoutSession(options: FakeSessionOptions) {
     payment_status: options.paid === false ? "unpaid" : "paid",
     status: "complete",
     currency: "usd",
-    metadata: { holdIds: (options.holdIds ?? []).join(",") },
+    metadata: {
+      holdIds: (options.holdIds ?? []).join(","),
+      ...(options.customerId !== undefined ? { customerId: options.customerId } : {}),
+    },
     payment_intent: `pi_test_${options.id}`,
     amount_subtotal: subtotal,
     amount_total: subtotal - 300 + 800 + 250,

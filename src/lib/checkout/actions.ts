@@ -2,6 +2,9 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { authConfig } from "@/lib/auth/config";
+import { upsertCustomer } from "@/lib/auth/customer";
+import { getSession } from "@/lib/auth/dal";
 import { writeCart, readCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site";
@@ -32,7 +35,18 @@ export async function checkoutAction(): Promise<CheckoutState> {
   const previous = await readPendingSessionId();
   if (previous) await abandonCheckoutSession(previous, { db, stripe });
 
-  const result = await startCheckout(cart, { db, stripe, baseUrl: siteUrl() });
+  // Signed in: prefill the email and tie the order to the account. Guests are fine too.
+  const session = await getSession();
+  const customer = session
+    ? await upsertCustomer(db, session, authConfig().adminEmails)
+    : undefined;
+
+  const result = await startCheckout(cart, {
+    db,
+    stripe,
+    baseUrl: siteUrl(),
+    customer: customer ? { id: customer.id, email: customer.email } : undefined,
+  });
 
   if (result.ok) {
     await writePendingSessionId(result.sessionId);
