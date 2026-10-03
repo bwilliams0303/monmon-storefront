@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, gt, inArray, sql, sum } from "drizzle-orm";
 import {
+  customers,
   orderItems,
   orders,
   stockHolds,
@@ -33,10 +34,22 @@ export type CreateOrderResult = {
  */
 export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrderResult> {
   return db.transaction(async (tx) => {
+    // The metadata is ours (set when the session was created), but never trust it blindly:
+    // an id that is not a real customer is ignored so the order is still recorded as a guest order.
+    let customerId: number | null = null;
+    if (draft.customerId !== null) {
+      const [customer] = await tx
+        .select({ id: customers.id })
+        .from(customers)
+        .where(eq(customers.id, draft.customerId));
+      customerId = customer?.id ?? null;
+    }
+
     const [inserted] = await tx
       .insert(orders)
       .values({
         stripeCheckoutSessionId: draft.sessionId,
+        customerId,
         stripePaymentIntentId: draft.paymentIntentId,
         email: draft.email,
         status: "paid",
