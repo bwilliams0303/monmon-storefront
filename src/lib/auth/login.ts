@@ -111,11 +111,16 @@ export async function completeLogin(
   if (!state || !safeEqual(state, tx.state)) return { kind: "error", reason: "state_mismatch" };
   if (!code) return { kind: "error", reason: "bad_request" };
 
-  const tokens = await exchangeCode(
-    deps.config,
-    { code, verifier: tx.verifier, redirectUri: deps.config.redirectUri },
-    deps.fetchFn,
-  );
+  let tokens: TokenSet | null;
+  try {
+    tokens = await exchangeCode(
+      deps.config,
+      { code, verifier: tx.verifier, redirectUri: deps.config.redirectUri },
+      deps.fetchFn,
+    );
+  } catch {
+    tokens = null;
+  }
   if (!tokens) return { kind: "error", reason: "token_exchange_failed" };
 
   const session = await verifyIdToken(tokens.idToken, deps.verifier);

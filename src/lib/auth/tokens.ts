@@ -7,10 +7,7 @@ export type IdTokenVerifier = { verify(token: string): Promise<unknown> };
 
 export type CognitoEndpoint = { domain: string; clientId: string };
 
-export function createIdTokenVerifier(config: {
-  userPoolId: string;
-  clientId: string;
-}): IdTokenVerifier {
+export function createIdTokenVerifier(config: { userPoolId: string; clientId: string }) {
   // Checks signature (JWKS from the pool's issuer), issuer, audience (client id),
   // token_use = id and expiry.
   return CognitoJwtVerifier.create({
@@ -58,6 +55,8 @@ async function postToken(
     body: new URLSearchParams({ client_id: endpoint.clientId, ...body }),
     cache: "no-store",
   });
+  // A 5xx is Cognito having trouble, not a verdict on the token: throw so callers can tell.
+  if (response.status >= 500) throw new Error(`Cognito token endpoint returned ${response.status}`);
   if (!response.ok) return null;
   const parsed = tokenResponseSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) return null;
@@ -135,7 +134,14 @@ export async function resolveSession(
   }
   if (!tokens.refreshToken) return { session: null, clear: Boolean(tokens.idToken) };
 
-  const refreshed = await refreshTokens(deps.endpoint, tokens.refreshToken, deps.fetchFn);
+  let refreshed: TokenSet | null;
+  try {
+    refreshed = await refreshTokens(deps.endpoint, tokens.refreshToken, deps.fetchFn);
+  } catch (error) {
+    // Network trouble or a Cognito outage: signed out for this request, but keep the cookies.
+    console.error("Token refresh failed:", error instanceof Error ? error.message : error);
+    return { session: null };
+  }
   const session = refreshed ? await verifyIdToken(refreshed.idToken, deps.verifier) : null;
   if (!refreshed || !session) return { session: null, clear: true };
   return { session, refreshed };
