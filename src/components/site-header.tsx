@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { cartItemCount } from "@/lib/cart/cookie";
+import { readCart } from "@/lib/cart/store";
 import { getCollections } from "@/lib/catalog/queries";
 import { SITE_NAME } from "@/lib/site";
 
@@ -6,7 +8,8 @@ const linkClass =
   "rounded px-1 py-1 text-sm text-neutral-700 hover:text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
 
 export async function SiteHeader() {
-  const collections = await getCollections();
+  const [collections, cart] = await Promise.all([getCollections(), readCart()]);
+  const cartCount = cartItemCount(cart);
 
   return (
     <header className="border-b border-neutral-200 bg-white">
@@ -43,6 +46,13 @@ export async function SiteHeader() {
             <li>
               <Link href="/cart" className={linkClass}>
                 Cart
+                {cartCount > 0 ? (
+                  <>
+                    {" "}
+                    <span aria-hidden="true">({cartCount})</span>
+                    <span className="sr-only">, {cartCount} items</span>
+                  </>
+                ) : null}
               </Link>
             </li>
           </ul>
