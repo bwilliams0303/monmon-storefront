@@ -166,3 +166,35 @@ export function orderShippedEmail(input: OrderEmailInput): EmailMessage {
 
   return { to: order.email, subject: `Your ${SITE_NAME} order ${number} has shipped`, text, html };
 }
+
+/** Sent when someone asks to reset a password; carries the one-time code. */
+export function passwordResetCodeEmail(input: {
+  to: string;
+  code: string;
+  expiresInMinutes: number;
+}): EmailMessage {
+  const { to, code, expiresInMinutes } = input;
+  const intro = `Use this code to reset your ${SITE_NAME} password:`;
+  const expiry = `The code expires in ${expiresInMinutes} minutes and works once.`;
+  const ignore =
+    "If you did not ask to reset your password, you can ignore this email. Your password has not been changed.";
+  return {
+    to,
+    subject: `Your ${SITE_NAME} password reset code`,
+    text: `${intro}\n\n${code}\n\n${expiry}\n${ignore}\n`,
+    html: `<p>${escapeHtml(intro)}</p>\n<p style="font-size:24px;letter-spacing:4px"><strong>${escapeHtml(code)}</strong></p>\n<p>${escapeHtml(expiry)}</p>\n<p>${escapeHtml(ignore)}</p>`,
+  };
+}
+
+/** Sent instead of a code when the account signs in with Google and has no password to reset. */
+export function passwordResetGoogleEmail(input: { to: string }): EmailMessage {
+  const intro = `Someone asked to reset the password for this email address on ${SITE_NAME}. This account signs in with Google, so there is no password to reset.`;
+  const next = 'Sign in with the "Continue with Google" button instead.';
+  const ignore = "If this wasn't you, you can ignore this email. Nothing has changed.";
+  return {
+    to: input.to,
+    subject: `Sign in to ${SITE_NAME} with Google`,
+    text: `${intro}\n\n${next}\n${ignore}\n`,
+    html: [intro, next, ignore].map((line) => `<p>${escapeHtml(line)}</p>`).join("\n"),
+  };
+}
