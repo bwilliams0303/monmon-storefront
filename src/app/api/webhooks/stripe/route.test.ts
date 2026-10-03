@@ -49,6 +49,7 @@ describe("POST /api/webhooks/stripe", () => {
       COGNITO_CLIENT_ID: "client",
       COGNITO_DOMAIN: "domain",
       ADMIN_EMAILS: "a@example.com",
+      PASSWORD_RESET_SECRET: "test-password-reset-secret-0123456789",
       SHIPPO_API_TOKEN: "shippo_test_unused",
       NEXT_PUBLIC_SITE_URL: "https://shop.example.com",
     };

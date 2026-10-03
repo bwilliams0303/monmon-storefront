@@ -29,6 +29,7 @@ const defaults: Record<string, string> = {
   COGNITO_CLIENT_ID: "dummy",
   COGNITO_DOMAIN: "dummy",
   ADMIN_EMAILS: "dummy@example.com",
+  PASSWORD_RESET_SECRET: "test-password-reset-secret-0123456789",
   SHIPPO_API_TOKEN: "shippo_test_dummy",
   NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
 };

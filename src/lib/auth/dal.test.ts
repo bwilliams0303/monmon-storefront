@@ -54,6 +54,7 @@ beforeEach(() => {
   vi.stubEnv("COGNITO_CLIENT_ID", "test-client-id");
   vi.stubEnv("COGNITO_DOMAIN", "https://auth.example.test/");
   vi.stubEnv("ADMIN_EMAILS", "Owner@Example.com, second@example.com");
+  vi.stubEnv("PASSWORD_RESET_SECRET", "test-password-reset-secret-0123456789");
   vi.stubEnv("SHIPPO_API_TOKEN", "shippo_test_abc");
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://shop.example.com");
   vi.stubEnv("DEV_AUTH_USER", "");
