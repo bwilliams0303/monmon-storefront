@@ -74,6 +74,7 @@ export function buildSessionParams(input: {
     mode: "payment",
     // Immediate methods only: a delayed payment could complete after the 15 minute
     // stock hold lapsed. "card" includes the Apple Pay and Google Pay wallets.
+    // (Stripe SDK v23 has no `payment_method_types` here; this is the equivalent filter.)
     allowed_payment_method_types: ["card"],
     line_items: buildLineItems(input.items),
     automatic_tax: { enabled: true },
