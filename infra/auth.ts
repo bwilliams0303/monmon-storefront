@@ -61,6 +61,12 @@ export const userPool = new sst.aws.CognitoUserPool("Auth", {
     userPool: {
       userPoolTier: "ESSENTIALS",
       mfaConfiguration,
+      // Cognito cannot email a reset code to a user whose MFA is email, so its self-service
+      // "Forgot your password?" would dead-end. Turn it off; the site runs its own reset flow
+      // (src/lib/auth/password-reset) and sets the password with AdminSetUserPassword.
+      accountRecoverySetting: {
+        recoveryMechanisms: [{ name: "admin_only", priority: 1 }],
+      },
       // Email MFA only works with SES as the sender.
       emailConfiguration: {
         emailSendingAccount: "DEVELOPER",

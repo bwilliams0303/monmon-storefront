@@ -1,6 +1,7 @@
 import {
   adminEmails,
   databaseUrl,
+  passwordResetSecret,
   shippoApiToken,
   stripeSecretKey,
   stripeWebhookSecret,
@@ -17,13 +18,26 @@ export const site = new sst.aws.Nextjs("Web", {
   link: [imagesBucket],
   // Order confirmation and apology emails are sent from the server function.
   // TODO: narrow to the verified sender identity's ARN once the sender is decided.
-  permissions: [{ actions: ["ses:SendEmail"], resources: ["*"] }],
+  permissions: [
+    { actions: ["ses:SendEmail"], resources: ["*"] },
+    // Custom password reset (src/lib/auth/password-reset): find the user by email, set the new
+    // password and revoke sessions. Limited to this pool.
+    {
+      actions: [
+        "cognito-idp:ListUsers",
+        "cognito-idp:AdminSetUserPassword",
+        "cognito-idp:AdminUserGlobalSignOut",
+      ],
+      resources: [userPool.arn],
+    },
+  ],
   environment: {
     DATABASE_URL: databaseUrl.value,
     STRIPE_SECRET_KEY: stripeSecretKey.value,
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret.value,
     SHIPPO_API_TOKEN: shippoApiToken.value,
     ADMIN_EMAILS: adminEmails.value,
+    PASSWORD_RESET_SECRET: passwordResetSecret.value,
     IMAGES_BUCKET: imagesBucket.name,
     IMAGES_CDN_URL: imagesCdnUrl,
     COGNITO_USER_POOL_ID: userPool.id,

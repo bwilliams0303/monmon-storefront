@@ -10,3 +10,5 @@ export const adminEmails = new sst.Secret("AdminEmails");
 // "Google" identity provider.
 export const googleClientId = new sst.Secret("GoogleClientId");
 export const googleClientSecret = new sst.Secret("GoogleClientSecret");
+// Random string (32+ characters, `openssl rand -base64 48`) that keys the HMAC of password-reset codes.
+export const passwordResetSecret = new sst.Secret("PasswordResetSecret");
