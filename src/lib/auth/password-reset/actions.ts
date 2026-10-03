@@ -6,6 +6,9 @@ import type { z } from "zod";
 import { getDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
+import { consumeRateLimit } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/rate-limit/client-ip";
+import { PASSWORD_RESET_IP_LIMIT } from "@/lib/rate-limit/limits";
 import { createCognitoResetAdapter } from "./cognito";
 import { forgotSchema, PASSWORD_RULES, resetSchema } from "./schemas";
 import { requestPasswordReset, resetPassword, type ResetDeps } from "./service";
@@ -55,7 +58,10 @@ export async function requestPasswordResetAction(_prev: FormState, formData: For
   }
 
   try {
-    await requestPasswordReset(deps(), { email: parsed.data.email });
+    // Per-IP cap on top of the per-email limits. When it trips, nothing is looked up or sent, but the
+    // reply below is identical, so the limit cannot be used to tell which emails have accounts.
+    const limit = await consumeRateLimit(getDb(), `password-reset:${await getClientIp()}`, PASSWORD_RESET_IP_LIMIT);
+    if (limit.allowed) await requestPasswordReset(deps(), { email: parsed.data.email });
   } catch (error) {
     // Swallowed on purpose: an error message would reveal that the account exists.
     console.error("[password-reset] request failed", error);
