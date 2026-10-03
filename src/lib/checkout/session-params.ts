@@ -72,6 +72,9 @@ export function buildSessionParams(input: {
   const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
   return {
     mode: "payment",
+    // Immediate methods only: a delayed payment could complete after the 15 minute
+    // stock hold lapsed. "card" includes the Apple Pay and Google Pay wallets.
+    payment_method_types: ["card"],
     line_items: buildLineItems(input.items),
     automatic_tax: { enabled: true },
     shipping_address_collection: { allowed_countries: ["US"] },
