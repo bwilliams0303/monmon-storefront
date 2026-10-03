@@ -46,3 +46,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 .sst
+
+# Claude Code agent worktrees
+.claude/worktrees/

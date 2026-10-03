@@ -5,10 +5,9 @@ Custom online storefront for a clothing business, replacing Shopify.
 ## Stack
 
 - Next.js (App Router) + TypeScript + Tailwind
-- Postgres (ORM TBD: Prisma or Drizzle)
-- Stripe Checkout + webhooks for payments
-- Cloudflare R2 for images; `sharp` generates resized variants at upload time
-- Resend for transactional email
+- Neon Postgres + Drizzle ORM (Docker Postgres locally)
+- Stripe Checkout + webhooks for payments (test mode)
+- AWS via SST: Lambda + CloudFront, S3 images (`sharp` generates resized WebP variants at upload time), Cognito auth, SES email
 
 ## Getting started
 
