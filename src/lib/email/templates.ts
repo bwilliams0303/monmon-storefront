@@ -109,3 +109,60 @@ export function orderApologyEmail(input: OrderEmailInput): EmailMessage {
     html: `<p>${escapeHtml(intro)}</p>\n<p>Here is what was in the order:</p>\n${body.html}`,
   };
 }
+
+function safeHttpUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sent when the shipping label is bought: order number, items, carrier and tracking link. */
+export function orderShippedEmail(input: OrderEmailInput): EmailMessage {
+  const { order, items } = input;
+  const number = orderNumber(order);
+  const carrier = order.labelCarrier ?? "the carrier";
+  const trackingUrl = safeHttpUrl(order.trackingUrl);
+  const intro = `Good news: your order ${number} is on its way with ${carrier}.`;
+  const trackingLine = order.trackingNumber ? `Tracking number: ${order.trackingNumber}` : "";
+
+  const text = [
+    intro,
+    "",
+    ...(trackingLine ? [trackingLine] : []),
+    ...(trackingUrl ? [`Track your package: ${trackingUrl}`] : []),
+    "",
+    "In this shipment:",
+    ...items.map((item) => `${item.quantity} x ${item.productName} (${item.variantLabel})`),
+    "",
+    "Shipping address:",
+    ...addressLines(order),
+  ].join("\n");
+
+  const trackingHtml = trackingUrl
+    ? `<p><a href="${escapeHtml(trackingUrl)}">Track your package</a>${
+        order.trackingNumber ? ` (${escapeHtml(order.trackingNumber)})` : ""
+      }</p>`
+    : trackingLine
+      ? `<p>${escapeHtml(trackingLine)}</p>`
+      : "";
+  const html = [
+    `<p>${escapeHtml(intro)}</p>`,
+    trackingHtml,
+    "<p><strong>In this shipment</strong></p>",
+    "<ul>",
+    ...items.map(
+      (item) =>
+        `<li>${escapeHtml(`${item.quantity} x ${item.productName} (${item.variantLabel})`)}</li>`,
+    ),
+    "</ul>",
+    `<p><strong>Shipping address</strong><br>${addressLines(order).map(escapeHtml).join("<br>")}</p>`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return { to: order.email, subject: `Your ${SITE_NAME} order ${number} has shipped`, text, html };
+}
