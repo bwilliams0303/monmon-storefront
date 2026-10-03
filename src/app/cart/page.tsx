@@ -71,6 +71,8 @@ export default async function CartPage(props: PageProps<"/cart">) {
           {detail.lines.map((line) => {
             const warning = lineWarning(line);
             const unavailable = line.status === "unavailable";
+            // Screen-reader name that tells variants of one product apart.
+            const itemName = [line.productName ?? "item", line.variantLabel].filter(Boolean).join(", ");
             return (
               <li key={line.variantId} className="flex gap-4 py-5">
                 <div className="h-24 w-20 shrink-0 overflow-hidden rounded-md bg-neutral-100">
@@ -130,7 +132,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           className="text-sm text-neutral-700"
                         >
                           Quantity
-                          <span className="sr-only"> for {line.productName ?? "item"}</span>
+                          <span className="sr-only"> for {itemName}</span>
                         </label>
                         <select
                           id={`qty-${line.variantId}`}
@@ -152,7 +154,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           className="rounded-md border border-neutral-300 px-3 py-1 text-sm text-neutral-900 hover:bg-neutral-50"
                         >
                           Update
-                          <span className="sr-only"> quantity for {line.productName ?? "item"}</span>
+                          <span className="sr-only"> quantity for {itemName}</span>
                         </button>
                       </form>
                     )}
@@ -163,7 +165,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                         className="text-sm text-neutral-700 underline hover:text-neutral-900"
                       >
                         Remove
-                        <span className="sr-only"> {line.productName ?? "item"}</span>
+                        <span className="sr-only"> {itemName}</span>
                       </button>
                     </form>
                   </div>
