@@ -116,7 +116,7 @@ E2E_STRIPE=1 npm run test:e2e e2e/stripe-checkout.spec.ts
 To also verify the order, stock decrement and converted holds, forward webhooks and add `E2E_STRIPE_WEBHOOKS=1`:
 
 ```bash
-stripe listen --forward-to localhost:3000/api/webhooks/stripe
+npm run stripe:listen
 # copy the printed whsec_... into STRIPE_WEBHOOK_SECRET in .env.local, restart dev server
 E2E_STRIPE=1 E2E_STRIPE_WEBHOOKS=1 npm run test:e2e e2e/stripe-checkout.spec.ts
 ```
@@ -138,6 +138,12 @@ e2e/                Playwright tests and DB helpers
 docs/               PLAN.md (roadmap), STATUS.md (status, decisions, deploy prerequisites)
 ```
 
+## Branches and environments
+
+`feature/*` -> PR -> `development` (local testing, Stripe "Development" sandbox) -> `staging` (deployed SST stage `staging`, Stripe "Staging" sandbox) -> `main` (deployed stage `production`, Stripe live mode). Pushing to `staging` deploys staging automatically; production deploys only from a manual "Run workflow" of the Deploy action on `main`. SST sets `APP_STAGE` on deploy; live Stripe/Shippo keys are accepted only when it is `production`. Details and the one-time AWS/GitHub setup: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+For local webhooks, run `npm run stripe:listen` (needs the Stripe CLI) and put the printed `whsec_...` into `STRIPE_WEBHOOK_SECRET` in `.env.local`.
+
 ## Deploying
 
-Nothing is deployed yet. See [docs/STATUS.md](docs/STATUS.md) ("Needed from the human before a deploy") and [docs/PLAN.md](docs/PLAN.md) for prerequisites, placeholders to replace and open decisions.
+Nothing is deployed yet. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deploy workflow and setup. See [docs/STATUS.md](docs/STATUS.md) ("Needed from the human before a deploy") and [docs/PLAN.md](docs/PLAN.md) for prerequisites, placeholders to replace and open decisions.
