@@ -32,6 +32,8 @@ export const site = new sst.aws.Nextjs("Web", {
     },
   ],
   environment: {
+    // Selects the key rules in src/lib/env.ts: live Stripe/Shippo keys only in "production".
+    APP_STAGE: $app.stage,
     DATABASE_URL: databaseUrl.value,
     STRIPE_SECRET_KEY: stripeSecretKey.value,
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret.value,

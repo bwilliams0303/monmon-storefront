@@ -1,14 +1,16 @@
 import "server-only";
 import { z } from "zod";
+import { appStageSchema, checkKeyForStage } from "./stage";
 
-const schema = z.object({
+const fields = z.object({
+  /** Set by SST on deploy (`$app.stage`); unset means local development. */
+  APP_STAGE: appStageSchema,
+
   // Database
   DATABASE_URL: z.string().min(1),
 
-  // Stripe (test mode only)
-  STRIPE_SECRET_KEY: z
-    .string()
-    .startsWith("sk_test_", "must start with sk_test_ (test mode only)"),
+  // Stripe (sk_live_ only when APP_STAGE is production, otherwise sk_test_; checked below)
+  STRIPE_SECRET_KEY: z.string().min(1),
   STRIPE_WEBHOOK_SECRET: z.string().min(1),
 
   // AWS image storage
@@ -42,13 +44,16 @@ const schema = z.object({
   /** Keys the HMAC of password-reset codes (src/lib/auth/password-reset). */
   PASSWORD_RESET_SECRET: z.string().min(32, "must be at least 32 characters"),
 
-  // Shipping (Shippo, test token only)
-  SHIPPO_API_TOKEN: z
-    .string()
-    .startsWith("shippo_test_", "must start with shippo_test_ (test mode only)"),
+  // Shipping (Shippo; shippo_live_ only when APP_STAGE is production, otherwise shippo_test_)
+  SHIPPO_API_TOKEN: z.string().min(1),
 
   // Site
   NEXT_PUBLIC_SITE_URL: z.url(),
+});
+
+const schema = fields.superRefine((value, ctx) => {
+  checkKeyForStage(ctx, value.APP_STAGE, "stripe", "STRIPE_SECRET_KEY", value.STRIPE_SECRET_KEY);
+  checkKeyForStage(ctx, value.APP_STAGE, "shippo", "SHIPPO_API_TOKEN", value.SHIPPO_API_TOKEN);
 });
 
 export type Env = z.infer<typeof schema>;

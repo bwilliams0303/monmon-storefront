@@ -10,7 +10,39 @@ import {
   type TestTx,
 } from "@/lib/catalog/test-db";
 import type { Db } from "@/lib/db";
-import { expireLapsedHolds, type ExpireStripe } from "./expire-holds";
+import { expireLapsedHolds, jobEnv, type ExpireStripe } from "./expire-holds";
+
+describe("jobEnv (Stripe key per stage)", () => {
+  const parse = (extra: Record<string, string>) =>
+    jobEnv.safeParse({ DATABASE_URL: "postgres://localhost/monmon", ...extra });
+
+  it("accepts a live key in production", () => {
+    expect(parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "sk_live_abc" }).success).toBe(true);
+  });
+
+  it("rejects a test key in production", () => {
+    const result = parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "sk_test_abc" });
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).toContain("sk_live_");
+  });
+
+  it("rejects a live key in staging", () => {
+    const result = parse({ APP_STAGE: "staging", STRIPE_SECRET_KEY: "sk_live_abc" });
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).toContain("sk_test_");
+  });
+
+  it("accepts a test key in development", () => {
+    expect(parse({ APP_STAGE: "development", STRIPE_SECRET_KEY: "sk_test_abc" }).success).toBe(true);
+  });
+
+  it("treats an unset stage like development", () => {
+    const unset = parse({ STRIPE_SECRET_KEY: "sk_test_abc" });
+    expect(unset.success).toBe(true);
+    expect(unset.data?.APP_STAGE).toBe("development");
+    expect(parse({ STRIPE_SECRET_KEY: "sk_live_abc" }).success).toBe(false);
+  });
+});
 
 // Every test runs in a transaction that is rolled back, so nothing is left behind and
 // other tests (or dev data) are never changed.

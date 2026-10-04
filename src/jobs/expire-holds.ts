@@ -10,6 +10,7 @@ import type { Db } from "../lib/db"; // type only: erased, so "server-only" is n
 import { createPool } from "../lib/db/connect";
 import * as schema from "../lib/db/schema";
 import { stockHolds } from "../lib/db/schema";
+import { appStageSchema, checkKeyForStage } from "../lib/stage";
 
 /** The slice of the Stripe client the job uses (easy to fake in tests). */
 export type ExpireStripe = {
@@ -90,10 +91,16 @@ export async function expireLapsedHolds(deps: {
   return result;
 }
 
-const jobEnv = z.object({
-  DATABASE_URL: z.string().min(1),
-  STRIPE_SECRET_KEY: z.string().startsWith("sk_test_", "must start with sk_test_ (test mode only)"),
-});
+/** Same Stripe key rule as src/lib/env.ts: sk_live_ only when APP_STAGE is production. */
+export const jobEnv = z
+  .object({
+    APP_STAGE: appStageSchema,
+    DATABASE_URL: z.string().min(1),
+    STRIPE_SECRET_KEY: z.string().min(1),
+  })
+  .superRefine((value, ctx) => {
+    checkKeyForStage(ctx, value.APP_STAGE, "stripe", "STRIPE_SECRET_KEY", value.STRIPE_SECRET_KEY);
+  });
 
 /** Lambda entry point, invoked every minute by EventBridge. */
 export async function handler(): Promise<ExpireHoldsResult> {
