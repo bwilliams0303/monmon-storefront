@@ -1,0 +1,409 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+/**
+ * Stripe product tax code for clothing ("Clothing and footwear - General").
+ * TODO: confirm against the Stripe Tax code list before going live:
+ * https://docs.stripe.com/tax/tax-categories
+ */
+export const DEFAULT_STRIPE_TAX_CODE = "txcd_30011000";
+
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () =>
+  timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date());
+
+export const productStatus = pgEnum("product_status", [
+  "draft",
+  "active",
+  "archived",
+]);
+
+export const orderStatus = pgEnum("order_status", [
+  "paid",
+  "shipped",
+  "refunded",
+  "partially_refunded",
+  "canceled",
+]);
+
+export const reviewStatus = pgEnum("review_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
+
+export const stockHoldStatus = pgEnum("stock_hold_status", [
+  "active",
+  "converted",
+  "released",
+]);
+
+export const products = pgTable("products", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  status: productStatus("status").notNull().default("draft"),
+  stripeTaxCode: text("stripe_tax_code").notNull().default(DEFAULT_STRIPE_TAX_CODE),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const variants = pgTable(
+  "variants",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    sku: text("sku").notNull().unique(),
+    size: text("size").notNull(),
+    color: text("color").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    /** On-hand units not yet sold. Holds are tracked separately in stock_holds. */
+    stock: integer("stock").notNull().default(0),
+    position: integer("position").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+  },
+  (t) => [
+    index("variants_product_id_idx").on(t.productId),
+    check("variants_stock_nonnegative", sql`${t.stock} >= 0`),
+    check("variants_price_nonnegative", sql`${t.priceCents} >= 0`),
+  ],
+);
+
+export const images = pgTable(
+  "images",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    /** Set for color-specific images; null means the image applies to the whole product. */
+    variantId: integer("variant_id").references(() => variants.id, {
+      onDelete: "set null",
+    }),
+    alt: text("alt").notNull().default(""),
+    url400: text("url_400").notNull(),
+    url800: text("url_800").notNull(),
+    url1600: text("url_1600").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [
+    index("images_product_id_idx").on(t.productId),
+    index("images_variant_id_idx").on(t.variantId),
+  ],
+);
+
+export const collections = pgTable("collections", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  createdAt: createdAt(),
+});
+
+export const productCollections = pgTable(
+  "product_collections",
+  {
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    collectionId: integer("collection_id")
+      .notNull()
+      .references(() => collections.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.productId, t.collectionId] }),
+    index("product_collections_collection_id_idx").on(t.collectionId),
+  ],
+);
+
+export const customers = pgTable(
+  "customers",
+  {
+    id: serial("id").primaryKey(),
+    cognitoSub: text("cognito_sub").notNull().unique(),
+    email: text("email").notNull(),
+    name: text("name"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("customers_email_idx").on(t.email)],
+);
+
+export type ShippingAddress = {
+  name?: string;
+  line1?: string;
+  line2?: string | null;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+  phone?: string | null;
+};
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: serial("id").primaryKey(),
+    /** Orders are created only from checkout.session.completed; this makes that idempotent. */
+    stripeCheckoutSessionId: text("stripe_checkout_session_id").notNull().unique(),
+    stripePaymentIntentId: text("stripe_payment_intent_id"),
+    /** Null for guest orders. */
+    customerId: integer("customer_id").references(() => customers.id, {
+      onDelete: "set null",
+    }),
+    email: text("email").notNull(),
+    status: orderStatus("status").notNull().default("paid"),
+    needsAttention: boolean("needs_attention").notNull().default(false),
+    attentionReason: text("attention_reason"),
+    subtotalCents: integer("subtotal_cents").notNull(),
+    discountCents: integer("discount_cents").notNull().default(0),
+    shippingCents: integer("shipping_cents").notNull().default(0),
+    taxCents: integer("tax_cents").notNull().default(0),
+    totalCents: integer("total_cents").notNull(),
+    currency: text("currency").notNull().default("usd"),
+    shippingAddress: jsonb("shipping_address").$type<ShippingAddress>(),
+    shippingRateName: text("shipping_rate_name"),
+    trackingNumber: text("tracking_number"),
+    trackingUrl: text("tracking_url"),
+    labelUrl: text("label_url"),
+    /** Shippo label purchase. Unique so one transaction can never back two orders. */
+    shippoTransactionId: text("shippo_transaction_id").unique(),
+    labelCarrier: text("label_carrier"),
+    labelService: text("label_service"),
+    labelCostCents: integer("label_cost_cents"),
+    /** Set while an admin's Buy label click is in flight; stops a second purchase. */
+    labelClaimedAt: timestamp("label_claimed_at", { withTimezone: true }),
+    shippedEmailSentAt: timestamp("shipped_email_sent_at", { withTimezone: true }),
+    /** Set once the customer email (confirmation, or the apology on an oversold order) went out. */
+    confirmationEmailSentAt: timestamp("confirmation_email_sent_at", {
+      withTimezone: true,
+    }),
+    /** Stripe refund issued automatically for an oversold order. */
+    stripeRefundId: text("stripe_refund_id"),
+    shippedAt: timestamp("shipped_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("orders_customer_id_idx").on(t.customerId),
+    index("orders_email_idx").on(t.email),
+    index("orders_status_idx").on(t.status),
+    index("orders_created_at_idx").on(t.createdAt),
+    index("orders_needs_attention_idx")
+      .on(t.needsAttention)
+      .where(sql`${t.needsAttention}`),
+  ],
+);
+
+/** Box sizes an admin picks from when buying a label. At most one default. */
+export const packagePresets = pgTable(
+  "package_presets",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    lengthIn: numeric("length_in", { precision: 6, scale: 2, mode: "number" }).notNull(),
+    widthIn: numeric("width_in", { precision: 6, scale: 2, mode: "number" }).notNull(),
+    heightIn: numeric("height_in", { precision: 6, scale: 2, mode: "number" }).notNull(),
+    weightOz: numeric("weight_oz", { precision: 7, scale: 2, mode: "number" }).notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("package_presets_single_default_idx")
+      .on(t.isDefault)
+      .where(sql`${t.isDefault}`),
+    check(
+      "package_presets_positive",
+      sql`${t.lengthIn} > 0 AND ${t.widthIn} > 0 AND ${t.heightIn} > 0 AND ${t.weightOz} > 0`,
+    ),
+  ],
+);
+
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    variantId: integer("variant_id").references(() => variants.id, {
+      onDelete: "set null",
+    }),
+    // Snapshots so order history survives catalog edits and deletes.
+    productName: text("product_name").notNull(),
+    variantLabel: text("variant_label").notNull(),
+    sku: text("sku").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [
+    index("order_items_order_id_idx").on(t.orderId),
+    index("order_items_variant_id_idx").on(t.variantId),
+    check("order_items_quantity_positive", sql`${t.quantity} > 0`),
+  ],
+);
+
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    /** The order that proves a verified purchase. */
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    rating: integer("rating").notNull(),
+    title: text("title").notNull().default(""),
+    body: text("body").notNull().default(""),
+    status: reviewStatus("status").notNull().default("pending"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("reviews_customer_product_unique").on(t.customerId, t.productId),
+    index("reviews_product_status_idx").on(t.productId, t.status),
+    check("reviews_rating_range", sql`${t.rating} BETWEEN 1 AND 5`),
+  ],
+);
+
+/** Mirror of Stripe promotion codes for the admin UI; Stripe is the source of truth. */
+export const discountCodes = pgTable(
+  "discount_codes",
+  {
+    id: serial("id").primaryKey(),
+    code: text("code").notNull().unique(),
+    stripePromotionCodeId: text("stripe_promotion_code_id"),
+    stripeCouponId: text("stripe_coupon_id"),
+    percentOff: integer("percent_off"),
+    amountOffCents: integer("amount_off_cents"),
+    active: boolean("active").notNull().default(true),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    maxRedemptions: integer("max_redemptions"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      "discount_codes_exactly_one_discount",
+      sql`(${t.percentOff} IS NOT NULL) <> (${t.amountOffCents} IS NOT NULL)`,
+    ),
+    check(
+      "discount_codes_percent_range",
+      sql`${t.percentOff} IS NULL OR ${t.percentOff} BETWEEN 1 AND 100`,
+    ),
+    check(
+      "discount_codes_amount_positive",
+      sql`${t.amountOffCents} IS NULL OR ${t.amountOffCents} > 0`,
+    ),
+  ],
+);
+
+export const stockHolds = pgTable(
+  "stock_holds",
+  {
+    id: serial("id").primaryKey(),
+    /**
+     * Nullable: holds are created when Checkout is clicked, before the Stripe
+     * session exists, then stamped with the session id.
+     */
+    stripeCheckoutSessionId: text("stripe_checkout_session_id"),
+    variantId: integer("variant_id")
+      .notNull()
+      .references(() => variants.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    status: stockHoldStatus("status").notNull().default("active"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // Supports: available = stock - sum(quantity) where status = 'active' and expires_at > now()
+    index("stock_holds_availability_idx").on(t.variantId, t.status, t.expiresAt),
+    index("stock_holds_session_idx").on(t.stripeCheckoutSessionId),
+    check("stock_holds_quantity_positive", sql`${t.quantity} > 0`),
+  ],
+);
+
+/**
+ * One row per password-reset email we sent (see src/lib/auth/password-reset). Only an HMAC of
+ * the code is stored. A row with a blank hash is a "sign in with Google instead" notice: it can
+ * never match a code, but it counts toward the per-email rate limit.
+ */
+export const passwordResetCodes = pgTable(
+  "password_reset_codes",
+  {
+    id: serial("id").primaryKey(),
+    /** Lowercased. */
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("password_reset_codes_email_created_idx").on(t.email, t.createdAt)],
+);
+
+/**
+ * One row per allowed attempt, for the DB-backed rate limiter (src/lib/rate-limit). `key` is an
+ * HMAC of "<bucket>:<identity>", never a raw IP or email. Old rows are deleted opportunistically.
+ */
+export const rateLimitHits = pgTable(
+  "rate_limit_hits",
+  {
+    key: text("key").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("rate_limit_hits_key_created_idx").on(t.key, t.createdAt)],
+);
+
+export type Product = typeof products.$inferSelect;
+export type NewProduct = typeof products.$inferInsert;
+export type Variant = typeof variants.$inferSelect;
+export type NewVariant = typeof variants.$inferInsert;
+export type Image = typeof images.$inferSelect;
+export type NewImage = typeof images.$inferInsert;
+export type Collection = typeof collections.$inferSelect;
+export type NewCollection = typeof collections.$inferInsert;
+export type ProductCollection = typeof productCollections.$inferSelect;
+export type Customer = typeof customers.$inferSelect;
+export type NewCustomer = typeof customers.$inferInsert;
+export type Order = typeof orders.$inferSelect;
+export type NewOrder = typeof orders.$inferInsert;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type NewOrderItem = typeof orderItems.$inferInsert;
+export type PackagePreset = typeof packagePresets.$inferSelect;
+export type NewPackagePreset = typeof packagePresets.$inferInsert;
+export type Review = typeof reviews.$inferSelect;
+export type NewReview = typeof reviews.$inferInsert;
+export type DiscountCode = typeof discountCodes.$inferSelect;
+export type NewDiscountCode = typeof discountCodes.$inferInsert;
+export type StockHold = typeof stockHolds.$inferSelect;
+export type NewStockHold = typeof stockHolds.$inferInsert;
+export type PasswordResetCode = typeof passwordResetCodes.$inferSelect;

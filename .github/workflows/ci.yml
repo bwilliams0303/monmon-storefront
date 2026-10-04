@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Postgres + Neon wsproxy, same shape as docker-compose.yml.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: monmon
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d monmon"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+      wsproxy:
+        image: ghcr.io/neondatabase/wsproxy:latest
+        env:
+          APPEND_PORT: postgres:5432
+          ALLOW_ADDR_REGEX: ".*"
+          LOG_TRAFFIC: "false"
+        ports:
+          - 5433:80
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run db:migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/monmon
+      - run: npm test
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/monmon
+      - run: npm run build
+
+  e2e:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: monmon
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d monmon"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+      wsproxy:
+        image: ghcr.io/neondatabase/wsproxy:latest
+        env:
+          APPEND_PORT: postgres:5432
+          ALLOW_ADDR_REGEX: ".*"
+          LOG_TRAFFIC: "false"
+        ports:
+          - 5433:80
+    # No secrets: everything below is an obviously fake placeholder. The Stripe key is
+    # rejected by Stripe, which is what the "placeholder key" checkout test expects.
+    # E2E_SERVER=start makes Playwright serve the production build (`next start`), where the
+    # dev sign-in override cannot work, so the account/admin tests skip themselves.
+    # The S3 emulator is not needed: seed images are static files in public/.
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/monmon
+      STRIPE_SECRET_KEY: sk_test_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_placeholder
+      AWS_REGION: us-west-2
+      IMAGES_BUCKET: placeholder-images
+      IMAGES_CDN_URL: http://localhost:9090/placeholder-images
+      SES_FROM_EMAIL: noreply@example.invalid
+      COGNITO_USER_POOL_ID: us-west-2_placeholder
+      COGNITO_CLIENT_ID: placeholder
+      COGNITO_DOMAIN: https://placeholder.auth.us-west-2.amazoncognito.com
+      ADMIN_EMAILS: admin@example.invalid
+      PASSWORD_RESET_SECRET: ci-only-placeholder-secret-not-a-real-secret-0123456789
+      SHIPPO_API_TOKEN: shippo_test_placeholder
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      E2E_SERVER: start
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

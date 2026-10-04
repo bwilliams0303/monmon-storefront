@@ -1,0 +1,153 @@
+import "server-only";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { CartLine } from "@/lib/cart/cookie";
+import { getVariantAvailability } from "@/lib/catalog/availability";
+import { products, stockHolds, variants, type Db } from "@/lib/db";
+import { STORE_CONFIG } from "@/lib/store-config";
+import type { CheckoutItem } from "./session-params";
+
+export type StockProblem = {
+  variantId: number;
+  /** unavailable: variant or product gone/inactive; sold_out: none left; short: fewer than asked. */
+  kind: "unavailable" | "sold_out" | "short";
+  available: number;
+};
+
+export type ReserveResult =
+  | {
+      ok: true;
+      holds: { id: number; variantId: number; quantity: number }[];
+      /** Names, prices and tax codes read inside the same transaction that took the holds. */
+      items: CheckoutItem[];
+    }
+  | { ok: false; problems: StockProblem[] };
+
+/**
+ * Holds stock for every cart line, all or nothing, in ONE transaction.
+ *
+ * The cart's variant rows are locked (`SELECT ... FOR UPDATE`) in ascending id
+ * order so concurrent checkouts queue up per variant without deadlocking. With
+ * the locks held, availability (on hand minus active unexpired holds) is
+ * computed, and either one hold per line is inserted or nothing is.
+ * On-hand stock is NOT changed here; payment does that (Phase 5).
+ */
+export async function reserveStock(
+  cart: readonly CartLine[],
+  db: Db,
+): Promise<ReserveResult> {
+  const ids = [...new Set(cart.map((line) => line.variantId))].sort((a, b) => a - b);
+  if (ids.length === 0) return { ok: false, problems: [] };
+
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: variants.id })
+      .from(variants)
+      .where(inArray(variants.id, ids))
+      .orderBy(asc(variants.id))
+      .for("update");
+
+    const rows = await tx
+      .select({
+        id: variants.id,
+        size: variants.size,
+        color: variants.color,
+        priceCents: variants.priceCents,
+        productName: products.name,
+        stripeTaxCode: products.stripeTaxCode,
+      })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(
+        and(
+          inArray(variants.id, ids),
+          eq(variants.active, true),
+          eq(products.status, "active"),
+        ),
+      );
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const availability = await getVariantAvailability(ids, tx);
+
+    const problems: StockProblem[] = [];
+    const items: CheckoutItem[] = [];
+    for (const line of cart) {
+      const row = byId.get(line.variantId);
+      if (!row) {
+        problems.push({ variantId: line.variantId, kind: "unavailable", available: 0 });
+        continue;
+      }
+      const available = availability.get(row.id) ?? 0;
+      if (available <= 0) {
+        problems.push({ variantId: row.id, kind: "sold_out", available: 0 });
+      } else if (available < line.quantity) {
+        problems.push({ variantId: row.id, kind: "short", available });
+      } else {
+        items.push({
+          variantId: row.id,
+          productName: row.productName,
+          variantLabel: `${row.color} / ${row.size}`,
+          unitPriceCents: row.priceCents,
+          quantity: line.quantity,
+          stripeTaxCode: row.stripeTaxCode,
+        });
+      }
+    }
+    if (problems.length > 0) return { ok: false as const, problems };
+
+    const holds = await tx
+      .insert(stockHolds)
+      .values(
+        items.map((item) => ({
+          variantId: item.variantId,
+          quantity: item.quantity,
+          status: "active" as const,
+          expiresAt: sql`now() + make_interval(mins => ${STORE_CONFIG.holdMinutes})`,
+        })),
+      )
+      .returning({
+        id: stockHolds.id,
+        variantId: stockHolds.variantId,
+        quantity: stockHolds.quantity,
+      });
+    return { ok: true as const, holds, items };
+  });
+}
+
+/** Records which Checkout Session the holds belong to. */
+export async function stampHolds(
+  holdIds: readonly number[],
+  stripeCheckoutSessionId: string,
+  db: Db,
+): Promise<void> {
+  if (holdIds.length === 0) return;
+  await db
+    .update(stockHolds)
+    .set({ stripeCheckoutSessionId })
+    .where(inArray(stockHolds.id, [...holdIds]));
+}
+
+/** Frees held stock immediately. Only touches holds that are still active. */
+export async function releaseHoldsByIds(
+  holdIds: readonly number[],
+  db: Db,
+): Promise<void> {
+  if (holdIds.length === 0) return;
+  await db
+    .update(stockHolds)
+    .set({ status: "released" })
+    .where(and(inArray(stockHolds.id, [...holdIds]), eq(stockHolds.status, "active")));
+}
+
+export async function releaseHoldsBySession(
+  stripeCheckoutSessionId: string,
+  db: Db,
+): Promise<void> {
+  await db
+    .update(stockHolds)
+    .set({ status: "released" })
+    .where(
+      and(
+        eq(stockHolds.stripeCheckoutSessionId, stripeCheckoutSessionId),
+        eq(stockHolds.status, "active"),
+      ),
+    );
+}

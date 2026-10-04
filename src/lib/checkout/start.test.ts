@@ -1,0 +1,344 @@
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { eq, inArray, like } from "drizzle-orm";
+import {
+  createTestDb,
+  databaseUrl,
+  products,
+  stockHolds,
+  tag,
+  variants,
+} from "@/lib/catalog/test-db";
+import type { Db } from "@/lib/db";
+import { STORE_CONFIG } from "@/lib/store-config";
+import { reserveStock } from "./holds";
+import { abandonCheckoutSession, startCheckout, type CheckoutStripe } from "./start";
+
+// These tests commit real rows (concurrent transactions cannot share a rolled-back
+// one), so everything is tagged and deleted again in afterAll.
+describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
+  const { pool, db: testDb } = createTestDb();
+  const db = testDb as unknown as Db;
+  const run = tag();
+  const slugPrefix = `test-checkout-${run}`;
+  const baseUrl = "https://shop.example.com";
+
+  afterAll(async () => {
+    await testDb.delete(products).where(like(products.slug, `${slugPrefix}%`));
+    await pool.end();
+  });
+
+  let counter = 0;
+  async function makeVariant(options: {
+    stock: number;
+    priceCents?: number;
+    taxCode?: string;
+    active?: boolean;
+  }) {
+    const n = ++counter;
+    const [product] = await testDb
+      .insert(products)
+      .values({
+        slug: `${slugPrefix}-${n}`,
+        name: `Checkout test ${n}`,
+        status: "active",
+        ...(options.taxCode ? { stripeTaxCode: options.taxCode } : {}),
+      })
+      .returning();
+    const [variant] = await testDb
+      .insert(variants)
+      .values({
+        productId: product.id,
+        sku: `CHK-${run}-${n}`,
+        size: "M",
+        color: "Black",
+        priceCents: options.priceCents ?? 2500,
+        stock: options.stock,
+        active: options.active ?? true,
+      })
+      .returning();
+    return variant;
+  }
+
+  const holdsFor = (variantIds: number[]) =>
+    testDb.select().from(stockHolds).where(inArray(stockHolds.variantId, variantIds));
+
+  function fakeStripe(options: { fail?: boolean; noUrl?: boolean; status?: string } = {}) {
+    const create = vi.fn(async (params: unknown) => {
+      void params;
+      if (options.fail) throw new Error("stripe is down");
+      return {
+        id: `cs_test_${tag()}${tag()}`,
+        url: options.noUrl ? null : "https://checkout.stripe.test/pay/abc",
+      };
+    });
+    const retrieve = vi.fn(async () => ({ status: options.status ?? "open" }));
+    const expire = vi.fn(async () => ({ status: "expired" }));
+    const stripe = { checkout: { sessions: { create, retrieve, expire } } };
+    return { stripe: stripe as unknown as CheckoutStripe, create, retrieve, expire };
+  }
+
+  it("creates one active hold per line and stamps the session id", async () => {
+    const a = await makeVariant({ stock: 5 });
+    const b = await makeVariant({ stock: 3 });
+    const { stripe, create } = fakeStripe();
+
+    const result = await startCheckout(
+      [
+        { variantId: a.id, quantity: 2 },
+        { variantId: b.id, quantity: 1 },
+      ],
+      { db, stripe, baseUrl },
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(create).toHaveBeenCalledTimes(1);
+    const holds = await holdsFor([a.id, b.id]);
+    expect(holds).toHaveLength(2);
+    for (const hold of holds) {
+      expect(hold.status).toBe("active");
+      expect(hold.stripeCheckoutSessionId).toBe(result.sessionId);
+      const minutes = (hold.expiresAt.getTime() - Date.now()) / 60_000;
+      expect(minutes).toBeGreaterThan(STORE_CONFIG.holdMinutes - 1);
+      expect(minutes).toBeLessThanOrEqual(STORE_CONFIG.holdMinutes);
+    }
+    expect(holds.find((h) => h.variantId === a.id)?.quantity).toBe(2);
+
+    // On-hand stock is untouched until payment (Phase 5).
+    const [after] = await testDb.select().from(variants).where(eq(variants.id, a.id));
+    expect(after.stock).toBe(5);
+  });
+
+  it("passes the signed-in customer's email and id to Stripe", async () => {
+    const v = await makeVariant({ stock: 4 });
+    const { stripe, create } = fakeStripe();
+
+    await startCheckout([{ variantId: v.id, quantity: 1 }], {
+      db,
+      stripe,
+      baseUrl,
+      customer: { id: 77, email: "pat@example.com" },
+    });
+
+    const params = create.mock.calls[0][0] as {
+      customer_email?: string;
+      metadata: Record<string, string>;
+    };
+    expect(params.customer_email).toBe("pat@example.com");
+    expect(params.metadata.customerId).toBe("77");
+  });
+
+  it("builds the Stripe line items from database prices and tax codes", async () => {
+    const v = await makeVariant({ stock: 4, priceCents: 3333, taxCode: "txcd_20010001" });
+    const { stripe, create } = fakeStripe();
+
+    // The cart can only carry ids and quantities; extra fields (a forged price) are
+    // ignored because nothing reads them.
+    const cart = [{ variantId: v.id, quantity: 2, priceCents: 1 }];
+    await startCheckout(cart, { db, stripe, baseUrl });
+
+    const params = create.mock.calls[0][0] as {
+      line_items: { quantity: number; price_data: Record<string, unknown> }[];
+      metadata: { holdIds: string };
+    };
+    expect(params.line_items).toHaveLength(1);
+    expect(params.line_items[0].quantity).toBe(2);
+    expect(params.line_items[0].price_data).toMatchObject({
+      unit_amount: 3333,
+      product_data: {
+        tax_code: "txcd_20010001",
+        metadata: { variantId: String(v.id) },
+      },
+    });
+    const holds = await holdsFor([v.id]);
+    expect(params.metadata.holdIds).toBe(holds.map((h) => h.id).join(","));
+  });
+
+  it("creates no holds and no Stripe session when stock is insufficient", async () => {
+    const ok = await makeVariant({ stock: 5 });
+    const scarce = await makeVariant({ stock: 1 });
+    const soldOut = await makeVariant({ stock: 0 });
+    const inactive = await makeVariant({ stock: 5, active: false });
+    const { stripe, create } = fakeStripe();
+
+    const result = await startCheckout(
+      [
+        { variantId: ok.id, quantity: 1 },
+        { variantId: scarce.id, quantity: 2 },
+        { variantId: soldOut.id, quantity: 1 },
+        { variantId: inactive.id, quantity: 1 },
+      ],
+      { db, stripe, baseUrl },
+    );
+
+    expect(result).toMatchObject({ ok: false, reason: "stock" });
+    if (result.ok || result.reason !== "stock") return;
+    expect(result.problems).toEqual(
+      expect.arrayContaining([
+        { variantId: scarce.id, kind: "short", available: 1 },
+        { variantId: soldOut.id, kind: "sold_out", available: 0 },
+        { variantId: inactive.id, kind: "unavailable", available: 0 },
+      ]),
+    );
+    expect(result.problems.some((p) => p.variantId === ok.id)).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+    expect(await holdsFor([ok.id, scarce.id, soldOut.id, inactive.id])).toHaveLength(0);
+  });
+
+  it("does not count expired holds, and does count active ones", async () => {
+    const v = await makeVariant({ stock: 2 });
+    await testDb.insert(stockHolds).values([
+      { variantId: v.id, quantity: 2, expiresAt: new Date(Date.now() - 60_000) },
+    ]);
+    const first = await reserveStock([{ variantId: v.id, quantity: 2 }], db);
+    expect(first.ok).toBe(true);
+    const second = await reserveStock([{ variantId: v.id, quantity: 1 }], db);
+    expect(second).toMatchObject({
+      ok: false,
+      problems: [{ kind: "sold_out", available: 0 }],
+    });
+  });
+
+  it("releases the holds when Stripe fails", async () => {
+    const v = await makeVariant({ stock: 3 });
+    const { stripe, create } = fakeStripe({ fail: true });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await startCheckout([{ variantId: v.id, quantity: 2 }], {
+      db,
+      stripe,
+      baseUrl,
+    });
+    spy.mockRestore();
+
+    expect(result).toEqual({ ok: false, reason: "payment" });
+    expect(create).toHaveBeenCalledTimes(1);
+    const holds = await holdsFor([v.id]);
+    expect(holds).toHaveLength(1);
+    expect(holds[0].status).toBe("released");
+
+    // The stock is available again.
+    const retry = await reserveStock([{ variantId: v.id, quantity: 3 }], db);
+    expect(retry.ok).toBe(true);
+  });
+
+  it("releases the holds when Stripe returns no URL", async () => {
+    const v = await makeVariant({ stock: 3 });
+    const { stripe, expire } = fakeStripe({ noUrl: true });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await startCheckout([{ variantId: v.id, quantity: 1 }], {
+      db,
+      stripe,
+      baseUrl,
+    });
+    spy.mockRestore();
+
+    expect(result).toEqual({ ok: false, reason: "payment" });
+    expect(expire).toHaveBeenCalledTimes(1);
+    expect((await holdsFor([v.id]))[0].status).toBe("released");
+  });
+
+  it("lets exactly one of two simultaneous checkouts take the last unit", async () => {
+    const v = await makeVariant({ stock: 1 });
+    const { stripe } = fakeStripe();
+
+    const results = await Promise.all([
+      startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl }),
+      startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl }),
+    ]);
+
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok && r.reason === "stock")).toHaveLength(1);
+    const holds = await holdsFor([v.id]);
+    expect(holds).toHaveLength(1);
+    expect(holds[0].status).toBe("active");
+  });
+
+  it("never holds more than is on hand under heavy contention", async () => {
+    const v = await makeVariant({ stock: 3 });
+    const { stripe } = fakeStripe();
+
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl }),
+      ),
+    );
+
+    expect(results.filter((r) => r.ok)).toHaveLength(3);
+    const held = (await holdsFor([v.id]))
+      .filter((h) => h.status === "active")
+      .reduce((sum, h) => sum + h.quantity, 0);
+    expect(held).toBe(3);
+  });
+
+  it("does not deadlock when carts list the same variants in opposite orders", async () => {
+    const a = await makeVariant({ stock: 6 });
+    const b = await makeVariant({ stock: 6 });
+    const { stripe } = fakeStripe();
+
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        startCheckout(
+          i % 2 === 0
+            ? [
+                { variantId: a.id, quantity: 1 },
+                { variantId: b.id, quantity: 1 },
+              ]
+            : [
+                { variantId: b.id, quantity: 1 },
+                { variantId: a.id, quantity: 1 },
+              ],
+          { db, stripe, baseUrl },
+        ),
+      ),
+    );
+
+    expect(results.every((r) => r.ok)).toBe(true);
+  });
+
+  it("abandoning an open session expires it and releases its holds", async () => {
+    const v = await makeVariant({ stock: 2 });
+    const { stripe, expire } = fakeStripe({ status: "open" });
+    const started = await startCheckout([{ variantId: v.id, quantity: 2 }], {
+      db,
+      stripe,
+      baseUrl,
+    });
+    if (!started.ok) throw new Error("expected checkout to start");
+
+    const outcome = await abandonCheckoutSession(started.sessionId, { db, stripe });
+
+    expect(outcome).toBe("released");
+    expect(expire).toHaveBeenCalledWith(started.sessionId);
+    expect((await holdsFor([v.id]))[0].status).toBe("released");
+  });
+
+  it("leaves a completed session's holds alone", async () => {
+    const v = await makeVariant({ stock: 2 });
+    const { stripe, expire } = fakeStripe({ status: "complete" });
+    const started = await startCheckout([{ variantId: v.id, quantity: 1 }], {
+      db,
+      stripe,
+      baseUrl,
+    });
+    if (!started.ok) throw new Error("expected checkout to start");
+
+    const outcome = await abandonCheckoutSession(started.sessionId, { db, stripe });
+
+    expect(outcome).toBe("complete");
+    expect(expire).not.toHaveBeenCalled();
+    expect((await holdsFor([v.id]))[0].status).toBe("active");
+  });
+});
+
+describe("startCheckout (no database)", () => {
+  it("rejects an empty cart", async () => {
+    const result = await startCheckout([], {
+      db: undefined as unknown as Db,
+      stripe: undefined as unknown as CheckoutStripe,
+      baseUrl: "https://shop.example.com",
+    });
+    expect(result).toEqual({ ok: false, reason: "empty" });
+  });
+});

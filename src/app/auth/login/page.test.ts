@@ -1,0 +1,89 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const devSession = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/dev", () => ({ devSession }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+}));
+
+import SignInPage from "./page";
+import { startSignInUrl } from "./links";
+
+type Search = Record<string, string | string[] | undefined>;
+
+async function render(search: Search) {
+  const element = await SignInPage({ searchParams: Promise.resolve(search) } as never);
+  return renderToStaticMarkup(element);
+}
+
+const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1].replaceAll("&amp;", "&"));
+
+beforeEach(() => devSession.mockReset().mockReturnValue(null));
+
+describe("startSignInUrl", () => {
+  it("keeps a safe returnTo and the provider", () => {
+    expect(startSignInUrl("/account/orders/3", "google")).toBe(
+      "/auth/login/start?returnTo=%2Faccount%2Forders%2F3&provider=google",
+    );
+    expect(startSignInUrl("/cart")).toBe("/auth/login/start?returnTo=%2Fcart");
+  });
+
+  it.each(["https://evil.example/", "//evil.example", "/\\evil.example", "javascript:alert(1)", "/auth/login", undefined])(
+    "replaces an unsafe returnTo (%s) with /account",
+    (value) => {
+      expect(startSignInUrl(value)).toBe("/auth/login/start?returnTo=%2Faccount");
+    },
+  );
+});
+
+describe("sign-in entry page", () => {
+  it("offers Google, email and forgot-password links", async () => {
+    const html = await render({});
+    expect(html).toContain("Continue with Google");
+    expect(html).toContain("Sign in with email");
+    expect(html).toContain("Forgot password?");
+    expect(hrefs(html)).toEqual([
+      "/auth/login/start?returnTo=%2Faccount&provider=google",
+      "/auth/login/start?returnTo=%2Faccount",
+      "/auth/forgot",
+    ]);
+  });
+
+  it("carries a safe returnTo into both sign-in links", async () => {
+    const links = hrefs(await render({ returnTo: "/account/orders/9" }));
+    expect(links[0]).toBe("/auth/login/start?returnTo=%2Faccount%2Forders%2F9&provider=google");
+    expect(links[1]).toBe("/auth/login/start?returnTo=%2Faccount%2Forders%2F9");
+  });
+
+  it("never links to an off-site returnTo", async () => {
+    const html = await render({ returnTo: "https://evil.example/steal" });
+    expect(html).not.toContain("evil.example");
+    expect(hrefs(html)[1]).toBe("/auth/login/start?returnTo=%2Faccount");
+  });
+
+  it("shows a notice after a password reset, and only then", async () => {
+    expect(await render({ reset: "success" })).toContain("Your password was updated");
+    expect(await render({})).not.toContain("Your password was updated");
+    expect(await render({ reset: "other" })).not.toContain("Your password was updated");
+  });
+
+  it("sends admin sign-in (provider=google) straight to Google, keeping returnTo", async () => {
+    await expect(render({ provider: "google", returnTo: "/admin" })).rejects.toThrow(
+      "REDIRECT /auth/login/start?returnTo=%2Fadmin&provider=google",
+    );
+  });
+
+  it("does not follow an unsafe returnTo on the direct Google path", async () => {
+    await expect(render({ provider: "google", returnTo: "//evil.example" })).rejects.toThrow(
+      "REDIRECT /auth/login/start?returnTo=%2Faccount&provider=google",
+    );
+  });
+
+  it("skips the chooser for the local dev override", async () => {
+    devSession.mockReturnValue({ sub: "dev" });
+    await expect(render({ returnTo: "/cart" })).rejects.toThrow("REDIRECT /auth/login/start?returnTo=%2Fcart");
+  });
+});

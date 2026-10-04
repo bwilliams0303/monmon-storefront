@@ -1,0 +1,177 @@
+import { z } from "zod";
+import type { ShippingAddress } from "@/lib/db/schema";
+
+/** What we need from the Stripe Checkout Session; anything else is ignored. */
+const addressSchema = z.object({
+  line1: z.string().nullish(),
+  line2: z.string().nullish(),
+  city: z.string().nullish(),
+  state: z.string().nullish(),
+  postal_code: z.string().nullish(),
+  country: z.string().nullish(),
+});
+
+const sessionSchema = z.object({
+  id: z.string().min(1),
+  payment_status: z.string(),
+  currency: z.string().nullish(),
+  metadata: z.record(z.string(), z.string()).nullish(),
+  payment_intent: z.union([z.string(), z.object({ id: z.string() })]).nullable(),
+  amount_subtotal: z.number().int().nullable(),
+  amount_total: z.number().int().nullable(),
+  total_details: z
+    .object({
+      amount_discount: z.number().int(),
+      amount_tax: z.number().int(),
+      amount_shipping: z.number().int().nullish(),
+    })
+    .nullable(),
+  shipping_cost: z
+    .object({
+      amount_subtotal: z.number().int(),
+      shipping_rate: z
+        .union([z.string(), z.object({ display_name: z.string().nullish() })])
+        .nullish(),
+    })
+    .nullish(),
+  customer_email: z.string().nullish(),
+  customer_details: z
+    .object({
+      email: z.string().nullish(),
+      name: z.string().nullish(),
+      phone: z.string().nullish(),
+      address: addressSchema.nullish(),
+    })
+    .nullable(),
+  collected_information: z
+    .object({
+      shipping_details: z
+        .object({ name: z.string().nullish(), address: addressSchema.nullish() })
+        .nullish(),
+    })
+    .nullish(),
+});
+
+/** One expanded line item. The variant id comes from the product metadata we set at checkout. */
+const lineItemSchema = z.object({
+  quantity: z.number().int().positive(),
+  price: z.object({
+    unit_amount: z.number().int().nonnegative(),
+    product: z.object({
+      name: z.string(),
+      description: z.string().nullish(),
+      metadata: z.object({ variantId: z.string().regex(/^[1-9]\d*$/) }),
+    }),
+  }),
+});
+
+export type OrderDraftLine = {
+  variantId: number;
+  quantity: number;
+  unitPriceCents: number;
+  productName: string;
+  variantLabel: string;
+};
+
+/** Everything an order needs, taken from what Stripe actually charged. */
+export type OrderDraft = {
+  sessionId: string;
+  /** From the session metadata set at checkout; null for guests or an invalid value. create.ts also checks it exists. */
+  customerId: number | null;
+  paymentIntentId: string | null;
+  email: string;
+  currency: string;
+  subtotalCents: number;
+  discountCents: number;
+  shippingCents: number;
+  taxCents: number;
+  totalCents: number;
+  shippingAddress: ShippingAddress | null;
+  shippingRateName: string | null;
+  lines: OrderDraftLine[];
+};
+
+export type ParsedSession = { paid: boolean; sessionId: string; ours: boolean };
+
+/** Cheap first look at a session: its id, whether it is paid, and whether we created it. */
+export function inspectSession(raw: unknown): ParsedSession {
+  const session = sessionSchema.parse(raw);
+  return {
+    sessionId: session.id,
+    paid: session.payment_status === "paid",
+    // Every session we create carries holdIds in its metadata.
+    ours: session.metadata?.holdIds !== undefined,
+  };
+}
+
+const customerIdSchema = z
+  .string()
+  .regex(/^[1-9]\d{0,9}$/)
+  .transform(Number)
+  .refine((n) => n <= 2_147_483_647);
+
+/** A positive integer id, or null (guest checkout, or anything else that is not one). */
+export function parseCustomerId(value: unknown): number | null {
+  const parsed = customerIdSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Throws (ZodError or Error) if the session or its line items are not in the shape we create. */
+export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unknown[]): OrderDraft {
+  const session = sessionSchema.parse(rawSession);
+  const lines = rawLineItems.map((raw) => {
+    const item = lineItemSchema.parse(raw);
+    return {
+      variantId: Number(item.price.product.metadata.variantId),
+      quantity: item.quantity,
+      unitPriceCents: item.price.unit_amount,
+      productName: item.price.product.name,
+      variantLabel: item.price.product.description ?? "",
+    };
+  });
+  if (lines.length === 0) throw new Error(`Session ${session.id} has no line items`);
+
+  const email = session.customer_details?.email ?? session.customer_email;
+  if (!email) throw new Error(`Session ${session.id} has no customer email`);
+  if (session.amount_total === null) {
+    throw new Error(`Session ${session.id} has no total`);
+  }
+
+  const details = session.customer_details;
+  const shipTo = session.collected_information?.shipping_details;
+  const address = shipTo?.address ?? details?.address ?? null;
+  const rate = session.shipping_cost?.shipping_rate;
+
+  return {
+    sessionId: session.id,
+    customerId: parseCustomerId(session.metadata?.customerId),
+    paymentIntentId:
+      typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : (session.payment_intent?.id ?? null),
+    email,
+    currency: session.currency ?? "usd",
+    subtotalCents:
+      session.amount_subtotal ??
+      lines.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0),
+    discountCents: session.total_details?.amount_discount ?? 0,
+    shippingCents:
+      session.shipping_cost?.amount_subtotal ?? session.total_details?.amount_shipping ?? 0,
+    taxCents: session.total_details?.amount_tax ?? 0,
+    totalCents: session.amount_total,
+    shippingAddress: address
+      ? {
+          name: shipTo?.name ?? details?.name ?? undefined,
+          line1: address.line1 ?? undefined,
+          line2: address.line2 ?? null,
+          city: address.city ?? undefined,
+          state: address.state ?? undefined,
+          postalCode: address.postal_code ?? undefined,
+          country: address.country ?? undefined,
+          phone: details?.phone ?? null,
+        }
+      : null,
+    shippingRateName: typeof rate === "object" && rate !== null ? (rate.display_name ?? null) : null,
+    lines,
+  };
+}
