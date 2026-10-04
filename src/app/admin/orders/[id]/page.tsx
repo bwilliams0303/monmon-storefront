@@ -14,6 +14,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
+import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -251,12 +252,14 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           {order.stripePaymentIntentId ? (
             <p className="mt-1 text-sm text-neutral-700">
               <a
-                href={`https://dashboard.stripe.com/test/payments/${encodeURIComponent(order.stripePaymentIntentId)}`}
+                href={stripeDashboardUrl(
+                  `payments/${encodeURIComponent(order.stripePaymentIntentId)}`,
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={link}
               >
-                View in Stripe (test mode)
+                {isStripeTestMode() ? "View in Stripe (test mode)" : "View in Stripe"}
               </a>
             </p>
           ) : (
