@@ -1,0 +1,97 @@
+name: Deploy
+
+# staging    -> automatic on every push to the `staging` branch (SST stage "staging").
+# production -> manual only: Actions > Deploy > Run workflow, with branch `main` selected
+#               (SST stage "production"). Nothing deploys production automatically.
+#
+# AWS access uses GitHub OIDC (no long-lived keys). Each job is skipped, not failed, until its
+# role ARN repository variable exists, so these runs stay green before AWS is set up.
+# One-time setup: docs/DEPLOYMENT.md.
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # request the OIDC token for AWS
+  contents: read
+
+jobs:
+  staging:
+    if: github.event_name == 'push' && vars.AWS_DEPLOY_ROLE_ARN_STAGING != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    env:
+      SST_STAGE: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_STAGING }}
+          aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
+
+      - name: Apply database migrations (Neon staging branch)
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Repository secret STAGING_DATABASE_URL is not set."
+            exit 1
+          fi
+          npm run db:migrate
+
+      - run: npx sst deploy --stage "$SST_STAGE"
+
+  production:
+    if: github.event_name == 'workflow_dispatch' && vars.AWS_DEPLOY_ROLE_ARN_PRODUCTION != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      SST_STAGE: production
+    steps:
+      - name: Require the main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production deploys must be run from the main branch (this run is on ${GITHUB_REF_NAME}). Re-run the workflow and select 'main' in the 'Use workflow from' dropdown."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN_PRODUCTION }}
+          aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
+
+      - name: Apply database migrations (Neon production branch)
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Repository secret PRODUCTION_DATABASE_URL is not set."
+            exit 1
+          fi
+          npm run db:migrate
+
+      - run: npx sst deploy --stage "$SST_STAGE"
