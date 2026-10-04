@@ -21,7 +21,7 @@ const validEnv = {
 const original = { ...process.env };
 
 function setEnv(overrides: Record<string, string | undefined> = {}) {
-  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT"])
+  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT", "APP_STAGE"])
     delete process.env[key];
   for (const [key, value] of Object.entries({ ...validEnv, ...overrides })) {
     if (value !== undefined) process.env[key] = value;
@@ -66,15 +66,70 @@ describe("env()", () => {
     expect(() => env()).toThrow(/S3_ENDPOINT/);
   });
 
-  it("rejects a live Stripe key", () => {
-    setEnv({ STRIPE_SECRET_KEY: "sk_live_abc123" });
-    expect(() => env()).toThrow(/STRIPE_SECRET_KEY/);
-    expect(() => env()).toThrow(/sk_test_/);
-  });
+  describe("stage-aware keys", () => {
+    const test = { STRIPE_SECRET_KEY: "sk_test_abc123", SHIPPO_API_TOKEN: "shippo_test_abc123" };
+    const live = { STRIPE_SECRET_KEY: "sk_live_abc123", SHIPPO_API_TOKEN: "shippo_live_abc123" };
 
-  it("rejects a non-test Shippo token", () => {
-    setEnv({ SHIPPO_API_TOKEN: "shippo_live_abc123" });
-    expect(() => env()).toThrow(/SHIPPO_API_TOKEN/);
+    it("defaults APP_STAGE to development when unset", () => {
+      expect(env().APP_STAGE).toBe("development");
+    });
+
+    it("rejects an unknown APP_STAGE", () => {
+      setEnv({ APP_STAGE: "prod" });
+      expect(() => env()).toThrow(/APP_STAGE/);
+    });
+
+    it("accepts live keys in production", () => {
+      setEnv({ APP_STAGE: "production", ...live });
+      expect(env().APP_STAGE).toBe("production");
+    });
+
+    it("rejects a test Stripe key in production", () => {
+      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "sk_test_abc123" });
+      expect(() => env()).toThrow(
+        /STRIPE_SECRET_KEY: must start with sk_live_ when APP_STAGE is production/,
+      );
+    });
+
+    it("rejects a test Shippo token in production", () => {
+      setEnv({ APP_STAGE: "production", ...live, SHIPPO_API_TOKEN: "shippo_test_abc123" });
+      expect(() => env()).toThrow(
+        /SHIPPO_API_TOKEN: must start with shippo_live_ when APP_STAGE is production/,
+      );
+    });
+
+    it("accepts test keys in staging and development", () => {
+      setEnv({ APP_STAGE: "staging", ...test });
+      expect(env().APP_STAGE).toBe("staging");
+      setEnv({ APP_STAGE: "development", ...test });
+      expect(env().APP_STAGE).toBe("development");
+    });
+
+    it("rejects a live Stripe key in staging", () => {
+      setEnv({ APP_STAGE: "staging", STRIPE_SECRET_KEY: "sk_live_abc123" });
+      expect(() => env()).toThrow(
+        /STRIPE_SECRET_KEY: must start with sk_test_ when APP_STAGE is staging/,
+      );
+    });
+
+    it("rejects a live Shippo token in staging", () => {
+      setEnv({ APP_STAGE: "staging", SHIPPO_API_TOKEN: "shippo_live_abc123" });
+      expect(() => env()).toThrow(
+        /SHIPPO_API_TOKEN: must start with shippo_test_ when APP_STAGE is staging/,
+      );
+    });
+
+    it("treats an unset stage like development: live keys are rejected", () => {
+      setEnv({ STRIPE_SECRET_KEY: "sk_live_abc123" });
+      expect(() => env()).toThrow(/sk_test_ when APP_STAGE is development/);
+      setEnv({ SHIPPO_API_TOKEN: "shippo_live_abc123" });
+      expect(() => env()).toThrow(/SHIPPO_API_TOKEN/);
+    });
+
+    it("rejects an unrecognized key prefix", () => {
+      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "rk_live_abc123" });
+      expect(() => env()).toThrow(/STRIPE_SECRET_KEY/);
+    });
   });
 
   it("requires PASSWORD_RESET_SECRET to be at least 32 characters", () => {

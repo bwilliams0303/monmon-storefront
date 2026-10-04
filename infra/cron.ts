@@ -9,6 +9,7 @@ export const expireHolds = new sst.aws.CronV2("ExpireHolds", {
     handler: "src/jobs/expire-holds.handler",
     timeout: "50 seconds",
     environment: {
+      APP_STAGE: $app.stage,
       DATABASE_URL: databaseUrl.value,
       STRIPE_SECRET_KEY: stripeSecretKey.value,
     },
