@@ -188,8 +188,17 @@ type Outcome = { ok: boolean; text: string };
  * independent and safe to repeat, so a failure (or leaving the page) never leaves
  * an order half done and never buys a second label.
  */
-export function BuyLabelsDialog({ rows, onClose }: { rows: ListRow[]; onClose: () => void }) {
+export function BuyLabelsDialog({
+  rows: currentRows,
+  onClose,
+}: {
+  rows: ListRow[];
+  onClose: () => void;
+}) {
   const router = useRouter();
+  // Frozen when the dialog opens: the list refreshes behind it as orders ship, and the
+  // results shown here must keep describing the orders that were selected.
+  const [rows] = useState(currentRows);
   const checked = rows.map((row) => ({ row, check: labelEligibility(row) }));
   const eligible = checked.flatMap((c) => (c.check.ok ? [c.row] : []));
   const skipped = checked.flatMap((c) => (c.check.ok ? [] : [{ row: c.row, reason: c.check.reason }]));
@@ -314,7 +323,7 @@ export function BuyLabelsDialog({ rows, onClose }: { rows: ListRow[]; onClose: (
             aria-label="Label purchase progress"
             value={done}
             max={eligible.length}
-            className="mt-2 h-3 w-full"
+            className="mt-2 h-3 w-full accent-neutral-900"
           />
           <ul className="mt-3 divide-y divide-neutral-200 rounded-md border border-neutral-300 text-sm">
             {eligible.map((row) => {
