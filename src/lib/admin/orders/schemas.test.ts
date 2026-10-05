@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { orderListQuerySchema, packageSchema } from "./schemas";
+import {
+  bulkPackageSchema,
+  bulkStatusSchema,
+  orderIdsSchema,
+  orderListQuerySchema,
+  packageSchema,
+} from "./schemas";
 
 const valid = { name: "Small box", lengthIn: "10", widthIn: "8.5", heightIn: "4", weightOz: "12" };
 
@@ -33,7 +39,45 @@ describe("package preset validation", () => {
   });
 });
 
+describe("bulk order ids", () => {
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
+  it("accepts 1 to 100 positive whole numbers", () => {
+    expect(orderIdsSchema.safeParse([1]).success).toBe(true);
+    expect(orderIdsSchema.safeParse(ids(100)).success).toBe(true);
+  });
+
+  it.each([
+    ["empty", []],
+    ["more than 100", ids(101)],
+    ["text ids", ["1", "2"]],
+    ["non-numeric", [Number.NaN]],
+    ["zero", [0]],
+    ["negative", [-4]],
+    ["fractions", [1.5]],
+    ["not an array", "1,2"],
+  ])("rejects %s", (_label, value) => {
+    expect(orderIdsSchema.safeParse(value).success).toBe(false);
+  });
+
+  it("limits the bulk status to the ones an admin may set by hand", () => {
+    expect(bulkStatusSchema.safeParse({ orderIds: [1], to: "on_hold" }).success).toBe(true);
+    expect(bulkStatusSchema.safeParse({ orderIds: [1], to: "canceled" }).success).toBe(false);
+    expect(bulkStatusSchema.safeParse({ orderIds: [1], to: "paid" }).success).toBe(false);
+  });
+
+  it("allows a null package (default) but not a junk one", () => {
+    expect(bulkPackageSchema.safeParse({ orderIds: [1], packageId: null }).success).toBe(true);
+    expect(bulkPackageSchema.safeParse({ orderIds: [1], packageId: "3" }).success).toBe(false);
+    expect(bulkPackageSchema.safeParse({ orderIds: [1], packageId: 0 }).success).toBe(false);
+  });
+});
+
 describe("order list query", () => {
+  it("accepts the On hold filter", () => {
+    expect(orderListQuerySchema.parse({ filter: "on-hold" }).filter).toBe("on-hold");
+  });
+
   it("falls back to safe defaults for junk input", () => {
     expect(orderListQuerySchema.parse({ filter: "drop table", page: "-3" })).toEqual({
       filter: "all",
