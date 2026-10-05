@@ -80,6 +80,8 @@ export type OrderDraft = {
   customerId: number | null;
   paymentIntentId: string | null;
   email: string;
+  /** customer_details.name, else the shipping name; null when Stripe has neither. */
+  customerName: string | null;
   currency: string;
   subtotalCents: number;
   discountCents: number;
@@ -150,6 +152,7 @@ export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unkn
         ? session.payment_intent
         : (session.payment_intent?.id ?? null),
     email,
+    customerName: details?.name?.trim() || shipTo?.name?.trim() || null,
     currency: session.currency ?? "usd",
     subtotalCents:
       session.amount_subtotal ??

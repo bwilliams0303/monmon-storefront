@@ -1,4 +1,4 @@
-import type { Order } from "@/lib/db/schema";
+import { customerStatusLabel, type OrderStatusFields } from "@/lib/orders/status";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
@@ -9,14 +9,7 @@ export function formatOrderDate(date: Date): string {
   return dateFormat.format(date);
 }
 
-const STATUS_LABELS: Record<Order["status"], string> = {
-  paid: "Paid",
-  shipped: "Shipped",
-  refunded: "Refunded",
-  partially_refunded: "Partially refunded",
-  canceled: "Canceled",
-};
-
-export function orderStatusLabel(status: Order["status"]): string {
-  return STATUS_LABELS[status];
+/** Customer-facing status, for example "Paid, Shipped". */
+export function orderStatusLabel(order: Pick<OrderStatusFields, "paymentStatus" | "fulfillmentStatus">): string {
+  return customerStatusLabel(order);
 }

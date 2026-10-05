@@ -1,6 +1,8 @@
 import "server-only";
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { orderItems, orders, packagePresets, type Db, type Order } from "@/lib/db";
+import { effectivePackage } from "@/lib/orders/package";
+import { SHIPPABLE_PAYMENT_STATUSES, canBuyLabel } from "@/lib/orders/status";
 import type { SendEmail } from "@/lib/email";
 import { orderNumber, orderShippedEmail } from "@/lib/email/templates";
 import { ShippoError, type ShippoAddress, type ShippoClient, type ShippoPurchase } from "./shippo";
@@ -34,21 +36,26 @@ function shippoAddress(order: Order): ShippoAddress | null {
 }
 
 /**
- * Buys the shipping label for a paid order, once.
+ * Buys the shipping label for an order, once. Allowed only when the order is
+ * `unfulfilled` and payment is `paid` or `partially_refunded` (see `canBuyLabel`);
+ * an order on hold, shipped, canceled or fully refunded is refused.
+ *
+ * The package: `packageId` if given, else the package saved on the order, else the
+ * default preset. The package used is saved on the order.
  *
  * Safety, in order:
- * 1. An atomic UPDATE "claims" the order (status must be `paid`, no live claim).
+ * 1. An atomic UPDATE "claims" the order (fulfillment `unfulfilled`, payment payable, no live claim).
  *    A double click or a second admin loses the claim and buys nothing.
  * 2. Nothing is saved until Shippo has produced a label. If the rate lookup or the
  *    purchase fails, the claim is released and the order is untouched.
  * 3. The Shippo transaction id is saved the moment the purchase succeeds, while the
- *    order is still `paid`. If anything after that fails, a retry finds the id and
+ *    order is still `unfulfilled`. If anything after that fails, a retry finds the id and
  *    only re-reads that transaction from Shippo: it never buys a second label.
  * 4. Only then is the order marked shipped, and the shipped email sent once.
  */
 export async function buyLabel(
   orderId: number,
-  packageId: number,
+  packageId: number | null,
   deps: LabelDeps,
 ): Promise<LabelResult> {
   const { db, shippo } = deps;
@@ -59,7 +66,8 @@ export async function buyLabel(
     .where(
       and(
         eq(orders.id, orderId),
-        eq(orders.status, "paid"),
+        eq(orders.fulfillmentStatus, "unfulfilled"),
+        inArray(orders.paymentStatus, [...SHIPPABLE_PAYMENT_STATUSES]),
         or(
           isNull(orders.labelClaimedAt),
           lt(orders.labelClaimedAt, sql`now() - make_interval(mins => ${CLAIM_TIMEOUT_MINUTES})`),
@@ -71,13 +79,8 @@ export async function buyLabel(
   if (!claimed) {
     const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
     if (!order) return fail("That order could not be found.");
-    if (order.status !== "paid") {
-      return fail(
-        order.status === "shipped"
-          ? "This order has already shipped. No second label was bought."
-          : "Labels can only be bought for paid orders. This order is refunded or canceled.",
-      );
-    }
+    const eligible = canBuyLabel(order);
+    if (!eligible.ok) return fail(eligible.reason);
     return fail(
       "A label for this order is already being bought. Wait a minute, then refresh the page.",
     );
@@ -90,6 +93,8 @@ export async function buyLabel(
     let carrier: string;
     let service: string;
     let costCents: number;
+    // The package this label was bought with; saved on the order below.
+    let usedPresetId: number | null = null;
 
     if (claimed.shippoTransactionId) {
       // An earlier attempt already bought the label: finish it, never buy again.
@@ -104,7 +109,11 @@ export async function buyLabel(
       if (!address) {
         return fail("The shipping address on this order is incomplete, so a label cannot be bought.");
       }
-      const [preset] = await db.select().from(packagePresets).where(eq(packagePresets.id, packageId));
+      const presets = await db.select().from(packagePresets);
+      const preset =
+        packageId !== null
+          ? presets.find((p) => p.id === packageId)
+          : effectivePackage(claimed, presets);
       if (!preset) return fail("Pick a package size first (see the Packages page).");
 
       const rates = await shippo.getRates({
@@ -127,9 +136,10 @@ export async function buyLabel(
       carrier = rate.provider;
       service = rate.service;
       costCents = rate.amountCents;
+      usedPresetId = preset.id;
     }
 
-    // Persist the transaction id first (status stays `paid`), even if the label is still pending.
+    // Persist the transaction id first (the order stays `unfulfilled`), even if the label is still pending.
     try {
       await db
         .update(orders)
@@ -141,6 +151,7 @@ export async function buyLabel(
           trackingNumber: purchase.trackingNumber,
           trackingUrl: purchase.trackingUrl,
           labelUrl: purchase.labelUrl,
+          ...(usedPresetId !== null ? { packagePresetId: usedPresetId } : {}),
         })
         .where(eq(orders.id, orderId));
     } catch (error) {
@@ -155,10 +166,16 @@ export async function buyLabel(
     }
     if (purchase.status !== "SUCCESS") return fail(pendingMessage(purchase));
 
+    // A label is bought: finish the shipment even if an admin put the order on hold meanwhile.
     await db
       .update(orders)
-      .set({ status: "shipped", shippedAt: new Date() })
-      .where(and(eq(orders.id, orderId), eq(orders.status, "paid")));
+      .set({ fulfillmentStatus: "shipped", shippedAt: new Date() })
+      .where(
+        and(
+          eq(orders.id, orderId),
+          inArray(orders.fulfillmentStatus, ["unfulfilled", "on_hold"]),
+        ),
+      );
   } catch (error) {
     return fail(friendly(error));
   } finally {
@@ -211,7 +228,11 @@ export async function sendShippedEmailOnce(orderId: number, deps: Pick<LabelDeps
     .update(orders)
     .set({ shippedEmailSentAt: new Date() })
     .where(
-      and(eq(orders.id, orderId), eq(orders.status, "shipped"), isNull(orders.shippedEmailSentAt)),
+      and(
+        eq(orders.id, orderId),
+        eq(orders.fulfillmentStatus, "shipped"),
+        isNull(orders.shippedEmailSentAt),
+      ),
     )
     .returning({ id: orders.id });
   if (claimed.length === 0) return;
@@ -230,7 +251,7 @@ export async function resendShippedEmail(
   deps: Pick<LabelDeps, "db" | "sendEmail">,
 ): Promise<LabelResult> {
   const [order] = await deps.db.select().from(orders).where(eq(orders.id, orderId));
-  if (!order || order.status !== "shipped") {
+  if (!order || order.fulfillmentStatus !== "shipped") {
     return fail("The shipped email can only be sent for orders that have shipped.");
   }
   try {

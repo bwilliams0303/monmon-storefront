@@ -4,8 +4,17 @@ const id = z.coerce.number().int().positive();
 
 export const orderIdSchema = z.object({ orderId: id });
 
-/** `packageId` may be absent when finishing a label that was already bought. */
+/**
+ * `packageId` may be absent: the label then uses the order's saved package (or the
+ * default preset), and finishing a label that was already bought needs none.
+ */
 export const buyLabelSchema = z.object({ orderId: id, packageId: id.optional() });
+
+/** Saves a package on one order. An empty `packageId` means "use the default preset". */
+export const setOrderPackageSchema = z.object({
+  orderId: id,
+  packageId: z.preprocess((value) => (value === "" ? null : value), id.nullable()),
+});
 
 const dimension = z.coerce
   .number({ error: "Enter a number" })

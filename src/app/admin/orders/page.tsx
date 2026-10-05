@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatOrderDate, orderStatusLabel } from "@/app/account/format";
+import { formatOrderDate } from "@/app/account/format";
 import { listOrders } from "@/lib/admin/orders/queries";
 import { orderListQuerySchema, type OrderFilter } from "@/lib/admin/orders/schemas";
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
+import { FULFILLMENT_STATUS_LABELS, PAYMENT_STATUS_LABELS } from "@/lib/orders/status";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -81,13 +82,14 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
                     </Link>
                   </td>
                   <td className="py-3 pr-4 text-neutral-700">{formatOrderDate(order.createdAt)}</td>
-                  <td className="py-3 pr-4 text-neutral-700">{order.email}</td>
+                  <td className="py-3 pr-4 text-neutral-700">{order.customerName ?? order.email}</td>
                   <td className="py-3 pr-4 text-right text-neutral-700">{order.itemCount}</td>
                   <td className="py-3 pr-4 text-right text-neutral-900">
                     {formatPrice(order.totalCents)}
                   </td>
                   <td className="py-3 text-neutral-900">
-                    {orderStatusLabel(order.status)}
+                    {PAYMENT_STATUS_LABELS[order.paymentStatus]} &middot;{" "}
+                    {FULFILLMENT_STATUS_LABELS[order.fulfillmentStatus]}
                     {order.needsAttention ? (
                       <span className="ml-2 rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">
                         Needs attention

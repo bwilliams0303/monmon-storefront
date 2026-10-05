@@ -21,9 +21,10 @@ export function verifyStripeEvent(
 }
 
 /**
- * Sets the order status from a refund on its charge: fully refunded or partly.
- * Stock is deliberately NOT restored (a refund is not a return; admin decides).
- * Never moves an order backwards (a late event must not undo `refunded`).
+ * Sets the order's payment status from a refund on its charge: fully refunded or partly.
+ * The fulfillment status is deliberately left alone (a shipped order that is
+ * refunded stays shipped), and stock is NOT restored (a refund is not a return).
+ * Never moves a payment status backwards (a late event must not undo `refunded`).
  */
 async function applyChargeRefund(charge: Stripe.Charge, db: Db): Promise<void> {
   const paymentIntentId =
@@ -31,16 +32,16 @@ async function applyChargeRefund(charge: Stripe.Charge, db: Db): Promise<void> {
   if (!paymentIntentId || charge.amount_refunded <= 0) return;
 
   const status = charge.amount_refunded >= charge.amount ? "refunded" : "partially_refunded";
-  // Only move forward: partial may follow paid/shipped, full may also follow partial.
-  const from =
-    status === "refunded"
-      ? (["paid", "shipped", "partially_refunded"] as const)
-      : (["paid", "shipped", "partially_refunded"] as const).slice(0, 2);
+  // Only move forward: partial may follow paid, full may also follow partial.
+  const from = status === "refunded" ? (["paid", "partially_refunded"] as const) : (["paid"] as const);
   await db
     .update(orders)
-    .set({ status })
+    .set({ paymentStatus: status })
     .where(
-      and(eq(orders.stripePaymentIntentId, paymentIntentId), inArray(orders.status, [...from])),
+      and(
+        eq(orders.stripePaymentIntentId, paymentIntentId),
+        inArray(orders.paymentStatus, [...from]),
+      ),
     );
 }
 

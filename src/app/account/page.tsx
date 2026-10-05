@@ -59,7 +59,7 @@ export default async function AccountPage() {
               >
                 <span className="font-medium text-neutral-900">{orderNumber(order)}</span>
                 <span className="text-sm text-neutral-700">{formatOrderDate(order.createdAt)}</span>
-                <span className="text-sm text-neutral-700">{orderStatusLabel(order.status)}</span>
+                <span className="text-sm text-neutral-700">{orderStatusLabel(order)}</span>
                 <span className="text-sm font-medium text-neutral-900">
                   {formatPrice(order.totalCents)}
                 </span>
