@@ -123,7 +123,7 @@ function drawPickList(w: Writer, orders: PrintableOrder[]) {
   header(false);
   for (const row of rows) {
     const itemWidth = w.contentWidth - qtyWidth;
-    const detail = `${row.sku}   Orders: ${row.orders.join(", ")}`;
+    const detail = `${row.sku} | Orders: ${row.orders.join(", ")}`;
     const title = [row.productName, [row.color, row.size].filter(Boolean).join(" / ")]
       .filter(Boolean)
       .join(" - ");
@@ -200,7 +200,7 @@ function drawSlip(w: Writer, order: PrintableOrder, options: SlipOptions) {
     const itemWidth = w.contentWidth - qtyWidth;
     const { color, size } = splitVariantLabel(item.variantLabel);
     const variant = [color, size].filter(Boolean).join(" / ");
-    const detail = `${variant}${variant ? "   " : ""}SKU ${item.sku}`;
+    const detail = `${variant}${variant ? " | " : ""}SKU ${item.sku}`;
     const needed = w.height(item.productName, base * 1.1, true, itemWidth) + w.height(detail, base, false, itemWidth) + base;
     w.ensure(needed, () => {
       header(true);
