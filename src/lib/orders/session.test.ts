@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseCustomerId } from "./session";
+import { buildOrderDraft, parseCustomerId } from "./session";
+import { fakeCheckoutSession } from "./test-utils";
 
 describe("parseCustomerId", () => {
   it("accepts positive integer strings", () => {
@@ -26,5 +27,29 @@ describe("parseCustomerId", () => {
     ]) {
       expect(parseCustomerId(bad), String(bad)).toBeNull();
     }
+  });
+});
+
+describe("buildOrderDraft customer name", () => {
+  const build = (mutate: (session: ReturnType<typeof fakeCheckoutSession>["session"]) => void) => {
+    const { session, lines } = fakeCheckoutSession({ id: "cs_1", lines: [{ variantId: 1, quantity: 1 }] });
+    mutate(session);
+    return buildOrderDraft(session, lines);
+  };
+
+  it("prefers customer_details.name", () => {
+    expect(build(() => undefined).customerName).toBe("Pat Buyer");
+  });
+
+  it("falls back to the shipping name, then to null", () => {
+    expect(build((s) => { s.customer_details.name = null as unknown as string; }).customerName).toBe(
+      "Pat Shipping",
+    );
+    expect(
+      build((s) => {
+        s.customer_details.name = "  ";
+        s.collected_information.shipping_details.name = "";
+      }).customerName,
+    ).toBeNull();
   });
 });

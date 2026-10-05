@@ -154,7 +154,10 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
 
     const [order] = await ordersFor(sessionId);
     expect(order).toMatchObject({
-      status: "paid",
+      paymentStatus: "paid",
+      fulfillmentStatus: "unfulfilled",
+      packagePresetId: null,
+      customerName: "Pat Buyer",
       needsAttention: false,
       customerId: null,
       email: "buyer@example.com",
@@ -303,7 +306,11 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
     expect(result.outcome).toBe("oversold");
 
     const [order] = await ordersFor(lapsedSession);
-    expect(order).toMatchObject({ status: "refunded", needsAttention: true });
+    expect(order).toMatchObject({
+      paymentStatus: "refunded",
+      fulfillmentStatus: "canceled",
+      needsAttention: true,
+    });
     expect(order.attentionReason).toMatch(/oversold/i);
     expect(order.stripeRefundId).toBe("re_test_1");
     expect(await stockOf(variant.id)).toBe(0);
@@ -340,7 +347,12 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
 
     await expect(processCheckoutSession(sessionId, failing.deps)).rejects.toThrow("stripe is down");
     const [saved] = await ordersFor(sessionId);
-    expect(saved).toMatchObject({ status: "refunded", needsAttention: true, stripeRefundId: null });
+    expect(saved).toMatchObject({
+      paymentStatus: "refunded",
+      fulfillmentStatus: "canceled",
+      needsAttention: true,
+      stripeRefundId: null,
+    });
     expect(failing.sendEmail).not.toHaveBeenCalled();
 
     const retry = setup([session]);
@@ -419,16 +431,36 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
       const { variant, sessionId, deps } = await paidOrder();
 
       await handleStripeEvent(chargeEvent(sessionId, 5000, 1000), deps);
-      expect((await ordersFor(sessionId))[0].status).toBe("partially_refunded");
+      expect((await ordersFor(sessionId))[0].paymentStatus).toBe("partially_refunded");
 
       await handleStripeEvent(chargeEvent(sessionId, 5000, 5000), deps);
-      expect((await ordersFor(sessionId))[0].status).toBe("refunded");
+      expect((await ordersFor(sessionId))[0].paymentStatus).toBe("refunded");
 
       // A late partial event must not move a refunded order backwards.
       await handleStripeEvent(chargeEvent(sessionId, 5000, 1000), deps);
-      expect((await ordersFor(sessionId))[0].status).toBe("refunded");
+      expect((await ordersFor(sessionId))[0].paymentStatus).toBe("refunded");
 
       expect(await stockOf(variant.id)).toBe(4);
+    });
+
+    it("leaves the fulfillment status alone, even on a shipped order", async () => {
+      const { sessionId, deps } = await paidOrder();
+      await testDb
+        .update(orders)
+        .set({ fulfillmentStatus: "shipped", shippedAt: new Date() })
+        .where(eq(orders.stripeCheckoutSessionId, sessionId));
+
+      await handleStripeEvent(chargeEvent(sessionId, 5000, 1000), deps);
+      expect((await ordersFor(sessionId))[0]).toMatchObject({
+        paymentStatus: "partially_refunded",
+        fulfillmentStatus: "shipped",
+      });
+
+      await handleStripeEvent(chargeEvent(sessionId, 5000, 5000), deps);
+      expect((await ordersFor(sessionId))[0]).toMatchObject({
+        paymentStatus: "refunded",
+        fulfillmentStatus: "shipped",
+      });
     });
 
     it("ignores charges that are not ours", async () => {
