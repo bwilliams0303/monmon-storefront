@@ -7,6 +7,7 @@ import {
   buyLabelAction,
   resendShippedEmailAction,
   resolveAttentionAction,
+  setFulfillmentStatusAction,
   setOrderPackageAction,
 } from "@/lib/admin/orders/actions";
 import { listPackages } from "@/lib/admin/orders/packages";
@@ -20,6 +21,7 @@ import {
   FULFILLMENT_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
   canBuyLabel,
+  canTransitionFulfillment,
 } from "@/lib/orders/status";
 import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
 
@@ -72,6 +74,27 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
     [order.shippingRateName ? `Shipping (${order.shippingRateName})` : "Shipping", formatPrice(order.shippingCents)],
     ["Tax", formatPrice(order.taxCents)],
   );
+
+  const statusChanges = (
+    [
+      {
+        to: "on_hold",
+        label: "Put on hold",
+        confirm: undefined,
+      },
+      {
+        to: "unfulfilled",
+        label: order.fulfillmentStatus === "on_hold" ? "Take off hold" : "Mark as not shipped",
+        confirm: undefined,
+      },
+      {
+        to: "shipped",
+        label: "Mark shipped (no label)",
+        confirm:
+          "Mark this order as shipped without a label? This does not buy postage and does not email the customer.",
+      },
+    ] as const
+  ).filter((change) => canTransitionFulfillment(order, change.to).ok);
 
   const labelAlreadyBought = order.fulfillmentStatus === "unfulfilled" && order.shippoTransactionId;
   const describePreset = (preset: (typeof presets)[number]) =>
@@ -241,6 +264,32 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           </p>
         )}
       </section>
+
+      {statusChanges.length > 0 ? (
+        <section aria-labelledby="status" className="mt-6 rounded-lg border border-neutral-300 p-4">
+          <h2 id="status" className="text-lg font-semibold text-neutral-900">
+            Fulfillment status
+          </h2>
+          <p className="mt-2 text-sm text-neutral-800">
+            Now: {FULFILLMENT_STATUS_LABELS[order.fulfillmentStatus]}. These buttons never buy postage
+            or email the customer.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+            {statusChanges.map((change) => (
+              <ActionForm
+                key={change.to}
+                action={setFulfillmentStatusAction}
+                label={change.label}
+                pendingLabel="Saving..."
+                confirmText={change.confirm}
+              >
+                <input type="hidden" name="orderId" value={order.id} />
+                <input type="hidden" name="to" value={change.to} />
+              </ActionForm>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <ul className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200">
         {items.map((item) => (

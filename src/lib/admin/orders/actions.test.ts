@@ -14,12 +14,17 @@ vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 import { revalidatePath } from "next/cache";
 import {
+  bulkResolveAttentionAction,
+  bulkSetFulfillmentAction,
+  bulkSetPackageAction,
   buyLabelAction,
+  buyLabelForOrderAction,
   deletePackageAction,
   resendShippedEmailAction,
   resolveAttentionAction,
   savePackageAction,
   setDefaultPackageAction,
+  setFulfillmentStatusAction,
   setOrderPackageAction,
 } from "./actions";
 
@@ -60,6 +65,53 @@ describe("admin order actions", () => {
     expect(getDb).not.toHaveBeenCalled();
     expect(getShippo).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  describe("bulk actions", () => {
+    const bulk = {
+      bulkSetPackageAction: () => bulkSetPackageAction([1], 1),
+      bulkSetFulfillmentAction: () => bulkSetFulfillmentAction([1], "on_hold"),
+      bulkResolveAttentionAction: () => bulkResolveAttentionAction([1]),
+      buyLabelForOrderAction: () => buyLabelForOrderAction(1),
+      setFulfillmentStatusAction: () =>
+        setFulfillmentStatusAction(initial, form({ orderId: "1", to: "on_hold" })),
+    };
+
+    it.each(Object.entries(bulk))("%s rejects a non-admin before doing anything", async (_name, call) => {
+      requireAdmin.mockRejectedValue(new Error("NOT_FOUND"));
+
+      await expect(call()).rejects.toThrow("NOT_FOUND");
+
+      expect(requireAdmin).toHaveBeenCalledTimes(1);
+      expect(getDb).not.toHaveBeenCalled();
+      expect(getShippo).not.toHaveBeenCalled();
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it("rejects bad order ids without touching the database or Shippo", async () => {
+      requireAdmin.mockResolvedValue({ email: "owner@example.com" });
+      const tooMany = Array.from({ length: 101 }, (_, i) => i + 1);
+      const junk = ["1"] as unknown as number[];
+
+      const results = await Promise.all([
+        bulkSetPackageAction([], null),
+        bulkSetPackageAction(tooMany, null),
+        bulkSetPackageAction(junk, null),
+        bulkSetFulfillmentAction([], "on_hold"),
+        bulkSetFulfillmentAction(tooMany, "on_hold"),
+        bulkSetFulfillmentAction([1], "canceled" as unknown as "shipped"),
+        bulkResolveAttentionAction(junk),
+        buyLabelForOrderAction(Number.NaN),
+        buyLabelForOrderAction("5" as unknown as number),
+      ]);
+
+      for (const result of results) {
+        expect("error" in result && result.error).toBeTruthy();
+      }
+      expect(revalidatePath).not.toHaveBeenCalled();
+      expect(getDb).not.toHaveBeenCalled();
+      expect(getShippo).not.toHaveBeenCalled();
+    });
   });
 
   it("returns a friendly error for invalid input without touching the database", async () => {
