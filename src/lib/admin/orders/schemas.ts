@@ -36,7 +36,47 @@ export const packageSchema = z.object({
 
 export const packageIdSchema = z.object({ packageId: id });
 
-export const ORDER_FILTERS = ["attention", "to-ship", "shipped", "refunded", "all"] as const;
+/** The most orders one bulk action or print request may touch. */
+export const MAX_BULK_ORDERS = 100;
+
+/** 1 to 100 distinct-or-not positive whole numbers. Strings and other junk are rejected, not coerced. */
+export const orderIdsSchema = z
+  .array(z.number().int().positive(), { error: "Select at least one order." })
+  .min(1, "Select at least one order.")
+  .max(MAX_BULK_ORDERS, `Select ${MAX_BULK_ORDERS} orders or fewer at a time.`);
+
+/** Bulk package change; `packageId: null` means "use the default preset". */
+export const bulkPackageSchema = z.object({
+  orderIds: orderIdsSchema,
+  packageId: z.number().int().positive().nullable(),
+});
+
+/** Statuses an admin may set by hand. Canceled is not offered: it follows a full refund. */
+export const BULK_FULFILLMENT_STATUSES = ["unfulfilled", "on_hold", "shipped"] as const;
+export const bulkStatusSchema = z.object({
+  orderIds: orderIdsSchema,
+  to: z.enum(BULK_FULFILLMENT_STATUSES),
+});
+
+export const bulkResolveSchema = z.object({ orderIds: orderIdsSchema });
+
+/** One label purchase per request (the buy dialog loops over orders on the client). */
+export const buyOneLabelSchema = z.object({ orderId: z.number().int().positive() });
+
+/** Single-order status change from the detail page form. */
+export const setFulfillmentFormSchema = z.object({
+  orderId: id,
+  to: z.enum(BULK_FULFILLMENT_STATUSES),
+});
+
+export const ORDER_FILTERS = [
+  "attention",
+  "to-ship",
+  "on-hold",
+  "shipped",
+  "refunded",
+  "all",
+] as const;
 export type OrderFilter = (typeof ORDER_FILTERS)[number];
 
 export const orderListQuerySchema = z.object({

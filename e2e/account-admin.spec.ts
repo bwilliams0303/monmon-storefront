@@ -20,4 +20,23 @@ test.describe("dev sign-in override", { tag: "@dev-auth" }, () => {
     await expect(page.getByRole("heading", { level: 1, name: "Orders at a glance" })).toBeVisible();
     await expect(page.getByRole("link", { name: "All orders" })).toBeVisible();
   });
+
+  test("orders list has the filters and, when there are orders, the selection controls", async ({ page }) => {
+    test.skip(!devAuthIsAdmin, "Needs DEV_AUTH_ADMIN=true (and the email in ADMIN_EMAILS) under `next dev`.");
+    await page.goto("/admin/orders?filter=all");
+    await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
+    const filters = page.getByRole("navigation", { name: "Order filters" });
+    await expect(filters.getByRole("link", { name: "On hold" })).toBeVisible();
+    await expect(filters.getByRole("link", { name: "To ship" })).toBeVisible();
+
+    const selectAll = page.getByRole("checkbox", { name: "Select all orders on this page" });
+    if ((await selectAll.count()) > 0) {
+      await selectAll.check();
+      await expect(page.getByText(/\d+ selected/)).toBeVisible();
+      await page.getByRole("button", { name: /Actions/ }).click();
+      await expect(page.getByRole("menuitem", { name: "Buy shipping labels..." })).toBeVisible();
+      await page.getByRole("button", { name: "Clear" }).click();
+      await expect(page.getByText(/\d+ selected/)).toHaveCount(0);
+    }
+  });
 });

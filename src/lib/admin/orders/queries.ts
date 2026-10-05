@@ -1,10 +1,12 @@
 import "server-only";
 import { and, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { orderItems, orders, type Db } from "@/lib/db";
+import { effectivePackage } from "@/lib/orders/package";
 import { SHIPPABLE_PAYMENT_STATUSES } from "@/lib/orders/status";
+import { listPackages } from "./packages";
 import type { OrderFilter } from "./schemas";
 
-export const ORDERS_PER_PAGE = 25;
+export const ORDERS_PER_PAGE = 50;
 
 /** Unfulfilled and still payable: ready for a label. */
 const toShipCondition = () =>
@@ -19,6 +21,8 @@ function filterCondition(filter: OrderFilter): SQL | undefined {
       return eq(orders.needsAttention, true);
     case "to-ship":
       return toShipCondition();
+    case "on-hold":
+      return eq(orders.fulfillmentStatus, "on_hold");
     case "shipped":
       return eq(orders.fulfillmentStatus, "shipped");
     case "refunded":
@@ -28,7 +32,13 @@ function filterCondition(filter: OrderFilter): SQL | undefined {
   }
 }
 
-/** One page of orders, newest first. `hasNext` comes from fetching one extra row. */
+/**
+ * One page of orders, newest first, with everything the orders list shows: the item
+ * count (units), the checkout shipping option, whether a label was bought, and the
+ * package that would be used (`packageId`/`packageName`, falling back to the default
+ * preset; null only when no presets exist). `presets` is the full preset list for the
+ * package pickers. `hasNext` comes from fetching one extra row.
+ */
 export async function listOrders(db: Db, filter: OrderFilter, page: number) {
   const itemCount = sql<number>`(select coalesce(sum(${orderItems.quantity}), 0)::int from ${orderItems} where ${orderItems.orderId} = "orders"."id")`;
   const rows = await db
@@ -42,6 +52,8 @@ export async function listOrders(db: Db, filter: OrderFilter, page: number) {
       packagePresetId: orders.packagePresetId,
       needsAttention: orders.needsAttention,
       totalCents: orders.totalCents,
+      shippingRateName: orders.shippingRateName,
+      hasLabel: sql<boolean>`${orders.shippoTransactionId} is not null`,
       itemCount,
     })
     .from(orders)
@@ -49,7 +61,15 @@ export async function listOrders(db: Db, filter: OrderFilter, page: number) {
     .orderBy(desc(orders.createdAt), desc(orders.id))
     .limit(ORDERS_PER_PAGE + 1)
     .offset((page - 1) * ORDERS_PER_PAGE);
-  return { rows: rows.slice(0, ORDERS_PER_PAGE), hasNext: rows.length > ORDERS_PER_PAGE };
+  const presets = await listPackages(db);
+  return {
+    rows: rows.slice(0, ORDERS_PER_PAGE).map((row) => {
+      const preset = effectivePackage(row, presets);
+      return { ...row, packageId: preset?.id ?? null, packageName: preset?.name ?? null };
+    }),
+    hasNext: rows.length > ORDERS_PER_PAGE,
+    presets,
+  };
 }
 
 export async function getOrderForAdmin(db: Db, id: number) {
