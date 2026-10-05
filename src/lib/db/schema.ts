@@ -14,6 +14,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "../orders/status.ts";
 
 /**
  * Stripe product tax code for clothing ("Clothing and footwear - General").
@@ -36,13 +37,9 @@ export const productStatus = pgEnum("product_status", [
   "archived",
 ]);
 
-export const orderStatus = pgEnum("order_status", [
-  "paid",
-  "shipped",
-  "refunded",
-  "partially_refunded",
-  "canceled",
-]);
+// Values live in lib/orders/status.ts so client code can import them without the schema.
+export const paymentStatus = pgEnum("payment_status", PAYMENT_STATUSES);
+export const fulfillmentStatus = pgEnum("fulfillment_status", FULFILLMENT_STATUSES);
 
 export const reviewStatus = pgEnum("review_status", [
   "pending",
@@ -175,7 +172,15 @@ export const orders = pgTable(
       onDelete: "set null",
     }),
     email: text("email").notNull(),
-    status: orderStatus("status").notNull().default("paid"),
+    /** Customer name from Stripe (customer_details.name, else the shipping name). Null if unknown. */
+    customerName: text("customer_name"),
+    /** Set only by the Stripe webhook; admins never edit it. */
+    paymentStatus: paymentStatus("payment_status").notNull().default("paid"),
+    fulfillmentStatus: fulfillmentStatus("fulfillment_status").notNull().default("unfulfilled"),
+    /** The package chosen for this order. Null means "use the default preset". */
+    packagePresetId: integer("package_preset_id").references(() => packagePresets.id, {
+      onDelete: "set null",
+    }),
     needsAttention: boolean("needs_attention").notNull().default(false),
     attentionReason: text("attention_reason"),
     subtotalCents: integer("subtotal_cents").notNull(),
@@ -210,7 +215,8 @@ export const orders = pgTable(
   (t) => [
     index("orders_customer_id_idx").on(t.customerId),
     index("orders_email_idx").on(t.email),
-    index("orders_status_idx").on(t.status),
+    index("orders_payment_status_idx").on(t.paymentStatus),
+    index("orders_fulfillment_status_idx").on(t.fulfillmentStatus),
     index("orders_created_at_idx").on(t.createdAt),
     index("orders_needs_attention_idx")
       .on(t.needsAttention)

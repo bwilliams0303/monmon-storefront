@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
 import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
+import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/orders/status";
 import { buyLabel, resendShippedEmail } from "./buy-label";
 import { ShippoError, type ShippoClient, type ShippoPurchase } from "./shippo";
 import type { ShippoRate } from "./rates";
@@ -127,7 +128,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(shippo.buyLabel).toHaveBeenCalledWith("rate_ga", `MM-${order.id}`);
 
     const saved = await reload(order.id);
-    expect(saved.status).toBe("shipped");
+    expect(saved.fulfillmentStatus).toBe("shipped");
     expect(saved.shippoTransactionId).toMatch(/^tx_/);
     expect(saved.labelCarrier).toBe("USPS");
     expect(saved.labelService).toBe("Ground Advantage");
@@ -161,7 +162,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(shippo.buyLabel).toHaveBeenCalledTimes(1);
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect((await reload(order.id)).status).toBe("shipped");
+    expect((await reload(order.id)).fulfillmentStatus).toBe("shipped");
   });
 
   it("refuses while another purchase holds the claim", async () => {
@@ -173,7 +174,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     expect(result).toMatchObject({ ok: false });
     expect(shippo.getRates).not.toHaveBeenCalled();
-    expect((await reload(order.id)).status).toBe("paid");
+    expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
   });
 
   it("saves nothing when Shippo cannot return rates", async () => {
@@ -191,7 +192,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(sendEmail).not.toHaveBeenCalled();
     const saved = await reload(order.id);
     expect(saved).toMatchObject({
-      status: "paid",
+      fulfillmentStatus: "unfulfilled",
       shippoTransactionId: null,
       trackingNumber: null,
       labelUrl: null,
@@ -209,7 +210,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     expect(result.ok ? "" : result.error).toContain("Address not found.");
     expect(await reload(order.id)).toMatchObject({
-      status: "paid",
+      fulfillmentStatus: "unfulfilled",
       shippoTransactionId: null,
       labelClaimedAt: null,
     });
@@ -231,7 +232,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(first.ok).toBe(true);
     expect(first.ok ? first.message : "").toContain("Resend shipped email");
     const afterFailure = await reload(order.id);
-    expect(afterFailure.status).toBe("shipped");
+    expect(afterFailure.fulfillmentStatus).toBe("shipped");
     expect(afterFailure.shippoTransactionId).toMatch(/^tx_/);
     expect(afterFailure.shippedEmailSentAt).toBeNull();
 
@@ -261,7 +262,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(shippo.buyLabel).not.toHaveBeenCalled();
     const saved = await reload(order.id);
     expect(saved).toMatchObject({
-      status: "shipped",
+      fulfillmentStatus: "shipped",
       shippoTransactionId: `tx_${run}_existing`,
       labelService: "Ground Advantage",
       labelCostCents: 550,
@@ -278,32 +279,60 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     expect(first.ok).toBe(false);
     const afterFirst = await reload(order.id);
-    expect(afterFirst.status).toBe("paid");
+    expect(afterFirst.fulfillmentStatus).toBe("unfulfilled");
     expect(afterFirst.shippoTransactionId).toMatch(/^tx_/);
 
     const retry = setup();
     const second = await buyLabel(order.id, preset.id, retry.deps);
     expect(second.ok).toBe(true);
     expect(retry.shippo.buyLabel).not.toHaveBeenCalled();
-    expect((await reload(order.id)).status).toBe("shipped");
+    expect((await reload(order.id)).fulfillmentStatus).toBe("shipped");
   });
 
-  it.each(["refunded", "partially_refunded", "canceled", "shipped"] as const)(
-    "will not buy a label for a %s order",
-    async (status) => {
-      const preset = await makePreset();
-      const order = await makeOrder({ status });
-      const { shippo, sendEmail, deps } = setup();
-
-      const result = await buyLabel(order.id, preset.id, deps);
-
-      expect(result.ok).toBe(false);
-      expect(shippo.getRates).not.toHaveBeenCalled();
-      expect(shippo.buyLabel).not.toHaveBeenCalled();
-      expect(sendEmail).not.toHaveBeenCalled();
-      expect((await reload(order.id)).status).toBe(status);
-    },
+  // Label eligibility matrix: only unfulfilled + (paid | partially_refunded) may buy.
+  const combos = PAYMENT_STATUSES.flatMap((payment) =>
+    FULFILLMENT_STATUSES.map((fulfillment) => [payment, fulfillment] as const),
   );
+  it.each(combos)("payment %s + fulfillment %s", async (payment, fulfillment) => {
+    const preset = await makePreset();
+    const order = await makeOrder({ paymentStatus: payment, fulfillmentStatus: fulfillment });
+    const { shippo, deps } = setup();
+    const allowed = fulfillment === "unfulfilled" && payment !== "refunded";
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result.ok).toBe(allowed);
+    expect(shippo.buyLabel).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    const saved = await reload(order.id);
+    expect(saved.paymentStatus).toBe(payment);
+    expect(saved.fulfillmentStatus).toBe(allowed ? "shipped" : fulfillment);
+  });
+
+  it("tells the admin an on-hold order is on hold", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ fulfillmentStatus: "on_hold" });
+    const { deps } = setup();
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result.ok ? "" : result.error).toContain("on hold");
+  });
+
+  it("uses the order's saved package when none is passed, and saves the one it used", async () => {
+    const saved = await makePreset();
+    const other = await makePreset();
+    const withSaved = await makeOrder({ packagePresetId: saved.id });
+    const first = setup();
+
+    expect((await buyLabel(withSaved.id, null, first.deps)).ok).toBe(true);
+    expect(first.shippo.getRates.mock.calls[0][0].parcel.weightOz).toBe(12.5);
+    expect((await reload(withSaved.id)).packagePresetId).toBe(saved.id);
+
+    const picked = await makeOrder();
+    const second = setup();
+    expect((await buyLabel(picked.id, other.id, second.deps)).ok).toBe(true);
+    expect((await reload(picked.id)).packagePresetId).toBe(other.id);
+  });
 
   it("will not buy a label for an incomplete address or a missing package", async () => {
     const preset = await makePreset();

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatOrderDate, orderStatusLabel } from "@/app/account/format";
+import { formatOrderDate } from "@/app/account/format";
 import { ActionForm } from "@/components/admin/orders/action-form";
 import {
   buyLabelAction,
   resendShippedEmailAction,
   resolveAttentionAction,
+  setOrderPackageAction,
 } from "@/lib/admin/orders/actions";
 import { listPackages } from "@/lib/admin/orders/packages";
 import { getOrderForAdmin } from "@/lib/admin/orders/queries";
@@ -14,6 +15,12 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
+import { effectivePackage } from "@/lib/orders/package";
+import {
+  FULFILLMENT_STATUS_LABELS,
+  PAYMENT_STATUS_LABELS,
+  canBuyLabel,
+} from "@/lib/orders/status";
 import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
 
 export const metadata: Metadata = { title: "Order" };
@@ -56,7 +63,8 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
     : [];
   const trackingUrl = safeHttpUrl(order.trackingUrl);
   const labelUrl = safeHttpUrl(order.labelUrl);
-  const defaultPreset = presets.find((p) => p.isDefault) ?? presets[0];
+  const chosenPreset = effectivePackage(order, presets);
+  const labelCheck = canBuyLabel(order);
 
   const totals: [string, string][] = [["Subtotal", formatPrice(order.subtotalCents)]];
   if (order.discountCents > 0) totals.push(["Discount", `-${formatPrice(order.discountCents)}`]);
@@ -65,7 +73,9 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
     ["Tax", formatPrice(order.taxCents)],
   );
 
-  const labelAlreadyBought = order.status === "paid" && order.shippoTransactionId;
+  const labelAlreadyBought = order.fulfillmentStatus === "unfulfilled" && order.shippoTransactionId;
+  const describePreset = (preset: (typeof presets)[number]) =>
+    `${preset.name} (${preset.lengthIn} x ${preset.widthIn} x ${preset.heightIn} in, ${preset.weightOz} oz)`;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -74,8 +84,16 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
       </Link>
       <h1 className="mt-3 text-2xl font-semibold text-neutral-900">Order {orderNumber(order)}</h1>
       <p className="mt-1 text-neutral-700">
-        Placed {formatOrderDate(order.createdAt)} &middot; {orderStatusLabel(order.status)} &middot;{" "}
-        {order.email}
+        Placed {formatOrderDate(order.createdAt)} &middot; {order.customerName ?? "Unknown name"}{" "}
+        &middot; {order.email}
+      </p>
+      <p className="mt-2 flex flex-wrap gap-2 text-sm">
+        <span className="rounded-full border border-neutral-400 px-3 py-0.5 text-neutral-900">
+          Payment: {PAYMENT_STATUS_LABELS[order.paymentStatus]}
+        </span>
+        <span className="rounded-full border border-neutral-400 px-3 py-0.5 text-neutral-900">
+          Fulfillment: {FULFILLMENT_STATUS_LABELS[order.fulfillmentStatus]}
+        </span>
       </p>
 
       {order.attentionReason ? (
@@ -105,7 +123,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           Shipping label
         </h2>
 
-        {order.status === "paid" ? (
+        {order.fulfillmentStatus === "unfulfilled" && labelCheck.ok ? (
           <>
             {labelAlreadyBought ? (
               <p className="mt-2 text-sm text-neutral-800">
@@ -117,6 +135,40 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 Customer chose: {order.shippingRateName ?? "standard shipping"}. The cheapest USPS
                 label is bought automatically.
               </p>
+            )}
+            {labelAlreadyBought ? null : (
+              <>
+                <ActionForm
+                  action={setOrderPackageAction}
+                  label="Save package"
+                  pendingLabel="Saving..."
+                  className="mt-4"
+                >
+                  <input type="hidden" name="orderId" value={order.id} />
+                  <label htmlFor="packageId" className="block text-sm font-medium text-neutral-900">
+                    Package size
+                  </label>
+                  <select
+                    id="packageId"
+                    name="packageId"
+                    defaultValue={order.packagePresetId ?? ""}
+                    className="mb-3 mt-1 block w-full max-w-sm rounded-md border border-neutral-400 bg-white px-3 py-2 text-base"
+                  >
+                    <option value="">
+                      Default{chosenPreset && order.packagePresetId === null ? `: ${chosenPreset.name}` : ""}
+                    </option>
+                    {presets.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {describePreset(preset)}
+                      </option>
+                    ))}
+                  </select>
+                </ActionForm>
+                <p className="mt-2 text-sm text-neutral-800">
+                  The label will use: {chosenPreset ? describePreset(chosenPreset) : "no package yet"}.
+                  Save a different package before buying to change it.
+                </p>
+              </>
             )}
             {presets.length === 0 && !labelAlreadyBought ? (
               <p className="mt-3 text-sm text-neutral-800">
@@ -135,34 +187,20 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 className="mt-4"
               >
                 <input type="hidden" name="orderId" value={order.id} />
-                {labelAlreadyBought ? null : (
-                  <div className="mb-4">
-                    <label htmlFor="packageId" className="block text-sm font-medium text-neutral-900">
-                      Package size
-                    </label>
-                    <select
-                      id="packageId"
-                      name="packageId"
-                      defaultValue={defaultPreset?.id}
-                      className="mt-1 block w-full max-w-sm rounded-md border border-neutral-400 bg-white px-3 py-2 text-base"
-                    >
-                      {presets.map((preset) => (
-                        <option key={preset.id} value={preset.id}>
-                          {preset.name} ({preset.lengthIn} x {preset.widthIn} x {preset.heightIn} in,{" "}
-                          {preset.weightOz} oz)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
               </ActionForm>
             )}
           </>
-        ) : order.status === "shipped" ? (
+        ) : order.fulfillmentStatus === "shipped" ? (
           <>
             <p className="mt-2 text-sm text-neutral-800">
-              {order.labelCarrier} {order.labelService}
-              {order.labelCostCents != null ? ` (label cost ${formatPrice(order.labelCostCents)})` : ""}
+              {order.shippoTransactionId ? (
+                <>
+                  {order.labelCarrier} {order.labelService}
+                  {order.labelCostCents != null ? ` (label cost ${formatPrice(order.labelCostCents)})` : ""}
+                </>
+              ) : (
+                "Shipped without a label"
+              )}
               {order.shippedAt ? `, shipped ${formatOrderDate(order.shippedAt)}` : ""}.
             </p>
             <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-base">
@@ -179,23 +217,27 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 <span>Tracking {order.trackingNumber}</span>
               ) : null}
             </p>
-            <p className="mt-3 text-sm text-neutral-700">
-              {order.shippedEmailSentAt
-                ? `Shipped email sent ${formatOrderDate(order.shippedEmailSentAt)}.`
-                : "The shipped email has NOT been sent yet."}
-            </p>
-            <ActionForm
-              action={resendShippedEmailAction}
-              label={order.shippedEmailSentAt ? "Resend shipped email" : "Send shipped email"}
-              pendingLabel="Sending..."
-              className="mt-2"
-            >
-              <input type="hidden" name="orderId" value={order.id} />
-            </ActionForm>
+            {order.shippoTransactionId ? (
+              <>
+                <p className="mt-3 text-sm text-neutral-700">
+                  {order.shippedEmailSentAt
+                    ? `Shipped email sent ${formatOrderDate(order.shippedEmailSentAt)}.`
+                    : "The shipped email has NOT been sent yet."}
+                </p>
+                <ActionForm
+                  action={resendShippedEmailAction}
+                  label={order.shippedEmailSentAt ? "Resend shipped email" : "Send shipped email"}
+                  pendingLabel="Sending..."
+                  className="mt-2"
+                >
+                  <input type="hidden" name="orderId" value={order.id} />
+                </ActionForm>
+              </>
+            ) : null}
           </>
         ) : (
           <p className="mt-2 text-sm text-neutral-800">
-            No label can be bought: this order is {orderStatusLabel(order.status).toLowerCase()}.
+            {labelCheck.ok ? "No label can be bought for this order." : labelCheck.reason}
           </p>
         )}
       </section>

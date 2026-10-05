@@ -1,20 +1,28 @@
 import "server-only";
 import { and, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { orderItems, orders, type Db } from "@/lib/db";
+import { SHIPPABLE_PAYMENT_STATUSES } from "@/lib/orders/status";
 import type { OrderFilter } from "./schemas";
 
 export const ORDERS_PER_PAGE = 25;
+
+/** Unfulfilled and still payable: ready for a label. */
+const toShipCondition = () =>
+  and(
+    eq(orders.fulfillmentStatus, "unfulfilled"),
+    inArray(orders.paymentStatus, [...SHIPPABLE_PAYMENT_STATUSES]),
+  );
 
 function filterCondition(filter: OrderFilter): SQL | undefined {
   switch (filter) {
     case "attention":
       return eq(orders.needsAttention, true);
     case "to-ship":
-      return eq(orders.status, "paid");
+      return toShipCondition();
     case "shipped":
-      return eq(orders.status, "shipped");
+      return eq(orders.fulfillmentStatus, "shipped");
     case "refunded":
-      return inArray(orders.status, ["refunded", "partially_refunded"]);
+      return inArray(orders.paymentStatus, ["refunded", "partially_refunded"]);
     case "all":
       return undefined;
   }
@@ -28,7 +36,10 @@ export async function listOrders(db: Db, filter: OrderFilter, page: number) {
       id: orders.id,
       createdAt: orders.createdAt,
       email: orders.email,
-      status: orders.status,
+      customerName: orders.customerName,
+      paymentStatus: orders.paymentStatus,
+      fulfillmentStatus: orders.fulfillmentStatus,
+      packagePresetId: orders.packagePresetId,
       needsAttention: orders.needsAttention,
       totalCents: orders.totalCents,
       itemCount,
@@ -62,8 +73,8 @@ export async function dashboardCounts(db: Db) {
       .then(([row]) => row.n);
   const [needsAttention, toShip, shippedLastWeek] = await Promise.all([
     total(eq(orders.needsAttention, true)),
-    total(eq(orders.status, "paid")),
-    total(and(eq(orders.status, "shipped"), gte(orders.shippedAt, weekAgo))),
+    total(toShipCondition()),
+    total(and(eq(orders.fulfillmentStatus, "shipped"), gte(orders.shippedAt, weekAgo))),
   ]);
   return { needsAttention, toShip, shippedLastWeek };
 }

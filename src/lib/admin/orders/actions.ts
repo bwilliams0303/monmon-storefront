@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb, orders } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { setOrderPackage } from "@/lib/orders/package";
 import { buyLabel, resendShippedEmail } from "@/lib/shipping/buy-label";
 import { getShippo } from "@/lib/shipping/shippo";
 import {
@@ -19,6 +20,7 @@ import {
   orderIdSchema,
   packageIdSchema,
   packageSchema,
+  setOrderPackageSchema,
 } from "./schemas";
 
 /** What every admin form gets back through useActionState. */
@@ -43,15 +45,32 @@ export async function buyLabelAction(
     orderId: field(formData, "orderId"),
     packageId: field(formData, "packageId") || undefined,
   });
-  if (!parsed.success) return failed("Pick a package size first (see the Packages page).");
+  if (!parsed.success) return failed("That order could not be found.");
 
-  const result = await buyLabel(parsed.data.orderId, parsed.data.packageId ?? 0, {
+  const result = await buyLabel(parsed.data.orderId, parsed.data.packageId ?? null, {
     db: getDb(),
     shippo: getShippo(),
     sendEmail,
   });
   refreshOrder(parsed.data.orderId);
   return result.ok ? done(result.message) : failed(result.error);
+}
+
+/** Saves the package chosen for one order (empty = use the default preset). */
+export async function setOrderPackageAction(
+  _prev: AdminActionState,
+  formData: FormData,
+): Promise<AdminActionState> {
+  await requireAdmin();
+  const parsed = setOrderPackageSchema.safeParse({
+    orderId: field(formData, "orderId"),
+    packageId: field(formData, "packageId") ?? "",
+  });
+  if (!parsed.success) return failed("That package could not be found.");
+
+  const [result] = await setOrderPackage(getDb(), [parsed.data.orderId], parsed.data.packageId);
+  refreshOrder(parsed.data.orderId);
+  return result.ok ? done("Package saved.") : failed(result.error);
 }
 
 export async function resendShippedEmailAction(

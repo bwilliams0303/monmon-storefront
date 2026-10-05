@@ -8,7 +8,8 @@ export async function listCustomerOrders(db: Db, customerId: number) {
   return db
     .select({
       id: orders.id,
-      status: orders.status,
+      paymentStatus: orders.paymentStatus,
+      fulfillmentStatus: orders.fulfillmentStatus,
       totalCents: orders.totalCents,
       currency: orders.currency,
       createdAt: orders.createdAt,

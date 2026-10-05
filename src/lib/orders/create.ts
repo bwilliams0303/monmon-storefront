@@ -15,7 +15,7 @@ export const OVERSOLD_REASON_PREFIX = "Oversold";
 
 export type CreateOrderResult = {
   orderId: number;
-  /** created: stock decremented; oversold: recorded as refunded, stock untouched; duplicate: already existed. */
+  /** created: stock decremented; oversold: recorded as refunded and canceled, stock untouched; duplicate: already existed. */
   outcome: "created" | "oversold" | "duplicate";
 };
 
@@ -52,7 +52,9 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         customerId,
         stripePaymentIntentId: draft.paymentIntentId,
         email: draft.email,
-        status: "paid",
+        customerName: draft.customerName,
+        paymentStatus: "paid",
+        fulfillmentStatus: "unfulfilled",
         subtotalCents: draft.subtotalCents,
         discountCents: draft.discountCents,
         shippingCents: draft.shippingCents,
@@ -128,7 +130,9 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
       await tx
         .update(orders)
         .set({
-          status: "refunded",
+          // Fully refunded automatically, so there is nothing to ship.
+          paymentStatus: "refunded",
+          fulfillmentStatus: "canceled",
           needsAttention: true,
           attentionReason: `${OVERSOLD_REASON_PREFIX}: payment completed but variant ${short.join(", ")} was out of stock. The full order is refunded automatically.`,
         })

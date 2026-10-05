@@ -68,7 +68,7 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
         Order {orderNumber(order)}
       </h1>
       <p className="mt-1 text-neutral-700">
-        Placed {formatOrderDate(order.createdAt)} &middot; {orderStatusLabel(order.status)}
+        Placed {formatOrderDate(order.createdAt)} &middot; {orderStatusLabel(order)}
       </p>
 
       <ul className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200">

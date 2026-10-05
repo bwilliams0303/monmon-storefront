@@ -20,6 +20,7 @@ import {
   resolveAttentionAction,
   savePackageAction,
   setDefaultPackageAction,
+  setOrderPackageAction,
 } from "./actions";
 
 const initial = { error: null, message: null };
@@ -39,6 +40,7 @@ beforeEach(() => {
 describe("admin order actions", () => {
   const actions = {
     buyLabelAction: [buyLabelAction, { orderId: "1", packageId: "1" }],
+    setOrderPackageAction: [setOrderPackageAction, { orderId: "1", packageId: "1" }],
     resendShippedEmailAction: [resendShippedEmailAction, { orderId: "1" }],
     resolveAttentionAction: [resolveAttentionAction, { orderId: "1" }],
     savePackageAction: [

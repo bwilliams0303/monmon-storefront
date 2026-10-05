@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import {
   customers,
   orderItems,
@@ -9,10 +9,23 @@ import {
   variants,
   type Db,
 } from "@/lib/db";
+import type { FulfillmentStatus, PaymentStatus } from "@/lib/orders/status";
 import { reviewInputSchema, REVIEWS_PER_PAGE } from "./schemas";
 
-/** Orders that count as a purchase. Refunded, partially refunded and canceled orders do not. */
-export const REVIEWABLE_ORDER_STATUSES = ["paid", "shipped"] as const;
+/**
+ * Orders that count as a purchase: payment `paid` and not canceled. Partially or
+ * fully refunded orders do not.
+ */
+export const reviewableOrderCondition = () =>
+  and(eq(orders.paymentStatus, "paid"), ne(orders.fulfillmentStatus, "canceled"));
+
+/** The same rule for an order row already in hand. */
+export function isReviewableOrder(order: {
+  paymentStatus: PaymentStatus;
+  fulfillmentStatus: FulfillmentStatus;
+}): boolean {
+  return order.paymentStatus === "paid" && order.fulfillmentStatus !== "canceled";
+}
 
 export type ReviewStatus = "pending" | "approved" | "rejected";
 
@@ -34,7 +47,7 @@ export async function findQualifyingOrderId(
     .where(
       and(
         eq(orders.customerId, customerId),
-        inArray(orders.status, [...REVIEWABLE_ORDER_STATUSES]),
+        reviewableOrderCondition(),
         eq(variants.productId, productId),
       ),
     )
@@ -130,16 +143,16 @@ export type ReviewTarget = {
 
 /**
  * For the order detail page: which of this order's variants link to a product
- * the customer can review now (the order itself must be paid or shipped), and
+ * the customer can review now (the order itself must be paid and not canceled), and
  * where they stand with it. Keyed by variant id.
  */
 export async function getReviewTargets(
   db: Pick<Db, "select">,
   customerId: number,
-  order: { id: number; status: string },
+  order: { id: number; paymentStatus: PaymentStatus; fulfillmentStatus: FulfillmentStatus },
 ): Promise<Map<number, ReviewTarget>> {
   const targets = new Map<number, ReviewTarget>();
-  if (!(REVIEWABLE_ORDER_STATUSES as readonly string[]).includes(order.status)) return targets;
+  if (!isReviewableOrder(order)) return targets;
 
   const rows = await db
     .select({

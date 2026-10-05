@@ -18,7 +18,15 @@ import {
   submitReview,
 } from "./service";
 
-type OrderStatus = "paid" | "shipped" | "refunded" | "partially_refunded" | "canceled";
+// The old single-status scenarios, as the (payment, fulfillment) pair an order now has.
+const ORDER_STATES = {
+  paid: { paymentStatus: "paid", fulfillmentStatus: "unfulfilled" },
+  shipped: { paymentStatus: "paid", fulfillmentStatus: "shipped" },
+  refunded: { paymentStatus: "refunded", fulfillmentStatus: "canceled" },
+  partially_refunded: { paymentStatus: "partially_refunded", fulfillmentStatus: "shipped" },
+  canceled: { paymentStatus: "paid", fulfillmentStatus: "canceled" },
+} as const;
+type OrderStatus = keyof typeof ORDER_STATES;
 
 describe.skipIf(!databaseUrl)("verified-purchase reviews (database)", () => {
   const { pool, inRollback } = createTestDb();
@@ -57,7 +65,7 @@ describe.skipIf(!databaseUrl)("verified-purchase reviews (database)", () => {
         stripeCheckoutSessionId: `cs_test_${t}`,
         email: options.email ?? `buyer-${t}@example.com`,
         customerId: options.customerId,
-        status: options.status,
+        ...ORDER_STATES[options.status],
         subtotalCents: 2800,
         totalCents: 2800,
       })
@@ -83,6 +91,21 @@ describe.skipIf(!databaseUrl)("verified-purchase reviews (database)", () => {
   });
 
   describe("eligibility", () => {
+    it.each(Object.keys(ORDER_STATES) as OrderStatus[])(
+      "a %s order qualifies only when paid and not canceled",
+      async (state) => {
+        await inRollback(async (tx) => {
+          const { product, variant } = await seedProduct(tx);
+          const customer = await seedCustomer(tx);
+          const order = await seedOrder(tx, { customerId: customer.id, status: state, variantId: variant.id });
+          const eligible = state === "paid" || state === "shipped";
+          expect(await findQualifyingOrderId(tx as unknown as Db, customer.id, product.id)).toBe(
+            eligible ? order.id : null,
+          );
+        });
+      },
+    );
+
     it("no order: not eligible", async () => {
       await inRollback(async (tx) => {
         const { product } = await seedProduct(tx);
@@ -327,8 +350,8 @@ describe.skipIf(!databaseUrl)("verified-purchase reviews (database)", () => {
         expect(targets.get(a.variant.id)).toEqual({ slug: a.product.slug, status: "pending" });
         expect(targets.get(b.variant.id)).toEqual({ slug: b.product.slug, status: null });
 
-        expect((await getReviewTargets(db, customer.id, { id: order.id, status: "refunded" })).size).toBe(0);
-        expect((await getReviewTargets(db, customer.id, { id: order.id, status: "canceled" })).size).toBe(0);
+        expect((await getReviewTargets(db, customer.id, { id: order.id, ...ORDER_STATES.refunded })).size).toBe(0);
+        expect((await getReviewTargets(db, customer.id, { id: order.id, ...ORDER_STATES.canceled })).size).toBe(0);
       });
     });
   });

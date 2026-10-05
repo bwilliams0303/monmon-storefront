@@ -9,7 +9,7 @@ export default async function AdminPage() {
 
   const cards = [
     { label: "Needs attention", count: counts.needsAttention, href: "/admin/orders?filter=attention", urgent: counts.needsAttention > 0 },
-    { label: "Paid, not yet shipped", count: counts.toShip, href: "/admin/orders?filter=to-ship", urgent: false },
+    { label: "To ship (unfulfilled and paid)", count: counts.toShip, href: "/admin/orders?filter=to-ship", urgent: false },
     { label: "Shipped in the last 7 days", count: counts.shippedLastWeek, href: "/admin/orders?filter=shipped", urgent: false },
   ];
 
