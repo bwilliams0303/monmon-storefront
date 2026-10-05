@@ -14,7 +14,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "../orders/status";
+import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "../orders/status.ts";
 
 /**
  * Stripe product tax code for clothing ("Clothing and footwear - General").
