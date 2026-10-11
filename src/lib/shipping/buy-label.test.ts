@@ -1,0 +1,349 @@
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { eq, like } from "drizzle-orm";
+import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
+import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/orders/status";
+import { buyLabel, resendShippedEmail } from "./buy-label";
+import { ShippoError, type ShippoClient, type ShippoPurchase } from "./shippo";
+import type { ShippoRate } from "./rates";
+
+const RATES: ShippoRate[] = [
+  { id: "rate_priority", provider: "USPS", service: "Priority Mail", amountCents: 900, estimatedDays: 2 },
+  { id: "rate_ups", provider: "UPS", service: "Ground", amountCents: 600, estimatedDays: 4 },
+  { id: "rate_ga", provider: "USPS", service: "Ground Advantage", amountCents: 550, estimatedDays: 4 },
+];
+
+// These tests commit real rows (concurrent claims cannot share a rolled-back
+// transaction), so everything is tagged and deleted again in afterAll.
+describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
+  const { pool, db: testDb } = createTestDb();
+  const db = testDb as unknown as Db;
+  const run = tag();
+  const sessionPrefix = `cs_test_label_${run}_`;
+  const presetPrefix = `test-label-${run}`;
+  let counter = 0;
+
+  afterAll(async () => {
+    await testDb.delete(orders).where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
+    await testDb.delete(packagePresets).where(like(packagePresets.name, `${presetPrefix}%`));
+    await pool.end();
+  });
+
+  async function makePreset() {
+    const [preset] = await testDb
+      .insert(packagePresets)
+      .values({
+        name: `${presetPrefix}-${++counter}`,
+        lengthIn: 10,
+        widthIn: 8,
+        heightIn: 4,
+        weightOz: 12.5,
+      })
+      .returning();
+    return preset;
+  }
+
+  async function makeOrder(values: Partial<typeof orders.$inferInsert> = {}) {
+    const [order] = await testDb
+      .insert(orders)
+      .values({
+        stripeCheckoutSessionId: `${sessionPrefix}${++counter}`,
+        email: "buyer@example.com",
+        subtotalCents: 5000,
+        totalCents: 5800,
+        shippingAddress: {
+          name: "Test Buyer",
+          line1: "123 Fake St",
+          city: "Orem",
+          state: "UT",
+          postalCode: "84057",
+          country: "US",
+        },
+        ...values,
+      })
+      .returning();
+    await testDb.insert(orderItems).values({
+      orderId: order.id,
+      productName: "Test Tee",
+      variantLabel: "Black / M",
+      sku: `LBL-${run}-${counter}`,
+      unitPriceCents: 2500,
+      quantity: 2,
+    });
+    return order;
+  }
+
+  const reload = async (id: number) =>
+    (await testDb.select().from(orders).where(eq(orders.id, id)))[0];
+
+  type FakeOptions = {
+    ratesError?: Error;
+    purchase?: Partial<ShippoPurchase>;
+    delayMs?: number;
+  };
+
+  function setup(options: FakeOptions = {}) {
+    const success = (id: string): ShippoPurchase => ({
+      transactionId: id,
+      status: "SUCCESS",
+      trackingNumber: "9400100000000000000000",
+      trackingUrl: "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400100000000000000000",
+      labelUrl: "https://deliver.goshippo.com/label.pdf",
+      messages: [],
+      rateId: "rate_ga",
+      ...options.purchase,
+    });
+    const shippo = {
+      getRates: vi.fn(async (input: Parameters<ShippoClient["getRates"]>[0]) => {
+        void input;
+        if (options.ratesError) throw options.ratesError;
+        return RATES;
+      }),
+      getRate: vi.fn(async () => RATES[2]),
+      buyLabel: vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, options.delayMs ?? 0));
+        return success(`tx_${run}_new${++counter}`);
+      }),
+      getTransaction: vi.fn(async (id: string) => success(id)),
+    } satisfies ShippoClient;
+    const sendEmail = vi.fn(async (message: unknown) => void message);
+    return { shippo, sendEmail, deps: { db, shippo, sendEmail } };
+  }
+
+  it("buys the cheapest USPS label, saves everything and sends one email", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, sendEmail, deps } = setup();
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result.ok).toBe(true);
+    expect(shippo.getRates).toHaveBeenCalledTimes(1);
+    expect(shippo.getRates.mock.calls[0][0].parcel).toEqual({
+      length: 10,
+      width: 8,
+      height: 4,
+      weightOz: 12.5,
+    });
+    expect(shippo.buyLabel).toHaveBeenCalledWith("rate_ga", `MM-${order.id}`);
+
+    const saved = await reload(order.id);
+    expect(saved.fulfillmentStatus).toBe("shipped");
+    expect(saved.shippoTransactionId).toMatch(/^tx_/);
+    expect(saved.labelCarrier).toBe("USPS");
+    expect(saved.labelService).toBe("Ground Advantage");
+    expect(saved.labelCostCents).toBe(550);
+    expect(saved.trackingNumber).toBe("9400100000000000000000");
+    expect(saved.trackingUrl).toContain("tools.usps.com");
+    expect(saved.labelUrl).toBe("https://deliver.goshippo.com/label.pdf");
+    expect(saved.shippedAt).toBeInstanceOf(Date);
+    expect(saved.labelClaimedAt).toBeNull();
+    expect(saved.shippedEmailSentAt).toBeInstanceOf(Date);
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const email = sendEmail.mock.calls[0][0] as { to: string; text: string; subject: string };
+    expect(email.to).toBe("buyer@example.com");
+    expect(email.subject).toContain(`MM-${order.id}`);
+    expect(email.text).toContain("tools.usps.com");
+    expect(email.text).toContain("2 x Test Tee (Black / M)");
+  });
+
+  it("buys exactly one label when clicked several times at once", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, sendEmail, deps } = setup({ delayMs: 80 });
+
+    const results = await Promise.all([
+      buyLabel(order.id, preset.id, deps),
+      buyLabel(order.id, preset.id, deps),
+      buyLabel(order.id, preset.id, deps),
+    ]);
+
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(shippo.buyLabel).toHaveBeenCalledTimes(1);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect((await reload(order.id)).fulfillmentStatus).toBe("shipped");
+  });
+
+  it("refuses while another purchase holds the claim", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ labelClaimedAt: new Date() });
+    const { shippo, deps } = setup();
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(shippo.getRates).not.toHaveBeenCalled();
+    expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
+  });
+
+  it("saves nothing when Shippo cannot return rates", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, sendEmail, deps } = setup({
+      ratesError: new ShippoError("Shippo found no shipping rates for this package and address."),
+    });
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toContain("no shipping rates");
+    expect(shippo.buyLabel).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+    const saved = await reload(order.id);
+    expect(saved).toMatchObject({
+      fulfillmentStatus: "unfulfilled",
+      shippoTransactionId: null,
+      trackingNumber: null,
+      labelUrl: null,
+      labelClaimedAt: null,
+      shippedAt: null,
+    });
+  });
+
+  it("saves nothing when Shippo refuses the purchase, and a retry can run", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const failing = setup({ purchase: { status: "ERROR", messages: ["Address not found."] } });
+
+    const result = await buyLabel(order.id, preset.id, failing.deps);
+
+    expect(result.ok ? "" : result.error).toContain("Address not found.");
+    expect(await reload(order.id)).toMatchObject({
+      fulfillmentStatus: "unfulfilled",
+      shippoTransactionId: null,
+      labelClaimedAt: null,
+    });
+
+    const working = setup();
+    expect((await buyLabel(order.id, preset.id, working.deps)).ok).toBe(true);
+  });
+
+  it("keeps the transaction id when the email fails, and never buys again", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, sendEmail, deps } = setup();
+    sendEmail.mockRejectedValueOnce(new Error("SES down"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const first = await buyLabel(order.id, preset.id, deps);
+    spy.mockRestore();
+
+    expect(first.ok).toBe(true);
+    expect(first.ok ? first.message : "").toContain("Resend shipped email");
+    const afterFailure = await reload(order.id);
+    expect(afterFailure.fulfillmentStatus).toBe("shipped");
+    expect(afterFailure.shippoTransactionId).toMatch(/^tx_/);
+    expect(afterFailure.shippedEmailSentAt).toBeNull();
+
+    const retry = await buyLabel(order.id, preset.id, deps);
+    expect(retry.ok).toBe(false);
+    expect(shippo.buyLabel).toHaveBeenCalledTimes(1);
+
+    const resent = await resendShippedEmail(order.id, deps);
+    expect(resent.ok).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect((await reload(order.id)).shippedEmailSentAt).toBeInstanceOf(Date);
+  });
+
+  it("finishes a half-done purchase from the saved transaction id without buying again", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({
+      shippoTransactionId: `tx_${run}_existing`,
+      labelCarrier: "USPS",
+    });
+    const { shippo, sendEmail, deps } = setup();
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result.ok).toBe(true);
+    expect(shippo.getTransaction).toHaveBeenCalledWith(`tx_${run}_existing`);
+    expect(shippo.getRates).not.toHaveBeenCalled();
+    expect(shippo.buyLabel).not.toHaveBeenCalled();
+    const saved = await reload(order.id);
+    expect(saved).toMatchObject({
+      fulfillmentStatus: "shipped",
+      shippoTransactionId: `tx_${run}_existing`,
+      labelService: "Ground Advantage",
+      labelCostCents: 550,
+    });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a still-pending label's transaction id and finishes it on retry", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const pending = setup({ purchase: { status: "PENDING", trackingNumber: null, labelUrl: null } });
+
+    const first = await buyLabel(order.id, preset.id, pending.deps);
+
+    expect(first.ok).toBe(false);
+    const afterFirst = await reload(order.id);
+    expect(afterFirst.fulfillmentStatus).toBe("unfulfilled");
+    expect(afterFirst.shippoTransactionId).toMatch(/^tx_/);
+
+    const retry = setup();
+    const second = await buyLabel(order.id, preset.id, retry.deps);
+    expect(second.ok).toBe(true);
+    expect(retry.shippo.buyLabel).not.toHaveBeenCalled();
+    expect((await reload(order.id)).fulfillmentStatus).toBe("shipped");
+  });
+
+  // Label eligibility matrix: only unfulfilled + (paid | partially_refunded) may buy.
+  const combos = PAYMENT_STATUSES.flatMap((payment) =>
+    FULFILLMENT_STATUSES.map((fulfillment) => [payment, fulfillment] as const),
+  );
+  it.each(combos)("payment %s + fulfillment %s", async (payment, fulfillment) => {
+    const preset = await makePreset();
+    const order = await makeOrder({ paymentStatus: payment, fulfillmentStatus: fulfillment });
+    const { shippo, deps } = setup();
+    const allowed = fulfillment === "unfulfilled" && payment !== "refunded";
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result.ok).toBe(allowed);
+    expect(shippo.buyLabel).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    const saved = await reload(order.id);
+    expect(saved.paymentStatus).toBe(payment);
+    expect(saved.fulfillmentStatus).toBe(allowed ? "shipped" : fulfillment);
+  });
+
+  it("tells the admin an on-hold order is on hold", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ fulfillmentStatus: "on_hold" });
+    const { deps } = setup();
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result.ok ? "" : result.error).toContain("on hold");
+  });
+
+  it("uses the order's saved package when none is passed, and saves the one it used", async () => {
+    const saved = await makePreset();
+    const other = await makePreset();
+    const withSaved = await makeOrder({ packagePresetId: saved.id });
+    const first = setup();
+
+    expect((await buyLabel(withSaved.id, null, first.deps)).ok).toBe(true);
+    expect(first.shippo.getRates.mock.calls[0][0].parcel.weightOz).toBe(12.5);
+    expect((await reload(withSaved.id)).packagePresetId).toBe(saved.id);
+
+    const picked = await makeOrder();
+    const second = setup();
+    expect((await buyLabel(picked.id, other.id, second.deps)).ok).toBe(true);
+    expect((await reload(picked.id)).packagePresetId).toBe(other.id);
+  });
+
+  it("will not buy a label for an incomplete address or a missing package", async () => {
+    const preset = await makePreset();
+    const noAddress = await makeOrder({ shippingAddress: { name: "Only A. Name" } });
+    const fine = await makeOrder();
+    const { shippo, deps } = setup();
+
+    expect((await buyLabel(noAddress.id, preset.id, deps)).ok).toBe(false);
+    expect((await buyLabel(fine.id, 0, deps)).ok).toBe(false);
+    expect(shippo.getRates).not.toHaveBeenCalled();
+    expect((await reload(noAddress.id)).labelClaimedAt).toBeNull();
+    expect((await reload(fine.id)).labelClaimedAt).toBeNull();
+  });
+});
