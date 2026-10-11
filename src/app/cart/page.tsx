@@ -19,9 +19,6 @@ const NOTICES: Record<string, string> = {
   canceled: "Checkout was canceled. Your cart is still here.",
 };
 
-const buttonClass =
-  "inline-block rounded-md bg-neutral-900 px-6 py-3 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
-
 function lineWarning(line: CartLineDetail): string | null {
   switch (line.status) {
     case "unavailable":
@@ -44,11 +41,11 @@ export default async function CartPage(props: PageProps<"/cart">) {
 
   if (detail.lines.length === 0) {
     return (
-      <div className="py-12 text-center">
-        {notice ? <p className="mb-6 text-sm text-neutral-700">{notice}</p> : null}
-        <h1 className="text-2xl font-semibold text-neutral-900">Your cart is empty</h1>
-        <p className="mt-2 text-neutral-700">Add something you love and it will show up here.</p>
-        <Link href="/collections/all" className={`mt-6 ${buttonClass}`}>
+      <div className="mx-auto max-w-md py-12 text-center">
+        {notice ? <p className="mb-6 text-sm text-ink-600">{notice}</p> : null}
+        <h1 className="heading-serif text-3xl">Your cart is empty</h1>
+        <p className="mt-4 text-ink-600">Add something you love and it will show up here.</p>
+        <Link href="/collections/all" className="btn-secondary mt-6 inline-block">
           Keep shopping
         </Link>
       </div>
@@ -59,27 +56,27 @@ export default async function CartPage(props: PageProps<"/cart">) {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">Cart</h1>
+      <h1 className="heading-serif text-3xl">Cart</h1>
       {notice ? (
-        <p role="status" className="mt-4 rounded-md bg-neutral-100 p-3 text-sm text-neutral-900">
+        <p role="status" className="mt-4 border border-line bg-cream-200 p-4 text-sm text-ink-900">
           {notice}
         </p>
       ) : null}
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_20rem] lg:gap-12">
-        <ul className="divide-y divide-neutral-200 border-y border-neutral-200">
+        <ul className="divide-y divide-line border-y border-line">
           {detail.lines.map((line) => {
             const warning = lineWarning(line);
             const unavailable = line.status === "unavailable";
             // Screen-reader name that tells variants of one product apart.
             const itemName = [line.productName ?? "item", line.variantLabel].filter(Boolean).join(", ");
             return (
-              <li key={line.variantId} className="flex gap-4 py-5">
-                <div className="h-24 w-20 shrink-0 overflow-hidden rounded-md bg-neutral-100">
+              <li key={line.variantId} className="flex gap-4 py-6">
+                <div className="aspect-square w-24 shrink-0 overflow-hidden bg-cream-300">
                   {line.image ? (
                     <ProductImage
                       image={line.image}
-                      sizes="80px"
+                      sizes="96px"
                       alt="" // the product name beside it names the item
                       className="h-full w-full object-cover"
                     />
@@ -88,7 +85,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="flex justify-between gap-4">
                     <div>
-                      <p className="font-medium text-neutral-900">
+                      <p className="text-ink-900">
                         {line.productSlug ? (
                           <Link href={`/products/${line.productSlug}`} className="hover:underline">
                             {line.productName}
@@ -98,26 +95,26 @@ export default async function CartPage(props: PageProps<"/cart">) {
                         )}
                       </p>
                       {line.variantLabel ? (
-                        <p className="text-sm text-neutral-700">{line.variantLabel}</p>
+                        <p className="text-sm text-ink-600">{line.variantLabel}</p>
                       ) : null}
                       {unavailable ? null : (
-                        <p className="text-sm text-neutral-700">
+                        <p className="text-sm text-ink-600">
                           {formatPrice(line.unitPriceCents)} each
                         </p>
                       )}
                     </div>
                     {unavailable ? null : (
-                      <p className="font-medium text-neutral-900">
-                        {formatPrice(line.lineTotalCents)}
-                      </p>
+                      <p className="text-ink-900">{formatPrice(line.lineTotalCents)}</p>
                     )}
                   </div>
 
                   {warning ? (
-                    <p role="alert" className="text-sm font-medium text-red-700">{warning}</p>
+                    <p role="alert" className="border-l-2 border-berry-700 pl-3 text-sm text-ink-900">
+                      {warning}
+                    </p>
                   ) : null}
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-4">
                     {unavailable ? null : (
                       <form
                         // Remount when the quantity changes so the select shows the saved value
@@ -129,7 +126,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                         <input type="hidden" name="variantId" value={line.variantId} />
                         <label
                           htmlFor={`qty-${line.variantId}`}
-                          className="text-sm text-neutral-700"
+                          className="text-sm text-ink-600"
                         >
                           Quantity
                           <span className="sr-only"> for {itemName}</span>
@@ -138,7 +135,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           id={`qty-${line.variantId}`}
                           name="quantity"
                           defaultValue={line.quantity}
-                          className="rounded-md border border-neutral-300 bg-white px-2 py-1 text-sm text-neutral-900"
+                          className="input w-auto px-2 py-1 text-sm"
                         >
                           {Array.from(
                             { length: STORE_CONFIG.maxQuantityPerLine },
@@ -151,7 +148,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                         </select>
                         <button
                           type="submit"
-                          className="rounded-md border border-neutral-300 px-3 py-1 text-sm text-neutral-900 hover:bg-neutral-50"
+                          className="text-sm text-sage-700 underline hover:text-ink-900"
                         >
                           Update
                           <span className="sr-only"> quantity for {itemName}</span>
@@ -162,7 +159,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                       <input type="hidden" name="variantId" value={line.variantId} />
                       <button
                         type="submit"
-                        className="text-sm text-neutral-700 underline hover:text-neutral-900"
+                        className="text-sm text-ink-600 underline hover:text-ink-900"
                       >
                         Remove
                         <span className="sr-only"> {itemName}</span>
@@ -175,21 +172,21 @@ export default async function CartPage(props: PageProps<"/cart">) {
           })}
         </ul>
 
-        <aside aria-labelledby="summary-heading" className="h-fit rounded-md bg-neutral-50 p-5">
-          <h2 id="summary-heading" className="text-lg font-semibold text-neutral-900">
+        <aside aria-labelledby="summary-heading" className="card h-fit">
+          <h2 id="summary-heading" className="label-caps">
             Order summary
           </h2>
-          <dl className="mt-4 flex justify-between text-neutral-900">
+          <dl className="mt-4 flex justify-between text-ink-900">
             <dt>Subtotal</dt>
-            <dd className="font-medium">{formatPrice(detail.subtotalCents)}</dd>
+            <dd>{formatPrice(detail.subtotalCents)}</dd>
           </dl>
-          <p className="mt-3 text-sm text-neutral-700">
+          <p className="mt-3 text-sm text-ink-600">
             {freeShippingGap <= 0
               ? "Your order ships free."
               : `Shipping is ${formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents)} (${formatPrice(freeShippingGap)} to go).`}{" "}
             Tax is calculated at checkout. US shipping only.
           </p>
-          <div className="mt-5">
+          <div className="mt-6">
             <CartCheckoutButton disabled={!detail.canCheckout} />
           </div>
         </aside>

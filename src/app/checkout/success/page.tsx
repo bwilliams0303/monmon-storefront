@@ -33,14 +33,12 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
   if (!sessionId || !session || session.status !== "complete") {
     return (
       <div className="mx-auto max-w-xl py-12 text-center">
-        <h1 className="text-2xl font-semibold text-neutral-900">
-          We couldn&apos;t find that order
-        </h1>
-        <p className="mt-2 text-neutral-700">
+        <h1 className="heading-serif text-3xl">We couldn&apos;t find that order</h1>
+        <p className="mt-4 text-ink-600">
           If you just paid, check your email for a confirmation. Otherwise your cart is
           still waiting for you.
         </p>
-        <Link href="/cart" className={buttonClass}>
+        <Link href="/cart" className="btn-secondary mt-6 inline-block">
           Back to cart
         </Link>
       </div>
@@ -54,24 +52,24 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
   return (
     <div className="mx-auto max-w-xl py-8">
       <CartFinish sessionId={sessionId} />
-      <h1 className="text-2xl font-semibold text-neutral-900">Thank you for your order</h1>
-      <p className="mt-2 text-neutral-700">
+      <h1 className="heading-serif text-3xl">Thank you for being part of Mon Mon</h1>
+      <p className="mt-4 text-ink-600">
         {email
           ? `We'll send a confirmation to ${email} once your order is processed.`
           : "We'll send a confirmation email once your order is processed."}
       </p>
 
-      <section aria-labelledby="summary-heading" className="mt-8">
-        <h2 id="summary-heading" className="text-lg font-semibold text-neutral-900">
+      <section aria-labelledby="summary-heading" className="card mt-8">
+        <h2 id="summary-heading" className="label-caps">
           Order summary
         </h2>
-        <ul className="mt-3 divide-y divide-neutral-200 border-y border-neutral-200">
+        <ul className="mt-4 divide-y divide-line border-y border-line">
           {lineItems.map((item) => (
             <li key={item.id} className="flex justify-between gap-4 py-3 text-sm">
-              <span className="text-neutral-900">
-                {item.description} <span className="text-neutral-700">x {item.quantity}</span>
+              <span className="text-ink-900">
+                {item.description} <span className="text-ink-600">x {item.quantity}</span>
               </span>
-              <span className="text-neutral-900">{formatPrice(item.amount_subtotal)}</span>
+              <span className="text-ink-900">{formatPrice(item.amount_subtotal)}</span>
             </li>
           ))}
         </ul>
@@ -86,15 +84,12 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
         </dl>
       </section>
 
-      <Link href="/collections/all" className={buttonClass}>
+      <Link href="/collections/all" className="btn-secondary mt-8 inline-block">
         Keep shopping
       </Link>
     </div>
   );
 }
-
-const buttonClass =
-  "mt-8 inline-block rounded-md bg-neutral-900 px-6 py-3 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
 
 function Row({
   label,
@@ -107,7 +102,7 @@ function Row({
 }) {
   return (
     <div
-      className={`flex justify-between ${strong ? "pt-2 text-base font-semibold" : "text-neutral-700"}`}
+      className={`flex justify-between ${strong ? "border-t border-line pt-2 text-base font-semibold text-ink-900" : "text-ink-600"}`}
     >
       <dt>{label}</dt>
       <dd>{cents === null ? "" : formatPrice(cents)}</dd>
