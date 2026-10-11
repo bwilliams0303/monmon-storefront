@@ -131,7 +131,7 @@ export const googleProvider = userPool.addIdentityProvider("Google", {
   },
 });
 
-export const webClient = userPool.addClient("Web", {
+export const webClient = userPool.addClient("WebClient", {
   providers: ["COGNITO", googleProvider.providerName],
   callbackUrls,
   transform: {
