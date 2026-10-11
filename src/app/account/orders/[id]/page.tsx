@@ -60,37 +60,37 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
     <div className="mx-auto max-w-3xl">
       <Link
         href="/account"
-        className="rounded text-sm text-neutral-700 underline hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+        className="text-sm text-ink-600 underline hover:text-ink-900"
       >
         All orders
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold text-neutral-900">
+      <h1 className="heading-serif mt-4 text-3xl">
         Order {orderNumber(order)}
       </h1>
-      <p className="mt-1 text-neutral-700">
+      <p className="mt-1 text-ink-600">
         Placed {formatOrderDate(order.createdAt)} &middot; {orderStatusLabel(order)}
       </p>
 
-      <ul className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200">
+      <ul className="mt-6 divide-y divide-line border-y border-line">
         {items.map((item) => (
           <li key={item.id} className="flex items-start justify-between gap-4 py-4">
             <div>
-              <p className="font-medium text-neutral-900">{item.productName}</p>
-              <p className="text-sm text-neutral-700">{item.variantLabel}</p>
-              <p className="text-sm text-neutral-700">Qty {item.quantity}</p>
+              <p className="text-ink-900">{item.productName}</p>
+              <p className="text-sm text-ink-600">{item.variantLabel}</p>
+              <p className="text-sm text-ink-600">Qty {item.quantity}</p>
               {(() => {
                 const target = item.variantId ? reviewTargets.get(item.variantId) : undefined;
                 return target ? (
                   <Link
                     href={`/products/${target.slug}#write-review`}
-                    className="mt-1 inline-block rounded text-sm text-neutral-700 underline hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                    className="mt-1 inline-block text-sm text-ink-600 underline hover:text-ink-900"
                   >
                     {target.status ? reviewLinkLabel[target.status] : "Write a review"}
                   </Link>
                 ) : null;
               })()}
             </div>
-            <p className="text-sm font-medium text-neutral-900">
+            <p className="text-sm text-ink-900">
               {formatPrice(item.unitPriceCents * item.quantity)}
             </p>
           </li>
@@ -99,12 +99,12 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
 
       <dl className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
         {totals.map(([label, value]) => (
-          <div key={label} className="flex justify-between text-neutral-700">
+          <div key={label} className="flex justify-between text-ink-600">
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
-        <div className="flex justify-between border-t border-neutral-200 pt-2 font-semibold text-neutral-900">
+        <div className="flex justify-between border-t border-line pt-2 text-ink-900">
           <dt>Total</dt>
           <dd>{formatPrice(order.totalCents)}</dd>
         </div>
@@ -112,11 +112,11 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <section aria-labelledby="ship-to">
-          <h2 id="ship-to" className="text-sm font-semibold text-neutral-900">
+          <h2 id="ship-to" className="label-caps">
             Shipping address
           </h2>
           {addressLines.length > 0 ? (
-            <address className="mt-1 text-sm not-italic text-neutral-700">
+            <address className="mt-1 text-sm not-italic text-ink-600">
               {addressLines.map((line, index) => (
                 <span key={index} className="block">
                   {line}
@@ -124,21 +124,21 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
               ))}
             </address>
           ) : (
-            <p className="mt-1 text-sm text-neutral-700">Not available.</p>
+            <p className="mt-1 text-sm text-ink-600">Not available.</p>
           )}
         </section>
         <section aria-labelledby="tracking">
-          <h2 id="tracking" className="text-sm font-semibold text-neutral-900">
+          <h2 id="tracking" className="label-caps">
             Tracking
           </h2>
           {trackingUrl || order.trackingNumber ? (
-            <p className="mt-1 text-sm text-neutral-700">
+            <p className="mt-1 text-sm text-ink-600">
               {trackingUrl ? (
                 <a
                   href={trackingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded underline hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+                  className="underline hover:text-ink-900"
                 >
                   {order.trackingNumber ?? "Track your package"}
                 </a>
@@ -147,7 +147,7 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
               )}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-neutral-700">
+            <p className="mt-1 text-sm text-ink-600">
               Tracking appears here once your order ships.
             </p>
           )}
