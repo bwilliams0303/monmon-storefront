@@ -1,16 +1,15 @@
 import Link from "next/link";
+import { LemonMark } from "@/components/brand/lemon-mark";
 
 export default function NotFound() {
   return (
-    <div className="py-16 text-center">
-      <h1 className="text-2xl font-semibold text-neutral-900">Page not found</h1>
-      <p className="mt-2 text-neutral-700">
-        We couldn&apos;t find what you were looking for.
+    <div className="flex flex-col items-center py-16 text-center">
+      <LemonMark size={56} />
+      <h1 className="heading-serif mt-6 text-4xl">Page not found</h1>
+      <p className="mt-3 text-ink-600">
+        We couldn&apos;t find what you were looking for. Let&apos;s get you back on track.
       </p>
-      <Link
-        href="/collections/all"
-        className="mt-6 inline-block rounded-md bg-neutral-900 px-6 py-3 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
-      >
+      <Link href="/collections/all" className="btn-primary mt-8">
         Keep shopping
       </Link>
     </div>

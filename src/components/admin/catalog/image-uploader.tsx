@@ -73,9 +73,9 @@ export function ImageUploader({ productId, colors }: Props) {
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp,image/avif"
-          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-neutral-400 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium"
+          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-cream-100 file:px-3 file:py-2 file:text-sm file:font-medium"
         />
-        <p className="mt-1 text-xs text-neutral-600">
+        <p className="mt-1 text-xs text-ink-600">
           JPEG, PNG, WebP or AVIF. Big photos are shrunk automatically before they upload. You can pick
           several at once.
         </p>

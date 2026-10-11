@@ -7,11 +7,11 @@ const initial: AdminActionState = { error: null, message: null };
 
 const buttonStyles = {
   primary:
-    "rounded-md bg-neutral-900 px-6 py-3 text-base font-semibold text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:bg-neutral-400",
+    "rounded-md bg-sage-700 px-6 py-3 text-base font-semibold text-cream-100 hover:bg-ink-900 disabled:cursor-not-allowed disabled:bg-sage-700/40",
   secondary:
-    "rounded-md border border-neutral-400 bg-white px-4 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-100 disabled:cursor-not-allowed disabled:text-neutral-500",
+    "rounded-md border border-line bg-cream-100 px-4 py-2 text-sm font-medium text-ink-900 hover:bg-cream-300 disabled:cursor-not-allowed disabled:text-ink-600",
   danger:
-    "rounded-md border border-red-700 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60",
+    "rounded-md border border-red-700 bg-cream-100 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60",
 } as const;
 
 /**
@@ -51,7 +51,7 @@ export function ActionForm({
         type="submit"
         disabled={pending}
         aria-busy={pending}
-        className={`${buttonStyles[variant]} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900`}
+        className={`${buttonStyles[variant]} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700`}
       >
         {pending ? pendingLabel : label}
       </button>

@@ -51,7 +51,7 @@ export function ProductForm({ detail }: { detail: AdminProductDetail }) {
       </Field>
       {detail.collections.length > 0 ? (
         <fieldset>
-          <legend className="text-sm font-medium text-neutral-900">Collections</legend>
+          <legend className="text-sm font-medium text-ink-900">Collections</legend>
           <div className="mt-2 space-y-1">
             {detail.collections.map((c) => (
               <label key={c.id} className="flex items-center gap-2 text-sm">

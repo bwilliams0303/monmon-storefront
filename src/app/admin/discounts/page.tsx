@@ -29,20 +29,20 @@ export default async function AdminDiscountsPage() {
   return (
     <div className="max-w-4xl space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold text-neutral-900">Discount codes</h1>
-        <p className="mt-2 text-neutral-700">
+        <h1 className="heading-serif text-3xl">Discount codes</h1>
+        <p className="mt-2 text-ink-600">
           Customers type a code at checkout. Codes are kept in Stripe, so switching one off here stops it
           working right away.
         </p>
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-neutral-700">No discount codes yet.</p>
+        <p className="text-ink-600">No discount codes yet.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-neutral-300 text-neutral-700">
+              <tr className="border-b border-line text-ink-600">
                 <th scope="col" className="py-2 pr-3 font-medium">Code</th>
                 <th scope="col" className="py-2 pr-3 font-medium">Discount</th>
                 <th scope="col" className="py-2 pr-3 font-medium">State</th>
@@ -55,7 +55,7 @@ export default async function AdminDiscountsPage() {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} className="border-b border-neutral-200 align-top">
+                <tr key={row.id} className="border-b border-line align-top">
                   <td className="py-2 pr-3 font-mono font-medium">{row.code}</td>
                   <td className="py-2 pr-3">{describe(row)}</td>
                   <td className="py-2 pr-3">{stateOf(row)}</td>
@@ -86,7 +86,7 @@ export default async function AdminDiscountsPage() {
       )}
 
       <section aria-labelledby="new-discount" className={cardClass}>
-        <h2 id="new-discount" className="mb-3 text-lg font-semibold text-neutral-900">
+        <h2 id="new-discount" className="mb-3 text-lg font-semibold text-ink-900">
           Create a code
         </h2>
         <ActionForm action={createDiscountAction} resetOnSuccess className="space-y-4">
@@ -94,7 +94,7 @@ export default async function AdminDiscountsPage() {
             <input name="code" required maxLength={20} className={`${inputClass} uppercase`} />
           </Field>
           <fieldset>
-            <legend className="text-sm font-medium text-neutral-900">What does it take off?</legend>
+            <legend className="text-sm font-medium text-ink-900">What does it take off?</legend>
             <div className="mt-2 flex flex-wrap gap-4 text-sm">
               <label className="flex items-center gap-2">
                 <input type="radio" name="kind" value="percent" defaultChecked /> A percent of the order

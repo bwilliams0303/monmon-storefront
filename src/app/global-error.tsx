@@ -2,8 +2,9 @@
 
 /**
  * Last resort: replaces the whole document when the root layout itself fails.
- * It cannot use the site's CSS or components, so styles are inline. The server
- * has already logged the error (src/instrumentation.ts).
+ * It cannot use the site's CSS or components, so styles are inline (brand hex
+ * values: cream-100 #f7f3ec, ink-900 #2f3527, ink-600 #55534a, sage-700 #5f6b4a).
+ * The server has already logged the error (src/instrumentation.ts).
  */
 export default function GlobalError({
   error,
@@ -18,14 +19,25 @@ export default function GlobalError({
         style={{
           margin: 0,
           fontFamily: "system-ui, Arial, Helvetica, sans-serif",
-          color: "#171717",
-          background: "#ffffff",
+          color: "#2f3527",
+          background: "#f7f3ec",
         }}
       >
         <main style={{ maxWidth: "32rem", margin: "0 auto", padding: "4rem 1rem", textAlign: "center" }}>
           <title>Something went wrong</title>
-          <h1 style={{ fontSize: "1.5rem", fontWeight: 600 }}>Something went wrong</h1>
-          <p style={{ color: "#404040" }}>
+          <h1
+            style={{
+              fontFamily: "Georgia, 'Times New Roman', serif",
+              fontStyle: "italic",
+              fontWeight: 400,
+              fontSize: "2.25rem",
+              lineHeight: 1.25,
+              color: "#5f6b4a",
+            }}
+          >
+            Something went wrong
+          </h1>
+          <p style={{ color: "#55534a" }}>
             The site hit an unexpected problem. Nothing was changed. Please try again.
           </p>
           <button
@@ -35,18 +47,18 @@ export default function GlobalError({
               marginTop: "1.5rem",
               padding: "0.75rem 1.5rem",
               border: 0,
-              borderRadius: "0.375rem",
-              background: "#171717",
-              color: "#ffffff",
+              borderRadius: "4px",
+              background: "#5f6b4a",
+              color: "#f7f3ec",
               fontSize: "0.875rem",
-              fontWeight: 500,
+              fontWeight: 600,
               cursor: "pointer",
             }}
           >
             Try again
           </button>
           {error.digest ? (
-            <p style={{ marginTop: "1.5rem", fontSize: "0.75rem", color: "#525252" }}>
+            <p style={{ marginTop: "1.5rem", fontSize: "0.75rem", color: "#55534a" }}>
               Reference: {error.digest}
             </p>
           ) : null}
