@@ -19,8 +19,8 @@ export default async function NewProductPage() {
       <Link href="/admin/products" className={`${linkClass} text-sm`}>
         Back to products
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold text-neutral-900">Add a product</h1>
-      <p className="mt-2 text-neutral-700">
+      <h1 className="mt-3 heading-serif text-3xl">Add a product</h1>
+      <p className="mt-2 text-ink-600">
         It starts as a draft that only you can see. After saving you can add sizes, colors, prices
         and photos, then make it live.
       </p>
@@ -44,7 +44,7 @@ export default async function NewProductPage() {
         </Field>
         {allCollections.length > 0 ? (
           <fieldset>
-            <legend className="text-sm font-medium text-neutral-900">Collections</legend>
+            <legend className="text-sm font-medium text-ink-900">Collections</legend>
             <div className="mt-2 space-y-1">
               {allCollections.map((c) => (
                 <label key={c.id} className="flex items-center gap-2 text-sm">

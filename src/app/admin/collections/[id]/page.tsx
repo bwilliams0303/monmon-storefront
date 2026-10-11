@@ -30,7 +30,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
         <Link href="/admin/collections" className={`${linkClass} text-sm`}>
           Back to collections
         </Link>
-        <h1 className="mt-3 text-2xl font-semibold text-neutral-900">{collection.name}</h1>
+        <h1 className="mt-3 heading-serif text-3xl">{collection.name}</h1>
         <p className="mt-1 text-sm">
           <Link href={`/collections/${collection.slug}`} className={linkClass}>
             View in the store
@@ -44,7 +44,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
       </header>
 
       <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-3 text-lg font-semibold text-neutral-900">
+        <h2 id="details-heading" className="mb-3 text-lg font-semibold text-ink-900">
           Details
         </h2>
         <ActionForm action={updateCollectionAction} className={`${cardClass} space-y-4`}>
@@ -70,24 +70,24 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
       </section>
 
       <section aria-labelledby="products-heading">
-        <h2 id="products-heading" className="mb-1 text-lg font-semibold text-neutral-900">
+        <h2 id="products-heading" className="mb-1 text-lg font-semibold text-ink-900">
           Products in this collection
         </h2>
-        <p className="mb-3 text-sm text-neutral-700">
+        <p className="mb-3 text-sm text-ink-600">
           They show in this order on the store. Draft and archived products are hidden there.
         </p>
         {products.length === 0 ? (
-          <p className="text-neutral-700">No products yet.</p>
+          <p className="text-ink-600">No products yet.</p>
         ) : (
-          <ol className="divide-y divide-neutral-200 border-y border-neutral-200">
+          <ol className="divide-y divide-line border-y border-line">
             {products.map((product, index) => (
               <li key={product.id} className="flex flex-wrap items-center gap-3 py-3">
-                <span className="w-6 text-sm tabular-nums text-neutral-600">{index + 1}.</span>
+                <span className="w-6 text-sm tabular-nums text-ink-600">{index + 1}.</span>
                 <Link href={`/admin/products/${product.id}`} className={`${linkClass} flex-1`}>
                   {product.name}
                 </Link>
                 {product.status !== "active" ? (
-                  <span className="text-xs text-neutral-600">({product.status})</span>
+                  <span className="text-xs text-ink-600">({product.status})</span>
                 ) : null}
                 {(
                   [
@@ -137,11 +137,11 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
       </section>
 
       <section aria-labelledby="remove-heading" className={cardClass}>
-        <h2 id="remove-heading" className="mb-2 text-lg font-semibold text-neutral-900">
+        <h2 id="remove-heading" className="mb-2 text-lg font-semibold text-ink-900">
           Delete this collection
         </h2>
         <ActionForm action={deleteCollectionAction}>
-          <p className="mb-3 text-sm text-neutral-700">
+          <p className="mb-3 text-sm text-ink-600">
             Only the collection goes away. Its products stay in the shop.
           </p>
           <input type="hidden" name="collectionId" value={collection.id} />
