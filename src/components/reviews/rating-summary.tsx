@@ -8,11 +8,11 @@ export function RatingSummary({ summary }: { summary: ReviewSummary }) {
   return (
     <a
       href="#reviews"
-      className="mt-2 inline-flex items-center gap-2 rounded text-sm text-neutral-700 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+      className="mt-2 inline-flex items-center gap-2 text-sm text-ink-600 hover:text-ink-900"
     >
       <Stars rating={summary.average} className="text-lg" />
       <span>
-        <span className="font-medium text-neutral-900">{formatAverage(summary.average)}</span>{" "}
+        <span className="font-semibold text-ink-900">{formatAverage(summary.average)}</span>{" "}
         ({reviewCountLabel(summary.count)})
       </span>
     </a>

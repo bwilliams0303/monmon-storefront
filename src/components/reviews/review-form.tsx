@@ -10,9 +10,8 @@ type Props = {
   existing: { rating: number; title: string; body: string } | null;
 };
 
-const inputClass =
-  "mt-1 block w-full rounded-md border border-neutral-400 px-3 py-2 text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
-const errorClass = "mt-1 text-sm text-red-700";
+const inputClass = "input mt-1 block";
+const errorClass = "mt-1 text-sm font-semibold text-ink-900";
 
 export function ReviewForm({ productId, existing }: Props) {
   const [state, formAction, pending] = useActionState(submitReviewAction, IDLE);
@@ -23,9 +22,9 @@ export function ReviewForm({ productId, existing }: Props) {
       <input type="hidden" name="productId" value={productId} />
 
       <fieldset>
-        <legend className="text-sm font-medium text-neutral-900">Your rating</legend>
+        <legend className="label-caps">Your rating</legend>
         {/* Reversed so each checked input lights every star after it in the DOM, i.e. up to its value. */}
-        <div className="mt-1 flex w-fit flex-row-reverse rounded [&>label:hover~label]:text-amber-500 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-neutral-900">
+        <div className="mt-1 flex w-fit flex-row-reverse rounded [&>label:hover~label]:text-sage-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sage-700">
           {[5, 4, 3, 2, 1].map((value) => (
             <Fragment key={value}>
               <input
@@ -40,7 +39,7 @@ export function ReviewForm({ productId, existing }: Props) {
               />
               <label
                 htmlFor={`rating-${value}`}
-                className="cursor-pointer px-0.5 text-3xl leading-none text-neutral-500 peer-checked:text-amber-600 hover:text-amber-500"
+                className="cursor-pointer px-0.5 text-3xl leading-none text-line peer-checked:text-sage-700 hover:text-sage-700"
               >
                 <span aria-hidden="true">★</span>
                 <span className="sr-only">
@@ -58,8 +57,8 @@ export function ReviewForm({ productId, existing }: Props) {
       </fieldset>
 
       <div>
-        <label htmlFor="review-title" className="text-sm font-medium text-neutral-900">
-          Title <span className="font-normal text-neutral-700">(optional)</span>
+        <label htmlFor="review-title" className="label-caps">
+          Title <span className="font-normal normal-case tracking-normal">(optional)</span>
         </label>
         <input
           id="review-title"
@@ -79,7 +78,7 @@ export function ReviewForm({ productId, existing }: Props) {
       </div>
 
       <div>
-        <label htmlFor="review-body" className="text-sm font-medium text-neutral-900">
+        <label htmlFor="review-body" className="label-caps">
           Your review
         </label>
         <textarea
@@ -104,16 +103,16 @@ export function ReviewForm({ productId, existing }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-neutral-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:opacity-60"
+        className="btn-primary"
       >
         {pending ? "Saving..." : existing ? "Save changes" : "Submit review"}
       </button>
 
       {/* Both regions stay mounted so screen readers announce the text when it appears. */}
-      <p role="status" className="text-sm text-green-800">
+      <p role="status" className="text-sm text-ink-900">
         {state.status === "error" ? null : state.message}
       </p>
-      <p role="alert" className="text-sm text-red-700">
+      <p role="alert" className="text-sm font-semibold text-ink-900">
         {state.status === "error" ? state.message : null}
       </p>
     </form>

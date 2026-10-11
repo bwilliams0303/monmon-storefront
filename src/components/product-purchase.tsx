@@ -30,10 +30,10 @@ type Props = {
 const LOW_STOCK_THRESHOLD = 5;
 
 const optionLabel =
-  "flex min-w-12 cursor-pointer items-center justify-center rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 " +
-  "peer-checked:border-neutral-900 peer-checked:bg-neutral-900 peer-checked:text-white " +
-  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-neutral-900 " +
-  "peer-disabled:cursor-not-allowed peer-disabled:border-neutral-200 peer-disabled:bg-neutral-50 peer-disabled:text-neutral-500 peer-disabled:line-through";
+  "flex min-h-11 min-w-12 cursor-pointer items-center justify-center rounded border border-line px-4 py-2 text-base text-ink-900 hover:border-sage-700 " +
+  "peer-checked:border-sage-700 peer-checked:bg-sage-700 peer-checked:text-cream-100 " +
+  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sage-700 " +
+  "peer-disabled:cursor-not-allowed peer-disabled:bg-cream-200 peer-disabled:text-ink-600 peer-disabled:line-through peer-disabled:hover:border-line";
 
 export function ProductPurchase({
   name,
@@ -101,7 +101,7 @@ export function ProductPurchase({
     <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
       <div>
         {mainImage ? (
-          <div className="overflow-hidden rounded-md bg-neutral-100">
+          <div className="overflow-hidden bg-cream-200">
             <ProductImage
               // Re-mount on change so the browser picks the right srcset candidate.
               key={mainImage.id}
@@ -113,7 +113,7 @@ export function ProductPurchase({
           </div>
         ) : null}
         {galleryImages.length > 1 ? (
-          <ul aria-label="Product images" className="mt-3 grid grid-cols-5 gap-2">
+          <ul aria-label="Product images" className="mt-4 grid grid-cols-5 gap-2">
             {galleryImages.map((image, index) => (
               <li key={image.id}>
                 <button
@@ -121,8 +121,8 @@ export function ProductPurchase({
                   onClick={() => setImageIndex(index)}
                   aria-label={`Show image ${index + 1} of ${galleryImages.length}`}
                   aria-current={index === imageIndex}
-                  className={`block w-full overflow-hidden rounded-md border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 ${
-                    index === imageIndex ? "border-neutral-900" : "border-transparent"
+                  className={`block w-full overflow-hidden border-2 bg-cream-200 ${
+                    index === imageIndex ? "border-sage-700" : "border-transparent"
                   }`}
                 >
                   <ProductImage
@@ -138,10 +138,10 @@ export function ProductPurchase({
       </div>
 
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-3xl">
+        <h1 className="heading-serif text-4xl sm:text-5xl">
           {name}
         </h1>
-        <p className="mt-2 text-xl text-neutral-900">
+        <p className="mt-4 text-xl text-ink-600">
           {variant
             ? formatPrice(variant.priceCents)
             : priceLabel(variants.map((v) => v.priceCents))}
@@ -149,7 +149,7 @@ export function ProductPurchase({
         {afterPrice}
 
         <fieldset className="mt-6">
-          <legend className="text-sm font-medium text-neutral-900">
+          <legend className="label-caps">
             Color{color ? `: ${color}` : ""}
           </legend>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -176,7 +176,7 @@ export function ProductPurchase({
         </fieldset>
 
         <fieldset className="mt-6">
-          <legend className="text-sm font-medium text-neutral-900">
+          <legend className="label-caps">
             Size{size ? `: ${size}` : ""}
           </legend>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -206,16 +206,16 @@ export function ProductPurchase({
 
         <p
           aria-live="polite"
-          className={`mt-4 text-sm ${
-            variant && available <= 0 ? "font-medium text-red-700" : "text-neutral-700"
+          className={`mt-4 text-base ${
+            variant && available <= 0 ? "font-semibold text-ink-900" : "text-ink-600"
           }`}
         >
           {availabilityText}
         </p>
 
-        <div className="mb-8 mt-6 flex items-end gap-4">
+        <div className="mb-8 mt-6 flex flex-wrap items-end gap-4 sm:flex-nowrap">
           <div>
-            <label htmlFor="quantity" className="block text-sm font-medium text-neutral-900">
+            <label htmlFor="quantity" className="label-caps block">
               Quantity
             </label>
             <select
@@ -223,7 +223,7 @@ export function ProductPurchase({
               value={safeQuantity}
               onChange={(e) => setQuantity(Number(e.target.value))}
               disabled={available <= 0}
-              className="mt-2 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:bg-neutral-50 disabled:text-neutral-500"
+              className="input mt-2 w-auto min-h-11 disabled:bg-cream-200 disabled:text-ink-600"
             >
               {Array.from({ length: maxQuantity }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
