@@ -24,7 +24,7 @@ export const siteUrl = `https://${siteDomain}`;
 // Customer and Cognito emails are sent from this address. The SES domain identity for
 // wearmonmon.com is created once per account and region outside SST (docs/DEPLOYMENT.md),
 // so removing one stage can never delete the identity another stage sends from.
-export const sesSender = `hello@${rootDomain}`;
+export const sesSender = `orders@${rootDomain}`;
 const sesIdentityPrefix = $interpolate`arn:aws:ses:${aws.getRegionOutput().region}:${
   aws.getCallerIdentityOutput().accountId
 }:identity`;
