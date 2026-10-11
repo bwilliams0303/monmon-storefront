@@ -8,7 +8,7 @@ test("home to collection to product page", async ({ page }) => {
 
   await page
     .getByRole("main")
-    .getByRole("link", { name: "Shop all" })
+    .getByRole("link", { name: "Shop the collection" })
     .click();
   await expect(page).toHaveURL(/\/collections\/all$/);
 
