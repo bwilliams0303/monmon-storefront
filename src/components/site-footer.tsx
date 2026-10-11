@@ -1,13 +1,18 @@
 import Link from "next/link";
+import { LemonMark } from "@/components/brand/lemon-mark";
 import { SITE_NAME } from "@/lib/site";
 
 const linkClass =
-  "rounded text-sm text-neutral-700 hover:text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
+  "rounded text-sm text-ink-600 hover:text-sage-700 hover:underline";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-16 border-t border-neutral-200 bg-neutral-50">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <footer className="mt-16 border-t border-line bg-cream-200">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-center gap-3">
+          <LemonMark size={36} />
+          <p className="heading-serif text-lg">Made for slow mornings and soft nights.</p>
+        </div>
         <nav aria-label="Policies">
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             <li>
@@ -32,7 +37,7 @@ export function SiteFooter() {
             </li>
           </ul>
         </nav>
-        <p className="text-sm text-neutral-600">
+        <p className="text-sm text-ink-600">
           &copy; {new Date().getFullYear()} {SITE_NAME}
         </p>
       </div>
