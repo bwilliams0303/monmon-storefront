@@ -69,7 +69,7 @@ test("card 4242 pays, lands on the success page, and (with webhooks) creates the
 
   await page.waitForURL(/\/checkout\/success\?session_id=/, { timeout: 90_000 });
   await expect(
-    page.getByRole("heading", { level: 1, name: "Thank you for your order" }),
+    page.getByRole("heading", { level: 1, name: "Thank you for being part of Mon Mon" }),
   ).toBeVisible();
 
   if (!withWebhooks) return;
