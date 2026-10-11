@@ -4,16 +4,12 @@
 // login. Email/password users get email one-time-code MFA; Google users skip
 // Cognito MFA (Google handles it). Two Lambda triggers merge accounts that
 // share a verified email (see src/auth-triggers/link-accounts.ts).
+import { sesIdentityArn, sesSender, siteUrl } from "./domain";
 import { adminEmails, googleClientId, googleClientSecret } from "./secrets";
 
-// TODO: set to the real site URL (or custom domain) before the first deploy.
-export const siteUrl = "https://TODO-set-site-url.example.invalid";
-
-// TODO: Cognito sends sign-up and MFA emails through SES (required for email MFA).
-// Replace with the verified SES identity's ARN (same region as the pool) and sender address.
-const sesIdentityArn =
-  "arn:aws:ses:us-west-2:000000000000:identity/TODO-set-sender@example.invalid";
-const sesFromEmail = "MonMon <TODO-set-sender@example.invalid>";
+// Cognito sends sign-up and MFA emails through SES (required for email MFA), from the
+// wearmonmon.com domain identity (see infra/domain.ts).
+const sesFromEmail = `MonMon <${sesSender}>`;
 
 const isProduction = $app.stage === "production";
 

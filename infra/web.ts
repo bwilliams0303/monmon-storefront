@@ -7,19 +7,20 @@ import {
   stripeWebhookSecret,
 } from "./secrets";
 import { imagesBucket, imagesCdnUrl } from "./storage";
-import { hostedUiDomain, siteUrl, userPool, webClient } from "./auth";
-
-// TODO: set once the domain is decided (no SES identity is created yet).
-const sesFromEmail = "TODO-set-sender@example.invalid";
+import { hostedUiDomain, userPool, webClient } from "./auth";
+import { sesIdentitiesArn, sesSender, siteDomain, siteUrl } from "./domain";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {
   // The link grants the server function access to the bucket (read/write/list).
   link: [imagesBucket],
+  // SST creates the certificate and the DNS record in the wearmonmon.com Route 53 zone.
+  domain: { name: siteDomain, dns: sst.aws.dns() },
   // Order confirmation and apology emails are sent from the server function.
-  // TODO: narrow to the verified sender identity's ARN once the sender is decided.
   permissions: [
-    { actions: ["ses:SendEmail"], resources: ["*"] },
+    // While SES is in its sandbox it also checks the recipient's identity, so allow every
+    // identity in this account and region rather than only the sender's.
+    { actions: ["ses:SendEmail"], resources: [sesIdentitiesArn] },
     // Custom password reset (src/lib/auth/password-reset): find the user by email, set the new
     // password and revoke sessions. Limited to this pool.
     {
@@ -45,7 +46,7 @@ export const site = new sst.aws.Nextjs("Web", {
     COGNITO_USER_POOL_ID: userPool.id,
     COGNITO_CLIENT_ID: webClient.id,
     COGNITO_DOMAIN: hostedUiDomain,
-    SES_FROM_EMAIL: sesFromEmail,
+    SES_FROM_EMAIL: sesSender,
     NEXT_PUBLIC_SITE_URL: siteUrl,
   },
 });
