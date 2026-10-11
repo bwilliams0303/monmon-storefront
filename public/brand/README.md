@@ -1,10 +1,10 @@
 # Brand images
 
-Drop the real logo files here (they are not in the repo yet):
+The real logo files, from the brand guide (docs/brand/README.md), resized for the web:
 
-- `mon-mon-logo.png` - full logo: lemon, crescent moon, leaf and the MON MON wordmark.
-- `lemon-mark.png` - the lemon alone, for small spaces.
+- `mon-mon-logo.png` - full logo: lemon, crescent moon, leaf and the MON MON wordmark (720px wide).
+- `lemon-mark.png` - the lemon alone, for small spaces (256px tall).
 
-Until then the site uses inline SVG placeholders in `src/components/brand/` (`logo.tsx`,
-`lemon-mark.tsx`). Each has a TODO saying how to swap in the PNGs.
-Use transparent PNGs, at least 2x the displayed size, for the cream backgrounds.
+Both are transparent and belong on cream-100 or cream-200 only. They are rendered by
+`src/components/brand/logo.tsx` and `lemon-mark.tsx`. The browser tab icon is `src/app/icon.png`,
+made from the lemon mark.

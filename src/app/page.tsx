@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LemonMark } from "@/components/brand/lemon-mark";
+import { FullLogo } from "@/components/brand/logo";
 import { ProductGrid } from "@/components/product-grid";
 import { getActiveProducts } from "@/lib/catalog/queries";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
@@ -20,8 +20,8 @@ export default async function HomePage() {
   return (
     <>
       <section className="flex flex-col items-center px-4 py-12 text-center sm:py-24">
-        <LemonMark size={48} />
-        <h1 className="heading-serif mt-6 max-w-3xl text-4xl sm:text-6xl">
+        <FullLogo preload className="h-auto w-40 sm:w-52" />
+        <h1 className="heading-serif mt-10 max-w-3xl text-4xl sm:text-6xl">
           Matching pajamas for the whole family
         </h1>
         <p className="mt-6 max-w-xl text-lg text-ink-600">
