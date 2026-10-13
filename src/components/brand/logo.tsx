@@ -1,24 +1,21 @@
 import Image from "next/image";
-import { LemonMark } from "@/components/brand/lemon-mark";
 
 /**
- * Header logo: the lemon mark beside the MON MON wordmark set in Cormorant Garamond 600 capitals.
- * The stacked full logo is too tall for a header bar; it is used where there is room (FullLogo).
- *
- * The wordmark is sage-700 so it is readable at any size; sage-500 is only allowed at 24px and up.
+ * Header wordmark: MON MON in Cormorant Garamond Semibold capitals, Olive, with a short Sage
+ * hairline under it like a seam. The lemon is kept for the footer and small spots
+ * (brand guide), so the header carries the name alone.
  */
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2 ${className}`}>
-      <LemonMark size={30} />
-      <span className="font-display text-xl font-semibold uppercase leading-none tracking-[0.18em] text-sage-700">
-        Mon Mon
-      </span>
+    <span className={`flex flex-col items-center gap-2.5 ${className}`}>
+      {/* The trailing letter-spacing is cancelled with a negative margin so the word stays centred. */}
+      <span className="wordmark -mr-[0.32em] text-[17px] sm:text-[22px]">Mon Mon</span>
+      <span aria-hidden="true" className="h-px w-8 bg-sage sm:w-12" />
     </span>
   );
 }
 
-/** The full stacked logo (lemon over the MON MON wordmark) from public/brand/mon-mon-logo.png. */
+/** The full stacked logo (lemon over the MON MON wordmark) from public/brand/mon-mon-logo.png. Cream only. */
 export function FullLogo({ className = "", preload = false }: { className?: string; preload?: boolean }) {
   return (
     <Image

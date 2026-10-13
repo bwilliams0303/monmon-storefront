@@ -1,119 +1,168 @@
 @import "tailwindcss";
 
 /*
- * Mon Mon brand tokens. Source of truth: docs/brand/README.md and docs/brand/tokens.json.
- * How to use them: docs/brand/USAGE.md.
+ * Mon Mon brand tokens, from the owner's style guide (docs/brand/README.md).
+ * Balance: about 80% Cream and Oat, 15% green, 5% Lemon.
  *
- * The guide's `border` colour is exposed as `--color-line` (class `border-line`) so it
- * doesn't clash with Tailwind's own `border` utility (`border`, `border-2`...).
+ * Contrast on Cream: Olive 6.1, Moss 7.5, Stone 5.0, Sage 3.7 (24px text and up only).
+ * Lemon is never text. On Lemon Soft use Moss text (Stone is 4.47, just under AA).
  */
 :root {
-  --background: #f7f3ec; /* cream-100 */
-  --foreground: #2f3527; /* ink-900 */
+  --background: #f7f3ea; /* cream */
+  --foreground: #49513f; /* moss */
   color-scheme: light;
 }
 
 @theme {
-  --color-cream-100: #f7f3ec; /* page ground */
-  --color-cream-200: #f3ede1; /* cards */
-  --color-cream-300: #eae2d3; /* quiet panels */
-  --color-line: #ddd3c2; /* hairlines and dividers. Never text. */
-  --color-ink-900: #2f3527; /* body text */
-  --color-ink-600: #55534a; /* secondary text */
-  --color-sage-700: #5f6b4a; /* brand headlines, text of any size */
-  --color-sage-500: #707958; /* text at 24px and up only */
-  --color-leaf-500: #778069; /* decoration only, never text */
-  --color-lemon-300: #edcf84; /* decoration only, never text or a text background */
+  --color-cream: #f7f3ea; /* main background */
+  --color-oat: #efeadf; /* quiet panels, product cards */
+  --color-olive: #556037; /* brand ink: logo, headings, buttons */
+  --color-moss: #49513f; /* darkest text, small print */
+  --color-sage: #79816b; /* icons, dividers; text only at 24px and up */
+  --color-stone: #6e6852; /* muted text: captions, prices */
+  --color-lemon: #eed084; /* one small accent fill per layout. Never text. */
+  --color-lemon-soft: #f4e5c0; /* pale wash for sale tags and notices */
+  /* Hairlines: Sage softened into Cream. `line` so it doesn't clash with Tailwind's `border`. */
+  --color-line: color-mix(in srgb, #79816b 30%, #f7f3ea);
+
+  /*
+   * Older token names from the first brand pass, kept so existing pages (and /admin) pick up the
+   * new palette without edits. Prefer the names above in new code.
+   */
+  --color-cream-100: var(--color-cream);
+  --color-cream-200: var(--color-oat);
+  --color-cream-300: var(--color-oat);
+  --color-ink-900: var(--color-moss);
+  --color-ink-600: var(--color-stone);
+  --color-sage-700: var(--color-olive);
+  --color-sage-500: var(--color-sage);
+  --color-leaf-500: var(--color-sage);
+  --color-lemon-300: var(--color-lemon);
   --color-wood-400: #c49c6c; /* props */
-  --color-navy-900: #1f2a44; /* ink-line illustration, text-safe */
-  --color-forest-900: #14241a; /* holiday only */
-  --color-berry-700: #7a3a40; /* holiday only. Don't use now. */
+  --color-navy-900: #1f2a44; /* ink-line illustration */
+
+  /*
+   * Type scale, about 1.25 per step. Cormorant runs small, so headings sit a step larger than
+   * the body would suggest. Mobile sizes are set where used (e.g. text-h1 sm:text-display).
+   */
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-small: 14px;
+  --text-small--line-height: 22px;
+  --text-body: 16px;
+  --text-body--line-height: 26px;
+  --text-lead: 18px;
+  --text-lead--line-height: 30px;
+  --text-h4: 22px;
+  --text-h4--line-height: 28px;
+  --text-h3: 28px;
+  --text-h3--line-height: 34px;
+  --text-h2: 36px;
+  --text-h2--line-height: 42px;
+  --text-h1: 48px;
+  --text-h1--line-height: 54px;
+  --text-display: 64px;
+  --text-display--line-height: 68px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Set by next/font in src/app/layout.tsx. */
-  --font-sans: var(--font-karla), system-ui, sans-serif;
-  --font-serif: var(--font-caslon), Georgia, serif;
+  /* Set by next/font in src/app/layout.tsx. Two fonts only: Jost and Cormorant Garamond. */
+  --font-sans: var(--font-jost), system-ui, sans-serif;
   --font-display: var(--font-cormorant), Georgia, serif;
+  --font-serif: var(--font-cormorant), Georgia, serif; /* older name for font-display */
 }
 
 body {
-  background: var(--color-cream-100);
-  color: var(--color-ink-900);
+  background: var(--color-cream);
+  color: var(--color-moss);
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 26px;
 }
 
 /* Visible keyboard focus everywhere; in the base layer so component utilities can override it. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--color-sage-700);
-    outline-offset: 2px;
+    outline: 2px solid var(--color-olive);
+    outline-offset: 3px;
   }
 }
 
 /*
  * Shared brand styles. See docs/brand/USAGE.md for examples.
- * Keep this set small; add a class only when two or more pages need it.
+ * Keep this set small; add a class only when two or more places need it.
+ * Rule 3: no italics, no script, no shadows, no gradients.
  */
 @layer components {
-  /* Small capital label: 12px / 600 / 3px tracking. Sentence case everywhere else. */
+  /* Small capital label (NEW, sizes): Jost 12px, letter-spaced. Use sparingly. */
   .label-caps {
     font-family: var(--font-sans);
     font-size: 12px;
     line-height: 16px;
-    font-weight: 600;
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    color: var(--color-ink-600);
-  }
-
-  /* Headline in the Mon Mon voice: Libre Caslon italic, sage-700. Set the size with text-* utilities. */
-  .heading-serif {
-    font-family: var(--font-serif);
-    font-style: italic;
     font-weight: 400;
-    line-height: 1.25;
-    color: var(--color-sage-700);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-stone);
   }
 
-  /* Buttons. Work on <button> and <a>. */
+  /* Heading: Cormorant Garamond Medium, sentence case, Olive. Set the size with text-* utilities. */
+  .heading-serif {
+    font-family: var(--font-display);
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--color-olive);
+  }
+
+  /* The MON MON wordmark in type: Cormorant Semibold capitals, widely spaced. */
+  .wordmark {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--color-olive);
+  }
+
+  /* Buttons: Jost Regular, sentence case, square corners. Work on <button> and <a>. */
   .btn-primary,
   .btn-secondary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 14px 28px;
-    border: 1px solid var(--color-sage-700);
-    border-radius: 4px;
+    min-height: 48px;
+    padding: 12px 32px;
+    border: 1px solid var(--color-olive);
+    border-radius: 0;
     font-family: var(--font-sans);
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 600;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
     text-decoration: none;
     cursor: pointer;
     transition:
       background-color 150ms ease,
+      border-color 150ms ease,
       color 150ms ease;
   }
   .btn-primary {
-    background: var(--color-sage-700);
-    color: var(--color-cream-100);
+    background: var(--color-olive);
+    color: var(--color-cream);
   }
   .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: #4d583b;
-    border-color: #4d583b;
+    background: var(--color-moss);
+    border-color: var(--color-moss);
   }
   .btn-secondary {
     background: transparent;
-    color: var(--color-sage-700);
+    color: var(--color-olive);
   }
   .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--color-cream-300);
+    background: var(--color-oat);
   }
   .btn-primary:disabled,
   .btn-primary[aria-disabled="true"],
@@ -128,34 +177,49 @@ body {
     display: block;
     width: 100%;
     padding: 10px 12px;
-    background: var(--color-cream-100);
+    background: var(--color-cream);
     border: 1px solid var(--color-line);
-    border-radius: 4px;
-    color: var(--color-ink-900);
+    border-radius: 0;
+    color: var(--color-moss);
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 24px;
   }
   .input::placeholder {
-    color: var(--color-ink-600);
+    color: var(--color-stone);
     opacity: 0.8;
   }
   .input:focus-visible {
-    outline: 2px solid var(--color-sage-700);
+    outline: 2px solid var(--color-olive);
     outline-offset: 0;
-    border-color: var(--color-sage-700);
+    border-color: var(--color-olive);
   }
   .input:disabled {
-    background: var(--color-cream-300);
+    background: var(--color-oat);
     cursor: not-allowed;
   }
 
-  /* Card: cream-200, square corners, hairline. */
+  /* Card: an Oat panel, square corners, a hairline and no shadow. */
   .card {
-    background: var(--color-cream-200);
+    background: var(--color-oat);
     border: 1px solid var(--color-line);
     border-radius: 0;
     padding: 24px;
+  }
+
+  /*
+   * Photo frame: a calm Oat placeholder that a real photo drops into. Set the shape with
+   * aspect-* utilities; a child <img> or next/image fills it.
+   */
+  .photo-frame {
+    position: relative;
+    overflow: hidden;
+    background: var(--color-oat);
+  }
+  .photo-frame > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 }
 

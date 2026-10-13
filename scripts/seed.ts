@@ -42,6 +42,9 @@ const DEFAULT_STOCK = 20;
 const seedCollections = [
   { slug: "essentials", name: "Essentials", description: "Everyday basics." },
   { slug: "new-arrivals", name: "New Arrivals", description: "Just dropped." },
+  // The header's shop links (src/lib/nav.ts).
+  { slug: "women", name: "Women", description: "Soft sets for slow mornings." },
+  { slug: "baby", name: "Baby", description: "Soft basics for the littlest ones." },
 ];
 
 const seedProducts: SeedProduct[] = [
@@ -53,7 +56,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "CT",
     priceCents: 2800,
     colors: { Black: "black", White: "white" },
-    collections: ["essentials"],
+    collections: ["essentials", "baby"],
     stock: { "Black/XL": 0, "White/S": 1 }, // sold out; last one
   },
   {
@@ -64,7 +67,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "PT",
     priceCents: 3200,
     colors: { Navy: "navy", Sage: "sage" },
-    collections: ["essentials", "new-arrivals"],
+    collections: ["essentials", "new-arrivals", "women"],
   },
   {
     slug: "everyday-hoodie",
@@ -84,7 +87,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "CS",
     priceCents: 5400,
     colors: { Sage: "sage", Navy: "navy" },
-    collections: ["new-arrivals"],
+    collections: ["new-arrivals", "women"],
   },
   {
     slug: "limited-drop-jacket",

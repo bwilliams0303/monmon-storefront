@@ -1,6 +1,6 @@
 # Mon Mon
 
-Matching family pajamas, made for slow mornings and soft nights. Mon Mon is a small Utah brand selling coordinated pajama sets for women, men, girls and boys, online at wearmonmon.com and in local boutiques.
+Made for slow mornings and soft nights. Mon Mon is a small family business selling family sleepwear and baby basics, online at wearmonmon.com and in local boutiques.
 
 This guide is the reference for anything that carries the Mon Mon name: packaging, cards, stickers, signs, the website and social posts.
 
@@ -12,7 +12,7 @@ Young moms in Utah who love a calm, warm home: cream, sage, natural wood, linen.
 
 - **Quiet.** Lots of cream space. One idea per piece.
 - **Warm.** Soft greens, lemon yellow, wood. Never cold white or bright primaries.
-- **Thoughtful.** Small details: piping, tissue paper, a handwritten-feeling serif.
+- **Thoughtful.** Small details: piping, tissue paper, a gentle serif.
 - **Lightly Asian-inspired.** Minimal, ink-line illustration and simple shapes. Not cartoonish, not busy.
 
 ## Voice
@@ -35,27 +35,42 @@ The logo is a lemon with a crescent moon, a single leaf, and the MON MON wordmar
 
 - **Full logo** (lemon + wordmark): packaging, signs, the front of the business card.
 - **Lemon mark** (lemon alone): small spaces, round stickers, the corner of a card next to the URL.
-- Always on `cream-100` or `cream-200`. Keep clear space around it at least the height of the leaf.
+- Always on Cream or Oat; never recolor it, and never put it on a photo without a cream panel behind it. Keep clear space around it at least the height of the leaf.
 - Don't recolor the lemon, stretch the logo, add shadows, or place it on photos or busy prints.
-- The wordmark is `sage-500`, so never shrink the full logo below about 1 inch wide in print.
+- Small spots (favicon, the website footer) use the lemon alone.
+- Never shrink the full logo below about 1 inch wide in print.
+
+## Three rules
+
+1. **Lots of empty space.** If a layout feels full, take something out.
+2. **One green, one lemon.** Text and marks are Olive or Moss. Lemon appears once per layout as a small accent, never as text.
+3. **Two fonts, no tricks.** No italics, no script, no drop shadows, no gradients.
 
 ## Color
 
-Cream is the main color. Everything else is a small accent.
+Balance: about 80% Cream and Oat, 15% green, 5% Lemon.
 
-- **Everyday palette:** `cream-100`, `cream-200`, `sage-700` text, `lemon-300` and `leaf-500` for illustration, `wood-400` for kraft and props.
-- **Text:** `ink-900` for body, `ink-600` for secondary lines, `sage-700` for brand headlines. `sage-500` only at 24px and up.
-- **Prints:** pajama illustrations are drawn in `navy-900` line on white or cream.
-- **Holiday palette:** add `berry-700` and `forest-900` for Christmas only (seal sticker, Christmas card, ribbon). Put them away after the season.
-- Never set text on `lemon-300` or `leaf-500`.
+| Name | Hex | Use | Contrast on Cream |
+| --- | --- | --- | --- |
+| Cream | #F7F3EA | Main background | |
+| Oat | #EFEADF | Quiet panels, product cards | |
+| Olive | #556037 | Brand ink: logo, headings, buttons | 6.1 |
+| Moss | #49513F | Darkest text, small print | 7.5 |
+| Sage | #79816B | Icons, dividers. Text only at 24px and up | 3.7 |
+| Stone | #6E6852 | Muted text: captions, prices | 5.0 |
+| Lemon | #EED084 | Small accent fill only, never text | |
+| Lemon Soft | #F4E5C0 | Pale wash for sale tags and notices. Put Moss text on it (Stone is 4.47, just under AA) | |
+| Linen | #F4EEE0 | Print only. Not on the website | |
+
+Holiday and print colours from the first guide (`navy-900` ink-line prints, `forest-900` and `berry-700` for Christmas) stay for printed pieces only.
 
 ## Typography
 
-Three Google Fonts, used in fixed roles.
+Two Google Fonts, in fixed roles.
 
-- **Cormorant Garamond** (`display`): only to echo the wordmark in capitals. Prefer the real logo.
-- **Libre Caslon Text, italic** (`serif`): headlines and taglines. This is the Mon Mon voice in type.
-- **Karla** (`sans`): body copy, prices, sizes and small capital labels.
+- **Cormorant Garamond:** headings in sentence case, Medium (500). The wordmark style is all caps, Semibold (600), wide letter spacing.
+- **Jost Regular:** everything else: body, prices, buttons, captions.
+- **Small labels** (NEW, sizes): Jost 12px, all caps, letter-spaced. Use sparingly.
 
 Print sizes: body text 8pt or larger on cards and tags; small capital labels at least 7pt.
 
