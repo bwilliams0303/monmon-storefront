@@ -6,9 +6,9 @@ import type { z } from "zod";
 import { getDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
-import { consumeRateLimit } from "@/lib/rate-limit";
+import { consumeRateLimit, waitText } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
-import { PASSWORD_RESET_IP_LIMIT } from "@/lib/rate-limit/limits";
+import { PASSWORD_RESET_IP_LIMIT, PASSWORD_RESET_SUBMIT_IP_LIMIT } from "@/lib/rate-limit/limits";
 import { createCognitoResetAdapter } from "./cognito";
 import { forgotSchema, PASSWORD_RULES, resetSchema } from "./schemas";
 import { requestPasswordReset, resetPassword, type ResetDeps } from "./service";
@@ -87,6 +87,19 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
 
   let result;
   try {
+    // Per IP, before the code is checked, so a limited request spends no attempt on anyone's code.
+    const limit = await consumeRateLimit(
+      getDb(),
+      `password-reset-submit:${await getClientIp()}`,
+      PASSWORD_RESET_SUBMIT_IP_LIMIT,
+    );
+    if (!limit.allowed) {
+      return {
+        status: "error",
+        message: `Too many attempts. Please try again in ${waitText(limit.retryAfterSeconds)}.`,
+        email: parsed.data.email,
+      };
+    }
     result = await resetPassword(deps(), parsed.data);
   } catch (error) {
     console.error("[password-reset] reset failed", error);
