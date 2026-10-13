@@ -31,6 +31,8 @@ function sampleOrderView(): OrderView {
     attentionReason: null,
     subtotalCents: 12800,
     discountCents: 1000,
+    discountCodeId: null,
+    discountCode: "SAMPLE10",
     shippingCents: 0,
     taxCents: 950,
     totalCents: 12750,
