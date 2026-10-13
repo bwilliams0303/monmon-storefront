@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -41,6 +42,11 @@ export const productStatus = pgEnum("product_status", [
 // Values live in lib/orders/status.ts so client code can import them without the schema.
 export const paymentStatus = pgEnum("payment_status", PAYMENT_STATUSES);
 export const fulfillmentStatus = pgEnum("fulfillment_status", FULFILLMENT_STATUSES);
+
+/** promo: shared code an admin made. thank_you / store_credit: one-time codes the store issues for an order. */
+export const DISCOUNT_KINDS = ["promo", "thank_you", "store_credit"] as const;
+export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
+export const discountKind = pgEnum("discount_kind", DISCOUNT_KINDS);
 
 export const reviewStatus = pgEnum("review_status", [
   "pending",
@@ -186,6 +192,12 @@ export const orders = pgTable(
     }),
     needsAttention: boolean("needs_attention").notNull().default(false),
     attentionReason: text("attention_reason"),
+    /** Our row for the discount code used (null when none, or if the row was removed). */
+    discountCodeId: integer("discount_code_id").references((): AnyPgColumn => discountCodes.id, {
+      onDelete: "set null",
+    }),
+    /** The code the customer used, kept even if its row goes away. */
+    discountCode: text("discount_code"),
     subtotalCents: integer("subtotal_cents").notNull(),
     discountCents: integer("discount_cents").notNull().default(0),
     shippingCents: integer("shipping_cents").notNull().default(0),
@@ -221,6 +233,7 @@ export const orders = pgTable(
     index("orders_payment_status_idx").on(t.paymentStatus),
     index("orders_fulfillment_status_idx").on(t.fulfillmentStatus),
     index("orders_created_at_idx").on(t.createdAt),
+    index("orders_discount_code_id_idx").on(t.discountCodeId),
     index("orders_needs_attention_idx")
       .on(t.needsAttention)
       .where(sql`${t.needsAttention}`),
@@ -316,9 +329,25 @@ export const discountCodes = pgTable(
     active: boolean("active").notNull().default(true),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     maxRedemptions: integer("max_redemptions"),
+    kind: discountKind("kind").notNull().default("promo"),
+    /** The order a one-time code was issued for. */
+    sourceOrderId: integer("source_order_id").references((): AnyPgColumn => orders.id, {
+      onDelete: "set null",
+    }),
+    /** When a waiting code should switch on. Null means it is active from the start. */
+    activatesAt: timestamp("activates_at", { withTimezone: true }),
+    /** Why a code was switched off by the store (shown to admins), e.g. "Order canceled". */
+    deactivatedReason: text("deactivated_reason"),
     createdAt: createdAt(),
   },
   (t) => [
+    uniqueIndex("discount_codes_stripe_promotion_code_id_idx").on(t.stripePromotionCodeId),
+    uniqueIndex("discount_codes_one_thank_you_per_order_idx")
+      .on(t.sourceOrderId)
+      .where(sql`${t.kind} = 'thank_you'`),
+    index("discount_codes_due_idx")
+      .on(t.activatesAt)
+      .where(sql`${t.active} = false AND ${t.deactivatedReason} IS NULL`),
     check(
       "discount_codes_exactly_one_discount",
       sql`(${t.percentOff} IS NOT NULL) <> (${t.amountOffCents} IS NOT NULL)`,
@@ -331,6 +360,34 @@ export const discountCodes = pgTable(
       "discount_codes_amount_positive",
       sql`${t.amountOffCents} IS NULL OR ${t.amountOffCents} > 0`,
     ),
+  ],
+);
+
+/**
+ * The thank-you code offered in every order confirmation email. A single row (id is
+ * always 1). Exactly one of percent / amount; `stripeCouponId` is the coupon the next
+ * codes will use (null until the first code is issued, and again after the offer changes).
+ */
+export const thankYouOffer = pgTable(
+  "thank_you_offer",
+  {
+    id: integer("id").primaryKey().default(1),
+    enabled: boolean("enabled").notNull().default(true),
+    percentOff: integer("percent_off"),
+    amountOffCents: integer("amount_off_cents"),
+    validDays: integer("valid_days").notNull().default(60),
+    stripeCouponId: text("stripe_coupon_id"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("thank_you_offer_single_row", sql`${t.id} = 1`),
+    check(
+      "thank_you_offer_exactly_one_discount",
+      sql`(${t.percentOff} IS NOT NULL) <> (${t.amountOffCents} IS NOT NULL)`,
+    ),
+    check("thank_you_offer_percent_range", sql`${t.percentOff} IS NULL OR ${t.percentOff} BETWEEN 1 AND 100`),
+    check("thank_you_offer_amount_positive", sql`${t.amountOffCents} IS NULL OR ${t.amountOffCents} > 0`),
+    check("thank_you_offer_valid_days_range", sql`${t.validDays} BETWEEN 1 AND 3650`),
   ],
 );
 
@@ -413,6 +470,7 @@ export type Review = typeof reviews.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
 export type DiscountCode = typeof discountCodes.$inferSelect;
 export type NewDiscountCode = typeof discountCodes.$inferInsert;
+export type ThankYouOffer = typeof thankYouOffer.$inferSelect;
 export type StockHold = typeof stockHolds.$inferSelect;
 export type NewStockHold = typeof stockHolds.$inferInsert;
 export type PasswordResetCode = typeof passwordResetCodes.$inferSelect;

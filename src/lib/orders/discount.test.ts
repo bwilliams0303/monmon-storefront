@@ -1,0 +1,155 @@
+import { eq, like } from "drizzle-orm";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
+import { discountCodes, orders, type Db } from "@/lib/db";
+import { processCheckoutSession } from "./process";
+import { sessionPromotionCode } from "./session";
+import { fakeCheckoutSession, fakeOrdersStripe } from "./test-utils";
+
+describe("sessionPromotionCode", () => {
+  it("reads the id, and the text when Stripe expanded it", () => {
+    expect(sessionPromotionCode({ discounts: [{ coupon: "c", promotion_code: "promo_1" }] })).toEqual({
+      promotionCodeId: "promo_1",
+      code: null,
+    });
+    expect(sessionPromotionCode({ discounts: [{ promotion_code: { id: "promo_2", code: "SUMMER20" } }] })).toEqual({
+      promotionCodeId: "promo_2",
+      code: "SUMMER20",
+    });
+  });
+
+  it.each([undefined, null, {}, { discounts: null }, { discounts: [] }, { discounts: [null] }, { discounts: [{ promotion_code: null }] }, { discounts: "x" }, { discounts: [{ promotion_code: 5 }] }])(
+    "returns null instead of throwing for %j",
+    (session) => {
+      expect(sessionPromotionCode(session)).toBeNull();
+    },
+  );
+});
+
+describe.skipIf(!databaseUrl)("recording the discount code on an order (integration)", () => {
+  const { pool, db: testDb } = createTestDb();
+  const db = testDb as unknown as Db;
+  const run = tag();
+  const slugPrefix = `test-discount-${run}`;
+  const sessionPrefix = `cs_test_${run}_`;
+  const stage = "development" as const;
+  let counter = 0;
+
+  afterAll(async () => {
+    await testDb.delete(orders).where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
+    await testDb.delete(discountCodes).where(like(discountCodes.code, `DISC${run.toUpperCase()}%`));
+    await testDb.delete(products).where(like(products.slug, `${slugPrefix}%`));
+    await pool.end();
+  });
+
+  async function makeVariant() {
+    const n = ++counter;
+    const [product] = await testDb
+      .insert(products)
+      .values({ slug: `${slugPrefix}-${n}`, name: `Discount test ${n}`, status: "active" })
+      .returning();
+    const [variant] = await testDb
+      .insert(variants)
+      .values({ productId: product.id, sku: `DSC-${run}-${n}`, size: "M", color: "Black", priceCents: 2500, stock: 10 })
+      .returning();
+    return variant;
+  }
+
+  async function makeCode() {
+    const n = ++counter;
+    const [row] = await testDb
+      .insert(discountCodes)
+      .values({
+        code: `DISC${run.toUpperCase()}${n}`,
+        stripePromotionCodeId: `promo_${run}_${n}`,
+        stripeCouponId: `coupon_${run}_${n}`,
+        percentOff: 10,
+      })
+      .returning();
+    return row;
+  }
+
+  /** Runs one paid session through the webhook path; `discounts` is what Stripe says was used. */
+  async function pay(discounts: unknown, dbForRun: Db = db) {
+    const variant = await makeVariant();
+    const sessionId = `${sessionPrefix}${++counter}`;
+    const fake = fakeCheckoutSession({ id: sessionId, lines: [{ variantId: variant.id, quantity: 1 }] });
+    const session = discounts === undefined ? fake.session : { ...fake.session, discounts };
+    const stripe = fakeOrdersStripe([{ ...fake, session }]);
+    const sendEmail = vi.fn(async (message: unknown) => void message);
+    const result = await processCheckoutSession(sessionId, { db: dbForRun, stripe: stripe.stripe, sendEmail, stage });
+    if (!("orderId" in result)) throw new Error(`Expected an order, got ${result.outcome}`);
+    const [order] = await testDb.select().from(orders).where(eq(orders.id, result.orderId));
+    return { result, order, stripe, sendEmail };
+  }
+
+  it("asks Stripe for the promotion code text along with the session", async () => {
+    const { stripe } = await pay(undefined);
+    expect(stripe.retrieve).toHaveBeenCalledWith(expect.any(String), {
+      expand: expect.arrayContaining(["discounts.promotion_code"]),
+    });
+  });
+
+  it("links the order to our row and stores the code text", async () => {
+    const code = await makeCode();
+    const { order, result } = await pay([{ coupon: "c", promotion_code: code.stripePromotionCodeId }]);
+    expect(result.outcome).toBe("created");
+    expect(order).toMatchObject({ discountCodeId: code.id, discountCode: code.code });
+  });
+
+  it("keeps the text of a code made in the Stripe Dashboard, with no row to link", async () => {
+    const { order } = await pay([{ promotion_code: { id: `promo_${run}_dashboard`, code: "FROMDASHBOARD" } }]);
+    expect(order).toMatchObject({ discountCodeId: null, discountCode: "FROMDASHBOARD" });
+  });
+
+  it("leaves both empty when no code was used or the code is unknown and unexpanded", async () => {
+    expect((await pay(undefined)).order).toMatchObject({ discountCodeId: null, discountCode: null });
+    expect((await pay([])).order).toMatchObject({ discountCodeId: null, discountCode: null });
+    expect((await pay([{ promotion_code: `promo_${run}_nobody` }])).order).toMatchObject({ discountCodeId: null, discountCode: null });
+  });
+
+  it("still creates the order and sends the email when the lookup throws", async () => {
+    const code = await makeCode();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === "select") {
+          return (...args: unknown[]) => {
+            const builder = (target.select as (...a: unknown[]) => { from: (t: unknown) => unknown })(...args);
+            return {
+              from: (table: unknown) => {
+                if (table === discountCodes) throw new Error("lookup down");
+                return builder.from(table);
+              },
+            };
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    }) as Db;
+
+    const { order, result, sendEmail } = await pay([{ promotion_code: code.stripePromotionCodeId }], failing);
+
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("Could not record the discount code"), expect.any(Error));
+    expect(result.outcome).toBe("created");
+    expect(order).toMatchObject({ discountCodeId: null, discountCode: null, paymentStatus: "paid" });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("records the same code once when the webhook is delivered twice", async () => {
+    const code = await makeCode();
+    const variant = await makeVariant();
+    const sessionId = `${sessionPrefix}${++counter}`;
+    const fake = fakeCheckoutSession({ id: sessionId, lines: [{ variantId: variant.id, quantity: 1 }] });
+    const session = { ...fake.session, discounts: [{ promotion_code: code.stripePromotionCodeId }] };
+    const stripe = fakeOrdersStripe([{ ...fake, session }]);
+    const deps = { db, stripe: stripe.stripe, sendEmail: vi.fn(async (message: unknown) => void message), stage };
+
+    const results = await Promise.all([processCheckoutSession(sessionId, deps), processCheckoutSession(sessionId, deps)]);
+
+    expect(results.map((r) => r.outcome).sort()).toEqual(["created", "duplicate"]);
+    const rows = await testDb.select().from(orders).where(eq(orders.stripeCheckoutSessionId, sessionId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ discountCodeId: code.id, discountCode: code.code });
+  });
+});

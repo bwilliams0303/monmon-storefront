@@ -50,6 +50,13 @@
       "when": 1791934237080,
       "tag": "0006_order_view_token",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791935343909,
+      "tag": "0007_discount_manager",
+      "breakpoints": true
     }
   ]
 }

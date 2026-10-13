@@ -57,6 +57,25 @@ const codeSchema = z
   .toUpperCase()
   .regex(/^[A-Z0-9]{3,20}$/, "Use 3 to 20 letters and numbers, with no spaces (for example SPRING10).");
 
+/** Reads the "how much?" answer: a whole percent, or dollars (as cents). Adds a field error if it isn't one. */
+function parseDiscountValue(kind: "percent" | "amount", value: string, ctx: z.RefinementCtx) {
+  let percentOff: number | null = null;
+  let amountOffCents: number | null = null;
+  if (kind === "percent") {
+    if (!/^\d{1,3}$/.test(value) || Number(value) < 1 || Number(value) > 100) {
+      ctx.addIssue({ code: "custom", path: ["value"], message: "Enter a whole percent from 1 to 100." });
+    } else {
+      percentOff = Number(value);
+    }
+  } else {
+    amountOffCents = parseDollarsToCents(value);
+    if (amountOffCents === null) {
+      ctx.addIssue({ code: "custom", path: ["value"], message: "Enter a dollar amount like 5.00." });
+    }
+  }
+  return { percentOff, amountOffCents };
+}
+
 export const discountFormSchema = z
   .object({
     code: codeSchema,
@@ -66,21 +85,7 @@ export const discountFormSchema = z
     maxRedemptions: z.string().trim(),
   })
   .transform((form, ctx): DiscountInput => {
-    let percentOff: number | null = null;
-    let amountOffCents: number | null = null;
-
-    if (form.kind === "percent") {
-      if (!/^\d{1,3}$/.test(form.value) || Number(form.value) < 1 || Number(form.value) > 100) {
-        ctx.addIssue({ code: "custom", path: ["value"], message: "Enter a whole percent from 1 to 100." });
-      } else {
-        percentOff = Number(form.value);
-      }
-    } else {
-      amountOffCents = parseDollarsToCents(form.value);
-      if (amountOffCents === null) {
-        ctx.addIssue({ code: "custom", path: ["value"], message: "Enter a dollar amount like 5.00." });
-      }
-    }
+    const { percentOff, amountOffCents } = parseDiscountValue(form.kind, form.value, ctx);
 
     let expiresAt: Date | null = null;
     if (form.expires) {
@@ -107,3 +112,46 @@ export const discountFormSchema = z
 
     return { code: form.code, percentOff, amountOffCents, expiresAt, maxRedemptions };
   });
+
+export const THANK_YOU_MIN_DAYS = 7;
+export const THANK_YOU_MAX_DAYS = 365;
+
+export type OfferInput = {
+  enabled: boolean;
+  percentOff: number | null;
+  amountOffCents: number | null;
+  validDays: number;
+};
+
+/** The thank-you offer form: on/off, percent or dollars, and how many days each code lasts. */
+export const offerFormSchema = z
+  .object({
+    enabled: z.preprocess((value) => value === "on" || value === "true", z.boolean()),
+    kind: z.enum(["percent", "amount"], { error: "Choose percent off or dollars off." }),
+    value: z.string().trim(),
+    validDays: z.string().trim(),
+  })
+  .transform((form, ctx): OfferInput => {
+    const { percentOff, amountOffCents } = parseDiscountValue(form.kind, form.value, ctx);
+    let validDays = 0;
+    if (
+      !/^\d{1,3}$/.test(form.validDays) ||
+      Number(form.validDays) < THANK_YOU_MIN_DAYS ||
+      Number(form.validDays) > THANK_YOU_MAX_DAYS
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["validDays"],
+        message: `Enter a whole number of days from ${THANK_YOU_MIN_DAYS} to ${THANK_YOU_MAX_DAYS}.`,
+      });
+    } else {
+      validDays = Number(form.validDays);
+    }
+    return { enabled: form.enabled, percentOff, amountOffCents, validDays };
+  });
+
+/** The one-time codes search box and page number from the address bar. Anything odd falls back to the defaults. */
+export const oneTimeListQuerySchema = z.object({
+  q: z.string().trim().max(60).catch(""),
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+});

@@ -306,6 +306,11 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         ))}
       </ul>
 
+      {order.discountCode ? (
+        <p className="mt-4 text-right text-sm text-ink-900">
+          Discount code: <span className="font-mono font-medium">{order.discountCode}</span>
+        </p>
+      ) : null}
       <dl className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
         {totals.map(([label, value]) => (
           <div key={label} className="flex justify-between text-ink-600">

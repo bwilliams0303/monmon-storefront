@@ -1,15 +1,12 @@
 import "server-only";
-import { desc, eq } from "drizzle-orm";
-import type Stripe from "stripe";
+import { count, desc, eq, inArray } from "drizzle-orm";
 import { fail, ok, type ActionState } from "@/lib/admin/catalog/parse";
-import { discountCodes, type Db, type DiscountCode } from "@/lib/db";
+import { discountCodes, orders, type Db, type DiscountCode } from "@/lib/db";
+import type { OneTimeStripe } from "@/lib/discounts/one-time";
 import type { DiscountInput } from "./parse";
 
 /** The bits of the Stripe client this module uses (tests pass a fake). */
-export type DiscountStripe = {
-  coupons: Pick<Stripe["coupons"], "create" | "del">;
-  promotionCodes: Pick<Stripe["promotionCodes"], "create" | "update" | "list">;
-};
+export type DiscountStripe = OneTimeStripe;
 
 type Deps = { db: Db; stripe: DiscountStripe };
 
@@ -105,31 +102,65 @@ export async function deactivateDiscount({ db, stripe }: Deps, id: number): Prom
   return ok(`${row.code} is switched off. Customers can't use it anymore.`);
 }
 
+/**
+ * Switches a code back on. Refuses (with the reason, in plain words) when it has expired or
+ * has been used as many times as it allows. Stripe first, then the row; if Stripe refuses
+ * the row is left as it was.
+ */
+export async function reactivateDiscount({ db, stripe }: Deps, id: number): Promise<ActionState> {
+  const [row] = await db.select().from(discountCodes).where(eq(discountCodes.id, id));
+  if (!row) return fail("That discount no longer exists.");
+  if (row.kind !== "promo") return fail("Only shared promo codes can be switched back on here.");
+  if (row.active) return ok(`${row.code} is already on.`);
+  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
+    return fail(`${row.code} has expired, so it can't be switched back on. Create a new code instead.`);
+  }
+  const used = (await timesUsed(db, [row.id])).get(row.id) ?? 0;
+  if (row.maxRedemptions !== null && used >= row.maxRedemptions) {
+    return fail(`${row.code} has already been used the most times it allows, so it can't be switched back on. Create a new code instead.`);
+  }
+  if (!row.stripePromotionCodeId) return fail("That code isn't set up at Stripe, so it can't be switched on.");
+
+  try {
+    await stripe.promotionCodes.update(row.stripePromotionCodeId, { active: true });
+  } catch (error) {
+    return fail(stripeFailureMessage(error).replace("Nothing was saved.", "The code is still off."));
+  }
+  await db.update(discountCodes).set({ active: true }).where(eq(discountCodes.id, id));
+  return ok(`${row.code} is on again. Customers can use it at checkout.`);
+}
+
+/** How many orders used each code (ids with no orders count 0). Counted here, not asked of Stripe, whose list stops at 100 codes. */
+export async function timesUsed(db: Db, ids: number[]): Promise<Map<number, number>> {
+  const used = new Map(ids.map((id) => [id, 0]));
+  if (ids.length === 0) return used;
+  const counts = await db
+    .select({ id: orders.discountCodeId, n: count() })
+    .from(orders)
+    .where(inArray(orders.discountCodeId, ids))
+    .groupBy(orders.discountCodeId);
+  for (const { id, n } of counts) if (id !== null) used.set(id, n);
+  return used;
+}
+
 export type DiscountRow = DiscountCode & {
-  /** Null when Stripe couldn't be asked. */
-  timesRedeemed: number | null;
+  timesUsed: number;
   expired: boolean;
 };
 
-export async function listDiscounts({ db, stripe }: Deps): Promise<DiscountRow[]> {
-  const rows = await db.select().from(discountCodes).orderBy(desc(discountCodes.createdAt), desc(discountCodes.id));
-
-  const redeemed = new Map<string, number>();
-  let stripeOk = true;
-  if (rows.some((r) => r.stripePromotionCodeId)) {
-    try {
-      const page = await stripe.promotionCodes.list({ limit: 100 });
-      for (const promo of page.data) redeemed.set(promo.id, promo.times_redeemed);
-    } catch {
-      stripeOk = false;
-    }
-  }
+/** The shared promo codes (the ones an admin made), newest first. */
+export async function listDiscounts({ db }: Pick<Deps, "db">): Promise<DiscountRow[]> {
+  const rows = await db
+    .select()
+    .from(discountCodes)
+    .where(eq(discountCodes.kind, "promo"))
+    .orderBy(desc(discountCodes.createdAt), desc(discountCodes.id));
+  const used = await timesUsed(db, rows.map((row) => row.id));
 
   const now = Date.now();
   return rows.map((row) => ({
     ...row,
-    timesRedeemed:
-      stripeOk && row.stripePromotionCodeId ? (redeemed.get(row.stripePromotionCodeId) ?? null) : null,
+    timesUsed: used.get(row.id) ?? 0,
     expired: row.expiresAt !== null && row.expiresAt.getTime() <= now,
   }));
 }
