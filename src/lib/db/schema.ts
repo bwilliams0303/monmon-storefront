@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "../orders/status.ts";
 
@@ -167,6 +168,8 @@ export const orders = pgTable(
     /** Orders are created only from checkout.session.completed; this makes that idempotent. */
     stripeCheckoutSessionId: text("stripe_checkout_session_id").notNull().unique(),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
+    /** Secret in the private order link (/orders/<token>) emailed to the customer. */
+    viewToken: uuid("view_token").notNull().unique().defaultRandom(),
     /** Null for guest orders. */
     customerId: integer("customer_id").references(() => customers.id, {
       onDelete: "set null",
