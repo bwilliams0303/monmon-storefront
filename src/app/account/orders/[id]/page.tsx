@@ -1,28 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OrderDetail } from "@/components/order-detail";
 import { requireCustomer } from "@/lib/auth/dal";
 import { getCustomerOrder } from "@/lib/auth/orders";
-import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
+import { attachItemImages } from "@/lib/orders/view";
 import { getReviewTargets } from "@/lib/reviews/service";
-import { formatOrderDate, orderStatusLabel } from "../../format";
 
 export const metadata: Metadata = {
   title: "Order details",
   robots: { index: false, follow: false },
 };
-
-function safeHttpUrl(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
 
 export default async function OrderDetailPage(props: PageProps<"/account/orders/[id]">) {
   const { id } = await props.params;
@@ -31,128 +20,20 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
   // Someone else's order and a missing order look the same: 404.
   const found = await getCustomerOrder(getDb(), customer.id, id);
   if (!found) notFound();
-  const { order, items } = found;
-  const reviewTargets = await getReviewTargets(getDb(), customer.id, order);
-
-  const address = order.shippingAddress;
-  const addressLines = address
-    ? [
-        address.name,
-        address.line1,
-        address.line2,
-        [address.city, address.state, address.postalCode].filter(Boolean).join(", "),
-        address.country,
-      ].filter((line): line is string => Boolean(line))
-    : [];
-  const trackingUrl = safeHttpUrl(order.trackingUrl);
-
-  const totals: [string, string][] = [["Subtotal", formatPrice(order.subtotalCents)]];
-  if (order.discountCents > 0) totals.push(["Discount", `-${formatPrice(order.discountCents)}`]);
-  totals.push(["Shipping", formatPrice(order.shippingCents)], ["Tax", formatPrice(order.taxCents)]);
-
-  const reviewLinkLabel = {
-    pending: "Edit your review (pending approval)",
-    approved: "Edit your review",
-    rejected: "Edit your review (rejected)",
-  } as const;
+  const { order } = found;
+  const [items, reviewTargets] = await Promise.all([
+    attachItemImages(getDb(), found.items),
+    getReviewTargets(getDb(), customer.id, order),
+  ]);
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <OrderDetail order={order} items={items} reviewTargets={reviewTargets}>
       <Link
         href="/account"
-        className="text-sm text-ink-600 underline hover:text-ink-900"
+        className="mt-4 inline-block text-sm text-ink-600 underline hover:text-ink-900"
       >
         All orders
       </Link>
-      <h1 className="heading-serif mt-4 text-3xl">
-        Order {orderNumber(order)}
-      </h1>
-      <p className="mt-1 text-ink-600">
-        Placed {formatOrderDate(order.createdAt)} &middot; {orderStatusLabel(order)}
-      </p>
-
-      <ul className="mt-6 divide-y divide-line border-y border-line">
-        {items.map((item) => (
-          <li key={item.id} className="flex items-start justify-between gap-4 py-4">
-            <div>
-              <p className="text-ink-900">{item.productName}</p>
-              <p className="text-sm text-ink-600">{item.variantLabel}</p>
-              <p className="text-sm text-ink-600">Qty {item.quantity}</p>
-              {(() => {
-                const target = item.variantId ? reviewTargets.get(item.variantId) : undefined;
-                return target ? (
-                  <Link
-                    href={`/products/${target.slug}#write-review`}
-                    className="mt-1 inline-block text-sm text-ink-600 underline hover:text-ink-900"
-                  >
-                    {target.status ? reviewLinkLabel[target.status] : "Write a review"}
-                  </Link>
-                ) : null;
-              })()}
-            </div>
-            <p className="text-sm text-ink-900">
-              {formatPrice(item.unitPriceCents * item.quantity)}
-            </p>
-          </li>
-        ))}
-      </ul>
-
-      <dl className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
-        {totals.map(([label, value]) => (
-          <div key={label} className="flex justify-between text-ink-600">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-        <div className="flex justify-between border-t border-line pt-2 text-ink-900">
-          <dt>Total</dt>
-          <dd>{formatPrice(order.totalCents)}</dd>
-        </div>
-      </dl>
-
-      <div className="mt-8 grid gap-6 sm:grid-cols-2">
-        <section aria-labelledby="ship-to">
-          <h2 id="ship-to" className="label-caps">
-            Shipping address
-          </h2>
-          {addressLines.length > 0 ? (
-            <address className="mt-1 text-sm not-italic text-ink-600">
-              {addressLines.map((line, index) => (
-                <span key={index} className="block">
-                  {line}
-                </span>
-              ))}
-            </address>
-          ) : (
-            <p className="mt-1 text-sm text-ink-600">Not available.</p>
-          )}
-        </section>
-        <section aria-labelledby="tracking">
-          <h2 id="tracking" className="label-caps">
-            Tracking
-          </h2>
-          {trackingUrl || order.trackingNumber ? (
-            <p className="mt-1 text-sm text-ink-600">
-              {trackingUrl ? (
-                <a
-                  href={trackingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline hover:text-ink-900"
-                >
-                  {order.trackingNumber ?? "Track your package"}
-                </a>
-              ) : (
-                order.trackingNumber
-              )}
-            </p>
-          ) : (
-            <p className="mt-1 text-sm text-ink-600">
-              Tracking appears here once your order ships.
-            </p>
-          )}
-        </section>
-      </div>
-    </div>
+    </OrderDetail>
   );
 }
