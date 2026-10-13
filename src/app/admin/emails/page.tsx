@@ -40,11 +40,14 @@ export default async function AdminEmailsPage() {
           <p className="text-sm text-ink-600">
             To: <span className="text-ink-900">{email.to}</span>
           </p>
-          {/* Sandboxed with no permissions: the email's HTML cannot run scripts or reach this page. */}
+          {/*
+            Sandboxed without allow-scripts, so nothing in the email can run. allow-same-origin only
+            lets the site's CSP (img-src 'self') match, so the logo loads like it will in an inbox.
+          */}
           <iframe
             title={`${name} (preview)`}
             srcDoc={email.html}
-            sandbox=""
+            sandbox="allow-same-origin"
             className="mt-3 h-[720px] w-full border border-line bg-white"
           />
           <details className="mt-3">

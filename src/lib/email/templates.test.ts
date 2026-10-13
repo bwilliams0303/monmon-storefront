@@ -223,7 +223,7 @@ describe("admin email preview", () => {
   it("uses the given order and fakes tracking only for the shipped preview", () => {
     const { previews, source } = buildEmailPreviews({
       order: baseOrder,
-      items: items.map((item) => ({ ...item, image: item.image })),
+      items: items.map((item) => ({ ...item, image: item.image ?? null })),
     });
     expect(source).toBe("order");
     expect(previews.find((p) => p.id === "confirmation")!.email.html).not.toContain("Tracking number");

@@ -74,7 +74,7 @@ export function button(
       `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td ${
         style === "primary" ? `bgcolor="${COLORS.heading}" ` : ""
       }style="background:${fill};border:1px solid ${COLORS.heading};padding:14px 32px;"><a href="${escapeHtml(href)}" style="font-family:${SANS};font-size:15px;line-height:22px;color:${ink};text-decoration:none;display:inline-block;">${escapeHtml(label)}</a></td></tr></table>`,
-      16,
+      20,
     ),
     text: `${label}: ${href}`,
   };
