@@ -127,7 +127,9 @@ async function completeRow({ db, stripe }: OneTimeDeps, rowId: number): Promise<
         ...(row.maxRedemptions !== null ? { max_redemptions: row.maxRedemptions } : {}),
         ...(row.expiresAt ? { expires_at: Math.floor(row.expiresAt.getTime() / 1000) } : {}),
       },
-      { idempotencyKey: `one-time-code-${row.id}` },
+      // The code text, not the row id: ids restart at 1 in every database, but every database
+      // (local, tests, staging) shares one Stripe account, so only the code is unique across them.
+      { idempotencyKey: `one-time-code-${row.code}` },
     );
     const [done] = await tx
       .update(discountCodes)

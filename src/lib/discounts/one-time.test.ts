@@ -164,7 +164,7 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
           max_redemptions: 1,
           expires_at: Math.floor((activatesAt.getTime() + 60 * DAY) / 1000),
         },
-        expect.objectContaining({ idempotencyKey: expect.stringMatching(/^one-time-code-\d+$/) }),
+        expect.objectContaining({ idempotencyKey: expect.stringMatching(/^one-time-code-THANKS[A-Z2-9]{8}$/) }),
       );
 
       const [row] = await rowsForOrder(orderId);
@@ -264,7 +264,30 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
       expect(rows[0].stripePromotionCodeId).not.toBeNull();
       expect(issued?.code).toBe(half.code);
       const keys = mocks.promotionCodes.create.mock.calls.map((call) => (call[1] as { idempotencyKey: string }).idempotencyKey);
-      expect(keys).toEqual([`one-time-code-${half.id}`, `one-time-code-${half.id}`]);
+      expect(keys).toEqual([`one-time-code-${half.code}`, `one-time-code-${half.code}`]);
+    });
+
+    it("keys Stripe on the code text, so the same row id in another database gets a different key", async () => {
+      const { stripe, mocks } = fakeStripe();
+      const orderId = await makeOrder();
+      const activatesAt = new Date(Date.now() + HOUR);
+      const keyOf = (call: number) => (mocks.promotionCodes.create.mock.calls[call][1] as { idempotencyKey: string }).idempotencyKey;
+
+      const first = await issueThankYouCode({ db, stripe }, { orderId, activatesAt });
+      const [row] = await rowsForOrder(orderId);
+      expect(keyOf(0)).toBe(`one-time-code-${first?.code}`);
+      expect(keyOf(0)).not.toContain(`-${row.id}`);
+
+      // Simulate another database's row 'row.id': same id, different code, not finished yet.
+      const otherCode = generateCode("THANKS");
+      await testDb
+        .update(discountCodes)
+        .set({ code: otherCode, stripePromotionCodeId: null, active: false })
+        .where(eq(discountCodes.id, row.id));
+      await issueThankYouCode({ db, stripe }, { orderId, activatesAt });
+
+      expect(keyOf(1)).toBe(`one-time-code-${otherCode}`);
+      expect(keyOf(1)).not.toBe(keyOf(0));
     });
 
     it("uses a new coupon after the offer's amount changes, and leaves earlier codes alone", async () => {
