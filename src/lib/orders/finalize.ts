@@ -1,10 +1,11 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import type Stripe from "stripe";
-import { orderItems, orders, type Db } from "@/lib/db";
+import { orders, type Db } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { orderApologyEmail, orderConfirmationEmail } from "@/lib/email/templates";
 import { OVERSOLD_REASON_PREFIX } from "./create";
+import { getOrderView } from "./view";
 
 /** The slice of the Stripe client order handling uses (easy to fake in tests). */
 export type OrdersStripe = {
@@ -65,7 +66,9 @@ export async function finalizeOrder(orderId: number, deps: FinalizeDeps): Promis
   if (claimed.length === 0) return;
 
   try {
-    const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+    const view = await getOrderView(db, orderId);
+    if (!view) throw new Error(`Order ${orderId} not found`);
+    const { items } = view;
     await deps.sendEmail(
       oversold ? orderApologyEmail({ order, items }) : orderConfirmationEmail({ order, items }),
     );

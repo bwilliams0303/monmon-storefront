@@ -1,5 +1,5 @@
 {
-  "id": "63e541a4-1610-407a-a1db-3c99a2cc31ba",
+  "id": "e1b11919-7160-482c-96fd-dc9f99f0be7e",
   "prevId": "55dede61-a0eb-49b7-ba8e-13ddef3477d0",
   "version": "7",
   "dialect": "postgresql",
@@ -184,32 +184,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kind": {
-          "name": "kind",
-          "type": "discount_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'promo'"
-        },
-        "source_order_id": {
-          "name": "source_order_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "activates_at": {
-          "name": "activates_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deactivated_reason": {
-          "name": "deactivated_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -218,70 +192,8 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "discount_codes_stripe_promotion_code_id_idx": {
-          "name": "discount_codes_stripe_promotion_code_id_idx",
-          "columns": [
-            {
-              "expression": "stripe_promotion_code_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "discount_codes_one_thank_you_per_order_idx": {
-          "name": "discount_codes_one_thank_you_per_order_idx",
-          "columns": [
-            {
-              "expression": "source_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"discount_codes\".\"kind\" = 'thank_you'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "discount_codes_due_idx": {
-          "name": "discount_codes_due_idx",
-          "columns": [
-            {
-              "expression": "activates_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"discount_codes\".\"active\" = false AND \"discount_codes\".\"deactivated_reason\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "discount_codes_source_order_id_orders_id_fk": {
-          "name": "discount_codes_source_order_id_orders_id_fk",
-          "tableFrom": "discount_codes",
-          "tableTo": "orders",
-          "columnsFrom": [
-            "source_order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "discount_codes_code_unique": {
@@ -588,6 +500,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "view_token": {
+          "name": "view_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
         "customer_id": {
           "name": "customer_id",
           "type": "integer",
@@ -637,18 +556,6 @@
         },
         "attention_reason": {
           "name": "attention_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_code_id": {
-          "name": "discount_code_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "discount_code": {
-          "name": "discount_code",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -868,21 +775,6 @@
           "method": "btree",
           "with": {}
         },
-        "orders_discount_code_id_idx": {
-          "name": "orders_discount_code_id_idx",
-          "columns": [
-            {
-              "expression": "discount_code_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "orders_needs_attention_idx": {
           "name": "orders_needs_attention_idx",
           "columns": [
@@ -926,19 +818,6 @@
           ],
           "onDelete": "set null",
           "onUpdate": "no action"
-        },
-        "orders_discount_code_id_discount_codes_id_fk": {
-          "name": "orders_discount_code_id_discount_codes_id_fk",
-          "tableFrom": "orders",
-          "tableTo": "discount_codes",
-          "columnsFrom": [
-            "discount_code_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -948,6 +827,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "stripe_checkout_session_id"
+          ]
+        },
+        "orders_view_token_unique": {
+          "name": "orders_view_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "view_token"
           ]
         },
         "orders_shippo_transaction_id_unique": {
@@ -1619,86 +1505,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.thank_you_offer": {
-      "name": "thank_you_offer",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "percent_off": {
-          "name": "percent_off",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "amount_off_cents": {
-          "name": "amount_off_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "valid_days": {
-          "name": "valid_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 60
-        },
-        "stripe_coupon_id": {
-          "name": "stripe_coupon_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "thank_you_offer_single_row": {
-          "name": "thank_you_offer_single_row",
-          "value": "\"thank_you_offer\".\"id\" = 1"
-        },
-        "thank_you_offer_exactly_one_discount": {
-          "name": "thank_you_offer_exactly_one_discount",
-          "value": "(\"thank_you_offer\".\"percent_off\" IS NOT NULL) <> (\"thank_you_offer\".\"amount_off_cents\" IS NOT NULL)"
-        },
-        "thank_you_offer_percent_range": {
-          "name": "thank_you_offer_percent_range",
-          "value": "\"thank_you_offer\".\"percent_off\" IS NULL OR \"thank_you_offer\".\"percent_off\" BETWEEN 1 AND 100"
-        },
-        "thank_you_offer_amount_positive": {
-          "name": "thank_you_offer_amount_positive",
-          "value": "\"thank_you_offer\".\"amount_off_cents\" IS NULL OR \"thank_you_offer\".\"amount_off_cents\" > 0"
-        },
-        "thank_you_offer_valid_days_range": {
-          "name": "thank_you_offer_valid_days_range",
-          "value": "\"thank_you_offer\".\"valid_days\" BETWEEN 1 AND 3650"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.variants": {
       "name": "variants",
       "schema": "",
@@ -1818,15 +1624,6 @@
     }
   },
   "enums": {
-    "public.discount_kind": {
-      "name": "discount_kind",
-      "schema": "public",
-      "values": [
-        "promo",
-        "thank_you",
-        "store_credit"
-      ]
-    },
     "public.fulfillment_status": {
       "name": "fulfillment_status",
       "schema": "public",

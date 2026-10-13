@@ -15,6 +15,7 @@ const NAV = [
   { href: "/admin/discounts", label: "Discounts" },
   { href: "/admin/reviews", label: "Reviews" },
   { href: "/admin/packages", label: "Packages" },
+  { href: "/admin/emails", label: "Emails" },
 ];
 
 // Guards everything under /admin. Layouts do not re-render on client navigation, so
