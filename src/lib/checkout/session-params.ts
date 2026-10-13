@@ -1,4 +1,5 @@
 import type Stripe from "stripe";
+import type { AppStage } from "@/lib/stage";
 import { STORE_CONFIG, STRIPE_MIN_SESSION_MINUTES } from "@/lib/store-config";
 
 /** Stripe's product tax code for shipping charges. */
@@ -67,6 +68,12 @@ export function buildSessionParams(input: {
   holdIds: readonly number[];
   baseUrl: string;
   /**
+   * Which deployment created the session. Development and staging share one Stripe
+   * sandbox, so every endpoint sees every session; the webhook only turns sessions
+   * stamped with its own stage into orders.
+   */
+  stage: AppStage;
+  /**
    * Signed-in shopper: their email is prefilled (and locked) in Stripe, and their
    * customer id is stored in the session metadata so the webhook can link the order.
    */
@@ -91,6 +98,7 @@ export function buildSessionParams(input: {
     cancel_url: `${input.baseUrl}/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,
     metadata: {
       holdIds: input.holdIds.join(","),
+      stage: input.stage,
       ...(input.customer ? { customerId: String(input.customer.id) } : {}),
     },
     ...(input.customer ? { customer_email: input.customer.email } : {}),

@@ -10,6 +10,7 @@ import {
   variants,
 } from "@/lib/catalog/test-db";
 import { customers, orderItems, orders, type Db } from "@/lib/db";
+import { PRICE_CHECK_REASON_PREFIX } from "./create";
 import { handleStripeEvent } from "./events";
 import { processCheckoutSession } from "./process";
 import { fakeCheckoutSession, fakeOrdersStripe } from "./test-utils";
@@ -22,6 +23,7 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
   const run = tag();
   const slugPrefix = `test-orders-${run}`;
   const sessionPrefix = `cs_test_${run}_`;
+  const stage = "development" as const;
 
   afterAll(async () => {
     await testDb.delete(orders).where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
@@ -83,7 +85,7 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
   function setup(sessions: Parameters<typeof fakeOrdersStripe>[0], refundError?: Error) {
     const fake = fakeOrdersStripe(sessions, { refundError });
     const sendEmail = vi.fn(async (message: unknown) => void message);
-    return { ...fake, sendEmail, deps: { db, stripe: fake.stripe, sendEmail } };
+    return { ...fake, sendEmail, deps: { db, stripe: fake.stripe, sendEmail, stage } };
   }
 
   async function makeCustomer() {
@@ -197,6 +199,74 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
     expect(sendEmail.mock.calls[0][0]).toMatchObject({
       to: "buyer@example.com",
       subject: expect.stringContaining(`MM-${order.id}`),
+    });
+  });
+
+  it("ignores a paid session another stage created (shared Stripe sandbox)", async () => {
+    const variant = await makeVariant(5);
+    const sessionId = nextSession();
+    const { deps, sendEmail } = setup([
+      fakeCheckoutSession({
+        id: sessionId,
+        stage: "staging",
+        lines: [{ variantId: variant.id, quantity: 1 }],
+      }),
+    ]);
+
+    expect((await processCheckoutSession(sessionId, deps)).outcome).toBe("ignored");
+    expect(await ordersFor(sessionId)).toHaveLength(0);
+    expect(await stockOf(variant.id)).toBe(5);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  describe("price check against the database", () => {
+    async function paidOrder(options: {
+      heldQuantity: number;
+      line: { quantity: number; unitPriceCents: number };
+    }) {
+      const variant = await makeVariant(5);
+      const sessionId = nextSession();
+      const hold = await makeHold(variant.id, options.heldQuantity, sessionId);
+      const { deps } = setup([
+        fakeCheckoutSession({
+          id: sessionId,
+          holdIds: [hold.id],
+          lines: [{ variantId: variant.id, ...options.line }],
+        }),
+      ]);
+      expect((await processCheckoutSession(sessionId, deps)).outcome).toBe("created");
+      return { variant, order: (await ordersFor(sessionId))[0] };
+    }
+
+    it("flags an order charged at a price that is not the variant's price", async () => {
+      const { variant, order } = await paidOrder({
+        heldQuantity: 1,
+        line: { quantity: 1, unitPriceCents: 1 },
+      });
+      expect(order.needsAttention).toBe(true);
+      expect(order.attentionReason).toContain(PRICE_CHECK_REASON_PREFIX);
+      expect(order.attentionReason).toContain(`variant ${variant.id} charged 1 cents, price is 2500`);
+      // Still a normal paid order: it is recorded and stock is taken, an admin decides.
+      expect(order).toMatchObject({ paymentStatus: "paid", fulfillmentStatus: "unfulfilled" });
+      expect(await stockOf(variant.id)).toBe(4);
+    });
+
+    it("flags an order whose quantity differs from the hold checkout took", async () => {
+      const { variant, order } = await paidOrder({
+        heldQuantity: 1,
+        line: { quantity: 3, unitPriceCents: 2500 },
+      });
+      expect(order.needsAttention).toBe(true);
+      expect(order.attentionReason).toContain(`variant ${variant.id} charged x3, held x1`);
+    });
+
+    it("does not flag an order that matches the database and its holds", async () => {
+      const { order } = await paidOrder({
+        heldQuantity: 2,
+        line: { quantity: 2, unitPriceCents: 2500 },
+      });
+      expect(order.needsAttention).toBe(false);
+      expect(order.attentionReason).toBeNull();
     });
   });
 
@@ -375,14 +445,14 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
     });
 
     await expect(
-      processCheckoutSession(sessionId, { db, stripe, sendEmail: failingEmail }),
+      processCheckoutSession(sessionId, { db, stripe, sendEmail: failingEmail, stage }),
     ).rejects.toThrow("ses is down");
     const [saved] = await ordersFor(sessionId);
     expect(saved.confirmationEmailSentAt).toBeNull();
     expect(await stockOf(variant.id)).toBe(3);
 
     const sendEmail = vi.fn(async () => {});
-    await processCheckoutSession(sessionId, { db, stripe, sendEmail });
+    await processCheckoutSession(sessionId, { db, stripe, sendEmail, stage });
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect((await ordersFor(sessionId))[0].confirmationEmailSentAt).not.toBeNull();
     expect(await stockOf(variant.id)).toBe(3);

@@ -7,6 +7,7 @@ import { upsertCustomer } from "@/lib/auth/customer";
 import { getSession } from "@/lib/auth/dal";
 import { writeCart, readCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
+import { env } from "@/lib/env";
 import { siteUrl } from "@/lib/site";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
 import { consumeRateLimit, waitText } from "@/lib/rate-limit";
@@ -58,6 +59,7 @@ export async function checkoutAction(): Promise<CheckoutState> {
     db,
     stripe,
     baseUrl: siteUrl(),
+    stage: env().APP_STAGE,
     customer: customer ? { id: customer.id, email: customer.email } : undefined,
   });
 

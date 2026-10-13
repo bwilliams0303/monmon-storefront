@@ -3,21 +3,39 @@ import { and, eq, inArray } from "drizzle-orm";
 import type Stripe from "stripe";
 import { releaseHoldsBySession } from "@/lib/checkout/holds";
 import { orders, type Db } from "@/lib/db";
+import type { AppStage } from "@/lib/stage";
 import { processCheckoutSession } from "./process";
 import type { FinalizeDeps } from "./finalize";
 
+/** How old a signed event may be (Stripe's default), so a captured request cannot be replayed later. */
+export const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300;
+
 /**
- * Verifies the `Stripe-Signature` header against the raw request body.
- * Throws if the header is missing or does not match.
+ * Verifies the `Stripe-Signature` header against the raw request body, then
+ * checks the event's mode: production only accepts live events and every other
+ * stage only test events. Throws if anything does not match.
  */
 export function verifyStripeEvent(
   rawBody: string,
   signatureHeader: string | null,
   secret: string,
   stripe: Pick<Stripe, "webhooks">,
+  stage: AppStage,
 ): Stripe.Event {
   if (!signatureHeader) throw new Error("Missing Stripe-Signature header");
-  return stripe.webhooks.constructEvent(rawBody, signatureHeader, secret);
+  const event = stripe.webhooks.constructEvent(
+    rawBody,
+    signatureHeader,
+    secret,
+    STRIPE_SIGNATURE_TOLERANCE_SECONDS,
+  );
+  const wantLive = stage === "production";
+  if (event.livemode !== wantLive) {
+    throw new Error(
+      `${event.livemode ? "Live" : "Test"} mode event ${event.id} sent to the ${stage} stage`,
+    );
+  }
+  return event;
 }
 
 /**
@@ -45,7 +63,7 @@ async function applyChargeRefund(charge: Stripe.Charge, db: Db): Promise<void> {
     );
 }
 
-export type WebhookDeps = FinalizeDeps;
+export type WebhookDeps = FinalizeDeps & { stage: AppStage };
 
 /** Routes one verified Stripe event to its handler. Unhandled types are ignored. */
 export async function handleStripeEvent(event: Stripe.Event, deps: WebhookDeps): Promise<void> {

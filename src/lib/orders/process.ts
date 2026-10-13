@@ -1,4 +1,5 @@
 import "server-only";
+import type { AppStage } from "@/lib/stage";
 import { createOrder, type CreateOrderResult } from "./create";
 import { finalizeOrder, type FinalizeDeps } from "./finalize";
 import { buildOrderDraft, inspectSession } from "./session";
@@ -14,14 +15,14 @@ export type ProcessResult =
  */
 export async function processCheckoutSession(
   sessionId: string,
-  deps: FinalizeDeps,
+  deps: FinalizeDeps & { stage: AppStage },
 ): Promise<ProcessResult> {
   const session = await deps.stripe.checkout.sessions.retrieve(sessionId, {
     expand: ["shipping_cost.shipping_rate"],
   });
-  const info = inspectSession(session);
+  const info = inspectSession(session, deps.stage);
   if (!info.ours) {
-    console.warn(`Ignoring checkout session ${sessionId}: not created by this store`);
+    console.warn(`Ignoring checkout session ${sessionId}: not created by this store (${deps.stage})`);
     return { outcome: "ignored" };
   }
   if (!info.paid) {

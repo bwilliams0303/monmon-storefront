@@ -17,6 +17,7 @@ vi.mock("@/lib/auth/customer", () => ({ upsertCustomer: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: async () => null }));
 vi.mock("@/lib/cart/store", () => ({ readCart: () => readCart(), writeCart: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
+vi.mock("@/lib/env", () => ({ env: () => ({ APP_STAGE: "development" }) }));
 vi.mock("@/lib/site", () => ({ siteUrl: () => "https://shop.example.com" }));
 vi.mock("@/lib/stripe", () => ({ getStripe: () => ({}) }));
 vi.mock("@/lib/rate-limit/client-ip", () => ({ getClientIp: async () => "203.0.113.9" }));
