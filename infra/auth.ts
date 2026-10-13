@@ -42,6 +42,9 @@ const postConfirmation = authTrigger(
 // MFA is ON (required) for local email/password users: managed login then walks them
 // through setting up email OTP. Federated (Google) users are never asked for it.
 // Switch to "OPTIONAL" to make it opt-in, but note managed login will not prompt anyone then.
+// Admin MFA: admins can only sign in with Google (isAdminSession in src/lib/auth/session.ts
+// refuses email/password accounts), and Cognito cannot put MFA on a Google sign-in, so admin
+// MFA is 2-step verification on the admins' Google accounts (docs/LAUNCH_CHECKLIST.md).
 const mfaConfiguration = "ON";
 
 export const userPool = new sst.aws.CognitoUserPool("Auth", {
