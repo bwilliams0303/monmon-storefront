@@ -94,6 +94,32 @@ export type OrderDraft = {
   lines: OrderDraftLine[];
 };
 
+/**
+ * The promotion code a customer used at checkout, read leniently: this must never throw,
+ * because a problem here may not stop the order from being recorded. `promotionCodeId` is
+ * always the Stripe id; `code` is the text, known only when the session was fetched with
+ * `discounts.promotion_code` expanded. Null when no promotion code was used.
+ */
+export function sessionPromotionCode(rawSession: unknown): { promotionCodeId: string; code: string | null } | null {
+  try {
+    const discounts = (rawSession as { discounts?: unknown }).discounts;
+    if (!Array.isArray(discounts)) return null;
+    for (const discount of discounts) {
+      const promotion = (discount as { promotion_code?: unknown } | null)?.promotion_code;
+      if (typeof promotion === "string" && promotion) return { promotionCodeId: promotion, code: null };
+      if (promotion && typeof promotion === "object") {
+        const { id, code } = promotion as { id?: unknown; code?: unknown };
+        if (typeof id === "string" && id) {
+          return { promotionCodeId: id, code: typeof code === "string" && code ? code : null };
+        }
+      }
+    }
+  } catch {
+    // fall through: no code recorded
+  }
+  return null;
+}
+
 export type ParsedSession = { paid: boolean; sessionId: string; ours: boolean };
 
 /**

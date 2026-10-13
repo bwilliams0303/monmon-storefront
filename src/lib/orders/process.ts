@@ -1,6 +1,7 @@
 import "server-only";
 import type { AppStage } from "@/lib/stage";
 import { createOrder, type CreateOrderResult } from "./create";
+import { recordOrderDiscount } from "./discount";
 import { finalizeOrder, type FinalizeDeps } from "./finalize";
 import { buildOrderDraft, inspectSession } from "./session";
 
@@ -18,7 +19,7 @@ export async function processCheckoutSession(
   deps: FinalizeDeps & { stage: AppStage },
 ): Promise<ProcessResult> {
   const session = await deps.stripe.checkout.sessions.retrieve(sessionId, {
-    expand: ["shipping_cost.shipping_rate"],
+    expand: ["shipping_cost.shipping_rate", "discounts.promotion_code"],
   });
   const info = inspectSession(session, deps.stage);
   if (!info.ours) {
@@ -41,6 +42,7 @@ export async function processCheckoutSession(
   }
 
   const result = await createOrder(buildOrderDraft(session, lineItems.data), deps.db);
+  await recordOrderDiscount(deps.db, result.orderId, session);
   await finalizeOrder(result.orderId, deps);
   return result;
 }
