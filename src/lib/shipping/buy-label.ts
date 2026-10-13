@@ -1,7 +1,8 @@
 import "server-only";
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { orderItems, orders, packagePresets, type Db, type Order } from "@/lib/db";
+import { orders, packagePresets, type Db, type Order } from "@/lib/db";
 import { effectivePackage } from "@/lib/orders/package";
+import { getOrderView } from "@/lib/orders/view";
 import { SHIPPABLE_PAYMENT_STATUSES, canBuyLabel } from "@/lib/orders/status";
 import type { SendEmail } from "@/lib/email";
 import { orderNumber, orderShippedEmail } from "@/lib/email/templates";
@@ -215,10 +216,9 @@ function friendly(error: unknown): string {
 }
 
 async function loadShippedEmail(orderId: number, db: Db) {
-  const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
-  if (!order) throw new Error(`Order ${orderId} not found`);
-  const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
-  return orderShippedEmail({ order, items });
+  const view = await getOrderView(db, orderId);
+  if (!view) throw new Error(`Order ${orderId} not found`);
+  return orderShippedEmail(view);
 }
 
 /** Sends the shipped email unless one already went out. Throws if sending fails (and un-claims). */
