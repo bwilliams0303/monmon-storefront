@@ -56,6 +56,8 @@ function fakeStripe() {
     couponsDeleted: [] as string[],
     failPromoCreate: 0,
     failUpdateFor: new Set<string>(),
+    /** Whether each promotion code is currently on in this fake Stripe. */
+    active: new Map<string, boolean>(),
   };
   const mocks = {
     coupons: {
@@ -72,19 +74,20 @@ function fakeStripe() {
       }),
     },
     promotionCodes: {
-      create: vi.fn(async (params: unknown, options: unknown) => {
-        void params;
+      create: vi.fn(async (params: { active?: boolean }, options: unknown) => {
         void options;
         await new Promise((resolve) => setTimeout(resolve, 5));
         if (state.failPromoCreate > 0) {
           state.failPromoCreate--;
           throw new Error("stripe down");
         }
-        return { id: promoId(++n) };
+        const id = promoId(++n);
+        state.active.set(id, params.active ?? true);
+        return { id };
       }),
-      update: vi.fn(async (id: string, params: unknown) => {
-        void params;
+      update: vi.fn(async (id: string, params: { active?: boolean }) => {
         if (state.failUpdateFor.has(id)) throw new Error("stripe down");
+        if (params.active !== undefined) state.active.set(id, params.active);
         return { id };
       }),
       list: vi.fn(),
@@ -127,6 +130,18 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
   }
 
   beforeEach(() => resetOffer());
+
+  /** A thank-you code waiting to start, whose start time has now passed. */
+  async function dueCode(orderOverrides: Partial<typeof orders.$inferInsert> = {}, stripeBox = fakeStripe()) {
+    const orderId = await makeOrder(orderOverrides);
+    await issueThankYouCode({ db, stripe: stripeBox.stripe }, { orderId, activatesAt: new Date(Date.now() + HOUR) });
+    await testDb
+      .update(discountCodes)
+      .set({ activatesAt: new Date(Date.now() - 1000) })
+      .where(eq(discountCodes.sourceOrderId, orderId));
+    const [row] = await rowsForOrder(orderId);
+    return { orderId, row };
+  }
 
   afterAll(async () => {
     const mine = await testDb.select({ id: orders.id }).from(orders).where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
@@ -350,18 +365,6 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
   });
 
   describe("activateDueCodes", () => {
-    /** A thank-you code waiting to start, whose start time has now passed. */
-    async function dueCode(orderOverrides: Partial<typeof orders.$inferInsert> = {}, stripeBox = fakeStripe()) {
-      const orderId = await makeOrder(orderOverrides);
-      await issueThankYouCode({ db, stripe: stripeBox.stripe }, { orderId, activatesAt: new Date(Date.now() + HOUR) });
-      await testDb
-        .update(discountCodes)
-        .set({ activatesAt: new Date(Date.now() - 1000) })
-        .where(eq(discountCodes.sourceOrderId, orderId));
-      const [row] = await rowsForOrder(orderId);
-      return { orderId, row };
-    }
-
     it("switches on only codes that are due and whose order is still paid and not canceled", async () => {
       const stripeBox = fakeStripe();
       const ok = await dueCode({}, stripeBox);
@@ -481,18 +484,73 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
       expect((await rowsForOrder(orderId))[0]).toMatchObject({ active: true, deactivatedReason: null });
     });
 
-    it("leaves the row alone and counts a failure when Stripe fails", async () => {
+    it("keeps the reason in the database and counts a failure when Stripe fails, then a retry finishes the Stripe part", async () => {
       const stripeBox = fakeStripe();
       const orderId = await makeOrder();
       await issueThankYouCode({ db, stripe: stripeBox.stripe }, { orderId, activatesAt: new Date(Date.now() - 1000) });
       const [code] = await rowsForOrder(orderId);
-      stripeBox.state.failUpdateFor.add(code.stripePromotionCodeId as string);
+      const promoId = code.stripePromotionCodeId as string;
+      stripeBox.state.failUpdateFor.add(promoId);
       vi.spyOn(console, "error").mockImplementation(() => {});
 
       const result = await deactivateUnusedCodesForOrder({ db, stripe: stripeBox.stripe }, orderId, "Order canceled");
 
       expect(result).toEqual({ deactivated: 0, failed: 1 });
-      expect((await rowsForOrder(orderId))[0]).toMatchObject({ active: true, deactivatedReason: null });
+      expect((await rowsForOrder(orderId))[0]).toMatchObject({ active: false, deactivatedReason: "Order canceled" });
+      expect(stripeBox.state.active.get(promoId)).toBe(true); // still on at Stripe, and the caller knows
+
+      stripeBox.state.failUpdateFor.clear();
+      expect(await deactivateUnusedCodesForOrder({ db, stripe: stripeBox.stripe }, orderId, "Order canceled")).toEqual({
+        deactivated: 1,
+        failed: 0,
+      });
+      expect(stripeBox.state.active.get(promoId)).toBe(false);
+    });
+
+    it("never leaves Stripe on when a cancel lands between activation's read and its Stripe call", async () => {
+      const stripeBox = fakeStripe();
+      const { orderId, row } = await dueCode({}, stripeBox);
+      const promoId = row.stripePromotionCodeId as string;
+      expect(stripeBox.state.active.get(promoId)).toBe(false);
+
+      // activateDueCodes has read the row and is about to call Stripe; the cancel runs completely first.
+      stripeBox.mocks.promotionCodes.update.mockImplementationOnce(async (id: string, params: { active?: boolean }) => {
+        expect(await deactivateUnusedCodesForOrder({ db, stripe: stripeBox.stripe }, orderId, "Order canceled")).toEqual({
+          deactivated: 1,
+          failed: 0,
+        });
+        stripeBox.state.active.set(id, params.active ?? true);
+        return { id } as never;
+      });
+
+      const result = await activateDueCodes({ db, stripe: stripeBox.stripe }, new Date());
+
+      expect(result.activated).toBe(0);
+      expect(stripeBox.state.active.get(promoId)).toBe(false);
+      expect((await rowsForOrder(orderId))[0]).toMatchObject({ active: false, deactivatedReason: "Order canceled" });
+    });
+
+    it("never leaves Stripe on when the cancel's database step lands during activation's Stripe call", async () => {
+      const stripeBox = fakeStripe();
+      const { orderId, row } = await dueCode({}, stripeBox);
+      const promoId = row.stripePromotionCodeId as string;
+      let cancel: Promise<unknown> | undefined;
+
+      // The cancel starts (database first) while Stripe is being switched on, and finishes after.
+      stripeBox.mocks.promotionCodes.update.mockImplementationOnce(async (id: string, params: { active?: boolean }) => {
+        await testDb
+          .update(discountCodes)
+          .set({ active: false, deactivatedReason: "Order canceled" })
+          .where(eq(discountCodes.id, row.id));
+        stripeBox.state.active.set(id, params.active ?? true);
+        cancel = deactivateUnusedCodesForOrder({ db, stripe: stripeBox.stripe }, orderId, "Order canceled");
+        return { id } as never;
+      });
+
+      await activateDueCodes({ db, stripe: stripeBox.stripe }, new Date());
+      await cancel;
+
+      expect(stripeBox.state.active.get(promoId)).toBe(false);
     });
   });
 });

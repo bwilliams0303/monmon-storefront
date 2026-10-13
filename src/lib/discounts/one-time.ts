@@ -5,7 +5,7 @@
 // so it must NOT import "server-only", "@/lib/db" (index), "@/lib/env" or "@/lib/stripe".
 // Relative imports only, and the database and Stripe client are passed in.
 import { randomInt } from "node:crypto";
-import { and, asc, eq, isNotNull, isNull, lte, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import type { Db } from "../db"; // type only: erased, so "server-only" is never loaded
 import {
@@ -109,7 +109,7 @@ function toIssued(row: DiscountCode): IssuedCode {
 /**
  * Creates the Stripe promotion code for a claimed row and stores its id. Safe to run again
  * for the same row, also at the same time: the row is locked while it runs, and Stripe is
- * given an idempotency key derived from the row, so there is exactly one promotion code.
+ * given an idempotency key derived from the row's code text, so there is exactly one promotion code.
  */
 async function completeRow({ db, stripe }: OneTimeDeps, rowId: number): Promise<DiscountCode> {
   return db.transaction(async (tx) => {
@@ -340,10 +340,17 @@ export async function activateDueCodes(
           ),
         )
         .returning({ id: discountCodes.id });
-      if (saved) {
+      // Switched off (order canceled) while we were switching it on? Then put Stripe back.
+      // Checked again after our save, in case the reason landed in between.
+      const [after] = saved
+        ? await db
+            .select({ reason: discountCodes.deactivatedReason })
+            .from(discountCodes)
+            .where(eq(discountCodes.id, code.id))
+        : [];
+      if (saved && !after?.reason) {
         result.activated++;
       } else {
-        // Switched off (order canceled) while we were switching it on: put Stripe back.
         await stripe.promotionCodes.update(code.stripePromotionCodeId as string, { active: false });
         result.leftOff++;
       }
@@ -356,9 +363,12 @@ export async function activateDueCodes(
 }
 
 /**
- * Switches off the order's thank-you code (in Stripe first, then the database) with a reason
- * the admin will see, unless it has already been used. Returns how many codes were switched
- * off and how many could not be (Stripe trouble: call again to retry).
+ * Switches off the order's thank-you code with a reason the admin will see, unless it has
+ * already been used. The database goes first (off, with the reason), so a code that is being
+ * switched on at the same moment can never stay on; then Stripe is switched off. If Stripe
+ * fails the reason is kept and the code counts as failed: call again with the same reason to
+ * retry just the Stripe part. Returns how many codes are now off in both places and how many
+ * could not be switched off in Stripe.
  */
 export async function deactivateUnusedCodesForOrder(
   { db, stripe }: OneTimeDeps,
@@ -372,7 +382,8 @@ export async function deactivateUnusedCodesForOrder(
       and(
         eq(discountCodes.kind, "thank_you"),
         eq(discountCodes.sourceOrderId, orderId),
-        isNull(discountCodes.deactivatedReason),
+        // No reason yet, or the same reason from an earlier call whose Stripe step may have failed.
+        or(isNull(discountCodes.deactivatedReason), eq(discountCodes.deactivatedReason, reason)),
         notExists(
           db
             .select({ one: sql`1` })
@@ -385,13 +396,16 @@ export async function deactivateUnusedCodesForOrder(
   const result = { deactivated: 0, failed: 0 };
   for (const row of unused) {
     try {
-      if (row.stripePromotionCodeId) {
-        await stripe.promotionCodes.update(row.stripePromotionCodeId, { active: false });
-      }
-      await db
+      const [saved] = await db
         .update(discountCodes)
         .set({ active: false, deactivatedReason: reason })
-        .where(and(eq(discountCodes.id, row.id), isNull(discountCodes.deactivatedReason)));
+        .where(and(eq(discountCodes.id, row.id), isNull(discountCodes.deactivatedReason)))
+        .returning({ stripePromotionCodeId: discountCodes.stripePromotionCodeId });
+      // Use the id from the update: a code still being set up may have got its Stripe id since we looked.
+      const promotionCodeId = saved?.stripePromotionCodeId ?? row.stripePromotionCodeId;
+      if (promotionCodeId) {
+        await stripe.promotionCodes.update(promotionCodeId, { active: false });
+      }
       result.deactivated++;
     } catch (error) {
       console.error(`Could not switch off discount code ${row.id}:`, error);
