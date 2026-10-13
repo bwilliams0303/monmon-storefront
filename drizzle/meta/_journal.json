@@ -43,6 +43,13 @@
       "when": 1791160007329,
       "tag": "0005_order_status_split",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791934381048,
+      "tag": "0006_discount_manager",
+      "breakpoints": true
     }
   ]
 }
