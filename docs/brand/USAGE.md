@@ -4,50 +4,44 @@ Source of truth: `README.md` and `tokens.json` in this folder. Tokens live in `s
 
 ## Rules
 
-- Cream is the main colour. Everything else is a small accent. No pure white backgrounds, no bright primaries.
-- Never put text on `lemon-300` or `leaf-500`, and never use them as text colour. They are decoration only.
-- `sage-500` text only at 24px and up. Use `sage-700` for text of any size.
-- `line` (the guide's `border`) is for hairlines and dividers, never text.
-- `berry-700` and `forest-900` are holiday only. Don't use them now.
-- Sentence case everywhere. Capitals only for small labels, and use `.label-caps` for them (don't type capitals by hand).
-- `font-display` (Cormorant Garamond) is only for the MON MON wordmark. Headlines and taglines are `font-serif` italic.
-- Spacing steps are 8 / 16 / 24 / 48 (`2`, `4`, `6`, `12` in Tailwind). Radius: 0 for cards, `rounded` (4px) for small softening, `rounded-full` for round things.
-- Don't change the placeholder logo; the real PNGs go in `public/brand/` (see its README).
+- Lots of empty space. If a layout feels full, take something out.
+- Cream is the main colour (about 80%, with Oat). Green is about 15%, Lemon about 5%.
+- Text and marks are Olive or Moss. Stone is for muted text (captions, prices).
+- Sage is for icons and dividers, and for text only at 24px and up.
+- Lemon appears **once per layout** as a small accent fill. Never as text. The footer's lemon mark is the site chrome's only lemon, so a page can have one Lemon accent of its own (e.g. the hero).
+- On Lemon Soft, use Moss text (Stone is just under AA contrast there).
+- No italics, no script, no shadows, no gradients. Square corners.
+- Sentence case everywhere. Capitals only for small labels (NEW, sizes) with `.label-caps`, and sparingly. Buttons and navigation are sentence case.
+- The full logo goes only on Cream. Small spots use the lemon alone. Never recolor it or put it on a photo without a cream panel behind it.
 
 ## Colour tokens
 
-Use as `bg-*`, `text-*`, `border-*`, `fill-*` etc. The guide's `border` colour is named `line` so `border-line` doesn't clash with Tailwind's `border` utility.
+Use as `bg-*`, `text-*`, `border-*` etc.
 
 | Class suffix | Hex | Use |
 |---|---|---|
-| `cream-100` | #f7f3ec | Page, inputs |
-| `cream-200` | #f3ede1 | Cards, footer |
-| `cream-300` | #eae2d3 | Quiet panels, hover fills |
-| `line` | #ddd3c2 | Hairlines, dividers (never text) |
-| `ink-900` | #2f3527 | Body text |
-| `ink-600` | #55534a | Secondary text, labels |
-| `sage-700` | #5f6b4a | Brand headlines, links, buttons, any-size text |
-| `sage-500` | #707958 | Text 24px and up only |
-| `leaf-500` | #778069 | Decoration only |
-| `lemon-300` | #edcf84 | Decoration only |
-| `wood-400` | #c49c6c | Props |
-| `navy-900` | #1f2a44 | Ink-line illustration, text-safe |
-| `forest-900` | #14241a | Holiday only |
-| `berry-700` | #7a3a40 | Holiday only |
+| `cream` | #f7f3ea | Page, inputs |
+| `oat` | #efeadf | Quiet panels, cards, footer, mobile menu |
+| `olive` | #556037 | Wordmark, headings, buttons, links |
+| `moss` | #49513f | Body text, small print |
+| `sage` | #79816b | Icons, dividers; text 24px and up only |
+| `stone` | #6e6852 | Captions, prices |
+| `lemon` | #eed084 | One small accent fill per layout, never text |
+| `lemon-soft` | #f4e5c0 | Sale tags, notices (Moss text) |
+| `line` | Sage 30% into Cream | Hairlines (never text) |
 
-`--background` / `--foreground` are cream-100 / ink-900; the body already uses them.
+The first brand pass's names (`cream-100`, `cream-200`, `cream-300`, `ink-900`, `ink-600`, `sage-700`, `sage-500`, `leaf-500`, `lemon-300`) still work and point at the new colours. Prefer the new names in new code.
 
-```tsx
-<section className="bg-cream-200 text-ink-900 border-t border-line">...</section>
-```
+## Type
 
-## Font classes
-
-| Class | Font | Use |
+| Class | Font | Size |
 |---|---|---|
-| `font-sans` (default) | Karla | Body, prices, sizes, labels |
-| `font-serif` | Libre Caslon Text (400, normal and italic) | Headlines, taglines (add `italic`, or use `.heading-serif`) |
-| `font-display` | Cormorant Garamond 600 | The MON MON wordmark only |
+| `font-sans` (default) | Jost 400 | |
+| `font-display` (also `font-serif`) | Cormorant Garamond 500 / 600 | |
+| `text-display` | | 64/68 (use `text-[44px]` or `text-h1` on phones) |
+| `text-h1` | | 48/54 (36 on phones: `text-h2 sm:text-h1`) |
+| `text-h2` / `text-h3` / `text-h4` | | 36/42, 28/34, 22/28 |
+| `text-lead` / `text-body` / `text-small` / `text-label` | | 18/30, 16/26, 14/22, 12/16 |
 
 ## Component classes (`@layer components`)
 
@@ -55,29 +49,30 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 
 | Class | What it is |
 |---|---|
-| `.btn-primary` | Sage-700 fill, cream text, 12px/600/0.2em uppercase label, 4px radius, darker on hover, dimmed when `disabled` or `aria-disabled="true"` |
-| `.btn-secondary` | Transparent, 1px sage-700 border and text, same label style |
-| `.label-caps` | 12px/600/3px capital label in ink-600 |
-| `.heading-serif` | Libre Caslon italic 400 in sage-700, line-height 1.25 (set the size yourself) |
-| `.input` | Cream-100 fill, `line` border, ink-900 text, 4px radius, sage-700 focus ring. Also for `textarea` and `select` |
-| `.card` | Cream-200, square corners, `line` hairline, 24px padding |
+| `.heading-serif` | Cormorant Garamond 500, Olive, line-height 1.15 (set the size with `text-h*`) |
+| `.wordmark` | Cormorant 600 capitals, 0.32em tracking, Olive |
+| `.label-caps` | Jost 12px capitals, 0.16em tracking, Stone |
+| `.btn-primary` | Olive fill, Cream text, Jost 15px sentence case, square, Moss on hover |
+| `.btn-secondary` | Transparent, Olive hairline and text, Oat on hover |
+| `.input` | Cream fill, `line` border, Olive focus ring. Also `textarea` and `select` |
+| `.card` | Oat, `line` hairline, square, 24px padding |
+| `.photo-frame` | Oat placeholder for a photo. Set the shape with `aspect-*`; a child `<img>` fills it |
 
 ```tsx
 <div className="card">
   <p className="label-caps">New</p>
-  <h2 className="heading-serif text-3xl">Blossom pajama set</h2>
-  <label className="label-caps" htmlFor="email">Email</label>
-  <input id="email" className="input" type="email" />
+  <h2 className="heading-serif text-h3">Blossom pajama set</h2>
+  <div className="photo-frame aspect-[4/5]" />
   <button className="btn-primary" type="submit">Add to cart</button>
-  <a className="btn-secondary" href="/collections/all">Keep shopping</a>
 </div>
 ```
 
 ## Components
 
-- `src/components/brand/logo.tsx`: `<Logo />`, lemon mark plus the MON MON wordmark (placeholder SVG until the real PNG is added).
-- `src/components/brand/lemon-mark.tsx`: `<LemonMark size={32} />`, decorative (`aria-hidden`).
+- `src/components/brand/logo.tsx`: `<Logo />` is the header wordmark with its short seam line; `<FullLogo />` is the stacked logo PNG (Cream only).
+- `src/components/brand/lemon-mark.tsx`: `<LemonMark size={32} />`, the lemon alone, decorative.
+- Header shop links live in `src/lib/nav.ts`.
 
 ## Focus
 
-Keyboard focus is a 2px sage-700 outline everywhere (set in `globals.css`). Don't remove it; if you override the colour, keep it clearly visible on cream.
+Keyboard focus is a 2px Olive outline everywhere (set in `globals.css`). Don't remove it.
