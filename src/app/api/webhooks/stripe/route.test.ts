@@ -6,32 +6,51 @@ import { POST } from "./route";
 
 const secret = "whsec_test_secret";
 const stripe = new Stripe("sk_test_unused");
-const body = JSON.stringify({
-  id: "evt_test_1",
-  object: "event",
-  type: "customer.created",
-  data: { object: {} },
-});
+const eventBody = (livemode: boolean) =>
+  JSON.stringify({
+    id: "evt_test_1",
+    object: "event",
+    type: "customer.created",
+    livemode,
+    data: { object: {} },
+  });
+const body = eventBody(false);
+const liveBody = eventBody(true);
 
-const sign = (payload = body, signingSecret = secret) =>
-  stripe.webhooks.generateTestHeaderString({ payload, secret: signingSecret });
+const sign = (payload = body, signingSecret = secret, timestamp?: number) =>
+  stripe.webhooks.generateTestHeaderString({ payload, secret: signingSecret, timestamp });
 
 describe("verifyStripeEvent", () => {
   it("accepts a correctly signed body", () => {
-    const event = verifyStripeEvent(body, sign(), secret, stripe);
+    const event = verifyStripeEvent(body, sign(), secret, stripe, "development");
     expect(event.id).toBe("evt_test_1");
   });
 
   it("rejects a signature made with another secret", () => {
-    expect(() => verifyStripeEvent(body, sign(body, "whsec_other"), secret, stripe)).toThrow();
+    expect(() => verifyStripeEvent(body, sign(body, "whsec_other"), secret, stripe, "development")).toThrow();
   });
 
   it("rejects a body that was changed after signing", () => {
-    expect(() => verifyStripeEvent(body + " ", sign(), secret, stripe)).toThrow();
+    expect(() => verifyStripeEvent(body + " ", sign(), secret, stripe, "development")).toThrow();
   });
 
   it("rejects a missing signature header", () => {
-    expect(() => verifyStripeEvent(body, null, secret, stripe)).toThrow(/Missing/);
+    expect(() => verifyStripeEvent(body, null, secret, stripe, "development")).toThrow(/Missing/);
+  });
+
+  it("rejects a correctly signed event older than five minutes (replay)", () => {
+    const stale = sign(body, secret, Math.floor(Date.now() / 1000) - 6 * 60);
+    expect(() => verifyStripeEvent(body, stale, secret, stripe, "development")).toThrow();
+  });
+
+  it("only accepts live events in production and test events everywhere else", () => {
+    expect(verifyStripeEvent(liveBody, sign(liveBody), secret, stripe, "production").livemode).toBe(true);
+    expect(() => verifyStripeEvent(body, sign(), secret, stripe, "production")).toThrow(/Test mode/);
+    for (const stage of ["development", "staging"] as const) {
+      expect(() => verifyStripeEvent(liveBody, sign(liveBody), secret, stripe, stage)).toThrow(
+        /Live mode/,
+      );
+    }
   });
 });
 
@@ -78,5 +97,9 @@ describe("POST /api/webhooks/stripe", () => {
   it("returns 200 for a signed event type it does not handle", async () => {
     const response = await post({ "stripe-signature": sign() });
     expect(response.status).toBe(200);
+  });
+
+  it("returns 400 for a live event sent to a test stage", async () => {
+    expect((await post({ "stripe-signature": sign(liveBody) }, liveBody)).status).toBe(400);
   });
 });

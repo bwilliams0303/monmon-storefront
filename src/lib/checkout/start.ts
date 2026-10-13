@@ -2,6 +2,7 @@ import "server-only";
 import type Stripe from "stripe";
 import type { CartLine } from "@/lib/cart/cookie";
 import type { Db } from "@/lib/db";
+import type { AppStage } from "@/lib/stage";
 import {
   releaseHoldsByIds,
   releaseHoldsBySession,
@@ -35,6 +36,7 @@ export async function startCheckout(
     db: Db;
     stripe: CheckoutStripe;
     baseUrl: string;
+    stage: AppStage;
     /** Set when the shopper is signed in (guests check out without it). */
     customer?: { id: number; email: string };
   },
@@ -52,6 +54,7 @@ export async function startCheckout(
         items: reserved.items,
         holdIds,
         baseUrl: deps.baseUrl,
+        stage: deps.stage,
         customer: deps.customer,
       }),
       { idempotencyKey: `checkout-holds-${holdIds.join("-")}` },

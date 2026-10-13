@@ -79,6 +79,7 @@ describe("buildSessionParams", () => {
     items: [item(), item({ variantId: 8, unitPriceCents: 4500, quantity: 1 })],
     holdIds: [11, 12],
     baseUrl: "https://shop.example.com",
+    stage: "staging",
     nowSeconds: now,
   });
 
@@ -106,8 +107,8 @@ describe("buildSessionParams", () => {
     );
   });
 
-  it("records the hold ids and picks shipping from the subtotal", () => {
-    expect(params.metadata).toEqual({ holdIds: "11,12" });
+  it("records the hold ids and stage, and picks shipping from the subtotal", () => {
+    expect(params.metadata).toEqual({ holdIds: "11,12", stage: "staging" });
     // 2 x 2800 + 4500 = 10100, over the placeholder threshold
     expect(subtotalCents([item(), item({ unitPriceCents: 4500, quantity: 1 })])).toBe(10100);
     expect(shippingAmount(params.shipping_options ?? [])).toEqual([0]);
@@ -119,18 +120,19 @@ describe("buildSessionParams for a signed-in shopper", () => {
     items: [item()],
     holdIds: [11],
     baseUrl: "https://shop.example.com",
+    stage: "development" as const,
     nowSeconds: 1_700_000_000,
   };
 
   it("prefills the email and stores the customer id in metadata", () => {
     const params = buildSessionParams({ ...base, customer: { id: 42, email: "pat@example.com" } });
     expect(params.customer_email).toBe("pat@example.com");
-    expect(params.metadata).toEqual({ holdIds: "11", customerId: "42" });
+    expect(params.metadata).toEqual({ holdIds: "11", stage: "development", customerId: "42" });
   });
 
   it("leaves guests alone: no email, no customer id", () => {
     const params = buildSessionParams(base);
     expect(params).not.toHaveProperty("customer_email");
-    expect(params.metadata).toEqual({ holdIds: "11" });
+    expect(params.metadata).toEqual({ holdIds: "11", stage: "development" });
   });
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ShippingAddress } from "@/lib/db/schema";
+import type { AppStage } from "@/lib/stage";
 
 /** What we need from the Stripe Checkout Session; anything else is ignored. */
 const addressSchema = z.object({
@@ -95,14 +96,18 @@ export type OrderDraft = {
 
 export type ParsedSession = { paid: boolean; sessionId: string; ours: boolean };
 
-/** Cheap first look at a session: its id, whether it is paid, and whether we created it. */
-export function inspectSession(raw: unknown): ParsedSession {
+/**
+ * Cheap first look at a session: its id, whether it is paid, and whether this
+ * deployment created it. Every session we create carries holdIds and the stage in
+ * its metadata. Development and staging share one Stripe sandbox, so each one's
+ * webhook also receives the other's sessions; those must not become orders here.
+ */
+export function inspectSession(raw: unknown, stage: AppStage): ParsedSession {
   const session = sessionSchema.parse(raw);
   return {
     sessionId: session.id,
     paid: session.payment_status === "paid",
-    // Every session we create carries holdIds in its metadata.
-    ours: session.metadata?.holdIds !== undefined,
+    ours: session.metadata?.holdIds !== undefined && session.metadata?.stage === stage,
   };
 }
 
