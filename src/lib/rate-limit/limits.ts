@@ -8,3 +8,15 @@ export const PASSWORD_RESET_IP_LIMIT: RateLimitRule = { limit: 10, windowSeconds
 
 /** Per customer. Edits count too, since they go back to moderation. */
 export const REVIEW_SUBMIT_LIMIT: RateLimitRule = { limit: 10, windowSeconds: 60 * 60 };
+
+/**
+ * Submitting the reset form can call Cognito's AdminSetUserPassword. Each code already allows only
+ * 5 guesses; this per-IP cap stops one client spraying guesses across many addresses.
+ */
+export const PASSWORD_RESET_SUBMIT_IP_LIMIT: RateLimitRule = { limit: 20, windowSeconds: 60 * 60 };
+
+/**
+ * Per IP, shared by /auth/login/start and /auth/callback (one sign-in uses about two). The password
+ * form itself is on Cognito's managed login, which locks out repeated wrong passwords on its own.
+ */
+export const SIGN_IN_IP_LIMIT: RateLimitRule = { limit: 30, windowSeconds: 15 * 60 };

@@ -3,6 +3,7 @@ import { authConfig } from "@/lib/auth/config";
 import { writeAuthTx } from "@/lib/auth/cookies";
 import { devSession } from "@/lib/auth/dev";
 import { buildAuthorizeUrl, newAuthTx } from "@/lib/auth/login";
+import { signInRateLimitResponse } from "@/lib/auth/sign-in-limit";
 import { siteUrl } from "@/lib/site";
 
 /**
@@ -16,6 +17,9 @@ export async function GET(request: NextRequest) {
 
   // Local development: Cognito is not available, the dev override already signs you in.
   if (devSession()) return NextResponse.redirect(new URL(tx.returnTo, siteUrl()));
+
+  const limited = await signInRateLimitResponse();
+  if (limited) return limited;
 
   await writeAuthTx(tx);
   const response = NextResponse.redirect(buildAuthorizeUrl(authConfig(), tx));

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const consumeRateLimit = vi.fn();
 const requestPasswordReset = vi.fn();
+const resetPassword = vi.fn();
 
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@aws-sdk/client-cognito-identity-provider", () => ({ CognitoIdentityProviderClient: class {} }));
@@ -15,15 +16,19 @@ vi.mock("@/lib/env", () => ({
   }),
 }));
 vi.mock("@/lib/rate-limit/client-ip", () => ({ getClientIp: async () => "203.0.113.9" }));
-vi.mock("@/lib/rate-limit", () => ({ consumeRateLimit: (...args: unknown[]) => consumeRateLimit(...args) }));
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  consumeRateLimit: (...args: unknown[]) => consumeRateLimit(...args),
+}));
 vi.mock("./service", () => ({
   requestPasswordReset: (...args: unknown[]) => requestPasswordReset(...args),
-  resetPassword: vi.fn(),
+  resetPassword: (...args: unknown[]) => resetPassword(...args),
 }));
 
-import { PASSWORD_RESET_IP_LIMIT } from "@/lib/rate-limit/limits";
-import { requestPasswordResetAction } from "./actions";
-import { IDLE, REQUEST_SENT_MESSAGE } from "./state";
+import { PASSWORD_RESET_IP_LIMIT, PASSWORD_RESET_SUBMIT_IP_LIMIT } from "@/lib/rate-limit/limits";
+import { requestPasswordResetAction, resetPasswordAction } from "./actions";
+import { CODE_LENGTH } from "./code";
+import { IDLE, INVALID_CODE_MESSAGE, REQUEST_SENT_MESSAGE } from "./state";
 
 function form(email: string) {
   const data = new FormData();
@@ -75,5 +80,44 @@ describe("requestPasswordResetAction per-IP limit", () => {
     const state = await run("a@example.test");
     expect(state.status).toBe("sent");
     expect(requestPasswordReset).not.toHaveBeenCalled();
+  });
+});
+
+function resetForm(fields: Partial<Record<"email" | "code" | "password" | "confirm", string>> = {}) {
+  const data = new FormData();
+  const values = { email: "a@example.test", code: "1".repeat(CODE_LENGTH), password: "Str0ng!Passw0rd", confirm: "Str0ng!Passw0rd", ...fields };
+  for (const [key, value] of Object.entries(values)) data.set(key, value);
+  return data;
+}
+
+describe("resetPasswordAction per-IP limit", () => {
+  it("counts attempts per client IP and checks the code while allowed", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    resetPassword.mockResolvedValue({ ok: false, reason: "invalid_code" });
+    const state = await resetPasswordAction(IDLE, resetForm());
+    expect(consumeRateLimit).toHaveBeenCalledWith(
+      expect.anything(),
+      "password-reset-submit:203.0.113.9",
+      PASSWORD_RESET_SUBMIT_IP_LIMIT,
+    );
+    expect(resetPassword).toHaveBeenCalledTimes(1);
+    expect(state).toEqual({ status: "error", message: INVALID_CODE_MESSAGE, email: "a@example.test" });
+  });
+
+  it("spends no code attempt and says to wait when limited", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 600 });
+    const state = await resetPasswordAction(IDLE, resetForm());
+    expect(resetPassword).not.toHaveBeenCalled();
+    expect(state).toEqual({
+      status: "error",
+      message: "Too many attempts. Please try again in 10 minutes.",
+      email: "a@example.test",
+    });
+  });
+
+  it("does not spend an attempt on an invalid form", async () => {
+    const state = await resetPasswordAction(IDLE, resetForm({ code: "" }));
+    expect(state.status).toBe("error");
+    expect(consumeRateLimit).not.toHaveBeenCalled();
   });
 });

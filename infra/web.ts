@@ -6,18 +6,20 @@ import {
   stripeSecretKey,
   stripeWebhookSecret,
 } from "./secrets";
-import { imagesBucket, imagesCdnUrl } from "./storage";
+import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
 import { sesIdentitiesArn, sesSender, siteDomain, siteUrl } from "./domain";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {
-  // The link grants the server function access to the bucket (read/write/list).
-  link: [imagesBucket],
   // SST creates the certificate and the DNS record in the wearmonmon.com Route 53 zone.
   domain: { name: siteDomain, dns: sst.aws.dns() },
-  // Order confirmation and apology emails are sent from the server function.
   permissions: [
+    // Product photo uploads and deletes (src/lib/images/storage.ts). Deliberately not
+    // `link: [imagesBucket]`, which would grant s3:* on the bucket, including changing its policy.
+    // DeleteObjects (batch) is authorized per key by s3:DeleteObject.
+    { actions: ["s3:PutObject", "s3:DeleteObject"], resources: [imagesWritePath] },
+    // Order confirmation and apology emails are sent from the server function.
     // While SES is in its sandbox it also checks the recipient's identity, so allow every
     // identity in this account and region rather than only the sender's.
     { actions: ["ses:SendEmail"], resources: [sesIdentitiesArn] },
