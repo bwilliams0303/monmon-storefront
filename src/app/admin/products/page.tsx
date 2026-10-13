@@ -26,7 +26,7 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-neutral-900">Products</h1>
+        <h1 className="heading-serif text-3xl">Products</h1>
         <Link href="/admin/products/new" className={primaryButtonClass}>
           Add a product
         </Link>
@@ -40,13 +40,13 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
 
       <form method="get" className="mt-6 flex flex-wrap items-end gap-3">
         <div>
-          <label htmlFor="q" className="block text-sm font-medium text-neutral-900">
+          <label htmlFor="q" className="block text-sm font-medium text-ink-900">
             Search by name
           </label>
           <input id="q" name="q" defaultValue={q} className={`${inputClass} mt-1 w-64`} />
         </div>
         <div>
-          <label htmlFor="status" className="block text-sm font-medium text-neutral-900">
+          <label htmlFor="status" className="block text-sm font-medium text-ink-900">
             Status
           </label>
           <select id="status" name="status" defaultValue={status ?? ""} className={`${inputClass} mt-1`}>
@@ -67,14 +67,14 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
       </form>
 
       {rows.length === 0 ? (
-        <p className="mt-8 text-neutral-700">
+        <p className="mt-8 text-ink-600">
           {q || status ? "No products match that search." : "No products yet. Add your first one."}
         </p>
       ) : (
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-neutral-300 text-neutral-700">
+              <tr className="border-b border-line text-ink-600">
                 <th scope="col" className="py-2 pr-3 font-medium">
                   <span className="sr-only">Photo</span>
                 </th>
@@ -98,13 +98,13 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
 
 function ProductRow({ row }: { row: ProductListRow }) {
   return (
-    <tr className="border-b border-neutral-200">
+    <tr className="border-b border-line">
       <td className="py-2 pr-3">
         {row.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element -- already-resized WebP from our own storage
           <img src={row.thumbnail.url} alt="" width={48} height={48} className="h-12 w-12 rounded object-cover" />
         ) : (
-          <div className="h-12 w-12 rounded bg-neutral-100" aria-hidden />
+          <div className="h-12 w-12 rounded bg-cream-300" aria-hidden />
         )}
       </td>
       <td className="py-2 pr-3">

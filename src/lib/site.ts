@@ -1,8 +1,7 @@
-/** TODO: confirm the store name (placeholder). */
-export const SITE_NAME = "MonMon";
+/** The store name, as written in the brand guide (docs/brand/README.md). */
+export const SITE_NAME = "Mon Mon";
 
-export const SITE_DESCRIPTION =
-  "Custom clothing: tees, hoodies and sweatshirts made to be worn every day.";
+export const SITE_DESCRIPTION = "Matching family pajamas, made for slow mornings and soft nights.";
 
 const FALLBACK_SITE_URL = "http://localhost:3000";
 

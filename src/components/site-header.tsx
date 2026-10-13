@@ -3,10 +3,10 @@ import { hasSessionCookie } from "@/lib/auth/dal";
 import { cartItemCount } from "@/lib/cart/cookie";
 import { readCart } from "@/lib/cart/store";
 import { getCollections } from "@/lib/catalog/queries";
-import { SITE_NAME } from "@/lib/site";
+import { Logo } from "@/components/brand/logo";
 
 const linkClass =
-  "rounded px-1 py-1 text-sm text-neutral-700 hover:text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
+  "label-caps rounded px-1 py-2 hover:text-sage-700 hover:underline";
 
 export async function SiteHeader() {
   const [collections, cart, signedIn] = await Promise.all([
@@ -17,16 +17,16 @@ export async function SiteHeader() {
   const cartCount = cartItemCount(cart);
 
   return (
-    <header className="border-b border-neutral-200 bg-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+    <header className="border-b border-line bg-cream-100">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-3 sm:px-6">
         <Link
           href="/"
-          className="rounded text-xl font-semibold tracking-tight text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+          className="rounded"
         >
-          {SITE_NAME}
+          <Logo />
         </Link>
         <nav aria-label="Main" className="order-last w-full sm:order-none sm:w-auto">
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-0">
             <li>
               <Link href="/collections/all" className={linkClass}>
                 Shop
@@ -42,7 +42,7 @@ export async function SiteHeader() {
           </ul>
         </nav>
         <nav aria-label="Account and cart">
-          <ul className="flex items-center gap-5">
+          <ul className="flex items-center gap-4">
             <li>
               {signedIn ? (
                 <Link href="/account" className={linkClass}>

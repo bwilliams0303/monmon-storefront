@@ -1,28 +1,161 @@
 @import "tailwindcss";
 
+/*
+ * Mon Mon brand tokens. Source of truth: docs/brand/README.md and docs/brand/tokens.json.
+ * How to use them: docs/brand/USAGE.md.
+ *
+ * The guide's `border` colour is exposed as `--color-line` (class `border-line`) so it
+ * doesn't clash with Tailwind's own `border` utility (`border`, `border-2`...).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f3ec; /* cream-100 */
+  --foreground: #2f3527; /* ink-900 */
   color-scheme: light;
+}
+
+@theme {
+  --color-cream-100: #f7f3ec; /* page ground */
+  --color-cream-200: #f3ede1; /* cards */
+  --color-cream-300: #eae2d3; /* quiet panels */
+  --color-line: #ddd3c2; /* hairlines and dividers. Never text. */
+  --color-ink-900: #2f3527; /* body text */
+  --color-ink-600: #55534a; /* secondary text */
+  --color-sage-700: #5f6b4a; /* brand headlines, text of any size */
+  --color-sage-500: #707958; /* text at 24px and up only */
+  --color-leaf-500: #778069; /* decoration only, never text */
+  --color-lemon-300: #edcf84; /* decoration only, never text or a text background */
+  --color-wood-400: #c49c6c; /* props */
+  --color-navy-900: #1f2a44; /* ink-line illustration, text-safe */
+  --color-forest-900: #14241a; /* holiday only */
+  --color-berry-700: #7a3a40; /* holiday only. Don't use now. */
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  /* Set by next/font in src/app/layout.tsx. */
+  --font-sans: var(--font-karla), system-ui, sans-serif;
+  --font-serif: var(--font-caslon), Georgia, serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  background: var(--color-cream-100);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
 }
 
 /* Visible keyboard focus everywhere; in the base layer so component utilities can override it. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--foreground);
+    outline: 2px solid var(--color-sage-700);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * Shared brand styles. See docs/brand/USAGE.md for examples.
+ * Keep this set small; add a class only when two or more pages need it.
+ */
+@layer components {
+  /* Small capital label: 12px / 600 / 3px tracking. Sentence case everywhere else. */
+  .label-caps {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--color-ink-600);
+  }
+
+  /* Headline in the Mon Mon voice: Libre Caslon italic, sage-700. Set the size with text-* utilities. */
+  .heading-serif {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.25;
+    color: var(--color-sage-700);
+  }
+
+  /* Buttons. Work on <button> and <a>. */
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 28px;
+    border: 1px solid var(--color-sage-700);
+    border-radius: 4px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+  .btn-primary {
+    background: var(--color-sage-700);
+    color: var(--color-cream-100);
+  }
+  .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: #4d583b;
+    border-color: #4d583b;
+  }
+  .btn-secondary {
+    background: transparent;
+    color: var(--color-sage-700);
+  }
+  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--color-cream-300);
+  }
+  .btn-primary:disabled,
+  .btn-primary[aria-disabled="true"],
+  .btn-secondary:disabled,
+  .btn-secondary[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Text input, textarea and select. */
+  .input {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--color-cream-100);
+    border: 1px solid var(--color-line);
+    border-radius: 4px;
+    color: var(--color-ink-900);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .input::placeholder {
+    color: var(--color-ink-600);
+    opacity: 0.8;
+  }
+  .input:focus-visible {
+    outline: 2px solid var(--color-sage-700);
+    outline-offset: 0;
+    border-color: var(--color-sage-700);
+  }
+  .input:disabled {
+    background: var(--color-cream-300);
+    cursor: not-allowed;
+  }
+
+  /* Card: cream-200, square corners, hairline. */
+  .card {
+    background: var(--color-cream-200);
+    border: 1px solid var(--color-line);
+    border-radius: 0;
+    padding: 24px;
   }
 }
 
