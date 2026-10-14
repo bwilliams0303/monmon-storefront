@@ -104,6 +104,10 @@ export function labelled(label: string, lines: readonly string[]): Section {
   };
 }
 
+/** In every email's footer: the store has no customer-service inbox yet, so replies go nowhere. */
+const NO_REPLY_NOTE =
+  "This address doesn't accept replies. Questions about an order or a return? See our returns policy:";
+
 type ShellInput = {
   /** The subject, also the document title. */
   title: string;
@@ -118,6 +122,7 @@ export function emailShell({ title, preheader, sections }: ShellInput): {
   text: string;
 } {
   const origin = siteUrl();
+  const returnsUrl = `${origin}/policies/returns`;
   // Gmail does not draw SVG, so the logo is the PNG, at an absolute URL.
   const logo = `${origin}/brand/mon-mon-logo.png`;
   const parts = sections.filter((section) => section.html || section.text);
@@ -142,6 +147,7 @@ export function emailShell({ title, preheader, sections }: ShellInput): {
 ${parts.map((section) => section.html).join("\n")}
 </td></tr>
 <tr><td align="center" style="padding:20px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(SITE_NAME)}<br>Orem, Utah<br><a href="${escapeHtml(origin)}" style="color:${COLORS.muted};">${escapeHtml(origin.replace(/^https?:\/\//, ""))}</a></td></tr>
+<tr><td align="center" style="padding:12px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(NO_REPLY_NOTE)} <a href="${escapeHtml(returnsUrl)}" style="color:${COLORS.muted};">${escapeHtml(returnsUrl)}</a></td></tr>
 </table>
 </td></tr>
 </table>
@@ -150,7 +156,7 @@ ${parts.map((section) => section.html).join("\n")}
 
   const text = [
     ...parts.map((section) => section.text).filter(Boolean),
-    `--\n${SITE_NAME}, Orem, Utah\n${origin}`,
+    `--\n${SITE_NAME}, Orem, Utah\n${origin}\n\n${NO_REPLY_NOTE} ${returnsUrl}`,
   ].join("\n\n");
 
   return { html, text: `${text}\n` };
