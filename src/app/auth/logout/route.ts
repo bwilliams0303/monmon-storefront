@@ -1,0 +1,28 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { authConfig } from "@/lib/auth/config";
+import { clearSessionCookies, readTokenCookies } from "@/lib/auth/cookies";
+import { buildLogoutUrl } from "@/lib/auth/login";
+import { revokeRefreshToken } from "@/lib/auth/tokens";
+import { siteUrl } from "@/lib/site";
+
+/**
+ * Sign out. POST only (a GET could be triggered by link prefetching or an
+ * image tag). Clears our cookies, revokes the refresh token, then ends the
+ * Cognito session through its logout endpoint, which returns to the site.
+ */
+export async function POST(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(siteUrl()).origin) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
+
+  const config = authConfig();
+  const { refreshToken } = await readTokenCookies();
+  if (refreshToken) await revokeRefreshToken(config, refreshToken);
+  await clearSessionCookies();
+
+  // 303 turns this POST into a GET of the Cognito logout URL.
+  const response = NextResponse.redirect(buildLogoutUrl(config), 303);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}

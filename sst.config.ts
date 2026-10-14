@@ -1,0 +1,34 @@
+/// <reference path="./.sst/platform/config.d.ts" />
+
+export default $config({
+  app(input) {
+    return {
+      name: "monmonweb",
+      removal: input?.stage === "production" ? "retain" : "remove",
+      protect: input?.stage === "production",
+      home: "aws",
+      providers: {
+        aws: {
+          // Placeholder region; confirm before the first deploy.
+          region: "us-west-2",
+        },
+      },
+    };
+  },
+  async run() {
+    // infra/web imports secrets, storage and auth, so all of them are registered.
+    const storage = await import("./infra/storage");
+    const auth = await import("./infra/auth");
+    const web = await import("./infra/web");
+    await import("./infra/cron");
+
+    return {
+      siteUrl: web.site.url,
+      imagesBucket: storage.imagesBucket.name,
+      imagesCdnUrl: storage.imagesCdnUrl,
+      cognitoUserPoolId: auth.userPool.id,
+      cognitoClientId: auth.webClient.id,
+      cognitoDomain: auth.hostedUiDomain,
+    };
+  },
+});

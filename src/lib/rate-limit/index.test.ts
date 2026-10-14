@@ -1,0 +1,98 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { rateLimitHits, type Db } from "@/lib/db";
+import { consumeRateLimit, hashRateLimitKey, waitText } from "./index";
+
+const secret = "test-rate-limit-secret-0123456789abcdef";
+
+describe("hashRateLimitKey", () => {
+  it("is deterministic, keyed, and does not contain the raw value", () => {
+    const hashed = hashRateLimitKey("checkout:203.0.113.9", secret);
+    expect(hashed).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashed).not.toContain("203");
+    expect(hashRateLimitKey("checkout:203.0.113.9", secret)).toBe(hashed);
+    expect(hashRateLimitKey("checkout:203.0.113.9", `${secret}x`)).not.toBe(hashed);
+    expect(hashRateLimitKey("checkout:203.0.113.10", secret)).not.toBe(hashed);
+  });
+});
+
+describe("waitText", () => {
+  it("rounds up to whole minutes", () => {
+    expect(waitText(5)).toBe("a minute");
+    expect(waitText(61)).toBe("2 minutes");
+    expect(waitText(600)).toBe("10 minutes");
+  });
+});
+
+// Commits real rows (concurrency needs separate transactions); every key carries the run tag and
+// its hashed rows are deleted again in afterAll.
+describe.skipIf(!databaseUrl)("consumeRateLimit (integration)", () => {
+  const { pool, db: testDb } = createTestDb();
+  const db = testDb as unknown as Db;
+  const run = tag();
+  const used: string[] = [];
+  const keyFor = (name: string) => {
+    const key = `test:${name}:${run}`;
+    used.push(hashRateLimitKey(key, secret));
+    return key;
+  };
+  const rule = { limit: 3, windowSeconds: 60 };
+
+  afterAll(async () => {
+    for (const hashed of used) await testDb.delete(rateLimitHits).where(eq(rateLimitHits.key, hashed));
+    await pool.end();
+  });
+
+  it("allows `limit` attempts and then blocks, with a retry hint", async () => {
+    const key = keyFor("basic");
+    const start = new Date();
+    for (let i = 0; i < 3; i++) {
+      expect(await consumeRateLimit(db, key, rule, { secret, now: start })).toEqual({ allowed: true });
+    }
+    const blocked = await consumeRateLimit(db, key, rule, { secret, now: new Date(start.getTime() + 10_000) });
+    expect(blocked).toEqual({ allowed: false, retryAfterSeconds: 50 });
+  });
+
+  it("does not record blocked attempts, and keeps keys separate", async () => {
+    const key = keyFor("separate");
+    const other = keyFor("separate-other");
+    for (let i = 0; i < 5; i++) await consumeRateLimit(db, key, rule, { secret });
+    const rows = await testDb
+      .select()
+      .from(rateLimitHits)
+      .where(eq(rateLimitHits.key, hashRateLimitKey(key, secret)));
+    expect(rows).toHaveLength(3);
+    expect((await consumeRateLimit(db, other, rule, { secret })).allowed).toBe(true);
+  });
+
+  it("allows again once the window has passed", async () => {
+    const key = keyFor("expiry");
+    const start = new Date();
+    for (let i = 0; i < 3; i++) await consumeRateLimit(db, key, rule, { secret, now: start });
+    const during = new Date(start.getTime() + 59_000);
+    expect((await consumeRateLimit(db, key, rule, { secret, now: during })).allowed).toBe(false);
+    const after = new Date(start.getTime() + 61_000);
+    expect((await consumeRateLimit(db, key, rule, { secret, now: after })).allowed).toBe(true);
+  });
+
+  it("never lets concurrent calls exceed the limit", async () => {
+    const key = keyFor("concurrent");
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () => consumeRateLimit(db, key, rule, { secret })),
+    );
+    expect(results.filter((r) => r.allowed)).toHaveLength(3);
+    expect(results.filter((r) => !r.allowed)).toHaveLength(9);
+  });
+
+  it("stores only the hash, never the raw key", async () => {
+    const key = keyFor("hashed");
+    await consumeRateLimit(db, key, rule, { secret });
+    const rows = await testDb
+      .select()
+      .from(rateLimitHits)
+      .where(eq(rateLimitHits.key, hashRateLimitKey(key, secret)));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].key).not.toContain(run);
+  });
+});

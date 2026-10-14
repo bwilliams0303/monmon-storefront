@@ -1,0 +1,168 @@
+import { env } from "@/lib/env";
+import { SHIP_FROM } from "./config";
+import type { ShippoRate } from "./rates";
+
+const BASE_URL = "https://api.goshippo.com";
+const TIMEOUT_MS = 25_000;
+
+/** A Shippo failure with a message that is safe and useful to show an admin. */
+export class ShippoError extends Error {}
+
+export type ShippoAddress = {
+  name: string;
+  street1: string;
+  street2?: string;
+  city: string;
+  state: string;
+  zip: string;
+  country: string;
+  phone?: string;
+  email?: string;
+};
+
+export type ShippoParcel = {
+  length: number;
+  width: number;
+  height: number;
+  weightOz: number;
+};
+
+export type ShippoPurchase = {
+  transactionId: string;
+  /** SUCCESS: label ready. ERROR: Shippo refused. PENDING: still being created. */
+  status: "SUCCESS" | "ERROR" | "PENDING";
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+  labelUrl: string | null;
+  messages: string[];
+  /** Shippo rate object id the label was bought with. */
+  rateId: string | null;
+};
+
+/** The slice of Shippo that label purchase uses (easy to fake in tests). */
+export type ShippoClient = {
+  /**
+   * `isReturn` asks for a scan-based return label (billed only when used): `to` is still the
+   * customer and the ship-from address is still ours, and Shippo swaps them on the label.
+   */
+  getRates(input: { to: ShippoAddress; parcel: ShippoParcel; isReturn?: boolean }): Promise<ShippoRate[]>;
+  getRate(rateId: string): Promise<ShippoRate>;
+  buyLabel(rateId: string, metadata: string): Promise<ShippoPurchase>;
+  getTransaction(transactionId: string): Promise<ShippoPurchase>;
+};
+
+type Json = Record<string, unknown>;
+
+function messagesOf(body: Json): string[] {
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  return messages
+    .map((m) => (m && typeof m === "object" ? String((m as Json).text ?? "") : String(m)))
+    .filter(Boolean);
+}
+
+function toRate(raw: Json): ShippoRate {
+  const service = raw.servicelevel as Json | undefined;
+  return {
+    id: String(raw.object_id),
+    provider: String(raw.provider ?? ""),
+    service: String(service?.name ?? ""),
+    amountCents: Math.round(Number.parseFloat(String(raw.amount)) * 100),
+    estimatedDays: typeof raw.estimated_days === "number" ? raw.estimated_days : null,
+  };
+}
+
+function toPurchase(raw: Json): ShippoPurchase {
+  const status =
+    raw.status === "SUCCESS"
+      ? "SUCCESS"
+      : raw.status === "QUEUED" || raw.status === "WAITING"
+        ? "PENDING"
+        : "ERROR";
+  const str = (value: unknown) => (typeof value === "string" && value ? value : null);
+  return {
+    transactionId: String(raw.object_id),
+    status,
+    trackingNumber: str(raw.tracking_number),
+    trackingUrl: str(raw.tracking_url_provider),
+    labelUrl: str(raw.label_url),
+    messages: messagesOf(raw),
+    rateId: typeof raw.rate === "string" ? raw.rate : null,
+  };
+}
+
+/** Thin REST client for the few Shippo endpoints we use. `fetchFn` is injectable for tests. */
+export function createShippoClient(token: string, fetchFn: typeof fetch = fetch): ShippoClient {
+  async function request(path: string, body?: Json): Promise<Json> {
+    let response: Response;
+    try {
+      response = await fetchFn(`${BASE_URL}${path}`, {
+        method: body ? "POST" : "GET",
+        headers: { Authorization: `ShippoToken ${token}`, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      throw new ShippoError("Could not reach Shippo. Check the connection and try again.");
+    }
+    const json = (await response.json().catch(() => ({}))) as Json;
+    if (!response.ok) {
+      const detail = typeof json.detail === "string" ? json.detail : "";
+      throw new ShippoError(
+        response.status === 401 || response.status === 403
+          ? "Shippo rejected our credentials. The Shippo API token needs to be checked."
+          : `Shippo returned an error (${response.status}). ${detail}`.trim(),
+      );
+    }
+    return json;
+  }
+
+  return {
+    async getRates({ to, parcel, isReturn }) {
+      const shipment = await request("/shipments/", {
+        address_from: SHIP_FROM,
+        address_to: to,
+        parcels: [
+          {
+            length: String(parcel.length),
+            width: String(parcel.width),
+            height: String(parcel.height),
+            distance_unit: "in",
+            weight: String(parcel.weightOz),
+            mass_unit: "oz",
+          },
+        ],
+        ...(isReturn ? { extra: { is_return: true } } : {}),
+        async: false,
+      });
+      const rates = Array.isArray(shipment.rates) ? (shipment.rates as Json[]) : [];
+      if (rates.length === 0) {
+        const detail = messagesOf(shipment).slice(0, 2).join(" ");
+        throw new ShippoError(
+          `Shippo found no shipping rates for this package and address. ${detail}`.trim(),
+        );
+      }
+      return rates.map(toRate);
+    },
+    async getRate(rateId) {
+      return toRate(await request(`/rates/${encodeURIComponent(rateId)}`));
+    },
+    async buyLabel(rateId, metadata) {
+      return toPurchase(
+        await request("/transactions/", {
+          rate: rateId,
+          label_file_type: "PDF_4x6",
+          async: false,
+          metadata,
+        }),
+      );
+    },
+    async getTransaction(transactionId) {
+      return toPurchase(await request(`/transactions/${encodeURIComponent(transactionId)}`));
+    },
+  };
+}
+
+/** The real client, using SHIPPO_API_TOKEN (env() insists it is a test token). */
+export function getShippo(): ShippoClient {
+  return createShippoClient(env().SHIPPO_API_TOKEN);
+}

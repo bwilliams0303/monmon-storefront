@@ -1,0 +1,106 @@
+import {
+  deleteImageAction,
+  moveImageAction,
+  updateImageAction,
+} from "@/lib/admin/catalog/image-actions";
+import type { AdminVariant } from "@/lib/admin/catalog/products";
+import type { Image } from "@/lib/db";
+import { ActionForm, Field, SubmitButton } from "./action-form";
+import { ImageUploader } from "./image-uploader";
+import { cardClass, inputClass } from "./styles";
+
+type Props = {
+  productId: number;
+  images: Image[];
+  variants: AdminVariant[];
+};
+
+export function ImagesSection({ productId, images, variants }: Props) {
+  const active = variants.filter((v) => v.active);
+  const colors = [...new Set(active.map((v) => v.color))];
+
+  /** The color an image is tied to: the color of its variant ("" = all colors). */
+  const colorOf = (image: Image) =>
+    variants.find((v) => v.id === image.variantId)?.color ?? "";
+
+  return (
+    <div className="space-y-4">
+      {images.length === 0 ? (
+        <p className="text-ink-600">No photos yet. The first photo is the one shown in lists.</p>
+      ) : (
+        <ul className="space-y-4">
+          {images.map((image, index) => {
+            const color = colorOf(image);
+            return (
+              <li key={image.id} className={`${cardClass} flex flex-col gap-4 sm:flex-row`}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- already-resized WebP from our own storage */}
+                <img
+                  src={image.url400}
+                  alt={image.alt}
+                  width={120}
+                  height={120}
+                  className="h-30 w-30 shrink-0 rounded object-cover"
+                />
+                <div className="flex-1 space-y-3">
+                  <ActionForm action={updateImageAction} className="space-y-3">
+                    <input type="hidden" name="imageId" value={image.id} />
+                    <Field label="Description (for screen readers)" name="alt">
+                      <input name="alt" maxLength={300} defaultValue={image.alt} className={inputClass} />
+                    </Field>
+                    <Field label="Which color is it?" name="color">
+                      <select name="color" defaultValue={color} className={inputClass}>
+                        <option value="">All colors</option>
+                        {colors.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                        {color && !colors.includes(color) ? (
+                          <option value={color}>{color} (hidden)</option>
+                        ) : null}
+                      </select>
+                    </Field>
+                    <SubmitButton>Save photo</SubmitButton>
+                  </ActionForm>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-ink-600">
+                      Position {index + 1} of {images.length}
+                    </span>
+                    {(["up", "down"] as const).map((direction) => (
+                      <ActionForm key={direction} action={moveImageAction} quiet>
+                        <input type="hidden" name="imageId" value={image.id} />
+                        <input type="hidden" name="direction" value={direction} />
+                        <SubmitButton
+                          variant="secondary"
+                          pendingLabel="..."
+                          ariaLabel={`Move photo ${index + 1} ${direction === "up" ? "earlier" : "later"}`}
+                        >
+                          {direction === "up" ? "Move earlier" : "Move later"}
+                        </SubmitButton>
+                      </ActionForm>
+                    ))}
+                    <ActionForm action={deleteImageAction}>
+                      <input type="hidden" name="imageId" value={image.id} />
+                      <SubmitButton
+                        variant="danger"
+                        pendingLabel="Deleting..."
+                        confirm="Delete this photo? This can't be undone."
+                      >
+                        Delete
+                      </SubmitButton>
+                    </ActionForm>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className={cardClass}>
+        <h3 className="mb-3 font-medium text-ink-900">Add photos</h3>
+        <ImageUploader productId={productId} colors={colors} />
+      </div>
+    </div>
+  );
+}
