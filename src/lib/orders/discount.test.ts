@@ -6,6 +6,13 @@ import { processCheckoutSession } from "./process";
 import { sessionPromotionCode } from "./session";
 import { fakeCheckoutSession, fakeOrdersStripe } from "./test-utils";
 
+// The thank-you offer is one row shared by every test database user, so these tests never issue
+// real codes (see finalize-code.test.ts for how finalize issues one).
+vi.mock("@/lib/discounts/one-time", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/discounts/one-time")>()),
+  issueThankYouCode: vi.fn(async () => null),
+}));
+
 describe("sessionPromotionCode", () => {
   it("reads the id, and the text when Stripe expanded it", () => {
     expect(sessionPromotionCode({ discounts: [{ coupon: "c", promotion_code: "promo_1" }] })).toEqual({
