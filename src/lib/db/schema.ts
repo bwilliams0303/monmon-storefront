@@ -233,6 +233,14 @@ export const orders = pgTable(
     /** Stripe refund made by the customer's cancel ("already_refunded" when the refund was made earlier). */
     cancelRefundId: text("cancel_refund_id"),
     cancelEmailSentAt: timestamp("cancel_email_sent_at", { withTimezone: true }),
+    /**
+     * The new store-credit code that gave back the credit this order spent, when the order was
+     * fully refunded (customer cancel or oversold). Saved under a row lock, so at most one per order.
+     */
+    storeCreditReturnCodeId: integer("store_credit_return_code_id").references(
+      (): AnyPgColumn => discountCodes.id,
+      { onDelete: "set null" },
+    ),
     shippedAt: timestamp("shipped_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

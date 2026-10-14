@@ -141,13 +141,14 @@ describe("order confirmation email", () => {
 
   it("says how to cancel in plain text, without a cancel link (the View button is the only order link)", () => {
     // Placed at 12:00 PM MDT, so the one-hour window ends at 1:00 PM MDT.
-    const guest = "sign in or create an account with this email address, open this order, then select Cancel order";
+    const guest = "select View your order below, then Cancel order";
     const account = "open your account, choose this order, then select Cancel order";
     expect(email.text).toContain(`Until 1:00 PM MDT you can cancel for a full refund: ${guest}.`);
     expect(email.html).toContain(guest);
     const member = orderConfirmationEmail({ order: { ...baseOrder, customerId: 9 }, items });
     expect(member.text).toContain(`Until 1:00 PM MDT you can cancel for a full refund: ${account}.`);
-    expect(member.html).not.toContain("sign in or create an account");
+    expect(member.html).not.toContain("View your order below");
+    expect(email.text.indexOf("Changed your mind?")).toBeLessThan(email.text.indexOf("View your order:"));
     for (const body of [email, member]) {
       expect(body.html.match(/<a /g)).toHaveLength(4); // logo, View button, site footer, returns policy
       expect(body.text).not.toMatch(/cancel[^\n]*https?:/i);

@@ -7,6 +7,7 @@ import type { SendEmail } from "@/lib/email";
 import { orderApologyEmail, orderConfirmationEmail } from "@/lib/email/templates";
 import { OVERSOLD_REASON_PREFIX } from "./create";
 import { cancelDeadline } from "./cancel-window";
+import { getReturnedCredit, returnStoreCredit } from "./store-credit-return";
 import { getOrderView } from "./view";
 
 /** The slice of the Stripe client order handling uses (easy to fake in tests). */
@@ -59,6 +60,10 @@ export async function finalizeOrder(orderId: number, deps: FinalizeDeps): Promis
     order = { ...order, stripeRefundId: refundId };
   }
 
+  // An oversold order was refunded in full, so any store credit it spent comes back as a new
+  // code (once per order, whatever the retries). Never throws; the apology email names the code.
+  if (oversold) await returnStoreCredit(deps, orderId);
+
   if (order.confirmationEmailSentAt) return;
   // Claim the email: only one concurrent caller gets the row back.
   const claimed = await db
@@ -73,7 +78,8 @@ export async function finalizeOrder(orderId: number, deps: FinalizeDeps): Promis
     if (!view) throw new Error(`Order ${orderId} not found`);
     const { items } = view;
     if (oversold) {
-      await deps.sendEmail(orderApologyEmail({ order, items }));
+      const returnedCredit = await getReturnedCredit(db, view.order);
+      await deps.sendEmail(orderApologyEmail({ order, items, returnedCredit }));
       return;
     }
     const thankYouCode = await issueCodeForEmail(order, deps);

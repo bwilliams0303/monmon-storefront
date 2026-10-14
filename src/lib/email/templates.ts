@@ -157,15 +157,16 @@ function contactLine(): Section {
 }
 
 /**
- * Plain text, no link: the customer reaches the cancel button by opening their account (the
- * "View your order" button leads there), so the only link in the email stays that button.
+ * Plain text, no link: the "View your order" button just below it is the only link. An account
+ * order's button leads to the account (sign in, pick the order); a guest order's button opens the
+ * private order page, which has the cancel button itself.
  */
 function cancelNote(order: Order): Section {
   const until = formatMoment(cancelDeadline(order.createdAt), order.createdAt);
   const how =
     order.customerId !== null
       ? "open your account, choose this order, then select Cancel order"
-      : "sign in or create an account with this email address, open this order, then select Cancel order";
+      : "select View your order below, then Cancel order";
   const text = `Changed your mind? Until ${until} you can cancel for a full refund: ${how}.`;
   return {
     html: block(
@@ -174,6 +175,17 @@ function cancelNote(order: Order): Section {
     ),
     text,
   };
+}
+
+/** Store credit given back as a new code when a full refund would otherwise lose it. */
+export type EmailReturnedCredit = { code: string; amountCents: number };
+
+function returnedCreditSection(credit: EmailReturnedCredit | null | undefined): Section {
+  if (!credit) return EMPTY_SECTION;
+  const sentence = `We've also returned your ${formatPrice(credit.amountCents)} store credit as a new code: ${credit.code}.`;
+  const intro = paragraph(sentence);
+  const box = callout("", credit.code);
+  return { html: intro.html + box.html, text: sentence };
 }
 
 /** The one-time thank-you code, switched on once the cancel window has passed. Empty without a code. */
@@ -213,8 +225,8 @@ export function orderConfirmationEmail(
     heading("Thank you for your order"),
     paragraph("We have received your payment and are getting your order ready."),
     orderMeta(order),
-    viewOrderButton(order),
     cancelNote(order),
+    viewOrderButton(order),
     itemsSection(items, "Your order"),
     totalsSection(order),
     addressSection(order),
@@ -234,7 +246,9 @@ export function orderConfirmationEmail(
 }
 
 /** Sent once when the customer cancels their order inside the cancel window. */
-export function orderCanceledEmail(input: OrderEmailInput): EmailMessage {
+export function orderCanceledEmail(
+  input: OrderEmailInput & { returnedCredit?: EmailReturnedCredit | null },
+): EmailMessage {
   const { order, items } = input;
   const number = orderNumber(order);
   const subject = `Your ${SITE_NAME} order ${number} is canceled`;
@@ -244,6 +258,7 @@ export function orderCanceledEmail(input: OrderEmailInput): EmailMessage {
   const sections: Section[] = [
     heading("Your order is canceled"),
     paragraph(intro),
+    returnedCreditSection(input.returnedCredit),
     orderMeta(order),
     viewOrderButton(order),
     itemsSection(items, "What was in the order"),
@@ -259,7 +274,9 @@ export function orderCanceledEmail(input: OrderEmailInput): EmailMessage {
 }
 
 /** Sent when payment completed but stock ran out; the whole order is refunded. */
-export function orderApologyEmail(input: OrderEmailInput): EmailMessage {
+export function orderApologyEmail(
+  input: OrderEmailInput & { returnedCredit?: EmailReturnedCredit | null },
+): EmailMessage {
   const { order, items } = input;
   const number = orderNumber(order);
   const subject = `Your ${SITE_NAME} order ${number} was refunded`;
@@ -270,6 +287,7 @@ export function orderApologyEmail(input: OrderEmailInput): EmailMessage {
   const sections: Section[] = [
     heading("We are sorry"),
     paragraph(intro),
+    returnedCreditSection(input.returnedCredit),
     orderMeta(order),
     viewOrderButton(order),
     itemsSection(items, "Here is what was in the order"),

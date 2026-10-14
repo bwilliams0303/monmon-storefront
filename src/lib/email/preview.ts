@@ -65,6 +65,7 @@ function sampleOrderView(): OrderView {
     canceledAt: null,
     cancelRefundId: null,
     cancelEmailSentAt: null,
+    storeCreditReturnCodeId: null,
     shippedAt: null,
     createdAt: now,
     updatedAt: now,

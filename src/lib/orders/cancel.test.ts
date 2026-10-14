@@ -14,6 +14,8 @@ import { buyLabel } from "@/lib/shipping/buy-label";
 import type { ShippoClient, ShippoPurchase } from "@/lib/shipping/shippo";
 import { cancelOrder, completeCancel, getCancelState, type CancelDeps } from "./cancel";
 import { handleStripeEvent } from "./events";
+import { OVERSOLD_REASON_PREFIX } from "./create";
+import { finalizeOrder, type OrdersStripe } from "./finalize";
 
 const MINUTE = 60 * 1000;
 
@@ -36,6 +38,7 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
     const ids = mine.map((order) => order.id);
     if (ids.length > 0) await testDb.delete(discountCodes).where(inArray(discountCodes.sourceOrderId, ids));
     await testDb.delete(orders).where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
+    await testDb.delete(discountCodes).where(like(discountCodes.code, `${codePrefix}%`));
     await testDb.delete(products).where(like(products.slug, `${slugPrefix}%`));
     await testDb.delete(packagePresets).where(like(packagePresets.name, `${slugPrefix}%`));
     await pool.end();
@@ -127,7 +130,14 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
     return row;
   }
 
-  function setup(options: { refundError?: Error & { code?: string }; refundDelayMs?: number; emailError?: Error } = {}) {
+  function setup(
+    options: {
+      refundError?: Error & { code?: string };
+      refundDelayMs?: number;
+      emailError?: Error;
+      couponError?: Error;
+    } = {},
+  ) {
     const refundCreate = vi.fn(async (params: unknown, requestOptions: unknown) => {
       void params;
       void requestOptions;
@@ -139,17 +149,27 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
       void params;
       return { id };
     });
+    const couponCreate = vi.fn(async (params: unknown) => {
+      void params;
+      if (options.couponError) throw options.couponError;
+      return { id: `coupon_${run}_${++counter}` };
+    });
+    const promotionCreate = vi.fn(async (params: unknown, requestOptions: unknown) => {
+      void params;
+      void requestOptions;
+      return { id: `promo_${run}_${++counter}` };
+    });
     const stripe = {
       refunds: { create: refundCreate },
-      coupons: { create: vi.fn(), del: vi.fn() },
-      promotionCodes: { create: vi.fn(), update: promotionUpdate, list: vi.fn() },
+      coupons: { create: couponCreate, del: vi.fn(async () => ({ deleted: true })) },
+      promotionCodes: { create: promotionCreate, update: promotionUpdate, list: vi.fn() },
     } as unknown as CancelDeps["stripe"];
     const sendEmail = vi.fn(async (message: unknown) => {
       void message;
       if (options.emailError) throw options.emailError;
     });
     const deps: CancelDeps = { db, stripe, sendEmail };
-    return { deps, refundCreate, promotionUpdate, sendEmail };
+    return { deps, refundCreate, promotionUpdate, sendEmail, couponCreate, promotionCreate, stripe };
   }
 
   describe("who may cancel, and when (the database clock decides)", () => {
@@ -190,7 +210,7 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
     });
 
     it.each([
-      ["a label was bought", { shippoTransactionId: "tx_x" }, "already shipped"],
+      ["a label was bought", { shippoTransactionId: `tx_x_${run}` }, "already shipped"],
       ["a label is being bought", { labelClaimedAt: new Date() }, "started getting this order ready"],
       ["it shipped", { fulfillmentStatus: "shipped" as const }, "already shipped"],
       ["it is refunded", { paymentStatus: "refunded" as const }, "already been refunded"],
@@ -557,6 +577,136 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
       const [codeRow] = await testDb.select().from(discountCodes).where(eq(discountCodes.id, code.id));
       expect(codeRow.deactivatedReason).toBe("Order refunded");
       vi.restoreAllMocks();
+    });
+  });
+  describe("store credit spent on a refunded order comes back as a new code", () => {
+    /** An order that paid $15 of its total with a store-credit code (or another kind of code). */
+    async function makeCreditOrder(
+      values: Partial<typeof orders.$inferInsert> = {},
+      kind: "store_credit" | "promo" | "thank_you" = "store_credit",
+    ) {
+      const made = await makeOrder(values);
+      const n = ++counter;
+      const [spent] = await testDb
+        .insert(discountCodes)
+        .values({
+          code: `${codePrefix}S${n}`,
+          kind,
+          stripePromotionCodeId: `promo_spent_${run}_${n}`,
+          amountOffCents: 1500,
+          maxRedemptions: 1,
+          active: false,
+        })
+        .returning();
+      await testDb
+        .update(orders)
+        .set({ discountCodeId: spent.id, discountCode: spent.code, discountCents: 1500 })
+        .where(eq(orders.id, made.order.id));
+      return { ...made, order: await reload(made.order.id), spent };
+    }
+
+    const returnedCodes = (orderId: number) =>
+      testDb.select().from(discountCodes).where(eq(discountCodes.sourceOrderId, orderId));
+
+    it("issues one replacement code, however many requests cancel at once, and names it in the email", async () => {
+      const { order } = await makeCreditOrder();
+      const { deps, couponCreate, sendEmail } = setup({ refundDelayMs: 20 });
+
+      await Promise.all([1, 2, 3, 4, 5].map(() => cancelOrder(order.id, deps)));
+      // The webhook and a retry arrive later too.
+      await completeCancel(order.id, deps);
+      await completeCancel(order.id, deps);
+
+      const codes = await returnedCodes(order.id);
+      expect(codes).toHaveLength(1);
+      expect(codes[0]).toMatchObject({ kind: "store_credit", amountOffCents: 1500, maxRedemptions: 1, expiresAt: null });
+      expect(codes[0].code).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+      expect(couponCreate).toHaveBeenCalledTimes(1);
+      expect((await reload(order.id)).storeCreditReturnCodeId).toBe(codes[0].id);
+
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      const email = sendEmail.mock.calls[0][0] as { html: string; text: string };
+      const sentence = `We've also returned your $15.00 store credit as a new code: ${codes[0].code}.`;
+      expect(email.text).toContain(sentence);
+      expect(email.html).toContain(codes[0].code);
+    });
+
+    it("also works when the webhook finishes the cancel", async () => {
+      const { order } = await makeCreditOrder({ cancelClaimedAt: new Date() });
+      const { deps, sendEmail } = setup();
+
+      await completeCancel(order.id, deps);
+
+      expect(await returnedCodes(order.id)).toHaveLength(1);
+      expect((sendEmail.mock.calls[0][0] as { text: string }).text).toContain("store credit as a new code: CREDIT");
+    });
+
+    it.each(["promo", "thank_you"] as const)("does not issue credit for a %s code", async (kind) => {
+      const { order } = await makeCreditOrder({}, kind);
+      const { deps, couponCreate, sendEmail } = setup();
+
+      await cancelOrder(order.id, deps);
+
+      expect(await returnedCodes(order.id)).toHaveLength(0);
+      expect(couponCreate).not.toHaveBeenCalled();
+      expect((sendEmail.mock.calls[0][0] as { text: string }).text).not.toContain("store credit");
+    });
+
+    it("does nothing for an order that used no code", async () => {
+      const { order } = await makeOrder();
+      const { deps, couponCreate } = setup();
+      await cancelOrder(order.id, deps);
+      expect(couponCreate).not.toHaveBeenCalled();
+      expect((await reload(order.id)).needsAttention).toBe(false);
+    });
+
+    it("never blocks the refund or the email: a failure is logged and the order is flagged", async () => {
+      const { order, variant } = await makeCreditOrder();
+      const broken = setup({ couponError: new Error("Stripe is down") });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const result = await cancelOrder(order.id, broken.deps);
+
+      expect(result.ok).toBe(true);
+      expect(broken.refundCreate).toHaveBeenCalledTimes(1);
+      expect(broken.sendEmail).toHaveBeenCalledTimes(1);
+      expect((broken.sendEmail.mock.calls[0][0] as { text: string }).text).not.toContain("store credit");
+      const saved = await reload(order.id);
+      expect(saved.fulfillmentStatus).toBe("canceled");
+      expect(saved.needsAttention).toBe(true);
+      expect(saved.attentionReason).toContain("Store credit:");
+      expect(await stockOf(variant.id)).toBe(5);
+      expect(await returnedCodes(order.id)).toHaveLength(0);
+
+      // A later retry (the webhook) can still issue it.
+      await completeCancel(order.id, setup().deps);
+      expect(await returnedCodes(order.id)).toHaveLength(1);
+      vi.restoreAllMocks();
+    });
+
+    it("an oversold order gets exactly one replacement code too, named in the apology email", async () => {
+      const { order } = await makeCreditOrder({
+        paymentStatus: "refunded",
+        fulfillmentStatus: "canceled",
+        needsAttention: true,
+        attentionReason: `${OVERSOLD_REASON_PREFIX}: payment completed but variant 1 was out of stock.`,
+      });
+      const { stripe, sendEmail, refundCreate, couponCreate } = setup();
+      const deps = { db, stripe: stripe as unknown as OrdersStripe, sendEmail };
+
+      await Promise.all([1, 2, 3].map(() => finalizeOrder(order.id, deps)));
+      await finalizeOrder(order.id, deps);
+
+      // (Concurrent finalize calls each ask Stripe for the refund; its idempotency key makes them one.)
+      expect(refundCreate).toHaveBeenCalled();
+      const codes = await returnedCodes(order.id);
+      expect(codes).toHaveLength(1);
+      expect(codes[0]).toMatchObject({ kind: "store_credit", amountOffCents: 1500 });
+      expect(couponCreate).toHaveBeenCalledTimes(1);
+      expect(sendEmail).toHaveBeenCalledTimes(1);
+      const email = sendEmail.mock.calls[0][0] as { subject: string; text: string };
+      expect(email.subject).toContain("was refunded");
+      expect(email.text).toContain(`We've also returned your $15.00 store credit as a new code: ${codes[0].code}.`);
     });
   });
 });

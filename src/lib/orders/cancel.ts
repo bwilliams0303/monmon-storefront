@@ -9,6 +9,7 @@ import { STORE_CONFIG } from "@/lib/store-config";
 import { cancelDeadline, cancelWindowPassedText } from "./cancel-window";
 import { OVERSOLD_REASON_PREFIX } from "./create";
 import type { OrdersStripe } from "./finalize";
+import { getReturnedCredit, returnStoreCredit } from "./store-credit-return";
 import { getOrderView } from "./view";
 
 // A customer can cancel their own order for a full refund inside the cancel window
@@ -289,6 +290,10 @@ export async function completeCancel(
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order?.canceledAt) return;
 
+  // Credit the customer spent comes back as a new code. Never throws (a failure flags the order
+  // instead), and runs before the email so the email can name the code.
+  await returnStoreCredit(deps, orderId);
+
   const problems: unknown[] = [];
 
   try {
@@ -328,7 +333,8 @@ export async function sendCancelEmailOnce(
   try {
     const view = await getOrderView(db, orderId);
     if (!view) throw new Error(`Order ${orderId} not found`);
-    await deps.sendEmail(orderCanceledEmail(view));
+    const returnedCredit = await getReturnedCredit(db, view.order);
+    await deps.sendEmail(orderCanceledEmail({ ...view, returnedCredit }));
   } catch (error) {
     await db.update(orders).set({ cancelEmailSentAt: null }).where(eq(orders.id, orderId));
     throw error;
