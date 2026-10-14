@@ -5,8 +5,10 @@ import type { AdminActionState } from "@/lib/admin/orders/actions";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { getShippo } from "@/lib/shipping/shippo";
 import { getStripe } from "@/lib/stripe";
-import { parseReturnForm, returnIdSchema } from "./schemas";
+import { emailReturnLabel, finishReturnLabel, resendReturnLabelEmail } from "./label";
+import { parseReturnForm, returnIdSchema, returnLabelFormSchema } from "./schemas";
 import { finishReturn, recordReturn, resendReturnEmail, type ReturnResult } from "./service";
 
 const done = (message: string): AdminActionState => ({ error: null, message });
@@ -64,4 +66,51 @@ export async function resendReturnEmailAction(
   const result = await resendReturnEmail(parsed.data.returnId, { db: getDb(), sendEmail });
   refresh();
   return toState(result);
+}
+
+const labelDeps = () => ({ db: getDb(), shippo: getShippo(), sendEmail });
+
+/** "Email a prepaid return label": buys a Shippo return label and emails it. */
+export async function emailReturnLabelAction(
+  _prev: AdminActionState,
+  formData: FormData,
+): Promise<AdminActionState> {
+  const session = await requireAdmin();
+  const parsed = returnLabelFormSchema.safeParse({
+    orderId: formData.get("orderId") ?? undefined,
+    requestId: formData.get("requestId") ?? undefined,
+  });
+  if (!parsed.success) return failed("That order could not be found.");
+
+  const result = await emailReturnLabel(parsed.data, session.email, labelDeps());
+  refresh();
+  return result.ok ? done(result.message) : failed(result.error);
+}
+
+/** "Try again" on a return label that was saved but not finished. */
+export async function finishReturnLabelAction(
+  _prev: AdminActionState,
+  formData: FormData,
+): Promise<AdminActionState> {
+  await requireAdmin();
+  const parsed = returnIdSchema.safeParse({ returnId: formData.get("labelId") ?? undefined });
+  if (!parsed.success) return failed("That label could not be found.");
+
+  const result = await finishReturnLabel(parsed.data.returnId, labelDeps());
+  refresh();
+  return result.ok ? done(result.message) : failed(result.error);
+}
+
+/** "Resend email" on a return label. */
+export async function resendReturnLabelEmailAction(
+  _prev: AdminActionState,
+  formData: FormData,
+): Promise<AdminActionState> {
+  await requireAdmin();
+  const parsed = returnIdSchema.safeParse({ returnId: formData.get("labelId") ?? undefined });
+  if (!parsed.success) return failed("That label could not be found.");
+
+  const result = await resendReturnLabelEmail(parsed.data.returnId, { db: getDb(), sendEmail });
+  refresh();
+  return result.ok ? done(result.message) : failed(result.error);
 }

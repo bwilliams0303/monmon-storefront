@@ -24,6 +24,7 @@ import {
   canBuyLabel,
   canTransitionFulfillment,
 } from "@/lib/orders/status";
+import { listReturnLabels } from "@/lib/returns/label";
 import { listReturns, returnedQuantities } from "@/lib/returns/service";
 import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
 
@@ -55,6 +56,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
   const presets = await listPackages(db);
   const returnRows = await listReturns(db, orderId);
   const returnedUnits = await returnedQuantities(db, orderId);
+  const returnLabelRows = await listReturnLabels(db, orderId);
 
   const address = order.shippingAddress;
   const addressLines = address
@@ -334,6 +336,8 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         rows={returnRows}
         returned={returnedUnits}
         requestId={crypto.randomUUID()}
+        labels={returnLabelRows}
+        labelRequestId={crypto.randomUUID()}
       />
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">

@@ -2,8 +2,16 @@ import { formatOrderDate } from "@/app/account/format";
 import { ActionForm } from "@/components/admin/orders/action-form";
 import { ReturnForm } from "@/components/admin/orders/return-form";
 import { formatPrice } from "@/lib/catalog/format";
-import type { Order, OrderItem } from "@/lib/db";
-import { finishReturnAction, recordReturnAction, resendReturnEmailAction } from "@/lib/returns/actions";
+import type { Order, OrderItem, ReturnLabel } from "@/lib/db";
+import { safeHttpUrl } from "@/lib/orders/display";
+import {
+  emailReturnLabelAction,
+  finishReturnAction,
+  finishReturnLabelAction,
+  recordReturnAction,
+  resendReturnEmailAction,
+  resendReturnLabelEmailAction,
+} from "@/lib/returns/actions";
 import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from "@/lib/returns/reasons";
 import { summarizeReturns, type ReturnRow } from "@/lib/returns/service";
 import { stripeDashboardUrl } from "@/lib/stripe-dashboard";
@@ -21,12 +29,16 @@ export function ReturnsSection({
   rows,
   returned,
   requestId,
+  labels,
+  labelRequestId,
 }: {
   order: Order;
   items: OrderItem[];
   rows: ReturnRow[];
   returned: Map<number, number>;
   requestId: string;
+  labels: ReturnLabel[];
+  labelRequestId: string;
 }) {
   const { paidBackCents, shippingRefunded } = summarizeReturns(rows);
 
@@ -74,6 +86,92 @@ export function ReturnsSection({
           }))}
         />
       )}
+
+      <h3 className="mt-6 text-sm font-semibold text-ink-900">Prepaid return label (our mistakes only)</h3>
+      <p className="mt-1 text-sm text-ink-600">
+        For a damaged or wrong item, after the customer has emailed photos showing the tag. This buys a return
+        label in the order&apos;s package and emails it to {order.email}. Postage is only charged if the label is
+        used. Then record the return above when the item arrives.
+      </p>
+      {order.fulfillmentStatus === "shipped" ? (
+        <ActionForm
+          action={emailReturnLabelAction}
+          label="Email a prepaid return label"
+          pendingLabel="Buying label..."
+          confirmText={`Buy a prepaid return label and email it to ${order.email}?`}
+          className="mt-3"
+        >
+          <input type="hidden" name="orderId" value={order.id} />
+          <input type="hidden" name="requestId" value={labelRequestId} />
+        </ActionForm>
+      ) : (
+        <p className="mt-2 text-sm text-ink-900">A return label can be sent once the order has shipped.</p>
+      )}
+      {labels.length > 0 ? (
+        <ul className="mt-3 divide-y divide-line border-y border-line">
+          {labels.map((label) => {
+            const labelUrl = safeHttpUrl(label.labelUrl);
+            const trackingUrl = safeHttpUrl(label.trackingUrl);
+            return (
+              <li key={label.id} className="py-3 text-sm text-ink-900">
+                <p className="font-medium">
+                  Return label {label.id} &middot; {formatOrderDate(label.createdAt)}
+                  {label.carrier ? ` · ${label.carrier} ${label.service ?? ""}` : ""}
+                  {label.costCents != null ? ` · ${formatPrice(label.costCents)} if used` : ""}
+                </p>
+                {labelUrl ? (
+                  <p className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
+                    <a href={labelUrl} target="_blank" rel="noopener noreferrer" className={link}>
+                      Open label
+                    </a>
+                    {trackingUrl ? (
+                      <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className={link}>
+                        Tracking {label.trackingNumber}
+                      </a>
+                    ) : label.trackingNumber ? (
+                      <span>Tracking {label.trackingNumber}</span>
+                    ) : null}
+                  </p>
+                ) : null}
+                {labelUrl ? (
+                  <>
+                    <p className="mt-1 text-ink-600">
+                      {label.emailSentAt
+                        ? `Customer emailed ${formatOrderDate(label.emailSentAt)}.`
+                        : "The customer has NOT been emailed yet."}
+                    </p>
+                    <ActionForm
+                      action={resendReturnLabelEmailAction}
+                      label={label.emailSentAt ? "Resend email" : "Send email"}
+                      pendingLabel="Sending..."
+                      className="mt-2"
+                    >
+                      <input type="hidden" name="labelId" value={label.id} />
+                    </ActionForm>
+                  </>
+                ) : (
+                  <div className="mt-2 rounded-md border border-amber-400 bg-amber-50 p-3">
+                    <p className="font-medium">Not finished</p>
+                    <p className="mt-1">
+                      This label has not been bought yet, or is still being created. If one was already bought,
+                      trying again will not buy another.
+                    </p>
+                    <ActionForm
+                      action={finishReturnLabelAction}
+                      label="Try again"
+                      pendingLabel="Trying..."
+                      variant="primary"
+                      className="mt-2"
+                    >
+                      <input type="hidden" name="labelId" value={label.id} />
+                    </ActionForm>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
 
       <h3 className="mt-6 text-sm font-semibold text-ink-900">Returns so far</h3>
       {rows.length === 0 ? (
