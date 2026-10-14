@@ -38,13 +38,20 @@ export default function ReturnsPolicyPage() {
       <PolicySection title={`Cancel within ${BUSINESS_FACTS.cancelWindow} for a full refund`}>
         <p>
           You can cancel an order for a full refund to your original payment method within{" "}
-          {BUSINESS_FACTS.cancelWindow} of placing it. To cancel, sign in to your account, open the order and
-          select Cancel order.
+          {BUSINESS_FACTS.cancelWindow} of placing it.
         </p>
+        <PolicyList>
+          <li>
+            If you have an account: sign in, open the order in your account and select Cancel order.
+          </li>
+          <li>
+            If you checked out as a guest: select View your order in your order confirmation email, then select
+            Cancel order. You don&apos;t need an account.
+          </li>
+        </PolicyList>
         <p>
-          If you checked out as a guest, sign in or create an account using the same email address you ordered
-          with. The order will then appear in your account. After {BUSINESS_FACTS.cancelWindow} we start
-          preparing your order and it can no longer be canceled, but you can still return it as described below.
+          After {BUSINESS_FACTS.cancelWindow} the Cancel order button is gone and we start preparing your order,
+          but you can still return it as described below.
         </p>
       </PolicySection>
 

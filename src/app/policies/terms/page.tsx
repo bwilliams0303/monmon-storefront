@@ -46,7 +46,7 @@ export default function TermsPage() {
           </li>
           <li>
             You can cancel your own order for a full refund within {BUSINESS_FACTS.cancelWindow} of placing it,
-            from your account. After that, items can be returned for store credit as described in our returns
+            from your account or from the link in your order confirmation email. After that, items can be returned for store credit as described in our returns
             policy; money is refunded to your card only when the mistake was ours (a damaged or wrong item).
           </li>
           <li>

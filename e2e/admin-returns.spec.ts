@@ -80,8 +80,9 @@ test.describe("returns policy page", () => {
     await page.goto("/policies/returns");
     await expect(page.getByRole("heading", { level: 1, name: "Returns policy" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Cancel within 1 hour for a full refund" })).toBeVisible();
-    await expect(page.getByText(/sign in to your account, open the order and select Cancel order/)).toBeVisible();
-    await expect(page.getByText(/sign in or create an account using the same email address you ordered with/)).toBeVisible();
+    await expect(page.getByText(/sign in, open the order in your account and select Cancel order/)).toBeVisible();
+    await expect(page.getByText(/select View your order in your order confirmation email, then select Cancel order/)).toBeVisible();
+    await expect(page.getByText(/You don't need an account/)).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Returns for store credit" })).toBeVisible();
     await expect(page.getByText(/unworn and unwashed/)).toBeVisible();
     await expect(page.getByText(/worn or washed, and items with the tags removed/)).toBeVisible();
