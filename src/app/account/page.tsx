@@ -5,6 +5,7 @@ import { listCustomerOrders } from "@/lib/auth/orders";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
+import { listCustomerStoreCredit } from "@/lib/returns/credit";
 import { formatOrderDate, orderStatusLabel } from "./format";
 
 export const metadata: Metadata = {
@@ -17,6 +18,7 @@ const linkClass = "text-sage-700 underline underline-offset-2 hover:text-ink-900
 export default async function AccountPage() {
   const { session, customer } = await requireCustomer("/account");
   const orders = await listCustomerOrders(getDb(), customer.id);
+  const credit = await listCustomerStoreCredit(getDb(), customer.id);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -34,6 +36,29 @@ export default async function AccountPage() {
           </button>
         </form>
       </div>
+
+      <h2 className="label-caps mt-12">Store credit</h2>
+      {credit.length === 0 ? (
+        <p className="mt-4 text-ink-600">
+          No store credit right now. Store credit from a return appears here, and is also emailed to you.
+        </p>
+      ) : (
+        <>
+          <ul className="mt-4 divide-y divide-line border-y border-line">
+            {credit.map((item) => (
+              <li key={item.code} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-2 py-4">
+                <span className="font-mono text-ink-900">{item.code}</span>
+                <span className="text-sm text-ink-600">From order MM-{item.orderId}</span>
+                <span className="text-sm text-ink-900">{formatPrice(item.amountCents)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-ink-600">
+            Type a code into the promotion code box at checkout. It never expires and works for one checkout; if
+            your order costs less than the code, we email you a new code for the rest. Treat codes like cash.
+          </p>
+        </>
+      )}
 
       <h2 className="label-caps mt-12">Orders</h2>
       {orders.length === 0 ? (
