@@ -45,12 +45,19 @@ export default function TermsPage() {
             suspect fraud. If we cancel after you paid, we refund you in full.
           </li>
           <li>
+            You can cancel your own order for a full refund within {BUSINESS_FACTS.cancelWindow} of placing it,
+            from your account. After that, items can be returned for store credit as described in our returns
+            policy; money is refunded to your card only when the mistake was ours (a damaged or wrong item).
+          </li>
+          <li>
             When you click Checkout we hold your items for a short time so they are available to
             pay for. If you don&apos;t pay in time, the hold ends.
           </li>
           <li>
             Payments are processed by Stripe. Discount codes are single use and can&apos;t be
-            combined unless we say so.
+            combined unless we say so. Store credit codes never expire, work for one checkout (any
+            unused balance is issued as a new code), have no cash value, and are the holder&apos;s to
+            look after: we can&apos;t replace a lost or shared code.
           </li>
           <li>
             Product photos and colors are as accurate as we can make them, but screens differ.

@@ -44,7 +44,15 @@ export default function ShippingPolicyPage() {
 
       <PolicySection title="How long it takes">
         <PolicyList>
-          <li>Processing: we pack and ship orders within {BUSINESS_FACTS.processingTime}.</li>
+          <li>
+            Processing: we pack and ship orders within {BUSINESS_FACTS.processingTime}. Your order is not
+            shipped during its first {BUSINESS_FACTS.cancelWindow}, because that is when you can cancel it for
+            a full refund (see our{" "}
+            <Link href="/policies/returns" className="underline underline-offset-2">
+              returns policy
+            </Link>
+            ).
+          </li>
           <li>
             Delivery: once shipped, most orders arrive within {BUSINESS_FACTS.transitTime}.
           </li>
@@ -64,13 +72,15 @@ export default function ShippingPolicyPage() {
 
       <PolicySection title="Lost, delayed or damaged packages">
         <p>
-          If your package hasn&apos;t arrived a week after the estimate, or it arrives damaged,
-          email us at {BUSINESS_FACTS.contactEmail} with your order number and we will make it
-          right. See our{" "}
+          If your package hasn&apos;t arrived a week after the estimate, email us at{" "}
+          {BUSINESS_FACTS.contactEmail} with your order number and we will make it right. If an item
+          arrives damaged, or it is the wrong item, email us photos of it with the tag still attached
+          within {BUSINESS_FACTS.returnWindowDays} days of delivery; we send a prepaid return label,
+          then a replacement or a refund to your card. See our{" "}
           <Link href="/policies/returns" className="underline underline-offset-2">
             returns policy
           </Link>{" "}
-          for returns and exchanges.
+          for cancellations, returns and store credit.
         </p>
       </PolicySection>
     </PolicyPage>
