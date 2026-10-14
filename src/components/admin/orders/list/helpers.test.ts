@@ -31,7 +31,12 @@ describe("summarizeResults", () => {
 });
 
 describe("labelEligibility", () => {
-  const base = { paymentStatus: "paid", fulfillmentStatus: "unfulfilled", packageName: "Small" } as const;
+  const base = {
+    paymentStatus: "paid",
+    fulfillmentStatus: "unfulfilled",
+    packageName: "Small",
+    cancelableUntil: null,
+  } as const;
 
   it("allows an unfulfilled paid order that has a package", () => {
     expect(labelEligibility(base)).toEqual({ ok: true });
@@ -42,6 +47,11 @@ describe("labelEligibility", () => {
     ["shipped", { fulfillmentStatus: "shipped" }, "already shipped"],
     ["refunded", { paymentStatus: "refunded" }, "refunded"],
     ["without a package", { packageName: null }, "package"],
+    [
+      "inside the customer cancel window",
+      { cancelableUntil: "3:45 PM MDT" },
+      "The customer can cancel this order until 3:45 PM MDT. You can buy its label after that.",
+    ],
   ] as const)("refuses an order %s", (_label, override, text) => {
     const result = labelEligibility({ ...base, ...override });
     expect(result.ok).toBe(false);

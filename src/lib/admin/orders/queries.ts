@@ -1,6 +1,7 @@
 import "server-only";
 import { and, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { orderItems, orders, type Db } from "@/lib/db";
+import { insideCancelWindow } from "@/lib/orders/cancel";
 import { effectivePackage } from "@/lib/orders/package";
 import { SHIPPABLE_PAYMENT_STATUSES } from "@/lib/orders/status";
 import { listPackages } from "./packages";
@@ -54,6 +55,10 @@ export async function listOrders(db: Db, filter: OrderFilter, page: number) {
       totalCents: orders.totalCents,
       shippingRateName: orders.shippingRateName,
       hasLabel: sql<boolean>`${orders.shippoTransactionId} is not null`,
+      canceledAt: orders.canceledAt,
+      cancelClaimedAt: orders.cancelClaimedAt,
+      // The database clock decides, like the label purchase and the customer's cancel do.
+      inCancelWindow: insideCancelWindow(),
       itemCount,
     })
     .from(orders)

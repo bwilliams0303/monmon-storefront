@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { orders, packagePresets, type Db, type Order } from "@/lib/db";
+import { afterCancelWindow } from "@/lib/orders/cancel";
 import { effectivePackage } from "@/lib/orders/package";
 import { getOrderView } from "@/lib/orders/view";
 import { SHIPPABLE_PAYMENT_STATUSES, canBuyLabel } from "@/lib/orders/status";
@@ -38,15 +39,18 @@ function shippoAddress(order: Order): ShippoAddress | null {
 
 /**
  * Buys the shipping label for an order, once. Allowed only when the order is
- * `unfulfilled` and payment is `paid` or `partially_refunded` (see `canBuyLabel`);
- * an order on hold, shipped, canceled or fully refunded is refused.
+ * `unfulfilled`, payment is `paid` or `partially_refunded`, and the customer's cancel window
+ * has passed (see `canBuyLabel`); an order on hold, shipped, canceled, fully refunded, inside
+ * the window or being canceled is refused.
  *
  * The package: `packageId` if given, else the package saved on the order, else the
  * default preset. The package used is saved on the order.
  *
  * Safety, in order:
- * 1. An atomic UPDATE "claims" the order (fulfillment `unfulfilled`, payment payable, no live claim).
- *    A double click or a second admin loses the claim and buys nothing.
+ * 1. An atomic UPDATE "claims" the order (fulfillment `unfulfilled`, payment payable, no live claim,
+ *    window over by the DATABASE clock, no cancel claim). A double click or a second admin loses the
+ *    claim and buys nothing. The customer's cancel claims with the opposite conditions, so a label
+ *    purchase and a cancel can never both win (see lib/orders/cancel.ts).
  * 2. Nothing is saved until Shippo has produced a label. If the rate lookup or the
  *    purchase fails, the claim is released and the order is untouched.
  * 3. The Shippo transaction id is saved the moment the purchase succeeds, while the
@@ -69,6 +73,8 @@ export async function buyLabel(
         eq(orders.id, orderId),
         eq(orders.fulfillmentStatus, "unfulfilled"),
         inArray(orders.paymentStatus, [...SHIPPABLE_PAYMENT_STATUSES]),
+        afterCancelWindow(),
+        isNull(orders.cancelClaimedAt),
         or(
           isNull(orders.labelClaimedAt),
           lt(orders.labelClaimedAt, sql`now() - make_interval(mins => ${CLAIM_TIMEOUT_MINUTES})`),
@@ -78,9 +84,13 @@ export async function buyLabel(
     .returning();
 
   if (!claimed) {
-    const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
-    if (!order) return fail("That order could not be found.");
-    const eligible = canBuyLabel(order);
+    // The database's own clock, so the wording agrees with the claim that just failed.
+    const [row] = await db
+      .select({ order: orders, dbNow: sql<string>`now()` })
+      .from(orders)
+      .where(eq(orders.id, orderId));
+    if (!row) return fail("That order could not be found.");
+    const eligible = canBuyLabel(row.order, new Date(row.dbNow));
     if (!eligible.ok) return fail(eligible.reason);
     return fail(
       "A label for this order is already being bought. Wait a minute, then refresh the page.",
