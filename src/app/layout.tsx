@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
+import { BrowseOnlyBanner } from "@/components/browse-only-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
+import { isBrowseOnly, isIndexable } from "@/lib/stage";
 import "./globals.css";
 
 // The header reads collections from the database and stock must be fresh, so
@@ -20,12 +22,17 @@ const cormorant = Cormorant_Garamond({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl()),
-  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
-  description: SITE_DESCRIPTION,
-  openGraph: { siteName: SITE_NAME, type: "website" },
-};
+// Read per request (the layout is dynamic) so APP_STAGE is the deployed value, not the build's.
+// Every stage but production is kept out of search engines; robots.ts does the same for crawlers.
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+    description: SITE_DESCRIPTION,
+    openGraph: { siteName: SITE_NAME, type: "website" },
+    ...(isIndexable() ? {} : { robots: { index: false, follow: false } }),
+  };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -40,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
+        {isBrowseOnly() ? <BrowseOnlyBanner /> : null}
         <SiteHeader />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6 sm:py-16">
           {children}

@@ -9,6 +9,7 @@ import { writeCart, readCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { siteUrl } from "@/lib/site";
+import { isBrowseOnly } from "@/lib/stage";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
 import { consumeRateLimit, waitText } from "@/lib/rate-limit";
 import { CHECKOUT_START_LIMIT } from "@/lib/rate-limit/limits";
@@ -28,6 +29,15 @@ export type CheckoutState = { error: string | null };
  * quantities) is read on the server and everything else comes from the database.
  */
 export async function checkoutAction(): Promise<CheckoutState> {
+  // The real guard for browse-only mode (production on test keys). It runs before the cart is
+  // read, the rate limit is spent, or any stock hold or Stripe session is created.
+  if (isBrowseOnly()) {
+    return {
+      error:
+        "Checkout isn't open yet. We're opening soon and can't take orders right now. Nothing was charged.",
+    };
+  }
+
   const cart = await readCart();
   if (cart.length === 0) redirect("/cart");
 

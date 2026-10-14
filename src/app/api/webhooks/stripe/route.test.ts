@@ -54,6 +54,24 @@ describe("verifyStripeEvent", () => {
   });
 });
 
+describe("verifyStripeEvent, production on test keys", () => {
+  it("accepts test events and refuses live ones", () => {
+    expect(verifyStripeEvent(body, sign(), secret, stripe, "production", true).livemode).toBe(false);
+    expect(() =>
+      verifyStripeEvent(liveBody, sign(liveBody), secret, stripe, "production", true),
+    ).toThrow(/Live mode/);
+  });
+
+  it("does not change staging or development", () => {
+    for (const stage of ["development", "staging"] as const) {
+      expect(verifyStripeEvent(body, sign(), secret, stripe, stage, true).livemode).toBe(false);
+      expect(() => verifyStripeEvent(liveBody, sign(liveBody), secret, stripe, stage, true)).toThrow(
+        /Live mode/,
+      );
+    }
+  });
+});
+
 describe("POST /api/webhooks/stripe", () => {
   beforeEach(() => {
     const values: Record<string, string> = {

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const readCart = vi.fn();
 const consumeRateLimit = vi.fn();
@@ -71,5 +71,48 @@ describe("checkoutAction rate limit", () => {
     readCart.mockResolvedValue([]);
     await expect(checkoutAction()).rejects.toThrow("REDIRECT /cart");
     expect(consumeRateLimit).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkoutAction in browse-only mode (production on test keys)", () => {
+  const saved = { stage: process.env.APP_STAGE, mode: process.env.PAYMENTS_TEST_MODE };
+  afterEach(() => {
+    for (const [key, value] of [
+      ["APP_STAGE", saved.stage],
+      ["PAYMENTS_TEST_MODE", saved.mode],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it("refuses before the rate limit, any hold or any Stripe session", async () => {
+    process.env.APP_STAGE = "production";
+    process.env.PAYMENTS_TEST_MODE = "true";
+    const state = await checkoutAction();
+    expect(state.error).toMatch(/checkout isn't open yet/i);
+    expect(state.error).toMatch(/nothing was charged/i);
+    expect(readCart).not.toHaveBeenCalled();
+    expect(consumeRateLimit).not.toHaveBeenCalled();
+    expect(abandonCheckoutSession).not.toHaveBeenCalled();
+    expect(startCheckout).not.toHaveBeenCalled();
+  });
+
+  it("still starts checkout in production once the flag is off (live mode)", async () => {
+    process.env.APP_STAGE = "production";
+    delete process.env.PAYMENTS_TEST_MODE;
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
+    await checkoutAction();
+    expect(startCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("is never closed on staging, even if the flag is set there", async () => {
+    process.env.APP_STAGE = "staging";
+    process.env.PAYMENTS_TEST_MODE = "true";
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
+    await checkoutAction();
+    expect(startCheckout).toHaveBeenCalledTimes(1);
   });
 });

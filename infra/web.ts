@@ -8,12 +8,14 @@ import {
 } from "./secrets";
 import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
-import { sesIdentitiesArn, sesSender, siteDomain, siteUrl } from "./domain";
+import { sesIdentitiesArn, sesSender, siteDomain, siteRedirectDomains, siteUrl } from "./domain";
+import { paymentsEnvironment } from "./payments";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {
-  // SST creates the certificate and the DNS record in the wearmonmon.com Route 53 zone.
-  domain: { name: siteDomain, dns: sst.aws.dns() },
+  // SST creates the certificate and the DNS records in the wearmonmon.com Route 53 zone.
+  // Production also redirects www.wearmonmon.com to the apex (none on other stages).
+  domain: { name: siteDomain, redirects: siteRedirectDomains, dns: sst.aws.dns() },
   permissions: [
     // Product photo uploads and deletes (src/lib/images/storage.ts). Deliberately not
     // `link: [imagesBucket]`, which would grant s3:* on the bucket, including changing its policy.
@@ -35,8 +37,10 @@ export const site = new sst.aws.Nextjs("Web", {
     },
   ],
   environment: {
-    // Selects the key rules in src/lib/env.ts: live Stripe/Shippo keys only in "production".
+    // Selects the key rules in src/lib/env.ts: live Stripe/Shippo keys only in "production"
+    // (unless production is on test keys: PAYMENTS_TEST_MODE, infra/payments.ts).
     APP_STAGE: $app.stage,
+    ...paymentsEnvironment,
     DATABASE_URL: databaseUrl.value,
     STRIPE_SECRET_KEY: stripeSecretKey.value,
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret.value,

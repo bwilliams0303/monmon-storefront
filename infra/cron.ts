@@ -1,3 +1,4 @@
+import { paymentsEnvironment } from "./payments";
 import { databaseUrl, stripeSecretKey } from "./secrets";
 
 // Stripe cannot expire a Checkout Session sooner than 30 minutes, but stock is held
@@ -12,6 +13,7 @@ export const expireHolds = new sst.aws.CronV2("ExpireHolds", {
     timeout: "50 seconds",
     environment: {
       APP_STAGE: $app.stage,
+      ...paymentsEnvironment,
       DATABASE_URL: databaseUrl.value,
       STRIPE_SECRET_KEY: stripeSecretKey.value,
     },
