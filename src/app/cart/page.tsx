@@ -6,6 +6,7 @@ import { removeFromCartAction, setQuantityAction } from "@/lib/cart/actions";
 import { getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
 import { readCart } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
+import { isBrowseOnly } from "@/lib/stage";
 import { STORE_CONFIG } from "@/lib/store-config";
 
 export const metadata: Metadata = {
@@ -187,7 +188,18 @@ export default async function CartPage(props: PageProps<"/cart">) {
             Tax is calculated at checkout. US shipping only.
           </p>
           <div className="mt-6">
-            <CartCheckoutButton disabled={!detail.canCheckout} />
+            {isBrowseOnly() ? (
+              <>
+                <button type="button" disabled aria-describedby="checkout-closed" className="btn-primary w-full">
+                  Checkout
+                </button>
+                <p id="checkout-closed" className="mt-2 text-sm text-ink-900">
+                  Checkout opens soon. Your cart is saved here until then.
+                </p>
+              </>
+            ) : (
+              <CartCheckoutButton disabled={!detail.canCheckout} />
+            )}
           </div>
         </aside>
       </div>
