@@ -85,16 +85,20 @@ export async function insertTestOrder(input: {
   sessionId: string;
   trackingNumber?: string;
   trackingUrl?: string;
+  /** Belongs to this customer (see `customerIdByEmail`); a guest order when omitted. */
+  customerId?: number;
+  /** How long ago it was placed, by the database clock. Default: just now. */
+  secondsAgo?: number;
   items: { name: string; variantLabel: string; unitPriceCents: number; quantity: number }[];
 }): Promise<{ id: number; viewToken: string }> {
   const subtotal = input.items.reduce((sum, i) => sum + i.unitPriceCents * i.quantity, 0);
   const shipped = input.trackingNumber !== undefined;
   const rows = await query<{ id: number; view_token: string }>(
     `insert into orders (stripe_checkout_session_id, email, subtotal_cents, shipping_cents, tax_cents, total_cents,
-       shipping_address, fulfillment_status, tracking_number, tracking_url, label_carrier)
+       shipping_address, fulfillment_status, tracking_number, tracking_url, label_carrier, customer_id, created_at)
      values ($1, 'e2e-buyer@example.com', $2, 800, 150, $3,
        '{"name":"E2E Buyer","line1":"1 Test Lane","city":"Orem","state":"UT","postalCode":"84057","country":"US"}'::jsonb,
-       $4::fulfillment_status, $5, $6, $7)
+       $4::fulfillment_status, $5, $6, $7, $8, now() - make_interval(secs => $9::float8))
      returning id, view_token`,
     [
       input.sessionId,
@@ -104,6 +108,8 @@ export async function insertTestOrder(input: {
       input.trackingNumber ?? null,
       input.trackingUrl ?? null,
       shipped ? "USPS" : null,
+      input.customerId ?? null,
+      input.secondsAgo ?? 0,
     ],
   );
   const order = rows[0];
@@ -120,4 +126,23 @@ export async function insertTestOrder(input: {
 /** Removes an order made by `insertTestOrder` (its items go with it). */
 export async function deleteTestOrder(orderId: number): Promise<void> {
   await query("delete from orders where id = $1", [orderId]);
+}
+
+/** A customer who is not the signed-in dev user (for an order the viewer does not own). */
+export async function insertTestCustomer(cognitoSub: string, email: string): Promise<number> {
+  const rows = await query<{ id: number }>(
+    "insert into customers (cognito_sub, email) values ($1, $2) returning id",
+    [cognitoSub, email],
+  );
+  return rows[0].id;
+}
+
+export async function deleteTestCustomer(customerId: number): Promise<void> {
+  await query("delete from customers where id = $1", [customerId]);
+}
+
+/** The customers row for an email (made the first time that user opens their account), or null. */
+export async function customerIdByEmail(email: string): Promise<number | null> {
+  const rows = await query<{ id: number }>("select id from customers where lower(email) = lower($1)", [email]);
+  return rows[0]?.id ?? null;
 }

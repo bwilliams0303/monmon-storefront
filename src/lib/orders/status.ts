@@ -2,8 +2,20 @@
 // the schema, server code, client components and tests can all import it.
 //
 // An order has two independent statuses:
-//   payment_status      set only by the Stripe webhook (never by an admin)
-//   fulfillment_status  changed by buying a label or by an admin (see below)
+//   payment_status      set only by the Stripe webhook (never by an admin, never by a cancel)
+//   fulfillment_status  changed by buying a label, by an admin (see below), or by the
+//                       customer canceling inside the cancel window (lib/orders/cancel.ts)
+//
+// `canceled` therefore has three routes in: an admin after a full refund, the automatic
+// oversold refund, and the customer's own cancel. The customer's cancel refunds in full at
+// Stripe and sets `canceled` itself; the payment status still follows from the webhook.
+
+import {
+  LABEL_BLOCKED_BY_CANCEL_CLAIM,
+  cancelDeadline,
+  formatMoment,
+  labelBlockedByCancelWindow,
+} from "./cancel-window.ts";
 
 export const PAYMENT_STATUSES = ["paid", "partially_refunded", "refunded"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
@@ -49,10 +61,17 @@ export function isShippablePayment(status: PaymentStatus): boolean {
 
 /**
  * Whether a shipping label may be bought for this order (single and bulk):
- * fulfillment `unfulfilled` and payment `paid` or `partially_refunded`.
+ * fulfillment `unfulfilled`, payment `paid` or `partially_refunded`, and the customer's
+ * cancel window over. The window is only checked when `createdAt` is given; `now` is the
+ * JavaScript clock unless the caller passes the database's. The real guard is the SQL claim
+ * in buy-label.ts, which uses the database clock; this wording is what the admin reads.
  */
 export function canBuyLabel(
-  order: Pick<OrderStatusFields, "paymentStatus" | "fulfillmentStatus">,
+  order: Pick<OrderStatusFields, "paymentStatus" | "fulfillmentStatus"> & {
+    createdAt?: Date;
+    cancelClaimedAt?: Date | null;
+  },
+  now: Date = new Date(),
 ): StatusCheck {
   switch (order.fulfillmentStatus) {
     case "shipped":
@@ -66,6 +85,13 @@ export function canBuyLabel(
   }
   if (!isShippablePayment(order.paymentStatus)) {
     return no("This order has been fully refunded, so no label can be bought.");
+  }
+  if (order.cancelClaimedAt) return no(LABEL_BLOCKED_BY_CANCEL_CLAIM);
+  if (order.createdAt) {
+    const deadline = cancelDeadline(order.createdAt);
+    if (now.getTime() < deadline.getTime()) {
+      return no(labelBlockedByCancelWindow(formatMoment(deadline, now)));
+    }
   }
   return ok;
 }
@@ -81,6 +107,8 @@ export function canBuyLabel(
  *   through Buy label instead.
  * - shipped -> unfulfilled: only when no label was purchased
  * - unfulfilled | on_hold -> canceled: only when payment is `refunded`
+ *   (a customer's own cancel does not come through here: cancel.ts sets `canceled` itself
+ *   in the same step as its full refund)
  * - canceled is final
  */
 export function canTransitionFulfillment(

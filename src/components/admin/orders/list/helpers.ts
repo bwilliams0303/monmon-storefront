@@ -1,4 +1,5 @@
 // Pure helpers for the orders list (no server imports, so client components and tests can use them).
+import { labelBlockedByCancelWindow } from "@/lib/orders/cancel-window";
 import { canBuyLabel, type FulfillmentStatus, type PaymentStatus } from "@/lib/orders/status";
 
 /** One row of the orders list, already formatted by the page. */
@@ -20,6 +21,10 @@ export type ListRow = {
   packageName: string | null;
   hasLabel: boolean;
   needsAttention: boolean;
+  /** "3:45 PM MDT" while the customer can still cancel for a full refund; null otherwise. */
+  cancelableUntil: string | null;
+  /** The customer canceled this order themselves. */
+  canceledByCustomer: boolean;
 };
 
 export type PresetOption = { id: number; name: string; description: string; isDefault: boolean };
@@ -35,10 +40,11 @@ export const canEditPackage = (row: Pick<ListRow, "fulfillmentStatus">) =>
  * (The server checks again; this just keeps the confirmation list honest.)
  */
 export function labelEligibility(
-  row: Pick<ListRow, "paymentStatus" | "fulfillmentStatus" | "packageName">,
+  row: Pick<ListRow, "paymentStatus" | "fulfillmentStatus" | "packageName" | "cancelableUntil">,
 ): { ok: true } | { ok: false; reason: string } {
   const check = canBuyLabel(row);
   if (!check.ok) return check;
+  if (row.cancelableUntil) return { ok: false, reason: labelBlockedByCancelWindow(row.cancelableUntil) };
   if (!row.packageName) {
     return { ok: false, reason: "No package size is set up yet. Add one on the Packages page." };
   }

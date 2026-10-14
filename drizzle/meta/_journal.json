@@ -64,6 +64,13 @@
       "when": 1791937179875,
       "tag": "0008_returns_store_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791938465724,
+      "tag": "0009_cancel_window",
+      "breakpoints": true
     }
   ]
 }

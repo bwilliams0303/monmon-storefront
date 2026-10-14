@@ -15,6 +15,13 @@ import { handleStripeEvent } from "./events";
 import { processCheckoutSession } from "./process";
 import { fakeCheckoutSession, fakeOrdersStripe } from "./test-utils";
 
+// The thank-you offer is one row shared by every test database user, so these tests never issue
+// real codes (see finalize-code.test.ts for how finalize issues one).
+vi.mock("@/lib/discounts/one-time", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/discounts/one-time")>()),
+  issueThankYouCode: vi.fn(async () => null),
+}));
+
 // These tests commit real rows (concurrent transactions cannot share a rolled-back
 // one), so everything is tagged and deleted again in afterAll.
 describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () => {

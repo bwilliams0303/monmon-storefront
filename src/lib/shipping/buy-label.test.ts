@@ -59,6 +59,8 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
           postalCode: "84057",
           country: "US",
         },
+        // Old enough that the customer's cancel window is over; labels can't be bought before that.
+        createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
         ...values,
       })
       .returning();

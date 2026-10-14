@@ -42,6 +42,39 @@ describe("canBuyLabel", () => {
   });
 });
 
+describe("canBuyLabel and the customer's cancel window", () => {
+  const placed = new Date("2026-10-13T18:00:00Z"); // 12:00 PM MDT
+  const paid = { paymentStatus: "paid", fulfillmentStatus: "unfulfilled" } as const;
+
+  it("refuses inside the window, naming the deadline", () => {
+    const result = canBuyLabel({ ...paid, createdAt: placed }, new Date("2026-10-13T18:59:59Z"));
+    expect(result).toEqual({
+      ok: false,
+      reason: "The customer can cancel this order until 1:00 PM MDT. You can buy its label after that.",
+    });
+  });
+
+  it("allows it from the moment the window ends", () => {
+    expect(canBuyLabel({ ...paid, createdAt: placed }, new Date("2026-10-13T19:00:00Z"))).toEqual({ ok: true });
+    expect(canBuyLabel({ ...paid, createdAt: placed }, new Date("2026-10-14T10:00:00Z"))).toEqual({ ok: true });
+  });
+
+  it("gives the date when the window ends on another day", () => {
+    const late = new Date("2026-10-14T05:30:00Z"); // 11:30 PM MDT
+    const result = canBuyLabel({ ...paid, createdAt: late }, new Date("2026-10-14T05:45:00Z"));
+    expect(result.ok ? "" : result.reason).toContain("until Oct 14, 12:30 AM MDT");
+  });
+
+  it("refuses an order the customer is canceling, even after the window", () => {
+    const result = canBuyLabel({ ...paid, createdAt: placed, cancelClaimedAt: new Date() }, new Date("2026-10-15T00:00:00Z"));
+    expect(result.ok ? "" : result.reason).toContain("is canceling this order");
+  });
+
+  it("does not look at the window when no placed time is given", () => {
+    expect(canBuyLabel(paid)).toEqual({ ok: true });
+  });
+});
+
 describe("canTransitionFulfillment", () => {
   // Every allowed (from -> to) in the spec; anything else must be refused.
   type Case = { from: FulfillmentStatus; to: FulfillmentStatus; payment: PaymentStatus; label: boolean };

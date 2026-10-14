@@ -184,6 +184,14 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
                 </td>
                 <td className="py-3 pr-4 align-top">
                   <FulfillmentPill status={row.fulfillmentStatus} />
+                  {row.canceledByCustomer ? (
+                    <span className="mt-1 block w-fit text-xs text-ink-600">Canceled by customer</span>
+                  ) : null}
+                  {row.cancelableUntil ? (
+                    <span className="mt-1 block w-fit rounded bg-cream-300 px-2 py-0.5 text-xs font-medium text-ink-900">
+                      Cancelable until {row.cancelableUntil}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="py-3 pr-4 align-top text-ink-600">{row.shipping ?? "Not recorded"}</td>
                 <td className="py-3 align-top">
