@@ -1,2 +1,0 @@
-ALTER TABLE "orders" ADD COLUMN "store_credit_return_code_id" integer;--> statement-breakpoint
-ALTER TABLE "orders" ADD CONSTRAINT "orders_store_credit_return_code_id_discount_codes_id_fk" FOREIGN KEY ("store_credit_return_code_id") REFERENCES "public"."discount_codes"("id") ON DELETE set null ON UPDATE no action;

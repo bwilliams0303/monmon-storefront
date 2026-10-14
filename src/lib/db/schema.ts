@@ -17,6 +17,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "../orders/status.ts";
+import { RETURN_REASONS, RETURN_RESOLUTIONS } from "../returns/reasons.ts";
 
 /**
  * Stripe product tax code for clothing ("Clothing and footwear - General").
@@ -47,6 +48,9 @@ export const fulfillmentStatus = pgEnum("fulfillment_status", FULFILLMENT_STATUS
 export const DISCOUNT_KINDS = ["promo", "thank_you", "store_credit"] as const;
 export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
 export const discountKind = pgEnum("discount_kind", DISCOUNT_KINDS);
+
+export const returnReason = pgEnum("return_reason", RETURN_REASONS);
+export const returnResolution = pgEnum("return_resolution", RETURN_RESOLUTIONS);
 
 export const reviewStatus = pgEnum("review_status", [
   "pending",
@@ -409,6 +413,125 @@ export const thankYouOffer = pgTable(
   ],
 );
 
+/**
+ * A return recorded by an admin: items back from the customer, paid back as store credit (a code in
+ * `discountCodeId`) or as a partial refund to the card (`stripeRefundId`). The row is claimed first,
+ * and the money step runs after, so `completedAt` is null while a return is only half done.
+ */
+export const returns = pgTable(
+  "returns",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    /** Made when the admin's form is shown; a double submit of the same form lands on the same row. */
+    requestId: uuid("request_id").notNull().unique(),
+    /** Random per return and used in Stripe's idempotency key (database ids repeat across databases; Stripe's sandbox is shared). */
+    refundKey: uuid("refund_key").notNull().unique().defaultRandom(),
+    adminEmail: text("admin_email").notNull(),
+    reason: returnReason("reason").notNull(),
+    resolution: returnResolution("resolution").notNull(),
+    /** Price of the items, their discount share (positive), their tax, the shipping paid back (before tax), and the total. */
+    itemCents: integer("item_cents").notNull(),
+    discountCents: integer("discount_cents").notNull(),
+    taxCents: integer("tax_cents").notNull(),
+    shippingCents: integer("shipping_cents").notNull().default(0),
+    totalCents: integer("total_cents").notNull(),
+    note: text("note"),
+    /** The admin asked for the items to go back in stock; `restocked` says it has happened. */
+    restock: boolean("restock").notNull(),
+    restocked: boolean("restocked").notNull().default(false),
+    discountCodeId: integer("discount_code_id").references((): AnyPgColumn => discountCodes.id, {
+      onDelete: "set null",
+    }),
+    stripeRefundId: text("stripe_refund_id"),
+    /** Set while a request is finishing this return; stops a second request doing the money step too. */
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("returns_order_id_idx").on(t.orderId),
+    index("returns_discount_code_id_idx").on(t.discountCodeId),
+    check(
+      "returns_amounts_nonnegative",
+      sql`${t.itemCents} >= 0 AND ${t.discountCents} >= 0 AND ${t.taxCents} >= 0 AND ${t.shippingCents} >= 0 AND ${t.totalCents} >= 0`,
+    ),
+    check(
+      "returns_one_payout",
+      sql`NOT (${t.discountCodeId} IS NOT NULL AND ${t.stripeRefundId} IS NOT NULL)`,
+    ),
+  ],
+);
+
+/** The items of a return. Each order item appears once per return. */
+export const returnItems = pgTable(
+  "return_items",
+  {
+    id: serial("id").primaryKey(),
+    returnId: integer("return_id")
+      .notNull()
+      .references(() => returns.id, { onDelete: "cascade" }),
+    orderItemId: integer("order_item_id")
+      .notNull()
+      .references(() => orderItems.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [
+    uniqueIndex("return_items_return_item_idx").on(t.returnId, t.orderItemId),
+    index("return_items_order_item_id_idx").on(t.orderItemId),
+    check("return_items_quantity_positive", sql`${t.quantity} > 0`),
+  ],
+);
+
+/**
+ * A prepaid Shippo return label bought for an order (our mistakes: damaged or wrong item). The
+ * label is bought before the return is recorded, so it hangs off the order.
+ */
+export const returnLabels = pgTable(
+  "return_labels",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    /** Made when the admin's button is shown; a double click lands on the same row. */
+    requestId: uuid("request_id").notNull().unique(),
+    adminEmail: text("admin_email").notNull(),
+    /** Set while a request is buying the label. */
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    /** Unique so one Shippo purchase can never back two rows. */
+    shippoTransactionId: text("shippo_transaction_id").unique(),
+    carrier: text("carrier"),
+    service: text("service"),
+    costCents: integer("cost_cents"),
+    trackingNumber: text("tracking_number"),
+    trackingUrl: text("tracking_url"),
+    labelUrl: text("label_url"),
+    emailSentAt: timestamp("email_sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("return_labels_order_id_idx").on(t.orderId)],
+);
+
+/**
+ * One row per order that used a store-credit code worth more than Stripe could take off (the code
+ * is capped at the order's items), claimed before the new code is made so repeated webhooks issue
+ * one. `discountCodeId` is the new code for the unused rest; `emailedAt` says the customer was told.
+ */
+export const creditLeftovers = pgTable("credit_leftovers", {
+  orderId: integer("order_id")
+    .primaryKey()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  discountCodeId: integer("discount_code_id").references((): AnyPgColumn => discountCodes.id, {
+    onDelete: "set null",
+  }),
+  emailedAt: timestamp("emailed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
 export const stockHolds = pgTable(
   "stock_holds",
   {
@@ -488,6 +611,10 @@ export type Review = typeof reviews.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
 export type DiscountCode = typeof discountCodes.$inferSelect;
 export type NewDiscountCode = typeof discountCodes.$inferInsert;
+export type Return = typeof returns.$inferSelect;
+export type NewReturn = typeof returns.$inferInsert;
+export type ReturnItem = typeof returnItems.$inferSelect;
+export type ReturnLabel = typeof returnLabels.$inferSelect;
 export type ThankYouOffer = typeof thankYouOffer.$inferSelect;
 export type StockHold = typeof stockHolds.$inferSelect;
 export type NewStockHold = typeof stockHolds.$inferInsert;

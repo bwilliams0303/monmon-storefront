@@ -61,15 +61,15 @@
     {
       "idx": 8,
       "version": "7",
-      "when": 1791936942794,
-      "tag": "0008_cancel_window",
+      "when": 1791937179875,
+      "tag": "0008_returns_store_credit",
       "breakpoints": true
     },
     {
       "idx": 9,
       "version": "7",
-      "when": 1791938068641,
-      "tag": "0009_store_credit_return",
+      "when": 1791938465724,
+      "tag": "0009_cancel_window",
       "breakpoints": true
     }
   ]
