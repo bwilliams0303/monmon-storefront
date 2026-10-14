@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { inputClass, labelClass, linkClass, primaryButtonClass } from "@/components/admin/catalog/styles";
 import { resetPasswordAction } from "@/lib/auth/password-reset/actions";
 import { IDLE } from "@/lib/auth/password-reset/state";
 
@@ -18,8 +17,8 @@ function Field(props: {
 }) {
   const { id, label, error, hint, ...input } = props;
   return (
-    <div>
-      <label htmlFor={id} className={labelClass}>
+    <div className="space-y-2">
+      <label htmlFor={id} className="label-caps block">
         {label}
       </label>
       <input
@@ -28,16 +27,16 @@ function Field(props: {
         required
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={`${inputClass} mt-1`}
+        className="input w-full"
         {...input}
       />
       {hint && !error ? (
-        <p id={`${id}-hint`} className="mt-1 text-xs text-neutral-600">
+        <p id={`${id}-hint`} className="text-xs text-ink-600">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="mt-1 text-sm text-red-800">
+        <p id={`${id}-error`} className="border-l-2 border-berry-700 pl-3 text-sm text-ink-900">
           {error}
         </p>
       ) : null}
@@ -71,15 +70,19 @@ export function ResetForm() {
       <Field id="confirm" label="Confirm new password" type="password" autoComplete="new-password" error={errors.confirm} />
 
       <div aria-live="polite">
-        {state.message ? <p className="rounded-md bg-red-50 p-3 text-sm text-red-900">{state.message}</p> : null}
+        {state.message ? (
+          <p className="border border-line border-l-berry-700 bg-cream-200 p-4 text-sm text-ink-900">
+            {state.message}
+          </p>
+        ) : null}
       </div>
 
-      <button type="submit" disabled={pending} className={primaryButtonClass}>
+      <button type="submit" disabled={pending} className="btn-primary w-full">
         {pending ? "Saving..." : "Set new password"}
       </button>
 
-      <p className="text-sm text-neutral-700">
-        <Link href="/auth/forgot" className={linkClass}>
+      <p className="text-sm text-ink-600">
+        <Link href="/auth/forgot" className="text-sage-700 underline underline-offset-2 hover:text-ink-900">
           Send a new code
         </Link>
       </p>

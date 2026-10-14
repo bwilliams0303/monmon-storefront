@@ -15,28 +15,28 @@ export default async function AdminPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-semibold text-neutral-900">Orders at a glance</h1>
+      <h1 className="heading-serif text-3xl">Orders at a glance</h1>
       <ul className="mt-6 grid gap-4 sm:grid-cols-3">
         {cards.map((card) => (
           <li key={card.label}>
             <Link
               href={card.href}
-              className={`block rounded-lg border p-4 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 ${
-                card.urgent ? "border-red-700" : "border-neutral-300"
+              className={`block rounded-lg border p-4 hover:bg-cream-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 ${
+                card.urgent ? "border-red-700" : "border-line"
               }`}
             >
-              <span className="block text-3xl font-semibold text-neutral-900">{card.count}</span>
-              <span className="mt-1 block text-sm text-neutral-700">{card.label}</span>
+              <span className="block text-3xl font-semibold text-ink-900">{card.count}</span>
+              <span className="mt-1 block text-sm text-ink-600">{card.label}</span>
             </Link>
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-sm text-neutral-700">
-        <Link href="/admin/orders" className="underline hover:text-neutral-900">
+      <p className="mt-6 text-sm text-ink-600">
+        <Link href="/admin/orders" className="underline hover:text-ink-900">
           All orders
         </Link>
         {" · "}
-        <Link href="/admin/packages" className="underline hover:text-neutral-900">
+        <Link href="/admin/packages" className="underline hover:text-ink-900">
           Package sizes
         </Link>
       </p>

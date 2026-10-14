@@ -31,7 +31,7 @@ export default async function EditProductPage(props: PageProps<"/admin/products/
           Back to products
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold text-neutral-900">{product.name}</h1>
+          <h1 className="heading-serif text-3xl">{product.name}</h1>
           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusStyles[product.status]}`}>
             {product.status === "active" ? "Live" : product.status[0].toUpperCase() + product.status.slice(1)}
           </span>
@@ -51,17 +51,17 @@ export default async function EditProductPage(props: PageProps<"/admin/products/
       </header>
 
       <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-3 text-lg font-semibold text-neutral-900">
+        <h2 id="details-heading" className="mb-3 text-lg font-semibold text-ink-900">
           Details
         </h2>
         <ProductForm detail={detail} />
       </section>
 
       <section aria-labelledby="variants-heading">
-        <h2 id="variants-heading" className="mb-1 text-lg font-semibold text-neutral-900">
+        <h2 id="variants-heading" className="mb-1 text-lg font-semibold text-ink-900">
           Sizes, colors and stock
         </h2>
-        <p className="mb-3 text-sm text-neutral-700">
+        <p className="mb-3 text-sm text-ink-600">
           &quot;On hand&quot; is what you have on the shelf. Items in someone&apos;s checkout are held for
           15 minutes, and &quot;Available&quot; is what is left to buy. After a return, add the item back
           here by raising &quot;On hand&quot;.
@@ -70,19 +70,19 @@ export default async function EditProductPage(props: PageProps<"/admin/products/
       </section>
 
       <section aria-labelledby="photos-heading">
-        <h2 id="photos-heading" className="mb-3 text-lg font-semibold text-neutral-900">
+        <h2 id="photos-heading" className="mb-3 text-lg font-semibold text-ink-900">
           Photos
         </h2>
         <ImagesSection productId={product.id} images={detail.images} variants={detail.variants} />
       </section>
 
       <section aria-labelledby="remove-heading" className={cardClass}>
-        <h2 id="remove-heading" className="mb-2 text-lg font-semibold text-neutral-900">
+        <h2 id="remove-heading" className="mb-2 text-lg font-semibold text-ink-900">
           Remove this product
         </h2>
         {canDelete ? (
           <ActionForm action={deleteProductAction}>
-            <p className="mb-3 text-sm text-neutral-700">
+            <p className="mb-3 text-sm text-ink-600">
               This draft has never been ordered, so it can be deleted for good, along with its photos.
             </p>
             <input type="hidden" name="productId" value={product.id} />
@@ -95,7 +95,7 @@ export default async function EditProductPage(props: PageProps<"/admin/products/
             </SubmitButton>
           </ActionForm>
         ) : (
-          <p className="text-sm text-neutral-700">
+          <p className="text-sm text-ink-600">
             {detail.hasOrders
               ? "This product has been ordered, so it can't be deleted (your order history needs it). To stop selling it, set the status to Archived."
               : "To stop selling a live product, set its status to Archived. Only drafts can be deleted."}

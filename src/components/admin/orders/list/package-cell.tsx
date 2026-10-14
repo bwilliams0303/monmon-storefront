@@ -15,7 +15,7 @@ export function PackageCell({ row, presets }: { row: ListRow; presets: PresetOpt
   const [shown, setShown] = useOptimistic(row.packagePresetId ?? "");
 
   if (!canEditPackage(row)) {
-    return <span className="text-neutral-700">{row.packageName ?? "None"}</span>;
+    return <span className="text-ink-600">{row.packageName ?? "None"}</span>;
   }
 
   const defaultName = presets.find((preset) => preset.isDefault)?.name ?? presets[0]?.name;
@@ -42,7 +42,7 @@ export function PackageCell({ row, presets }: { row: ListRow; presets: PresetOpt
         value={shown}
         disabled={pending}
         onChange={(event) => change(event.target.value)}
-        className={`w-full min-w-36 rounded-md border border-neutral-400 bg-white px-2 py-1.5 text-sm ${focusRing}`}
+        className={`w-full min-w-36 rounded-md border border-line bg-cream-100 px-2 py-1.5 text-sm ${focusRing}`}
       >
         <option value="">Default{defaultName ? ` (${defaultName})` : ""}</option>
         {presets.map((preset) => (
@@ -51,7 +51,7 @@ export function PackageCell({ row, presets }: { row: ListRow; presets: PresetOpt
           </option>
         ))}
       </select>
-      {pending ? <p className="mt-1 text-xs text-neutral-700">Saving...</p> : null}
+      {pending ? <p className="mt-1 text-xs text-ink-600">Saving...</p> : null}
       {error ? (
         <p role="alert" className="mt-1 text-xs font-medium text-red-700">
           {error}

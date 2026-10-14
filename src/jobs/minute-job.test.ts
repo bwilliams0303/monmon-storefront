@@ -1,0 +1,121 @@
+import { readFileSync } from "node:fs";
+import { eq, inArray, like } from "drizzle-orm";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { discountCodes, orders, type Db } from "@/lib/db";
+import { runMinuteJob } from "./expire-holds";
+
+describe("the per-minute job stays a standalone Lambda", () => {
+  it("imports nothing that needs Next.js", () => {
+    const source = readFileSync(new URL("./expire-holds.ts", import.meta.url), "utf8");
+    const imports = source.split("\n").filter((line) => /^\s*import .* from /.test(line));
+    for (const line of imports) {
+      if (line.includes("import type")) continue;
+      expect(line, "server-only module").not.toMatch(/server-only|"@\/|"\.\.\/lib\/(env|stripe)"|"\.\.\/lib\/db"/);
+    }
+  });
+});
+
+/** A database whose queries resolve to nothing, or throw, depending on the step. */
+function fakeDb(options: { expireFails?: boolean; activateFails?: boolean }) {
+  const chain: Record<string, unknown> = {};
+  for (const name of ["from", "leftJoin", "where", "orderBy"]) chain[name] = () => chain;
+  chain.limit = async () => [];
+  return {
+    selectDistinct: () => {
+      if (options.expireFails) throw new Error("expire step is broken");
+      return chain;
+    },
+    select: () => {
+      if (options.activateFails) throw new Error("activate step is broken");
+      return chain;
+    },
+  } as unknown as Db;
+}
+
+const noStripe = {
+  checkout: { sessions: { retrieve: vi.fn(), expire: vi.fn() } },
+  coupons: { create: vi.fn(), del: vi.fn() },
+  promotionCodes: { create: vi.fn(), update: vi.fn(), list: vi.fn() },
+} as never;
+
+describe("runMinuteJob", () => {
+  it("runs both steps and reports their results", async () => {
+    const result = await runMinuteJob({ db: fakeDb({}), stripe: noStripe });
+    expect(result.expireHolds).toEqual({ released: [], completed: [], failed: [] });
+    expect(result.activateCodes).toEqual({ activated: 0, leftOff: 0, failed: 0 });
+  });
+
+  it("still switches codes on when expiring holds throws", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await runMinuteJob({ db: fakeDb({ expireFails: true }), stripe: noStripe });
+    error.mockRestore();
+    expect(result.expireHolds).toEqual({ error: "expire step is broken" });
+    expect(result.activateCodes).toEqual({ activated: 0, leftOff: 0, failed: 0 });
+  });
+
+  it("still expires holds when switching codes on throws", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await runMinuteJob({ db: fakeDb({ activateFails: true }), stripe: noStripe });
+    error.mockRestore();
+    expect(result.expireHolds).toEqual({ released: [], completed: [], failed: [] });
+    expect(result.activateCodes).toEqual({ error: "activate step is broken" });
+  });
+});
+
+describe.skipIf(!databaseUrl)("runMinuteJob activates thank-you codes (integration)", () => {
+  const { pool, db: testDb } = createTestDb();
+  const db = testDb as unknown as Db;
+  const run = tag();
+  const sessionPrefix = `cs_test_min_${run}_`;
+
+  afterAll(async () => {
+    const mine = await testDb
+      .select({ id: orders.id })
+      .from(orders)
+      .where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
+    const ids = mine.map((o) => o.id);
+    if (ids.length > 0) await testDb.delete(discountCodes).where(inArray(discountCodes.sourceOrderId, ids));
+    await testDb.delete(orders).where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
+    await pool.end();
+  });
+
+  it("switches on a code whose start time has passed, in Stripe and in the database", async () => {
+    const [order] = await testDb
+      .insert(orders)
+      .values({
+        stripeCheckoutSessionId: `${sessionPrefix}1`,
+        email: "b@example.com",
+        subtotalCents: 100,
+        totalCents: 100,
+      })
+      .returning({ id: orders.id });
+    const [code] = await testDb
+      .insert(discountCodes)
+      .values({
+        code: `TESTM${run.toUpperCase()}1`,
+        kind: "thank_you",
+        sourceOrderId: order.id,
+        stripePromotionCodeId: `promo_min_${run}`,
+        stripeCouponId: `coupon_min_${run}`,
+        percentOff: 10,
+        maxRedemptions: 1,
+        active: false,
+        activatesAt: new Date(Date.now() - 1000),
+      })
+      .returning();
+    const update = vi.fn(async (id: string) => ({ id }));
+    const stripe = {
+      checkout: { sessions: { retrieve: vi.fn(async () => ({ status: "complete" })), expire: vi.fn() } },
+      coupons: { create: vi.fn(), del: vi.fn() },
+      promotionCodes: { create: vi.fn(), update, list: vi.fn() },
+    } as never;
+
+    const result = await runMinuteJob({ db, stripe });
+
+    expect(update).toHaveBeenCalledWith(`promo_min_${run}`, { active: true });
+    expect("activated" in result.activateCodes && result.activateCodes.activated).toBeGreaterThanOrEqual(1);
+    const [saved] = await testDb.select().from(discountCodes).where(eq(discountCodes.id, code.id));
+    expect(saved.active).toBe(true);
+  });
+});

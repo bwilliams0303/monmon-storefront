@@ -2,58 +2,60 @@ import Link from "next/link";
 import { hasSessionCookie } from "@/lib/auth/dal";
 import { cartItemCount } from "@/lib/cart/cookie";
 import { readCart } from "@/lib/cart/store";
-import { getCollections } from "@/lib/catalog/queries";
-import { SITE_NAME } from "@/lib/site";
+import { Logo } from "@/components/brand/logo";
+import { MobileMenu } from "@/components/mobile-menu";
+import { SHOP_LINKS } from "@/lib/nav";
 
-const linkClass =
-  "rounded px-1 py-1 text-sm text-neutral-700 hover:text-neutral-900 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
+const linkClass = "py-2 text-[15px] text-moss hover:text-olive hover:underline underline-offset-4";
 
 export async function SiteHeader() {
-  const [collections, cart, signedIn] = await Promise.all([
-    getCollections(),
-    readCart(),
-    hasSessionCookie(),
-  ]);
+  const [cart, signedIn] = await Promise.all([readCart(), hasSessionCookie()]);
   const cartCount = cartItemCount(cart);
 
+  // A plain <a>: /auth/login is the sign-in entry page, which can redirect on to
+  // /auth/login/start (off-site), so it must not be prefetched.
+  const account = signedIn
+    ? { href: "/account", label: "Account", plain: false }
+    : { href: "/auth/login", label: "Sign in", plain: true };
+
   return (
-    <header className="border-b border-neutral-200 bg-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-        <Link
-          href="/"
-          className="rounded text-xl font-semibold tracking-tight text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
-        >
-          {SITE_NAME}
+    <header className="relative bg-cream">
+      <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-[88px] sm:px-6">
+        <div className="justify-self-start">
+          <MobileMenu account={account} />
+          <nav aria-label="Shop" className="hidden md:block">
+            <ul className="flex items-center gap-8">
+              {SHOP_LINKS.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className={linkClass}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+
+        <Link href="/" aria-label="Mon Mon, home" className="justify-self-center pt-2.5">
+          <Logo />
         </Link>
-        <nav aria-label="Main" className="order-last w-full sm:order-none sm:w-auto">
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <li>
-              <Link href="/collections/all" className={linkClass}>
-                Shop
+
+        <nav aria-label="Account and cart" className="justify-self-end">
+          <ul className="flex items-center gap-8">
+            <li className="hidden md:block">
+              <Link href="/about" className={linkClass}>
+                About
               </Link>
             </li>
-            {collections.map((collection) => (
-              <li key={collection.id}>
-                <Link href={`/collections/${collection.slug}`} className={linkClass}>
-                  {collection.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <nav aria-label="Account and cart">
-          <ul className="flex items-center gap-5">
-            <li>
-              {signedIn ? (
-                <Link href="/account" className={linkClass}>
-                  Account
-                </Link>
-              ) : (
-                // A plain link: /auth/login is the sign-in entry page, which can redirect on to
-                // /auth/login/start (off-site), so it must not be prefetched.
-                <a href="/auth/login" className={linkClass}>
-                  Sign in
+            <li className="hidden md:block">
+              {account.plain ? (
+                <a href={account.href} className={linkClass}>
+                  {account.label}
                 </a>
+              ) : (
+                <Link href={account.href} className={linkClass}>
+                  {account.label}
+                </Link>
               )}
             </li>
             <li>
@@ -61,8 +63,9 @@ export async function SiteHeader() {
                 Cart
                 {cartCount > 0 ? (
                   <>
-                    {" "}
-                    <span aria-hidden="true">({cartCount})</span>
+                    <span aria-hidden="true" className="ml-1.5 text-stone">
+                      {cartCount}
+                    </span>
                     <span className="sr-only">, {cartCount} items</span>
                   </>
                 ) : null}

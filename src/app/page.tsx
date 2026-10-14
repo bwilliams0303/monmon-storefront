@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FullLogo } from "@/components/brand/logo";
 import { ProductGrid } from "@/components/product-grid";
 import { getActiveProducts } from "@/lib/catalog/queries";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
@@ -18,25 +19,23 @@ export default async function HomePage() {
 
   return (
     <>
-      <section className="rounded-lg bg-neutral-100 px-6 py-16 text-center sm:py-24">
-        <h1 className="text-3xl font-semibold tracking-tight text-neutral-900 sm:text-5xl">
-          Clothing made to be lived in
+      <section className="flex flex-col items-center px-4 py-12 text-center sm:py-24">
+        <FullLogo preload className="h-auto w-40 sm:w-52" />
+        <h1 className="heading-serif mt-10 max-w-3xl text-4xl sm:text-6xl">
+          Matching pajamas for the whole family
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-neutral-700">{SITE_DESCRIPTION}</p>
-        <Link
-          href="/collections/all"
-          className="mt-8 inline-block rounded-md bg-neutral-900 px-6 py-3 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
-        >
-          Shop all
+        <p className="mt-6 max-w-xl text-lg text-ink-600">
+          Made for slow mornings and soft nights.
+        </p>
+        <Link href="/collections/all" className="btn-primary mt-12 inline-block">
+          Shop the collection
         </Link>
       </section>
 
-      <section aria-labelledby="featured-heading" className="mt-12">
-        <h2
-          id="featured-heading"
-          className="mb-6 text-xl font-semibold tracking-tight text-neutral-900"
-        >
-          Featured
+      <section aria-labelledby="featured-heading" className="mt-12 border-t border-line pt-12">
+        <p className="label-caps">Featured</p>
+        <h2 id="featured-heading" className="heading-serif mb-12 mt-2 text-3xl">
+          Soft favorites
         </h2>
         <ProductGrid products={featured} headingLevel="h3" />
       </section>

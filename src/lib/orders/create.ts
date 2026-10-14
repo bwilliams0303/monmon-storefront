@@ -13,6 +13,9 @@ import type { OrderDraft } from "./session";
 /** Prefix of `orders.attention_reason` for automatically refunded oversold orders. */
 export const OVERSOLD_REASON_PREFIX = "Oversold";
 
+/** Prefix of `orders.attention_reason` when what Stripe charged does not match our records. */
+export const PRICE_CHECK_REASON_PREFIX = "Price check";
+
 export type CreateOrderResult = {
   orderId: number;
   /** created: stock decremented; oversold: recorded as refunded and canceled, stock untouched; duplicate: already existed. */
@@ -31,6 +34,10 @@ export type CreateOrderResult = {
  *    were released by the expiry job, or lapsed. If all lines fit, decrement
  *    stock and mark the holds converted. If any line does not fit the order is
  *    recorded as oversold (nothing is decremented) and the caller refunds it.
+ * 4. Cross-check what Stripe charged against our own records: each unit price
+ *    against the variant's price in the database, and the variants and
+ *    quantities against the holds checkout took for this session. A mismatch
+ *    still records the order (the customer has paid) but flags it for an admin.
  */
 export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrderResult> {
   return db.transaction(async (tx) => {
@@ -78,7 +85,12 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
 
     const ids = [...new Set(draft.lines.map((line) => line.variantId))].sort((a, b) => a - b);
     const locked = await tx
-      .select({ id: variants.id, sku: variants.sku, stock: variants.stock })
+      .select({
+        id: variants.id,
+        sku: variants.sku,
+        stock: variants.stock,
+        priceCents: variants.priceCents,
+      })
       .from(variants)
       .where(inArray(variants.id, ids))
       .orderBy(asc(variants.id))
@@ -150,6 +162,17 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
       return { orderId, outcome: "oversold" as const };
     }
 
+    const mismatches = await findChargeMismatches(tx, draft, byId, wanted);
+    if (mismatches.length > 0) {
+      await tx
+        .update(orders)
+        .set({
+          needsAttention: true,
+          attentionReason: `${PRICE_CHECK_REASON_PREFIX}: what Stripe charged does not match the store's records (${mismatches.join("; ")}). Check the payment in Stripe before shipping. A price edited while the customer was checking out also causes this.`,
+        })
+        .where(eq(orders.id, orderId));
+    }
+
     for (const [variantId, quantity] of wanted) {
       await tx
         .update(variants)
@@ -167,4 +190,47 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
       );
     return { orderId, outcome: "created" as const };
   });
+}
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/**
+ * Differences between the paid session and our records: unit prices that are not
+ * the variant's database price, and variants or quantities that differ from the
+ * holds stamped with this session. Empty when everything matches.
+ */
+async function findChargeMismatches(
+  tx: Tx,
+  draft: OrderDraft,
+  variantsById: ReadonlyMap<number, { priceCents: number }>,
+  wanted: ReadonlyMap<number, number>,
+): Promise<string[]> {
+  const mismatches: string[] = [];
+  for (const line of draft.lines) {
+    const price = variantsById.get(line.variantId)?.priceCents;
+    if (price !== undefined && price !== line.unitPriceCents) {
+      mismatches.push(
+        `variant ${line.variantId} charged ${line.unitPriceCents} cents, price is ${price} cents`,
+      );
+    }
+  }
+
+  // Any status: the expiry job may have released them, and a retry finds them converted.
+  const heldRows = await tx
+    .select({
+      variantId: stockHolds.variantId,
+      held: sum(stockHolds.quantity).mapWith(Number),
+    })
+    .from(stockHolds)
+    .where(eq(stockHolds.stripeCheckoutSessionId, draft.sessionId))
+    .groupBy(stockHolds.variantId);
+  const held = new Map(heldRows.map((row) => [row.variantId, row.held ?? 0]));
+  for (const variantId of new Set([...wanted.keys(), ...held.keys()])) {
+    const charged = wanted.get(variantId) ?? 0;
+    const reserved = held.get(variantId) ?? 0;
+    if (charged !== reserved) {
+      mismatches.push(`variant ${variantId} charged x${charged}, held x${reserved}`);
+    }
+  }
+  return mismatches;
 }

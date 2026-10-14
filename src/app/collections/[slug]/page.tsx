@@ -34,13 +34,13 @@ export default async function CollectionPage(props: PageProps<"/collections/[slu
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
+      <h1 className="heading-serif text-4xl">
         {collection.name}
       </h1>
       {collection.description ? (
-        <p className="mt-2 max-w-2xl text-neutral-700">{collection.description}</p>
+        <p className="mt-4 max-w-2xl text-ink-600">{collection.description}</p>
       ) : null}
-      <div className="mt-6">
+      <div className="mt-12">
         <ProductGrid products={products} />
       </div>
     </>

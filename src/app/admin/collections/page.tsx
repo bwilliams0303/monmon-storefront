@@ -14,8 +14,8 @@ export default async function AdminCollectionsPage(props: PageProps<"/admin/coll
 
   return (
     <div className="max-w-3xl">
-      <h1 className="text-2xl font-semibold text-neutral-900">Collections</h1>
-      <p className="mt-2 text-neutral-700">
+      <h1 className="heading-serif text-3xl">Collections</h1>
+      <p className="mt-2 text-ink-600">
         Collections group products on the store, like &quot;New arrivals&quot; or &quot;Hoodies&quot;.
       </p>
       {deleted ? (
@@ -25,15 +25,15 @@ export default async function AdminCollectionsPage(props: PageProps<"/admin/coll
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="mt-6 text-neutral-700">No collections yet.</p>
+        <p className="mt-6 text-ink-600">No collections yet.</p>
       ) : (
-        <ul className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200">
+        <ul className="mt-6 divide-y divide-line border-y border-line">
           {rows.map((row) => (
             <li key={row.id} className="flex items-center justify-between py-3">
               <Link href={`/admin/collections/${row.id}`} className={linkClass}>
                 {row.name}
               </Link>
-              <span className="text-sm text-neutral-700">
+              <span className="text-sm text-ink-600">
                 {row.productCount} {row.productCount === 1 ? "product" : "products"}
               </span>
             </li>
@@ -42,7 +42,7 @@ export default async function AdminCollectionsPage(props: PageProps<"/admin/coll
       )}
 
       <section aria-labelledby="new-collection" className={`${cardClass} mt-8`}>
-        <h2 id="new-collection" className="mb-3 text-lg font-semibold text-neutral-900">
+        <h2 id="new-collection" className="mb-3 text-lg font-semibold text-ink-900">
           Add a collection
         </h2>
         <ActionForm action={createCollectionAction} className="space-y-4">

@@ -18,6 +18,8 @@ export type FakeSessionOptions = {
   holdIds?: number[];
   /** Raw `customerId` metadata, as checkout stores it for a signed-in shopper. */
   customerId?: string;
+  /** The `stage` metadata checkout stamps on every session; defaults to development. */
+  stage?: string;
 };
 
 /** A Checkout Session and its expanded line items, shaped like Stripe's responses. */
@@ -41,6 +43,7 @@ export function fakeCheckoutSession(options: FakeSessionOptions) {
     currency: "usd",
     metadata: {
       holdIds: (options.holdIds ?? []).join(","),
+      stage: options.stage ?? "development",
       ...(options.customerId !== undefined ? { customerId: options.customerId } : {}),
     },
     payment_intent: `pi_test_${options.id}`,

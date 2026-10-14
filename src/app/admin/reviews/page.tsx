@@ -30,8 +30,8 @@ export default async function AdminReviewsPage(props: PageProps<"/admin/reviews"
 
   return (
     <div className="max-w-3xl">
-      <h1 className="text-2xl font-semibold text-neutral-900">Reviews</h1>
-      <p className="mt-2 text-neutral-700">
+      <h1 className="heading-serif text-3xl">Reviews</h1>
+      <p className="mt-2 text-ink-600">
         Only customers who bought the product can leave a review. Approve a review to show it on the
         product page.
       </p>
@@ -44,8 +44,8 @@ export default async function AdminReviewsPage(props: PageProps<"/admin/reviews"
             aria-current={s === status ? "page" : undefined}
             className={`rounded-full border px-4 py-1.5 text-sm font-medium ${
               s === status
-                ? "border-neutral-900 bg-neutral-900 text-white"
-                : "border-neutral-400 text-neutral-900 hover:bg-neutral-100"
+                ? "border-sage-700 bg-sage-700 text-cream-100"
+                : "border-line text-ink-900 hover:bg-cream-300"
             }`}
           >
             {TAB_LABELS[s]} ({counts[s]})
@@ -54,7 +54,7 @@ export default async function AdminReviewsPage(props: PageProps<"/admin/reviews"
       </nav>
 
       {rows.length === 0 ? (
-        <p className="mt-8 text-neutral-700">
+        <p className="mt-8 text-ink-600">
           {status === "pending" ? "Nothing is waiting for review. You're all caught up." : "No reviews here."}
         </p>
       ) : (
@@ -91,11 +91,11 @@ function ReviewCard({ row }: { row: ReviewRow }) {
       </div>
       <p className="mt-2 text-sm font-medium" aria-label={`${row.rating} out of 5 stars`}>
         {"★".repeat(row.rating)}
-        <span className="text-neutral-400">{"★".repeat(5 - row.rating)}</span>{" "}
-        <span className="text-neutral-900">{row.title}</span>
+        <span className="text-ink-600">{"★".repeat(5 - row.rating)}</span>{" "}
+        <span className="text-ink-900">{row.title}</span>
       </p>
-      {row.body ? <p className="mt-2 whitespace-pre-line text-sm text-neutral-800">{row.body}</p> : null}
-      <p className="mt-2 text-xs text-neutral-600">
+      {row.body ? <p className="mt-2 whitespace-pre-line text-sm text-ink-900">{row.body}</p> : null}
+      <p className="mt-2 text-xs text-ink-600">
         {row.customerEmail} · {dateFormat.format(row.createdAt)}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">

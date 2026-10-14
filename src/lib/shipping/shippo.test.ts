@@ -49,6 +49,24 @@ describe("Shippo client", () => {
     });
   });
 
+  it("asks for a scan-based return label with extra.is_return, leaving the addresses as for an outbound shipment", async () => {
+    const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      void url;
+      void init;
+      return jsonResponse({ rates: [{ object_id: "r1", provider: "USPS", servicelevel: { name: "Ground Advantage" }, amount: "6.57" }] });
+    });
+    const client = createShippoClient("shippo_test_abc", fetchFn as unknown as typeof fetch);
+
+    await client.getRates({ to: TO, parcel: { length: 10, width: 8, height: 4, weightOz: 12 }, isReturn: true });
+    await client.getRates({ to: TO, parcel: { length: 10, width: 8, height: 4, weightOz: 12 } });
+
+    const returnBody = JSON.parse(fetchFn.mock.calls[0][1]!.body as string);
+    expect(returnBody.extra).toEqual({ is_return: true });
+    expect(returnBody.address_from).toEqual(SHIP_FROM);
+    expect(returnBody.address_to).toEqual(TO);
+    expect(JSON.parse(fetchFn.mock.calls[1][1]!.body as string)).not.toHaveProperty("extra");
+  });
+
   it("buys a 4x6 PDF label", async () => {
     const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       void url;

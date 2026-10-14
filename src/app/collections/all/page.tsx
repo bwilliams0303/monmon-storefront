@@ -18,7 +18,7 @@ export default async function AllProductsPage() {
 
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight text-neutral-900">
+      <h1 className="heading-serif mb-12 text-4xl">
         {TITLE}
       </h1>
       <ProductGrid products={products} />

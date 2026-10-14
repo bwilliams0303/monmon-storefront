@@ -8,21 +8,24 @@ import { getStripe } from "@/lib/stripe";
 
 /**
  * Stripe webhook endpoint. The signature is checked against the raw body (read
- * with `request.text()`, never parsed first). Bad or missing signature: 400.
+ * with `request.text()`, never parsed first). Bad, missing or stale (over 5
+ * minutes old) signature, or a live/test event sent to the wrong stage: 400.
  * A failure while handling an event: 500, so Stripe retries; handlers are
  * idempotent. Event types we do not handle get a 200 straight away.
  */
 export async function POST(request: Request) {
   const stripe = getStripe();
   const rawBody = await request.text();
+  const { APP_STAGE: stage, STRIPE_WEBHOOK_SECRET } = env();
 
   let event;
   try {
     event = verifyStripeEvent(
       rawBody,
       request.headers.get("stripe-signature"),
-      env().STRIPE_WEBHOOK_SECRET,
+      STRIPE_WEBHOOK_SECRET,
       stripe,
+      stage,
     );
   } catch (error) {
     console.warn(
@@ -33,7 +36,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await handleStripeEvent(event, { db: getDb(), stripe, sendEmail });
+    await handleStripeEvent(event, { db: getDb(), stripe, sendEmail, stage });
   } catch (error) {
     console.error(
       `Stripe webhook ${event.type} (${event.id}) failed:`,

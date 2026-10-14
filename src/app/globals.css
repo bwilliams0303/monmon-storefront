@@ -1,28 +1,225 @@
 @import "tailwindcss";
 
+/*
+ * Mon Mon brand tokens, from the owner's style guide (docs/brand/README.md).
+ * Balance: about 80% Cream and Oat, 15% green, 5% Lemon.
+ *
+ * Contrast on Cream: Olive 6.1, Moss 7.5, Stone 5.0, Sage 3.7 (24px text and up only).
+ * Lemon is never text. On Lemon Soft use Moss text (Stone is 4.47, just under AA).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f3ea; /* cream */
+  --foreground: #49513f; /* moss */
   color-scheme: light;
+}
+
+@theme {
+  --color-cream: #f7f3ea; /* main background */
+  --color-oat: #efeadf; /* quiet panels, product cards */
+  --color-olive: #556037; /* brand ink: logo, headings, buttons */
+  --color-moss: #49513f; /* darkest text, small print */
+  --color-sage: #79816b; /* icons, dividers; text only at 24px and up */
+  --color-stone: #6e6852; /* muted text: captions, prices */
+  --color-lemon: #eed084; /* one small accent fill per layout. Never text. */
+  --color-lemon-soft: #f4e5c0; /* pale wash for sale tags and notices */
+  /* Hairlines: Sage softened into Cream. `line` so it doesn't clash with Tailwind's `border`. */
+  --color-line: color-mix(in srgb, #79816b 30%, #f7f3ea);
+
+  /*
+   * Older token names from the first brand pass, kept so existing pages (and /admin) pick up the
+   * new palette without edits. Prefer the names above in new code.
+   */
+  --color-cream-100: var(--color-cream);
+  --color-cream-200: var(--color-oat);
+  --color-cream-300: var(--color-oat);
+  --color-ink-900: var(--color-moss);
+  --color-ink-600: var(--color-stone);
+  --color-sage-700: var(--color-olive);
+  --color-sage-500: var(--color-sage);
+  --color-leaf-500: var(--color-sage);
+  --color-lemon-300: var(--color-lemon);
+  --color-wood-400: #c49c6c; /* props */
+  --color-navy-900: #1f2a44; /* ink-line illustration */
+
+  /*
+   * Type scale, about 1.25 per step. Cormorant runs small, so headings sit a step larger than
+   * the body would suggest. Mobile sizes are set where used (e.g. text-h1 sm:text-display).
+   */
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-small: 14px;
+  --text-small--line-height: 22px;
+  --text-body: 16px;
+  --text-body--line-height: 26px;
+  --text-lead: 18px;
+  --text-lead--line-height: 30px;
+  --text-h4: 22px;
+  --text-h4--line-height: 28px;
+  --text-h3: 28px;
+  --text-h3--line-height: 34px;
+  --text-h2: 36px;
+  --text-h2--line-height: 42px;
+  --text-h1: 48px;
+  --text-h1--line-height: 54px;
+  --text-display: 64px;
+  --text-display--line-height: 68px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  /* Set by next/font in src/app/layout.tsx. Two fonts only: Jost and Cormorant Garamond. */
+  --font-sans: var(--font-jost), system-ui, sans-serif;
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-serif: var(--font-cormorant), Georgia, serif; /* older name for font-display */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  background: var(--color-cream);
+  color: var(--color-moss);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 26px;
 }
 
 /* Visible keyboard focus everywhere; in the base layer so component utilities can override it. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--foreground);
-    outline-offset: 2px;
+    outline: 2px solid var(--color-olive);
+    outline-offset: 3px;
+  }
+}
+
+/*
+ * Shared brand styles. See docs/brand/USAGE.md for examples.
+ * Keep this set small; add a class only when two or more places need it.
+ * Rule 3: no italics, no script, no shadows, no gradients.
+ */
+@layer components {
+  /* Small capital label (NEW, sizes): Jost 12px, letter-spaced. Use sparingly. */
+  .label-caps {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-stone);
+  }
+
+  /* Heading: Cormorant Garamond Medium, sentence case, Olive. Set the size with text-* utilities. */
+  .heading-serif {
+    font-family: var(--font-display);
+    font-style: normal;
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--color-olive);
+  }
+
+  /* The MON MON wordmark in type: Cormorant Semibold capitals, widely spaced. */
+  .wordmark {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--color-olive);
+  }
+
+  /* Buttons: Jost Regular, sentence case, square corners. Work on <button> and <a>. */
+  .btn-primary,
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 12px 32px;
+    border: 1px solid var(--color-olive);
+    border-radius: 0;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+  .btn-primary {
+    background: var(--color-olive);
+    color: var(--color-cream);
+  }
+  .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--color-moss);
+    border-color: var(--color-moss);
+  }
+  .btn-secondary {
+    background: transparent;
+    color: var(--color-olive);
+  }
+  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--color-oat);
+  }
+  .btn-primary:disabled,
+  .btn-primary[aria-disabled="true"],
+  .btn-secondary:disabled,
+  .btn-secondary[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Text input, textarea and select. */
+  .input {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--color-cream);
+    border: 1px solid var(--color-line);
+    border-radius: 0;
+    color: var(--color-moss);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .input::placeholder {
+    color: var(--color-stone);
+    opacity: 0.8;
+  }
+  .input:focus-visible {
+    outline: 2px solid var(--color-olive);
+    outline-offset: 0;
+    border-color: var(--color-olive);
+  }
+  .input:disabled {
+    background: var(--color-oat);
+    cursor: not-allowed;
+  }
+
+  /* Card: an Oat panel, square corners, a hairline and no shadow. */
+  .card {
+    background: var(--color-oat);
+    border: 1px solid var(--color-line);
+    border-radius: 0;
+    padding: 24px;
+  }
+
+  /*
+   * Photo frame: a calm Oat placeholder that a real photo drops into. Set the shape with
+   * aspect-* utilities; a child <img> or next/image fills it.
+   */
+  .photo-frame {
+    position: relative;
+    overflow: hidden;
+    background: var(--color-oat);
+  }
+  .photo-frame > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 }
 

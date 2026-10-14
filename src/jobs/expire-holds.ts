@@ -8,6 +8,7 @@ import Stripe from "stripe";
 import { z } from "zod";
 import type { Db } from "../lib/db"; // type only: erased, so "server-only" is never loaded
 import { createPool } from "../lib/db/connect";
+import { activateDueCodes, type ActivateResult, type OneTimeStripe } from "../lib/discounts/one-time";
 import * as schema from "../lib/db/schema";
 import { stockHolds } from "../lib/db/schema";
 import { appStageSchema, checkKeyForStage } from "../lib/stage";
@@ -102,15 +103,57 @@ export const jobEnv = z
     checkKeyForStage(ctx, value.APP_STAGE, "stripe", "STRIPE_SECRET_KEY", value.STRIPE_SECRET_KEY);
   });
 
-/** Lambda entry point, invoked every minute by EventBridge. */
-export async function handler(): Promise<ExpireHoldsResult> {
+export type MinuteJobResult = {
+  expireHolds: ExpireHoldsResult | { error: string };
+  activateCodes: ActivateResult | { error: string };
+};
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * Everything the per-minute job does, in order: expire lapsed checkout holds, then switch on
+ * discount codes whose start time has passed (thank-you codes start when the customer's cancel
+ * window ends). Each step runs even if the other threw, so a Stripe problem in one never stops
+ * the other. Returns what each step did; a step that threw reports its error instead.
+ */
+export async function runMinuteJob(deps: {
+  db: Db;
+  stripe: ExpireStripe & OneTimeStripe;
+}): Promise<MinuteJobResult> {
+  const result: MinuteJobResult = {
+    expireHolds: { error: "not run" },
+    activateCodes: { error: "not run" },
+  };
+  try {
+    result.expireHolds = await expireLapsedHolds(deps);
+  } catch (error) {
+    console.error("Expiring lapsed holds failed:", errorText(error));
+    result.expireHolds = { error: errorText(error) };
+  }
+  try {
+    result.activateCodes = await activateDueCodes(deps);
+  } catch (error) {
+    console.error("Switching on due discount codes failed:", errorText(error));
+    result.activateCodes = { error: errorText(error) };
+  }
+  return result;
+}
+
+/**
+ * Lambda entry point, invoked every minute by EventBridge. Throws after both steps have run if
+ * either failed, so the failure shows up in the Lambda's error metrics.
+ */
+export async function handler(): Promise<MinuteJobResult> {
   const config = jobEnv.parse(process.env);
   const pool = createPool(config.DATABASE_URL);
   try {
     const db = drizzle({ client: pool, schema });
     const stripe = new Stripe(config.STRIPE_SECRET_KEY, { maxNetworkRetries: 2 });
-    const result = await expireLapsedHolds({ db, stripe });
-    console.info(JSON.stringify({ job: "expire-holds", ...result }));
+    const result = await runMinuteJob({ db, stripe });
+    console.info(JSON.stringify({ job: "minute", ...result }));
+    if ("error" in result.expireHolds || "error" in result.activateCodes) {
+      throw new Error("A step of the per-minute job failed (see the log above)");
+    }
     return result;
   } finally {
     await pool.end();

@@ -87,7 +87,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         { variantId: a.id, quantity: 2 },
         { variantId: b.id, quantity: 1 },
       ],
-      { db, stripe, baseUrl },
+      { db, stripe, baseUrl, stage: "development" },
     );
 
     expect(result.ok).toBe(true);
@@ -117,6 +117,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       db,
       stripe,
       baseUrl,
+      stage: "development",
       customer: { id: 77, email: "pat@example.com" },
     });
 
@@ -135,7 +136,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     // The cart can only carry ids and quantities; extra fields (a forged price) are
     // ignored because nothing reads them.
     const cart = [{ variantId: v.id, quantity: 2, priceCents: 1 }];
-    await startCheckout(cart, { db, stripe, baseUrl });
+    await startCheckout(cart, { db, stripe, baseUrl, stage: "development" });
 
     const params = create.mock.calls[0][0] as {
       line_items: { quantity: number; price_data: Record<string, unknown> }[];
@@ -168,7 +169,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         { variantId: soldOut.id, quantity: 1 },
         { variantId: inactive.id, quantity: 1 },
       ],
-      { db, stripe, baseUrl },
+      { db, stripe, baseUrl, stage: "development" },
     );
 
     expect(result).toMatchObject({ ok: false, reason: "stock" });
@@ -208,6 +209,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       db,
       stripe,
       baseUrl,
+      stage: "development",
     });
     spy.mockRestore();
 
@@ -231,6 +233,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       db,
       stripe,
       baseUrl,
+      stage: "development",
     });
     spy.mockRestore();
 
@@ -244,8 +247,8 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     const { stripe } = fakeStripe();
 
     const results = await Promise.all([
-      startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl }),
-      startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl }),
+      startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl, stage: "development" }),
+      startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl, stage: "development" }),
     ]);
 
     expect(results.filter((r) => r.ok)).toHaveLength(1);
@@ -261,7 +264,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
 
     const results = await Promise.all(
       Array.from({ length: 8 }, () =>
-        startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl }),
+        startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl, stage: "development" }),
       ),
     );
 
@@ -289,7 +292,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
                 { variantId: b.id, quantity: 1 },
                 { variantId: a.id, quantity: 1 },
               ],
-          { db, stripe, baseUrl },
+          { db, stripe, baseUrl, stage: "development" },
         ),
       ),
     );
@@ -304,6 +307,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       db,
       stripe,
       baseUrl,
+      stage: "development",
     });
     if (!started.ok) throw new Error("expected checkout to start");
 
@@ -321,6 +325,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       db,
       stripe,
       baseUrl,
+      stage: "development",
     });
     if (!started.ok) throw new Error("expected checkout to start");
 
@@ -338,6 +343,7 @@ describe("startCheckout (no database)", () => {
       db: undefined as unknown as Db,
       stripe: undefined as unknown as CheckoutStripe,
       baseUrl: "https://shop.example.com",
+      stage: "development",
     });
     expect(result).toEqual({ ok: false, reason: "empty" });
   });

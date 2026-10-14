@@ -18,11 +18,11 @@ export function CartCheckoutButton({ disabled }: { disabled: boolean }) {
         type="submit"
         disabled={disabled || pending}
         aria-busy={pending}
-        className="w-full rounded-md bg-neutral-900 px-6 py-3 text-sm font-medium text-white hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:text-neutral-700"
+        className="btn-primary w-full"
       >
         {pending ? "Starting checkout..." : "Checkout"}
       </button>
-      <p role="alert" className="mt-2 min-h-5 text-sm font-medium text-red-700">
+      <p role="alert" className="mt-2 min-h-5 text-sm text-ink-900">
         {state.error}
       </p>
     </form>

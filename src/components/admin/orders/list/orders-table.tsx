@@ -17,8 +17,8 @@ import { FulfillmentPill, PaymentPill } from "./pills";
 
 type Dialog = "package" | "status" | "buy" | null;
 
-const link = `rounded underline hover:text-neutral-900 ${focusRing}`;
-const menuItem = `block w-full px-4 py-2 text-left text-sm text-neutral-900 hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-neutral-500 aria-disabled:hover:bg-transparent`;
+const link = `rounded underline hover:text-ink-900 ${focusRing}`;
+const menuItem = `block w-full px-4 py-2 text-left text-sm text-ink-900 hover:bg-cream-300 focus-visible:bg-cream-300 focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-ink-600 aria-disabled:hover:bg-transparent`;
 
 /**
  * The orders table with checkboxes, the "N selected" bar and its Actions menu.
@@ -100,8 +100,8 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
       ) : null}
 
       {chosen.length > 0 ? (
-        <div className="sticky top-2 z-20 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-neutral-900 bg-white px-4 py-3 shadow-md">
-          <p className="text-sm font-semibold text-neutral-900" aria-live="polite">
+        <div className="sticky top-2 z-20 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-sage-700 bg-cream-100 px-4 py-3 shadow-md">
+          <p className="text-sm font-semibold text-ink-900" aria-live="polite">
             {chosen.length} selected
           </p>
           <ActionsMenu
@@ -117,10 +117,10 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
           <button type="button" onClick={() => setSelected(new Set())} className={secondaryButton}>
             Clear
           </button>
-          {pending ? <span className="text-sm text-neutral-700">Working...</span> : null}
+          {pending ? <span className="text-sm text-ink-600">Working...</span> : null}
         </div>
       ) : (
-        <p className="mb-3 text-sm text-neutral-700">
+        <p className="mb-3 text-sm text-ink-600">
           Tick the boxes to pick orders, then use the Actions menu to buy or print labels, change
           package sizes or change statuses.
         </p>
@@ -128,7 +128,7 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[64rem] text-left text-sm">
-          <thead className="border-b border-neutral-300 text-neutral-700">
+          <thead className="border-b border-line text-ink-600">
             <tr>
               <th scope="col" className="w-10 py-2 pr-2">
                 <input
@@ -153,9 +153,9 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
               <th scope="col" className="py-2 font-medium">Package</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-200">
+          <tbody className="divide-y divide-line">
             {rows.map((row) => (
-              <tr key={row.id} className={selected.has(row.id) ? "bg-neutral-50" : undefined}>
+              <tr key={row.id} className={selected.has(row.id) ? "bg-cream-300" : undefined}>
                 <td className="py-3 pr-2 align-top">
                   <input
                     type="checkbox"
@@ -175,17 +175,25 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
                     </span>
                   ) : null}
                 </td>
-                <td className="whitespace-nowrap py-3 pr-4 align-top text-neutral-700">{row.placed}</td>
-                <td className="py-3 pr-4 align-top text-neutral-900">{row.customer}</td>
-                <td className="py-3 pr-4 text-right align-top text-neutral-700">{row.items}</td>
-                <td className="py-3 pr-4 text-right align-top text-neutral-900">{row.total}</td>
+                <td className="whitespace-nowrap py-3 pr-4 align-top text-ink-600">{row.placed}</td>
+                <td className="py-3 pr-4 align-top text-ink-900">{row.customer}</td>
+                <td className="py-3 pr-4 text-right align-top text-ink-600">{row.items}</td>
+                <td className="py-3 pr-4 text-right align-top text-ink-900">{row.total}</td>
                 <td className="py-3 pr-4 align-top">
                   <PaymentPill status={row.paymentStatus} />
                 </td>
                 <td className="py-3 pr-4 align-top">
                   <FulfillmentPill status={row.fulfillmentStatus} />
+                  {row.canceledByCustomer ? (
+                    <span className="mt-1 block w-fit text-xs text-ink-600">Canceled by customer</span>
+                  ) : null}
+                  {row.cancelableUntil ? (
+                    <span className="mt-1 block w-fit rounded bg-cream-300 px-2 py-0.5 text-xs font-medium text-ink-900">
+                      Cancelable until {row.cancelableUntil}
+                    </span>
+                  ) : null}
                 </td>
-                <td className="py-3 pr-4 align-top text-neutral-700">{row.shipping ?? "Not recorded"}</td>
+                <td className="py-3 pr-4 align-top text-ink-600">{row.shipping ?? "Not recorded"}</td>
                 <td className="py-3 align-top">
                   <PackageCell row={row} presets={presets} />
                 </td>
@@ -253,7 +261,7 @@ function ActionsMenu({
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
-        className={`rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white hover:bg-neutral-700 disabled:bg-neutral-400 ${focusRing}`}
+        className={`rounded-md bg-sage-700 px-4 py-2 text-sm font-semibold text-cream-100 hover:bg-ink-900 disabled:bg-sage-700/40 ${focusRing}`}
       >
         Actions &#9662;
       </button>
@@ -261,7 +269,7 @@ function ActionsMenu({
         <div
           role="menu"
           aria-label="Actions for the selected orders"
-          className="absolute left-0 top-full z-30 mt-1 w-72 rounded-md border border-neutral-300 bg-white py-1 shadow-lg"
+          className="absolute left-0 top-full z-30 mt-1 w-72 rounded-md border border-line bg-cream-100 py-1 shadow-lg"
         >
           <button type="button" role="menuitem" className={menuItem} onClick={() => choose("buy")}>
             Buy shipping labels...
@@ -292,7 +300,7 @@ function ActionsMenu({
           >
             Print packing slips and pick list
           </a>
-          <hr className="my-1 border-neutral-200" />
+          <hr className="my-1 border-line" />
           <button type="button" role="menuitem" className={menuItem} onClick={() => choose("package")}>
             Set package...
           </button>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cancelWindowText } from "@/lib/orders/cancel-window";
 import { STORE_CONFIG } from "@/lib/store-config";
 import {
   STRIPE_SHIPPING_TAX_CODE,
@@ -79,6 +80,7 @@ describe("buildSessionParams", () => {
     items: [item(), item({ variantId: 8, unitPriceCents: 4500, quantity: 1 })],
     holdIds: [11, 12],
     baseUrl: "https://shop.example.com",
+    stage: "staging",
     nowSeconds: now,
   });
 
@@ -87,6 +89,21 @@ describe("buildSessionParams", () => {
     expect(params.automatic_tax).toEqual({ enabled: true });
     expect(params.shipping_address_collection).toEqual({ allowed_countries: ["US"] });
     expect(params.allow_promotion_codes).toBe(true);
+  });
+
+  it("tells the shopper about the cancel hour and returns above the Pay button", () => {
+    const submit = params.custom_text?.submit;
+    const message = submit && "message" in submit ? submit.message : "";
+    expect(message).toBe(
+      "Changed your mind? You can cancel within 1 hour of ordering for a full refund. After that, unworn items with tags can be returned within 30 days for store credit.",
+    );
+    expect(message.length).toBeLessThanOrEqual(1200); // Stripe's limit
+  });
+
+  it("words the cancel hour from the config value", () => {
+    expect(cancelWindowText(60)).toBe("1 hour");
+    expect(cancelWindowText(120)).toBe("2 hours");
+    expect(cancelWindowText(90)).toBe("90 minutes");
   });
 
   it("accepts card payments only (no delayed payment methods)", () => {
@@ -106,8 +123,8 @@ describe("buildSessionParams", () => {
     );
   });
 
-  it("records the hold ids and picks shipping from the subtotal", () => {
-    expect(params.metadata).toEqual({ holdIds: "11,12" });
+  it("records the hold ids and stage, and picks shipping from the subtotal", () => {
+    expect(params.metadata).toEqual({ holdIds: "11,12", stage: "staging" });
     // 2 x 2800 + 4500 = 10100, over the placeholder threshold
     expect(subtotalCents([item(), item({ unitPriceCents: 4500, quantity: 1 })])).toBe(10100);
     expect(shippingAmount(params.shipping_options ?? [])).toEqual([0]);
@@ -119,18 +136,19 @@ describe("buildSessionParams for a signed-in shopper", () => {
     items: [item()],
     holdIds: [11],
     baseUrl: "https://shop.example.com",
+    stage: "development" as const,
     nowSeconds: 1_700_000_000,
   };
 
   it("prefills the email and stores the customer id in metadata", () => {
     const params = buildSessionParams({ ...base, customer: { id: 42, email: "pat@example.com" } });
     expect(params.customer_email).toBe("pat@example.com");
-    expect(params.metadata).toEqual({ holdIds: "11", customerId: "42" });
+    expect(params.metadata).toEqual({ holdIds: "11", stage: "development", customerId: "42" });
   });
 
   it("leaves guests alone: no email, no customer id", () => {
     const params = buildSessionParams(base);
     expect(params).not.toHaveProperty("customer_email");
-    expect(params.metadata).toEqual({ holdIds: "11" });
+    expect(params.metadata).toEqual({ holdIds: "11", stage: "development" });
   });
 });

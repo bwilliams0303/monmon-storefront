@@ -1,7 +1,9 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import type { CartLine } from "@/lib/cart/cookie";
 import type { Db } from "@/lib/db";
+import type { AppStage } from "@/lib/stage";
 import {
   releaseHoldsByIds,
   releaseHoldsBySession,
@@ -35,6 +37,7 @@ export async function startCheckout(
     db: Db;
     stripe: CheckoutStripe;
     baseUrl: string;
+    stage: AppStage;
     /** Set when the shopper is signed in (guests check out without it). */
     customer?: { id: number; email: string };
   },
@@ -45,6 +48,10 @@ export async function startCheckout(
   if (!reserved.ok) return { ok: false, reason: "stock", problems: reserved.problems };
 
   const holdIds = reserved.holds.map((hold) => hold.id);
+  // Hold ids are local database ids, and local development, test databases and staging share
+  // one Stripe sandbox, so two databases can have the same ids with different carts. One random
+  // id per attempt keeps the key unique everywhere; Stripe's own network retries reuse it.
+  const attemptId = randomUUID();
   let sessionId: string | undefined;
   try {
     const session = await deps.stripe.checkout.sessions.create(
@@ -52,9 +59,10 @@ export async function startCheckout(
         items: reserved.items,
         holdIds,
         baseUrl: deps.baseUrl,
+        stage: deps.stage,
         customer: deps.customer,
       }),
-      { idempotencyKey: `checkout-holds-${holdIds.join("-")}` },
+      { idempotencyKey: `checkout-${attemptId}-holds-${holdIds.join("-")}` },
     );
     sessionId = session.id;
     if (!session.url) throw new Error("Stripe returned no checkout URL");

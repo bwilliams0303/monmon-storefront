@@ -15,6 +15,7 @@ const NAV = [
   { href: "/admin/discounts", label: "Discounts" },
   { href: "/admin/reviews", label: "Reviews" },
   { href: "/admin/packages", label: "Packages" },
+  { href: "/admin/emails", label: "Emails" },
 ];
 
 // Guards everything under /admin. Layouts do not re-render on client navigation, so
@@ -23,13 +24,13 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   await requireAdmin();
   return (
     <div>
-      <nav aria-label="Admin" className="mb-8 border-b border-neutral-200 pb-3">
+      <nav aria-label="Admin" className="mb-8 border-b border-line pb-3">
         <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           {NAV.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="font-medium text-neutral-800 underline-offset-4 hover:underline"
+                className="font-medium text-ink-900 underline-offset-4 hover:underline"
               >
                 {item.label}
               </Link>

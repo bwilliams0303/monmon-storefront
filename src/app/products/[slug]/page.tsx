@@ -126,14 +126,14 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
         afterPrice={<RatingSummary summary={summary} />}
       />
       {product.description ? (
-        <section aria-labelledby="description-heading" className="mt-12 max-w-2xl">
+        <section aria-labelledby="description-heading" className="mt-12 max-w-2xl border-t border-line pt-12">
           <h2
             id="description-heading"
-            className="text-lg font-semibold text-neutral-900"
+            className="heading-serif text-2xl"
           >
             Description
           </h2>
-          <p className="mt-2 whitespace-pre-line text-neutral-700">
+          <p className="mt-4 whitespace-pre-line text-base leading-6 text-ink-900">
             {product.description}
           </p>
         </section>

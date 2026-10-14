@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatOrderDate } from "@/app/account/format";
 import { ActionForm } from "@/components/admin/orders/action-form";
+import { ReturnsSection } from "@/components/admin/orders/returns-section";
 import {
   buyLabelAction,
   resendShippedEmailAction,
@@ -23,6 +24,8 @@ import {
   canBuyLabel,
   canTransitionFulfillment,
 } from "@/lib/orders/status";
+import { listReturnLabels } from "@/lib/returns/label";
+import { listReturns, returnedQuantities } from "@/lib/returns/service";
 import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
 
 export const metadata: Metadata = { title: "Order" };
@@ -38,7 +41,7 @@ function safeHttpUrl(value: string | null): string | null {
 }
 
 const link =
-  "rounded underline hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900";
+  "rounded underline hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700";
 
 export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id]">) {
   const { id } = await props.params;
@@ -51,6 +54,9 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
   if (!found) notFound();
   const { order, items } = found;
   const presets = await listPackages(db);
+  const returnRows = await listReturns(db, orderId);
+  const returnedUnits = await returnedQuantities(db, orderId);
+  const returnLabelRows = await listReturnLabels(db, orderId);
 
   const address = order.shippingAddress;
   const addressLines = address
@@ -102,19 +108,19 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/admin/orders" className={`text-sm text-neutral-700 ${link}`}>
+      <Link href="/admin/orders" className={`text-sm text-ink-600 ${link}`}>
         All orders
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold text-neutral-900">Order {orderNumber(order)}</h1>
-      <p className="mt-1 text-neutral-700">
+      <h1 className="mt-3 heading-serif text-3xl">Order {orderNumber(order)}</h1>
+      <p className="mt-1 text-ink-600">
         Placed {formatOrderDate(order.createdAt)} &middot; {order.customerName ?? "Unknown name"}{" "}
         &middot; {order.email}
       </p>
       <p className="mt-2 flex flex-wrap gap-2 text-sm">
-        <span className="rounded-full border border-neutral-400 px-3 py-0.5 text-neutral-900">
+        <span className="rounded-full border border-line px-3 py-0.5 text-ink-900">
           Payment: {PAYMENT_STATUS_LABELS[order.paymentStatus]}
         </span>
-        <span className="rounded-full border border-neutral-400 px-3 py-0.5 text-neutral-900">
+        <span className="rounded-full border border-line px-3 py-0.5 text-ink-900">
           Fulfillment: {FULFILLMENT_STATUS_LABELS[order.fulfillmentStatus]}
         </span>
       </p>
@@ -122,12 +128,12 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
       {order.attentionReason ? (
         <section
           aria-labelledby="attention"
-          className={`mt-6 rounded-lg border p-4 ${order.needsAttention ? "border-red-700 bg-red-50" : "border-neutral-300 bg-neutral-50"}`}
+          className={`mt-6 rounded-lg border p-4 ${order.needsAttention ? "border-red-700 bg-red-50" : "border-line bg-cream-300"}`}
         >
-          <h2 id="attention" className="text-sm font-semibold text-neutral-900">
+          <h2 id="attention" className="text-sm font-semibold text-ink-900">
             {order.needsAttention ? "Needs attention" : "Was flagged (resolved)"}
           </h2>
-          <p className="mt-1 text-sm text-neutral-800">{order.attentionReason}</p>
+          <p className="mt-1 text-sm text-ink-900">{order.attentionReason}</p>
           {order.needsAttention ? (
             <ActionForm
               action={resolveAttentionAction}
@@ -141,20 +147,20 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         </section>
       ) : null}
 
-      <section aria-labelledby="fulfilment" className="mt-6 rounded-lg border border-neutral-300 p-4">
-        <h2 id="fulfilment" className="text-lg font-semibold text-neutral-900">
+      <section aria-labelledby="fulfilment" className="mt-6 rounded-lg border border-line p-4">
+        <h2 id="fulfilment" className="text-lg font-semibold text-ink-900">
           Shipping label
         </h2>
 
         {order.fulfillmentStatus === "unfulfilled" && labelCheck.ok ? (
           <>
             {labelAlreadyBought ? (
-              <p className="mt-2 text-sm text-neutral-800">
+              <p className="mt-2 text-sm text-ink-900">
                 A label was already bought for this order but it did not finish. Click the button to
                 finish it; you will not be charged again.
               </p>
             ) : (
-              <p className="mt-2 text-sm text-neutral-800">
+              <p className="mt-2 text-sm text-ink-900">
                 Customer chose: {order.shippingRateName ?? "standard shipping"}. The cheapest USPS
                 label is bought automatically.
               </p>
@@ -168,14 +174,14 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                   className="mt-4"
                 >
                   <input type="hidden" name="orderId" value={order.id} />
-                  <label htmlFor="packageId" className="block text-sm font-medium text-neutral-900">
+                  <label htmlFor="packageId" className="block text-sm font-medium text-ink-900">
                     Package size
                   </label>
                   <select
                     id="packageId"
                     name="packageId"
                     defaultValue={order.packagePresetId ?? ""}
-                    className="mb-3 mt-1 block w-full max-w-sm rounded-md border border-neutral-400 bg-white px-3 py-2 text-base"
+                    className="mb-3 mt-1 block w-full max-w-sm rounded-md border border-line bg-cream-100 px-3 py-2 text-base"
                   >
                     <option value="">
                       Default{chosenPreset && order.packagePresetId === null ? `: ${chosenPreset.name}` : ""}
@@ -187,14 +193,14 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                     ))}
                   </select>
                 </ActionForm>
-                <p className="mt-2 text-sm text-neutral-800">
+                <p className="mt-2 text-sm text-ink-900">
                   The label will use: {chosenPreset ? describePreset(chosenPreset) : "no package yet"}.
                   Save a different package before buying to change it.
                 </p>
               </>
             )}
             {presets.length === 0 && !labelAlreadyBought ? (
-              <p className="mt-3 text-sm text-neutral-800">
+              <p className="mt-3 text-sm text-ink-900">
                 Add a package size first on the{" "}
                 <Link href="/admin/packages" className={link}>
                   Packages page
@@ -215,7 +221,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           </>
         ) : order.fulfillmentStatus === "shipped" ? (
           <>
-            <p className="mt-2 text-sm text-neutral-800">
+            <p className="mt-2 text-sm text-ink-900">
               {order.shippoTransactionId ? (
                 <>
                   {order.labelCarrier} {order.labelService}
@@ -228,7 +234,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             </p>
             <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-base">
               {labelUrl ? (
-                <a href={labelUrl} target="_blank" rel="noopener noreferrer" className={`font-semibold text-neutral-900 ${link}`}>
+                <a href={labelUrl} target="_blank" rel="noopener noreferrer" className={`font-semibold text-ink-900 ${link}`}>
                   Print label
                 </a>
               ) : null}
@@ -242,7 +248,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             </p>
             {order.shippoTransactionId ? (
               <>
-                <p className="mt-3 text-sm text-neutral-700">
+                <p className="mt-3 text-sm text-ink-600">
                   {order.shippedEmailSentAt
                     ? `Shipped email sent ${formatOrderDate(order.shippedEmailSentAt)}.`
                     : "The shipped email has NOT been sent yet."}
@@ -259,18 +265,18 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             ) : null}
           </>
         ) : (
-          <p className="mt-2 text-sm text-neutral-800">
+          <p className="mt-2 text-sm text-ink-900">
             {labelCheck.ok ? "No label can be bought for this order." : labelCheck.reason}
           </p>
         )}
       </section>
 
       {statusChanges.length > 0 ? (
-        <section aria-labelledby="status" className="mt-6 rounded-lg border border-neutral-300 p-4">
-          <h2 id="status" className="text-lg font-semibold text-neutral-900">
+        <section aria-labelledby="status" className="mt-6 rounded-lg border border-line p-4">
+          <h2 id="status" className="text-lg font-semibold text-ink-900">
             Fulfillment status
           </h2>
-          <p className="mt-2 text-sm text-neutral-800">
+          <p className="mt-2 text-sm text-ink-900">
             Now: {FULFILLMENT_STATUS_LABELS[order.fulfillmentStatus]}. These buttons never buy postage
             or email the customer.
           </p>
@@ -291,41 +297,56 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         </section>
       ) : null}
 
-      <ul className="mt-6 divide-y divide-neutral-200 border-y border-neutral-200">
+      <ul className="mt-6 divide-y divide-line border-y border-line">
         {items.map((item) => (
           <li key={item.id} className="flex items-start justify-between gap-4 py-4">
             <div>
-              <p className="font-medium text-neutral-900">{item.productName}</p>
-              <p className="text-sm text-neutral-700">{item.variantLabel}</p>
-              <p className="text-sm text-neutral-700">SKU {item.sku} &middot; Qty {item.quantity}</p>
+              <p className="font-medium text-ink-900">{item.productName}</p>
+              <p className="text-sm text-ink-600">{item.variantLabel}</p>
+              <p className="text-sm text-ink-600">SKU {item.sku} &middot; Qty {item.quantity}</p>
             </div>
-            <p className="text-sm font-medium text-neutral-900">
+            <p className="text-sm font-medium text-ink-900">
               {formatPrice(item.unitPriceCents * item.quantity)}
             </p>
           </li>
         ))}
       </ul>
 
+      {order.discountCode ? (
+        <p className="mt-4 text-right text-sm text-ink-900">
+          Discount code: <span className="font-mono font-medium">{order.discountCode}</span>
+        </p>
+      ) : null}
       <dl className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
         {totals.map(([label, value]) => (
-          <div key={label} className="flex justify-between text-neutral-700">
+          <div key={label} className="flex justify-between text-ink-600">
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
-        <div className="flex justify-between border-t border-neutral-200 pt-2 font-semibold text-neutral-900">
+        <div className="flex justify-between border-t border-line pt-2 font-semibold text-ink-900">
           <dt>Total</dt>
           <dd>{formatPrice(order.totalCents)}</dd>
         </div>
       </dl>
 
+      <ReturnsSection
+        order={order}
+        items={items}
+        rows={returnRows}
+        returned={returnedUnits}
+        requestId={crypto.randomUUID()}
+        labels={returnLabelRows}
+        labelRequestId={crypto.randomUUID()}
+      />
+
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <section aria-labelledby="ship-to">
-          <h2 id="ship-to" className="text-sm font-semibold text-neutral-900">
+          <h2 id="ship-to" className="text-sm font-semibold text-ink-900">
             Shipping address
           </h2>
           {addressLines.length > 0 ? (
-            <address className="mt-1 text-sm not-italic text-neutral-700">
+            <address className="mt-1 text-sm not-italic text-ink-600">
               {addressLines.map((line, index) => (
                 <span key={index} className="block">
                   {line}
@@ -333,15 +354,15 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
               ))}
             </address>
           ) : (
-            <p className="mt-1 text-sm text-neutral-700">Not available.</p>
+            <p className="mt-1 text-sm text-ink-600">Not available.</p>
           )}
         </section>
         <section aria-labelledby="payment">
-          <h2 id="payment" className="text-sm font-semibold text-neutral-900">
+          <h2 id="payment" className="text-sm font-semibold text-ink-900">
             Payment
           </h2>
           {order.stripePaymentIntentId ? (
-            <p className="mt-1 text-sm text-neutral-700">
+            <p className="mt-1 text-sm text-ink-600">
               <a
                 href={stripeDashboardUrl(
                   `payments/${encodeURIComponent(order.stripePaymentIntentId)}`,
@@ -354,7 +375,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
               </a>
             </p>
           ) : (
-            <p className="mt-1 text-sm text-neutral-700">No payment on record.</p>
+            <p className="mt-1 text-sm text-ink-600">No payment on record.</p>
           )}
         </section>
       </div>

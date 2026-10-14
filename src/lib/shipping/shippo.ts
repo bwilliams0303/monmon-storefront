@@ -41,7 +41,11 @@ export type ShippoPurchase = {
 
 /** The slice of Shippo that label purchase uses (easy to fake in tests). */
 export type ShippoClient = {
-  getRates(input: { to: ShippoAddress; parcel: ShippoParcel }): Promise<ShippoRate[]>;
+  /**
+   * `isReturn` asks for a scan-based return label (billed only when used): `to` is still the
+   * customer and the ship-from address is still ours, and Shippo swaps them on the label.
+   */
+  getRates(input: { to: ShippoAddress; parcel: ShippoParcel; isReturn?: boolean }): Promise<ShippoRate[]>;
   getRate(rateId: string): Promise<ShippoRate>;
   buyLabel(rateId: string, metadata: string): Promise<ShippoPurchase>;
   getTransaction(transactionId: string): Promise<ShippoPurchase>;
@@ -113,7 +117,7 @@ export function createShippoClient(token: string, fetchFn: typeof fetch = fetch)
   }
 
   return {
-    async getRates({ to, parcel }) {
+    async getRates({ to, parcel, isReturn }) {
       const shipment = await request("/shipments/", {
         address_from: SHIP_FROM,
         address_to: to,
@@ -127,6 +131,7 @@ export function createShippoClient(token: string, fetchFn: typeof fetch = fetch)
             mass_unit: "oz",
           },
         ],
+        ...(isReturn ? { extra: { is_return: true } } : {}),
         async: false,
       });
       const rates = Array.isArray(shipment.rates) ? (shipment.rates as Json[]) : [];
