@@ -136,10 +136,12 @@ describe.skipIf(!databaseUrl)("order view loader (integration)", () => {
     ]);
     const view = await getOrderView(db, order.id);
     const byName = Object.fromEntries(view!.items.map((i) => [i.productName, i.image]));
-    expect(byName["Black tee"]).toEqual({
+    expect(byName["Black tee"]).toMatchObject({
       url: `https://cdn.example.com/${prefix}/black-own-400.webp`,
       alt: "black-own",
     });
+    // Emails get a JPEG copy of the same picture (see /email-images).
+    expect(byName["Black tee"]?.jpegUrl).toMatch(/\/email-images\/\d+\.jpg$/);
     // White has no image of its own: the product's first image.
     expect(byName["White tee"]?.url).toContain("product-first-400.webp");
   });

@@ -11,9 +11,11 @@ import {
   type Order,
   type OrderItem,
 } from "@/lib/db";
+import { emailImageUrl } from "@/lib/images/email-url";
 import { absoluteUrl } from "@/lib/site";
 
-export type OrderItemImage = { url: string; alt: string };
+/** `url` is the stored WebP (the site); `jpegUrl` the JPEG copy for emails (Outlook desktop cannot show WebP). */
+export type OrderItemImage = { url: string; alt: string; jpegUrl?: string };
 export type OrderViewItem = OrderItem & { image: OrderItemImage | null };
 export type OrderView = { order: Order; items: OrderViewItem[] };
 
@@ -48,6 +50,7 @@ export async function attachItemImages(
   const toImage = (row: (typeof imageRows)[number]): OrderItemImage => ({
     url: absoluteUrl(row.url400),
     alt: row.alt,
+    jpegUrl: emailImageUrl(row.id),
   });
 
   return items.map((item) => {
