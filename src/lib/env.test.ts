@@ -21,7 +21,7 @@ const validEnv = {
 const original = { ...process.env };
 
 function setEnv(overrides: Record<string, string | undefined> = {}) {
-  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT", "APP_STAGE"])
+  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT", "APP_STAGE", "PAYMENTS_TEST_MODE"])
     delete process.env[key];
   for (const [key, value] of Object.entries({ ...validEnv, ...overrides })) {
     if (value !== undefined) process.env[key] = value;
@@ -124,6 +124,48 @@ describe("env()", () => {
       expect(() => env()).toThrow(/sk_test_ when APP_STAGE is development/);
       setEnv({ SHIPPO_API_TOKEN: "shippo_live_abc123" });
       expect(() => env()).toThrow(/SHIPPO_API_TOKEN/);
+    });
+
+    describe("PAYMENTS_TEST_MODE (production on test keys)", () => {
+      it("accepts test keys in production when it is true", () => {
+        setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", ...test });
+        expect(env().APP_STAGE).toBe("production");
+        expect(env().PAYMENTS_TEST_MODE).toBe(true);
+      });
+
+      it("refuses live keys in production when it is true, naming the variable and mode", () => {
+        setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", ...test, STRIPE_SECRET_KEY: "sk_live_abc123" });
+        expect(() => env()).toThrow(
+          /STRIPE_SECRET_KEY: must start with sk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true/,
+        );
+        setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", ...test, SHIPPO_API_TOKEN: "shippo_live_abc123" });
+        expect(() => env()).toThrow(
+          /SHIPPO_API_TOKEN: must start with shippo_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true/,
+        );
+      });
+
+      it("still requires live keys in production when it is unset or false", () => {
+        for (const flag of [undefined, "false"]) {
+          setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: flag, ...test });
+          expect(() => env()).toThrow(/sk_live_ when APP_STAGE is production/);
+          setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: flag, ...live });
+          expect(env().PAYMENTS_TEST_MODE).toBe(false);
+        }
+      });
+
+      it("does not loosen or change staging and development", () => {
+        for (const stage of ["staging", "development"]) {
+          setEnv({ APP_STAGE: stage, PAYMENTS_TEST_MODE: "true", ...test });
+          expect(env().APP_STAGE).toBe(stage);
+          setEnv({ APP_STAGE: stage, PAYMENTS_TEST_MODE: "true", ...live });
+          expect(() => env()).toThrow(new RegExp(`sk_test_ when APP_STAGE is ${stage}`));
+        }
+      });
+
+      it("rejects a value that is not true or false", () => {
+        setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "yes", ...live });
+        expect(() => env()).toThrow(/PAYMENTS_TEST_MODE/);
+      });
     });
 
     it("rejects an unrecognized key prefix", () => {

@@ -11,7 +11,7 @@ import { createPool } from "../lib/db/connect";
 import { activateDueCodes, type ActivateResult, type OneTimeStripe } from "../lib/discounts/one-time";
 import * as schema from "../lib/db/schema";
 import { stockHolds } from "../lib/db/schema";
-import { appStageSchema, checkKeyForStage } from "../lib/stage";
+import { appStageSchema, checkKeyForStage, paymentsTestModeSchema } from "../lib/stage";
 
 /** The slice of the Stripe client the job uses (easy to fake in tests). */
 export type ExpireStripe = {
@@ -92,15 +92,23 @@ export async function expireLapsedHolds(deps: {
   return result;
 }
 
-/** Same Stripe key rule as src/lib/env.ts: sk_live_ only when APP_STAGE is production. */
+/** Same Stripe key rule as src/lib/env.ts: sk_live_ only in production without PAYMENTS_TEST_MODE. */
 export const jobEnv = z
   .object({
     APP_STAGE: appStageSchema,
+    PAYMENTS_TEST_MODE: paymentsTestModeSchema,
     DATABASE_URL: z.string().min(1),
     STRIPE_SECRET_KEY: z.string().min(1),
   })
   .superRefine((value, ctx) => {
-    checkKeyForStage(ctx, value.APP_STAGE, "stripe", "STRIPE_SECRET_KEY", value.STRIPE_SECRET_KEY);
+    checkKeyForStage(
+      ctx,
+      value.APP_STAGE,
+      "stripe",
+      "STRIPE_SECRET_KEY",
+      value.STRIPE_SECRET_KEY,
+      value.PAYMENTS_TEST_MODE,
+    );
   });
 
 export type MinuteJobResult = {

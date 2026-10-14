@@ -16,7 +16,7 @@ import { getStripe } from "@/lib/stripe";
 export async function POST(request: Request) {
   const stripe = getStripe();
   const rawBody = await request.text();
-  const { APP_STAGE: stage, STRIPE_WEBHOOK_SECRET } = env();
+  const { APP_STAGE: stage, PAYMENTS_TEST_MODE, STRIPE_WEBHOOK_SECRET } = env();
 
   let event;
   try {
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       STRIPE_WEBHOOK_SECRET,
       stripe,
       stage,
+      PAYMENTS_TEST_MODE,
     );
   } catch (error) {
     console.warn(

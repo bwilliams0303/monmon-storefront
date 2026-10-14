@@ -15,7 +15,8 @@ export const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300;
 /**
  * Verifies the `Stripe-Signature` header against the raw request body, then
  * checks the event's mode: production only accepts live events and every other
- * stage only test events. Throws if anything does not match.
+ * stage only test events. Production on test keys (`paymentsTestMode`, see src/lib/stage.ts)
+ * accepts test events only. Throws if anything does not match.
  */
 export function verifyStripeEvent(
   rawBody: string,
@@ -23,6 +24,7 @@ export function verifyStripeEvent(
   secret: string,
   stripe: Pick<Stripe, "webhooks">,
   stage: AppStage,
+  paymentsTestMode = false,
 ): Stripe.Event {
   if (!signatureHeader) throw new Error("Missing Stripe-Signature header");
   const event = stripe.webhooks.constructEvent(
@@ -31,7 +33,7 @@ export function verifyStripeEvent(
     secret,
     STRIPE_SIGNATURE_TOLERANCE_SECONDS,
   );
-  const wantLive = stage === "production";
+  const wantLive = stage === "production" && !paymentsTestMode;
   if (event.livemode !== wantLive) {
     throw new Error(
       `${event.livemode ? "Live" : "Test"} mode event ${event.id} sent to the ${stage} stage`,
