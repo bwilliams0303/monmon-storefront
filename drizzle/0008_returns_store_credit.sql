@@ -62,7 +62,6 @@ CREATE TABLE "returns" (
 	CONSTRAINT "returns_one_payout" CHECK (NOT ("returns"."discount_code_id" IS NOT NULL AND "returns"."stripe_refund_id" IS NOT NULL))
 );
 --> statement-breakpoint
-ALTER TABLE "order_items" ADD COLUMN "returned_quantity" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "credit_leftovers" ADD CONSTRAINT "credit_leftovers_order_id_orders_id_fk" FOREIGN KEY ("order_id") REFERENCES "public"."orders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "credit_leftovers" ADD CONSTRAINT "credit_leftovers_discount_code_id_discount_codes_id_fk" FOREIGN KEY ("discount_code_id") REFERENCES "public"."discount_codes"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "return_items" ADD CONSTRAINT "return_items_return_id_returns_id_fk" FOREIGN KEY ("return_id") REFERENCES "public"."returns"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -75,4 +74,24 @@ CREATE INDEX "return_items_order_item_id_idx" ON "return_items" USING btree ("or
 CREATE INDEX "return_labels_order_id_idx" ON "return_labels" USING btree ("order_id");--> statement-breakpoint
 CREATE INDEX "returns_order_id_idx" ON "returns" USING btree ("order_id");--> statement-breakpoint
 CREATE INDEX "returns_discount_code_id_idx" ON "returns" USING btree ("discount_code_id");--> statement-breakpoint
-ALTER TABLE "order_items" ADD CONSTRAINT "order_items_returned_within_quantity" CHECK ("order_items"."returned_quantity" >= 0 AND "order_items"."returned_quantity" <= "order_items"."quantity");
+-- Hand-written: more units can never be returned than were bought, even when many requests run at
+-- once. The trigger locks the order item's row, so concurrent inserts take turns and each sees the
+-- earlier ones. (drizzle-kit cannot generate triggers, so this part is not in the schema file.)
+CREATE FUNCTION "return_items_check_quantity"() RETURNS trigger AS $$
+DECLARE
+	bought integer;
+	already integer;
+BEGIN
+	SELECT "quantity" INTO bought FROM "order_items" WHERE "id" = NEW."order_item_id" FOR UPDATE;
+	SELECT COALESCE(SUM("quantity"), 0) INTO already FROM "return_items"
+		WHERE "order_item_id" = NEW."order_item_id" AND "id" <> NEW."id";
+	IF already + NEW."quantity" > bought THEN
+		RAISE EXCEPTION 'More units returned than bought for order item %', NEW."order_item_id"
+			USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+--> statement-breakpoint
+CREATE TRIGGER "return_items_check_quantity" BEFORE INSERT OR UPDATE OF "quantity", "order_item_id" ON "return_items"
+	FOR EACH ROW EXECUTE FUNCTION "return_items_check_quantity"();

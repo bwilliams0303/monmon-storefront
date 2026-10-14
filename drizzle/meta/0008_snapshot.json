@@ -1,5 +1,5 @@
 {
-  "id": "a5b02d14-2bcc-4505-ac03-1d4dcf3efa4a",
+  "id": "895acf8b-b5b0-4bcd-85a3-b62465ffd60e",
   "prevId": "c54f5a3d-6301-46f8-b006-9fafd0ac97b4",
   "version": "7",
   "dialect": "postgresql",
@@ -558,13 +558,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "returned_quantity": {
-          "name": "returned_quantity",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {
@@ -634,10 +627,6 @@
         "order_items_quantity_positive": {
           "name": "order_items_quantity_positive",
           "value": "\"order_items\".\"quantity\" > 0"
-        },
-        "order_items_returned_within_quantity": {
-          "name": "order_items_returned_within_quantity",
-          "value": "\"order_items\".\"returned_quantity\" >= 0 AND \"order_items\".\"returned_quantity\" <= \"order_items\".\"quantity\""
         }
       },
       "isRLSEnabled": false

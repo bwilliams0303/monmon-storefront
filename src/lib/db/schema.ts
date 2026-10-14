@@ -285,17 +285,11 @@ export const orderItems = pgTable(
     sku: text("sku").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     quantity: integer("quantity").notNull(),
-    /** Units that are part of a return. Only the returns code changes it; the check below makes over-returning impossible. */
-    returnedQuantity: integer("returned_quantity").notNull().default(0),
   },
   (t) => [
     index("order_items_order_id_idx").on(t.orderId),
     index("order_items_variant_id_idx").on(t.variantId),
     check("order_items_quantity_positive", sql`${t.quantity} > 0`),
-    check(
-      "order_items_returned_within_quantity",
-      sql`${t.returnedQuantity} >= 0 AND ${t.returnedQuantity} <= ${t.quantity}`,
-    ),
   ],
 );
 
