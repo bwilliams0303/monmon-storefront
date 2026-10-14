@@ -10,6 +10,7 @@ import {
 } from "@/lib/orders/display";
 import type { ReviewTarget } from "@/lib/reviews/service";
 import type { Order } from "@/lib/db/schema";
+import type { ThankYouView } from "@/lib/orders/thank-you";
 import type { OrderViewItem } from "@/lib/orders/view";
 
 const reviewLinkLabel = {
@@ -23,7 +24,9 @@ type Props = {
   items: readonly OrderViewItem[];
   /** Account page only: variant id -> where the customer stands with reviewing it. */
   reviewTargets?: ReadonlyMap<number, ReviewTarget>;
-  /** Rendered under the order number (a back link, a sign-in note). */
+  /** The order's thank-you code, when it has one that is still good. */
+  thankYou?: ThankYouView | null;
+  /** Rendered under the order number (a back link, the cancel button, a sign-in note). */
   children?: React.ReactNode;
 };
 
@@ -31,7 +34,7 @@ type Props = {
  * The order, as a customer sees it. Shared by the private link page (/orders/[token]) and
  * the signed-in page (/account/orders/[id]) so they never drift apart.
  */
-export function OrderDetail({ order, items, reviewTargets, children }: Props) {
+export function OrderDetail({ order, items, reviewTargets, thankYou, children }: Props) {
   const progress = orderProgress(order);
   const address = addressLines(order);
   const trackingUrl = safeHttpUrl(order.trackingUrl);
@@ -50,6 +53,13 @@ export function OrderDetail({ order, items, reviewTargets, children }: Props) {
         ) : null}
         <span className="ml-3 text-sm text-ink-600">{progress.detail}</span>
       </p>
+
+      {order.canceledAt ? (
+        <p className="mt-4 border border-line bg-cream-200 p-4 text-sm text-ink-900">
+          You canceled this order. We refunded {formatPrice(order.totalCents)} to your original
+          payment method; it can take 5 to 10 business days to appear.
+        </p>
+      ) : null}
 
       {children}
 
@@ -136,6 +146,17 @@ export function OrderDetail({ order, items, reviewTargets, children }: Props) {
           <dd>{grandTotal[1]}</dd>
         </div>
       </dl>
+
+      {thankYou ? (
+        <section aria-labelledby="thank-you-code" className="mt-8 bg-lemon-soft p-5">
+          <h2 id="thank-you-code" className="label-caps">
+            Your thank-you code
+          </h2>
+          <p className="mt-2 text-sm text-ink-900">{thankYou.value}</p>
+          <p className="mt-1 break-all text-2xl tracking-wide text-ink-900">{thankYou.code}</p>
+          <p className="mt-1 text-sm text-ink-900">{thankYou.note}</p>
+        </section>
+      ) : null}
 
       <section aria-labelledby="ship-to" className="mt-8">
         <h2 id="ship-to" className="label-caps">
