@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatOrderDate } from "@/app/account/format";
 import { ActionForm } from "@/components/admin/orders/action-form";
+import { ReturnsSection } from "@/components/admin/orders/returns-section";
 import {
   buyLabelAction,
   resendShippedEmailAction,
@@ -23,6 +24,8 @@ import {
   canBuyLabel,
   canTransitionFulfillment,
 } from "@/lib/orders/status";
+import { listReturnLabels } from "@/lib/returns/label";
+import { listReturns, returnedQuantities } from "@/lib/returns/service";
 import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
 
 export const metadata: Metadata = { title: "Order" };
@@ -51,6 +54,9 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
   if (!found) notFound();
   const { order, items } = found;
   const presets = await listPackages(db);
+  const returnRows = await listReturns(db, orderId);
+  const returnedUnits = await returnedQuantities(db, orderId);
+  const returnLabelRows = await listReturnLabels(db, orderId);
 
   const address = order.shippingAddress;
   const addressLines = address
@@ -323,6 +329,16 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           <dd>{formatPrice(order.totalCents)}</dd>
         </div>
       </dl>
+
+      <ReturnsSection
+        order={order}
+        items={items}
+        rows={returnRows}
+        returned={returnedUnits}
+        requestId={crypto.randomUUID()}
+        labels={returnLabelRows}
+        labelRequestId={crypto.randomUUID()}
+      />
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <section aria-labelledby="ship-to">

@@ -57,6 +57,13 @@
       "when": 1791935343909,
       "tag": "0007_discount_manager",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791937179875,
+      "tag": "0008_returns_store_credit",
+      "breakpoints": true
     }
   ]
 }

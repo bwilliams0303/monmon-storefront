@@ -1,8 +1,10 @@
 import "server-only";
 import type { AppStage } from "@/lib/stage";
+import type { OneTimeStripe } from "@/lib/discounts/one-time";
 import { createOrder, type CreateOrderResult } from "./create";
 import { recordOrderDiscount } from "./discount";
 import { finalizeOrder, type FinalizeDeps } from "./finalize";
+import { issueLeftoverCredit } from "./leftover";
 import { buildOrderDraft, inspectSession } from "./session";
 
 export type ProcessResult =
@@ -16,7 +18,7 @@ export type ProcessResult =
  */
 export async function processCheckoutSession(
   sessionId: string,
-  deps: FinalizeDeps & { stage: AppStage },
+  deps: FinalizeDeps & { stage: AppStage; creditStripe?: OneTimeStripe },
 ): Promise<ProcessResult> {
   const session = await deps.stripe.checkout.sessions.retrieve(sessionId, {
     expand: ["shipping_cost.shipping_rate", "discounts.promotion_code"],
@@ -43,6 +45,16 @@ export async function processCheckoutSession(
 
   const result = await createOrder(buildOrderDraft(session, lineItems.data), deps.db);
   await recordOrderDiscount(deps.db, result.orderId, session);
+  // Never throws. The webhook passes the full Stripe client (typed narrowly as OrdersStripe), which
+  // has the coupon and promotion code calls; tests pass `creditStripe`.
+  await issueLeftoverCredit(
+    {
+      db: deps.db,
+      stripe: deps.creditStripe ?? (deps.stripe as unknown as OneTimeStripe),
+      sendEmail: deps.sendEmail,
+    },
+    result.orderId,
+  );
   await finalizeOrder(result.orderId, deps);
   return result;
 }

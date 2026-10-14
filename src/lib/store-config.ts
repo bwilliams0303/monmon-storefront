@@ -16,6 +16,8 @@ export const STORE_CONFIG = {
   maxCartLines: 30,
   /** How long clicking Checkout holds stock, in minutes. PLACEHOLDER. */
   holdMinutes: 15,
+  /** Customers can cancel for a full refund this long after ordering (minutes). Labels can't be bought until it passes. */
+  cancelWindowMinutes: 60,
 } as const;
 
 /**
