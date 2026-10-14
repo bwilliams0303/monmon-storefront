@@ -24,6 +24,9 @@ export function FullLogo({ className = "", preload = false }: { className?: stri
       width={720}
       height={682}
       preload={preload}
+      // Served as-is: the deployed image optimizer (OpenNext 3.9.14 with Next 16.3) fails on local
+      // files ("s is not a function"), and this PNG is already small.
+      unoptimized
       className={className}
     />
   );
