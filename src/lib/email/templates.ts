@@ -1,5 +1,6 @@
 import { formatPrice } from "@/lib/catalog/format";
 import type { Order, OrderItem } from "@/lib/db/schema";
+import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import {
   addressLines,
@@ -24,12 +25,26 @@ import {
   type Section,
 } from "./layout";
 
-/** An order line, with its picture when one was loaded (see `attachItemImages`). */
-export type EmailItem = OrderItem & { image?: { url: string; alt: string } | null };
+/**
+ * An order line, with its picture when one was loaded (see `attachItemImages`). `jpegUrl` is the
+ * JPEG copy of the picture: the stored image is WebP, which Outlook for desktop cannot show.
+ */
+export type EmailItem = OrderItem & {
+  image?: { url: string; alt: string; jpegUrl?: string } | null;
+};
 
 type OrderEmailInput = {
   order: Order;
   items: readonly EmailItem[];
+};
+
+/** The thank-you code as the confirmation email shows it (what `issueThankYouCode` returns). */
+export type EmailThankYouCode = {
+  code: string;
+  percentOff: number | null;
+  amountOffCents: number | null;
+  activatesAt: Date | null;
+  expiresAt: Date | null;
 };
 
 /** Order number shown to customers. TODO: confirm the format with the owner. */
@@ -67,9 +82,10 @@ function viewOrderButton(order: Order, style: "primary" | "secondary" = "primary
 
 /** An absolute http(s) image URL, or null. Order data is untrusted; so is a stored image URL. */
 function photoSrc(item: EmailItem): string | null {
-  if (!item.image?.url) return null;
+  const url = item.image?.jpegUrl ?? item.image?.url;
+  if (!url) return null;
   try {
-    return safeHttpUrl(absoluteUrl(item.image.url));
+    return safeHttpUrl(absoluteUrl(url));
   } catch {
     return null;
   }
@@ -140,12 +156,56 @@ function contactLine(): Section {
   };
 }
 
+/**
+ * Plain text, no link: the customer reaches the cancel button by opening their account (the
+ * "View your order" button leads there), so the only link in the email stays that button.
+ */
+function cancelNote(order: Order): Section {
+  const until = formatMoment(cancelDeadline(order.createdAt), order.createdAt);
+  const how =
+    order.customerId !== null
+      ? "open your account, choose this order, then select Cancel order"
+      : "sign in or create an account with this email address, open this order, then select Cancel order";
+  const text = `Changed your mind? Until ${until} you can cancel for a full refund: ${how}.`;
+  return {
+    html: block(
+      `<p style="margin:0;font-size:15px;line-height:24px;color:${COLORS.muted};">Changed your mind? Until <strong style="color:${COLORS.text};">${escapeHtml(until)}</strong> you can cancel for a full refund: ${escapeHtml(how)}.</p>`,
+      24,
+    ),
+    text,
+  };
+}
+
+/** The one-time thank-you code, switched on once the cancel window has passed. Empty without a code. */
+function thankYouSection(order: Order, code: EmailThankYouCode | null | undefined): Section {
+  if (!code) return EMPTY_SECTION;
+  const value =
+    code.percentOff !== null
+      ? `${code.percentOff}% off`
+      : `${formatPrice(code.amountOffCents ?? 0)} off`;
+  const when = [
+    code.activatesAt ? `works from ${formatMoment(code.activatesAt, order.createdAt)}` : "works right away",
+    code.expiresAt ? `until ${formatOrderDate(code.expiresAt)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const note = `One use. It ${when}.`;
+  const intro = paragraph("As a thank-you, here is a code for your next order:");
+  const box = callout(`${value} your next order`, code.code, note);
+  return { html: intro.html + box.html, text: `${intro.text}\n${box.text}` };
+}
+
 // ---------------------------------------------------------------------------
 // Order emails
 // ---------------------------------------------------------------------------
 
-/** Sent once when an order is created and fulfilled. */
-export function orderConfirmationEmail(input: OrderEmailInput): EmailMessage {
+/**
+ * Sent once when an order is created. Carries the order's one-time thank-you code when it has
+ * one (`thankYouCode`), and says when the customer can still cancel for a full refund.
+ */
+export function orderConfirmationEmail(
+  input: OrderEmailInput & { thankYouCode?: EmailThankYouCode | null },
+): EmailMessage {
   const { order, items } = input;
   const number = orderNumber(order);
   const subject = `Your ${SITE_NAME} order ${number}`;
@@ -154,18 +214,45 @@ export function orderConfirmationEmail(input: OrderEmailInput): EmailMessage {
     paragraph("We have received your payment and are getting your order ready."),
     orderMeta(order),
     viewOrderButton(order),
+    cancelNote(order),
     itemsSection(items, "Your order"),
     totalsSection(order),
     addressSection(order),
     labelled("What happens next", [
-      "We will pack your order and email your tracking number as soon as it ships.",
+      "We will pack your order. We will notify you when your tracking number has been issued (this will be in another email).",
       "You can check on your order any time with the button above.",
     ]),
+    thankYouSection(order, input.thankYouCode),
     contactLine(),
   ];
   const body = emailShell({
     title: subject,
     preheader: `Thank you! We received your order ${number}.`,
+    sections,
+  });
+  return { to: order.email, subject, ...body };
+}
+
+/** Sent once when the customer cancels their order inside the cancel window. */
+export function orderCanceledEmail(input: OrderEmailInput): EmailMessage {
+  const { order, items } = input;
+  const number = orderNumber(order);
+  const subject = `Your ${SITE_NAME} order ${number} is canceled`;
+  const intro =
+    `Your order ${number} is canceled, as you asked. We have refunded the full amount (${formatPrice(order.totalCents)}) ` +
+    `to your original payment method. Refunds usually take 5 to 10 business days to appear.`;
+  const sections: Section[] = [
+    heading("Your order is canceled"),
+    paragraph(intro),
+    orderMeta(order),
+    viewOrderButton(order),
+    itemsSection(items, "What was in the order"),
+    totalsSection(order),
+    contactLine(),
+  ];
+  const body = emailShell({
+    title: subject,
+    preheader: `Order ${number} is canceled and refunded.`,
     sections,
   });
   return { to: order.email, subject, ...body };

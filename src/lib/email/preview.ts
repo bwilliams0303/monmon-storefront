@@ -2,8 +2,10 @@ import type { Order } from "@/lib/db/schema";
 import type { OrderView } from "@/lib/orders/view";
 import { siteUrl } from "@/lib/site";
 import type { EmailMessage } from "./index";
+import { cancelDeadline } from "@/lib/orders/cancel-window";
 import {
   orderApologyEmail,
+  orderCanceledEmail,
   orderConfirmationEmail,
   orderShippedEmail,
   passwordResetCodeEmail,
@@ -59,6 +61,10 @@ function sampleOrderView(): OrderView {
     shippedEmailSentAt: null,
     confirmationEmailSentAt: null,
     stripeRefundId: null,
+    cancelClaimedAt: null,
+    canceledAt: null,
+    cancelRefundId: null,
+    cancelEmailSentAt: null,
     shippedAt: null,
     createdAt: now,
     updatedAt: now,
@@ -102,10 +108,25 @@ export function buildEmailPreviews(view: OrderView | null): {
         labelCarrier: order.labelCarrier ?? "USPS",
       };
 
+  // A made-up thank-you code, so the owner sees the block that real orders get.
+  const activatesAt = cancelDeadline(order.createdAt);
+  const thankYouCode = {
+    code: "THANKS7K2M9XQA",
+    percentOff: 10,
+    amountOffCents: null,
+    activatesAt,
+    expiresAt: new Date(activatesAt.getTime() + 60 * 24 * 60 * 60 * 1000),
+  };
+
   return {
     source: view ? "order" : "sample",
     previews: [
-      { id: "confirmation", name: "Order confirmation", email: orderConfirmationEmail({ order, items }) },
+      {
+        id: "confirmation",
+        name: "Order confirmation",
+        email: orderConfirmationEmail({ order, items, thankYouCode }),
+      },
+      { id: "canceled", name: "Order canceled by the customer", email: orderCanceledEmail({ order, items }) },
       { id: "shipped", name: "Order shipped", email: orderShippedEmail({ order: shipped, items }) },
       { id: "apology", name: "Sold out, order refunded", email: orderApologyEmail({ order, items }) },
       {
