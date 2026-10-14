@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cancelWindowText } from "@/lib/orders/cancel-window";
 import { STORE_CONFIG } from "@/lib/store-config";
 import {
   STRIPE_SHIPPING_TAX_CODE,
@@ -88,6 +89,21 @@ describe("buildSessionParams", () => {
     expect(params.automatic_tax).toEqual({ enabled: true });
     expect(params.shipping_address_collection).toEqual({ allowed_countries: ["US"] });
     expect(params.allow_promotion_codes).toBe(true);
+  });
+
+  it("tells the shopper about the cancel hour and returns above the Pay button", () => {
+    const submit = params.custom_text?.submit;
+    const message = submit && "message" in submit ? submit.message : "";
+    expect(message).toBe(
+      "Changed your mind? You can cancel within 1 hour of ordering for a full refund. After that, unworn items with tags can be returned within 30 days for store credit.",
+    );
+    expect(message.length).toBeLessThanOrEqual(1200); // Stripe's limit
+  });
+
+  it("words the cancel hour from the config value", () => {
+    expect(cancelWindowText(60)).toBe("1 hour");
+    expect(cancelWindowText(120)).toBe("2 hours");
+    expect(cancelWindowText(90)).toBe("90 minutes");
   });
 
   it("accepts card payments only (no delayed payment methods)", () => {
