@@ -24,8 +24,25 @@ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'monmon_app')
 \gexec
 
 -- A plain login role: no superuser, no CREATEDB/CREATEROLE, no replication, not neon_superuser.
-ALTER ROLE monmon_app WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS
-  PASSWORD :'app_password';
+-- Those attributes can't be named here: Postgres lets only a role that has an attribute set it,
+-- even to turn it off (SUPERUSER needs a superuser), and the Neon owner isn't a superuser. A new
+-- role starts without any of them, so they are checked below instead.
+ALTER ROLE monmon_app WITH LOGIN PASSWORD :'app_password';
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM pg_roles
+    WHERE rolname = 'monmon_app'
+      AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)
+  ) THEN
+    RAISE EXCEPTION 'monmon_app has SUPERUSER, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS; drop it and re-run';
+  END IF;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'neon_superuser')
+     AND pg_has_role('monmon_app', 'neon_superuser', 'MEMBER') THEN
+    RAISE EXCEPTION 'monmon_app is a member of neon_superuser; drop it and re-run';
+  END IF;
+END
+$$;
 -- Fail fast rather than letting a stuck query hold connections.
 ALTER ROLE monmon_app SET statement_timeout = '30s';
 

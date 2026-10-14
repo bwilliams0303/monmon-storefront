@@ -36,6 +36,38 @@ describe("jobEnv (Stripe key per stage)", () => {
     expect(parse({ APP_STAGE: "development", STRIPE_SECRET_KEY: "sk_test_abc" }).success).toBe(true);
   });
 
+  describe("PAYMENTS_TEST_MODE", () => {
+    it("accepts a test key in production when it is true", () => {
+      const ok = parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", STRIPE_SECRET_KEY: "sk_test_abc" });
+      expect(ok.success).toBe(true);
+    });
+
+    it("refuses a live key in production when it is true", () => {
+      const result = parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", STRIPE_SECRET_KEY: "sk_live_abc" });
+      expect(result.success).toBe(false);
+      expect(JSON.stringify(result.error?.issues)).toContain(
+        "sk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true",
+      );
+    });
+
+    it("still requires a live key in production when it is false or unset", () => {
+      const off = parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "false", STRIPE_SECRET_KEY: "sk_test_abc" });
+      expect(off.success).toBe(false);
+      expect(parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "false", STRIPE_SECRET_KEY: "sk_live_abc" }).success).toBe(true);
+    });
+
+    it("does not change staging or development", () => {
+      for (const stage of ["staging", "development"]) {
+        expect(parse({ APP_STAGE: stage, PAYMENTS_TEST_MODE: "true", STRIPE_SECRET_KEY: "sk_test_abc" }).success).toBe(true);
+        expect(parse({ APP_STAGE: stage, PAYMENTS_TEST_MODE: "true", STRIPE_SECRET_KEY: "sk_live_abc" }).success).toBe(false);
+      }
+    });
+
+    it("rejects a value that is not true or false", () => {
+      expect(parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "yes", STRIPE_SECRET_KEY: "sk_live_abc" }).success).toBe(false);
+    });
+  });
+
   it("treats an unset stage like development", () => {
     const unset = parse({ STRIPE_SECRET_KEY: "sk_test_abc" });
     expect(unset.success).toBe(true);

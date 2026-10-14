@@ -82,10 +82,12 @@ describe.skipIf(!databaseUrl)("leftover store credit (integration)", () => {
     return { sessionId, stripe };
   }
 
+  // Leftover codes only. The order may also get a thank-you code when another test file has
+  // switched thank-you codes on in the shared database; it is cleaned up but not counted.
   async function newCodesFor(orderId: number) {
     const rows = await testDb.select().from(discountCodes).where(eq(discountCodes.sourceOrderId, orderId));
     codeIds.push(...rows.map((r) => r.id));
-    return rows;
+    return rows.filter((r) => r.kind !== "thank_you");
   }
 
   async function run1(sessionId: string, deps: Parameters<typeof processCheckoutSession>[1]) {
