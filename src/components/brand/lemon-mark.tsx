@@ -12,6 +12,9 @@ export function LemonMark({ className, size = 32 }: { className?: string; size?:
       alt=""
       width={241}
       height={256}
+      // Served as-is: the deployed image optimizer (OpenNext 3.9.14 with Next 16.3) fails on local
+      // files ("s is not a function"), and this PNG is already small.
+      unoptimized
       className={className}
       style={{ height: size, width: "auto" }}
     />
