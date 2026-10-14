@@ -257,6 +257,9 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     expect(message.text).toContain(row.code);
     expect(message.text).toContain("$29.16");
     expect(message.text).toContain("never expires");
+    // The shared email footer carries the help line; these emails add none of their own.
+    expect(message.text).not.toContain("[contact email]");
+    expect(message.text).not.toMatch(/Questions\?/);
   });
 
   it("does not restock when asked not to", async () => {

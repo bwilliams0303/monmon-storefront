@@ -47,7 +47,8 @@ export default function ShippingPolicyPage() {
           <li>
             Processing: we pack and ship orders within {BUSINESS_FACTS.processingTime}. Your order is not
             shipped during its first {BUSINESS_FACTS.cancelWindow}, because that is when you can cancel it for
-            a full refund (see our{" "}
+            a full refund: sign in and open the order in your account, or select View your order in your
+            confirmation email, then select Cancel order (see our{" "}
             <Link href="/policies/returns" className="underline underline-offset-2">
               returns policy
             </Link>

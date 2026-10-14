@@ -4,13 +4,10 @@ import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { SITE_NAME, absoluteUrl } from "@/lib/site";
 import type { EmailMessage } from "./index";
 import {
-  COLORS,
   EMPTY_SECTION,
-  block,
   button,
   callout,
   emailShell,
-  escapeHtml,
   heading,
   labelled,
   paragraph,
@@ -19,27 +16,8 @@ import {
 import { orderNumber, orderViewUrl } from "./templates";
 
 // Emails for returns and store credit. They use the shared look from layout.ts; the wording is here
-// so it is easy to review in one place.
-
-/**
- * A small muted line pointing to the returns policy and the contact address (a link only when it is
- * a real address). These emails can't be replied to, so never tell the customer to reply.
- */
-function contactLine(): Section {
-  const email = BUSINESS_FACTS.contactEmail;
-  const policy = absoluteUrl("/policies/returns");
-  const text = `Questions? See our returns policy (${policy}) or email us at ${email}.`;
-  const link = /^[^\s@<>]+@[^\s@<>]+$/.test(email)
-    ? `<a href="mailto:${escapeHtml(email)}" style="color:${COLORS.heading};">${escapeHtml(email)}</a>`
-    : escapeHtml(email);
-  return {
-    html: block(
-      `<p style="margin:0;font-size:14px;line-height:22px;color:${COLORS.muted};">Questions? See our <a href="${escapeHtml(policy)}" style="color:${COLORS.heading};">returns policy</a> or email us at ${link}.</p>`,
-      24,
-    ),
-    text,
-  };
-}
+// so it is easy to review in one place. The shell adds the shared footer (no replies, link to the
+// returns policy), so these emails add no contact line of their own.
 
 type OrderRef = Pick<Order, "id" | "email" | "viewToken">;
 
@@ -74,7 +52,6 @@ export function storeCreditEmail(input: {
       "Please keep this email safe and treat the code like cash: anyone who has it can spend it, and we can't replace a code that was lost or shared.",
     ),
     button("Start shopping", absoluteUrl("/collections/all"), "secondary"),
-    contactLine(),
   ];
   const body = emailShell({ title: subject, preheader: `${amount} of store credit, ready to use.`, sections });
   return { to: order.email, subject, ...body };
@@ -99,7 +76,6 @@ export function refundEmail(input: {
       `Refunds usually show up within ${BUSINESS_FACTS.refundProcessingDays}, though your bank can take a few more days.`,
     ),
     button("View your order", orderViewUrl(order), "secondary"),
-    contactLine(),
   ];
   const body = emailShell({ title: subject, preheader: `${amount} is on its way back to your card.`, sections });
   return { to: order.email, subject, ...body };
@@ -130,7 +106,6 @@ export function returnLabelEmail(input: {
     ]),
     trackingNumber ? callout("Return tracking number", trackingNumber, carrier ?? undefined) : EMPTY_SECTION,
     button("Track the return", trackingUrl, "secondary"),
-    contactLine(),
   ];
   const body = emailShell({ title: subject, preheader: "Print this label and send the item back for free.", sections });
   return { to: order.email, subject, ...body };
