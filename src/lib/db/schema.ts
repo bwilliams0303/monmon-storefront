@@ -223,6 +223,16 @@ export const orders = pgTable(
     }),
     /** Stripe refund issued automatically for an oversold order. */
     stripeRefundId: text("stripe_refund_id"),
+    /**
+     * Set when the customer's cancel click wins the claim (see lib/orders/cancel.ts). From then on
+     * no label can be bought. It stays set after the cancel completes.
+     */
+    cancelClaimedAt: timestamp("cancel_claimed_at", { withTimezone: true }),
+    /** Set once a customer's cancel is complete: refunded, canceled and restocked. Null for every other order. */
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    /** Stripe refund made by the customer's cancel ("already_refunded" when the refund was made earlier). */
+    cancelRefundId: text("cancel_refund_id"),
+    cancelEmailSentAt: timestamp("cancel_email_sent_at", { withTimezone: true }),
     shippedAt: timestamp("shipped_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
