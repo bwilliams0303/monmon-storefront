@@ -1,33 +1,67 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BrandPhoto } from "@/components/brand-photo";
+import { LemonMark } from "@/components/brand/lemon-mark";
 import { SITE_NAME } from "@/lib/site";
-
-// A first draft, kept short on purpose. The owners will write the full story later; swap the
-// photo frame for a real photo (a next/image inside .photo-frame fills it).
 
 export const metadata: Metadata = {
   title: "About",
-  description: `${SITE_NAME} is a small family business in Orem, Utah, making family sleepwear and baby basics.`,
+  description: `${SITE_NAME} is a small family business making matching sleepwear and baby basics for the whole family.`,
   alternates: { canonical: "/about" },
 };
 
+const PILLARS = [
+  {
+    title: "Made to match",
+    body: "Every print comes in sizes from baby to grown-ups, so the whole family can wear it together.",
+  },
+  {
+    title: "Soft on skin",
+    body: "Silky, breathable bamboo fabric for comfortable sleep, night after night.",
+  },
+  {
+    title: "Small batches",
+    body: "Three quiet prints a season, made in limited runs.",
+  },
+];
+
 export default function AboutPage() {
   return (
-    <article className="mx-auto grid max-w-5xl gap-12 md:grid-cols-[5fr_6fr] md:items-center md:gap-20">
-      <div aria-hidden="true" className="photo-frame aspect-[3/2] md:aspect-[4/5]" />
-
-      <div className="max-w-[60ch]">
-        <h1 className="heading-serif text-h2 sm:text-h1">About {SITE_NAME}</h1>
-        <div className="mt-8 space-y-5 text-body text-moss">
-          <p>We&apos;re a small family business in Orem, Utah.</p>
-          <p>We make family sleepwear and baby basics.</p>
-          <p>Matching sets for the whole family, made for slow mornings and soft nights.</p>
-          <p>Thank you for being part of {SITE_NAME}.</p>
+    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-[72px]">
+      <section className="flex flex-wrap items-center gap-8 lg:gap-12">
+        <BrandPhoto
+          name="about"
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          className="min-h-[360px] flex-[1_1_460px] sm:min-h-[520px]"
+        />
+        <div className="flex flex-[1_1_420px] flex-col gap-4">
+          <p className="label-caps">Our story</p>
+          <h1 className="heading-serif text-[40px] sm:text-[52px]">Softer nights for the whole family</h1>
+          <p className="text-body text-moss">
+            We&apos;re a small family business. We make matching sleepwear so the whole family, from the baby
+            up, can wind down together.
+          </p>
+          <p className="text-body text-stone">
+            {SITE_NAME} makes matching sleepwear and baby basics with a calm, softly Asian-inspired feel.
+            Silky-soft bamboo, quiet prints, and a little collar that makes the kids look like tiny grown-ups.
+          </p>
         </div>
-        <Link href="/collections/all" className="btn-secondary mt-10">
+      </section>
+
+      <section className="mt-16 sm:mt-[104px]">
+        <ul className="grid gap-10 sm:grid-cols-3 sm:gap-8">
+          {PILLARS.map((pillar) => (
+            <li key={pillar.title} className="flex flex-col items-start gap-3">
+              <LemonMark size={36} />
+              <h2 className="heading-serif text-[26px]">{pillar.title}</h2>
+              <p className="text-body text-stone">{pillar.body}</p>
+            </li>
+          ))}
+        </ul>
+        <Link href="/collections/all" className="btn-secondary mt-14">
           Shop all
         </Link>
-      </div>
+      </section>
     </article>
   );
 }

@@ -20,7 +20,10 @@ export default function ShippingPolicyPage() {
   const threshold = formatPrice(STORE_CONFIG.freeShippingThresholdCents);
 
   return (
-    <PolicyPage title="Shipping policy">
+    <PolicyPage
+      title="Shipping policy"
+      lead="Every order is packed by hand, wrapped in tissue and sent in a gift-ready box."
+    >
       <PolicySection title="Where we ship">
         <p>
           We ship within the United States only. We can&apos;t ship to other countries yet. We
