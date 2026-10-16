@@ -48,6 +48,11 @@ export function JoinList() {
                 aria-describedby={state.status === "error" ? "join-error" : undefined}
                 className="min-h-12 flex-[1_1_240px] rounded border border-on-olive-line bg-transparent px-4 text-[15px] text-on-olive placeholder:text-on-olive-muted focus-visible:border-on-olive focus-visible:outline-on-olive"
               />
+              {/* Honeypot: invisible to people and screen readers; bots fill it in and are ignored. */}
+              <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+                <label htmlFor="join-company">Company</label>
+                <input id="join-company" name="company" type="text" tabIndex={-1} autoComplete="off" />
+              </div>
               <button type="submit" disabled={pending} className="btn-light focus-visible:outline-on-olive">
                 {pending ? "Signing up…" : "Sign up"}
               </button>
