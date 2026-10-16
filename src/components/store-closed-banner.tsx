@@ -4,11 +4,11 @@ import { usePathname } from "next/navigation";
 import { SITE_NAME } from "@/lib/site";
 
 /**
- * Site-wide notice while checkout is closed (see isBrowseOnly in src/lib/stage.ts). The layout
- * only renders it when the store is browse-only; it hides itself on the admin pages, which share
+ * Site-wide notice while checkout is closed (see isStoreClosed in src/lib/stage.ts). The layout
+ * only renders it when the store is closed; it hides itself on the admin pages, which share
  * the root layout.
  */
-export function BrowseOnlyBanner() {
+export function StoreClosedBanner() {
   const pathname = usePathname();
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
 
