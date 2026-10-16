@@ -21,6 +21,8 @@ export default $config({
     const auth = await import("./infra/auth");
     const web = await import("./infra/web");
     await import("./infra/cron");
+    // Production error alerts; reads the web and cron functions, so it comes after both.
+    await import("./infra/alerts");
 
     return {
       siteUrl: web.site.url,
