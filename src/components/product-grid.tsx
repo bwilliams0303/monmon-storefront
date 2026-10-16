@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { priceLabel } from "@/lib/catalog/format";
+import { formatPriceShort, priceLabel } from "@/lib/catalog/format";
 import type { ProductCardData } from "@/lib/catalog/types";
 import { ProductImage } from "./product-image";
 
@@ -20,7 +20,7 @@ function ProductCard({
   priority: boolean;
   Heading: "h2" | "h3";
 }) {
-  const price = priceLabel(product.prices);
+  const price = priceLabel(product.prices, formatPriceShort);
   return (
     <li className="min-w-0">
       <Link href={`/products/${product.slug}`} className="group block">
