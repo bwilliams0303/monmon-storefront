@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
-import { BrowseOnlyBanner } from "@/components/browse-only-banner";
+import { AnnouncementBar } from "@/components/announcement-bar";
+import { JoinList } from "@/components/join-list";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { formatPrice } from "@/lib/catalog/format";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
+import { STORE_CONFIG } from "@/lib/store-config";
 import { isBrowseOnly, isIndexable } from "@/lib/stage";
 import "./globals.css";
 
@@ -11,10 +14,15 @@ import "./globals.css";
 // render per request (also keeps `next build` from needing DATABASE_URL).
 export const dynamic = "force-dynamic";
 
-// Brand fonts (docs/brand/README.md): two fonts, no italics. Jost is everything readable (body,
-// prices, buttons, captions); Cormorant Garamond is headings (500) and the wordmark (600).
-// Exposed to Tailwind as font-sans and font-display through the variables mapped in globals.css.
-const jost = Jost({ variable: "--font-jost", subsets: ["latin"], weight: "400", display: "swap" });
+// Brand fonts (docs/brand/USAGE.md): two fonts, no italics. Jost is everything readable (body
+// 400; buttons, navigation and small capitals 500); Cormorant Garamond is headings (500) and the
+// wordmark (600). Exposed to Tailwind as font-sans and font-display through globals.css.
+const jost = Jost({
+  variable: "--font-jost",
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+});
 const cormorant = Cormorant_Garamond({
   variable: "--font-cormorant",
   subsets: ["latin"],
@@ -43,15 +51,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:bg-cream focus:px-3 focus:py-2 focus:text-moss focus:outline-2 focus:outline-olive"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:bg-warm-white focus:px-3 focus:py-2 focus:text-moss focus:outline-2 focus:outline-olive"
         >
           Skip to content
         </a>
-        {isBrowseOnly() ? <BrowseOnlyBanner /> : null}
+        <AnnouncementBar
+          browseOnly={isBrowseOnly()}
+          message={`Free shipping on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
+        />
         <SiteHeader />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6 sm:py-16">
+        {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
+        <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
           {children}
         </main>
+        <JoinList />
         <SiteFooter />
       </body>
     </html>

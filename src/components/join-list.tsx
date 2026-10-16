@@ -1,0 +1,65 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { useActionState } from "react";
+import { joinList, type JoinListState } from "@/lib/newsletter/actions";
+
+/** Pages that are about an order or an account, where a sign-up band would be in the way. */
+const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders"];
+
+/**
+ * The Olive "Join the list" band above the footer, on every shopping page. `#join` is its
+ * anchor (the announcement bar links to it).
+ */
+export function JoinList() {
+  const pathname = usePathname();
+  const [state, action, pending] = useActionState<JoinListState, FormData>(joinList, {
+    status: "idle",
+  });
+  if (HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+
+  return (
+    <section id="join" aria-labelledby="join-heading" className="scroll-mt-4 bg-olive text-on-olive">
+      <div className="container-page flex flex-wrap items-center justify-between gap-x-10 gap-y-7 py-16 sm:py-[72px]">
+        <div className="flex-[1_1_360px]">
+          <h2 id="join-heading" className="font-display text-h2 font-medium text-on-olive">
+            Join the list
+          </h2>
+          <p className="mt-2 text-on-olive-muted">Early access to new prints, before they sell out.</p>
+        </div>
+        <div className="flex-[1_1_420px]">
+          {state.status === "joined" ? (
+            <p role="status" className="text-lead text-on-olive">
+              You&apos;re on the list. We&apos;ll write when the next print is ready.
+            </p>
+          ) : (
+            <form action={action} noValidate className="flex flex-wrap gap-2.5">
+              <label htmlFor="join-email" className="sr-only">
+                Email address
+              </label>
+              <input
+                id="join-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                placeholder="Email address"
+                aria-invalid={state.status === "error" ? true : undefined}
+                aria-describedby={state.status === "error" ? "join-error" : undefined}
+                className="min-h-12 flex-[1_1_240px] rounded border border-on-olive-line bg-transparent px-4 text-[15px] text-on-olive placeholder:text-on-olive-muted focus-visible:border-on-olive focus-visible:outline-on-olive"
+              />
+              <button type="submit" disabled={pending} className="btn-light focus-visible:outline-on-olive">
+                {pending ? "Signing up…" : "Sign up"}
+              </button>
+              {state.status === "error" ? (
+                <p id="join-error" role="alert" className="w-full text-small text-on-olive">
+                  {state.message}
+                </p>
+              ) : null}
+            </form>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

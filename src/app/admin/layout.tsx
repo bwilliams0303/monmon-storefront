@@ -23,7 +23,7 @@ const NAV = [
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   await requireAdmin();
   return (
-    <div>
+    <div className="container-page py-10 sm:py-16">
       <nav aria-label="Admin" className="mb-8 border-b border-line pb-3">
         <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           {NAV.map((item) => (

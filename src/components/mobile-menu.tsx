@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { CloseIcon, MenuIcon } from "@/components/icons";
 import { SHOP_LINKS } from "@/lib/nav";
 
 /**
@@ -22,16 +23,22 @@ export function MobileMenu({
   }, [pathname]);
 
   return (
-    <details ref={ref} className="group md:hidden">
-      <summary className="-ml-2 cursor-pointer list-none px-2 py-3 text-[15px] text-moss [&::-webkit-details-marker]:hidden">
-        <span className="group-open:hidden">Menu</span>
-        <span className="hidden group-open:inline">Close</span>
+    <details ref={ref} className="group lg:hidden">
+      <summary className="-ml-2.5 flex h-11 w-11 cursor-pointer list-none items-center justify-center text-moss [&::-webkit-details-marker]:hidden">
+        <span className="group-open:hidden">
+          <MenuIcon />
+          <span className="sr-only">Menu</span>
+        </span>
+        <span className="hidden group-open:inline">
+          <CloseIcon />
+          <span className="sr-only">Close menu</span>
+        </span>
       </summary>
       <nav
         aria-label="Menu"
-        className="absolute inset-x-0 top-full z-20 border-t border-line bg-oat px-6 pb-14 pt-10"
+        className="absolute inset-x-0 top-full z-20 border-b border-line bg-linen px-6 pb-12 pt-8"
       >
-        <ul className="space-y-5">
+        <ul className="space-y-4">
           {SHOP_LINKS.map((link) => (
             <li key={link.href}>
               <Link href={link.href} className="heading-serif block text-h3">
@@ -40,19 +47,19 @@ export function MobileMenu({
             </li>
           ))}
         </ul>
-        <ul className="mt-10 space-y-3 text-body">
+        <ul className="mt-10 space-y-2 border-t border-line pt-6">
           <li>
-            <Link href="/about" className="block py-1 text-moss">
-              About
+            <Link href="/about" className="nav-caps block py-2 text-moss">
+              Our story
             </Link>
           </li>
           <li>
             {account.plain ? (
-              <a href={account.href} className="block py-1 text-moss">
+              <a href={account.href} className="nav-caps block py-2 text-moss">
                 {account.label}
               </a>
             ) : (
-              <Link href={account.href} className="block py-1 text-moss">
+              <Link href={account.href} className="nav-caps block py-2 text-moss">
                 {account.label}
               </Link>
             )}
