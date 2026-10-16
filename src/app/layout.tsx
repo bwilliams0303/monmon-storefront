@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
-import { BrowseOnlyBanner } from "@/components/browse-only-banner";
+import { StoreClosedBanner } from "@/components/store-closed-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
-import { isBrowseOnly, isIndexable } from "@/lib/stage";
+import { isStoreClosed, isIndexable } from "@/lib/stage";
 import "./globals.css";
 
 // The header reads collections from the database and stock must be fresh, so
@@ -47,7 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        {isBrowseOnly() ? <BrowseOnlyBanner /> : null}
+        {isStoreClosed() ? <StoreClosedBanner /> : null}
         <SiteHeader />
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6 sm:py-16">
           {children}

@@ -10,6 +10,7 @@ import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
 import { sesIdentitiesArn, sesSender, siteDomain, siteRedirectDomains, siteUrl } from "./domain";
 import { paymentsEnvironment } from "./payments";
+import { storeEnvironment } from "./store";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {
@@ -41,6 +42,8 @@ export const site = new sst.aws.Nextjs("Web", {
     // (unless production is on test keys: PAYMENTS_TEST_MODE, infra/payments.ts).
     APP_STAGE: $app.stage,
     ...paymentsEnvironment,
+    // STORE_CLOSED=true while production checkout is closed to the public (infra/store.ts).
+    ...storeEnvironment,
     DATABASE_URL: databaseUrl.value,
     STRIPE_SECRET_KEY: stripeSecretKey.value,
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret.value,
