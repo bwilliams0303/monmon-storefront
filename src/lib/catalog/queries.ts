@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import {
   collections,
   getDb,
@@ -285,6 +285,81 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
     });
   }
   return summaries;
+}
+
+/** Extra facts a listing page needs about each product card. */
+export type ListingDetails = {
+  description: string;
+  /** Sizes of the product's active variants, in the variants' own order, without repeats. */
+  sizes: string[];
+  createdAt: Date;
+};
+
+/** Description, active variant sizes and creation date for the given products, keyed by id. */
+export async function getListingDetails(
+  productIds: number[],
+  db: Queryable = getDb(),
+): Promise<Map<number, ListingDetails>> {
+  const details = new Map<number, ListingDetails>();
+  if (productIds.length === 0) return details;
+
+  const [productRows, variantRows] = await Promise.all([
+    db
+      .select({
+        id: products.id,
+        description: products.description,
+        createdAt: products.createdAt,
+      })
+      .from(products)
+      .where(inArray(products.id, productIds)),
+    db
+      .select({ productId: variants.productId, size: variants.size })
+      .from(variants)
+      .where(and(inArray(variants.productId, productIds), eq(variants.active, true)))
+      .orderBy(asc(variants.position), asc(variants.id)),
+  ]);
+  for (const row of productRows) {
+    details.set(row.id, { description: row.description, sizes: [], createdAt: row.createdAt });
+  }
+  for (const v of variantRows) {
+    const sizes = details.get(v.productId)?.sizes;
+    if (sizes && !sizes.includes(v.size)) sizes.push(v.size);
+  }
+  return details;
+}
+
+/** Escapes LIKE wildcards so shoppers' text is matched literally. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/**
+ * Active products whose name or description contains `query` (case-insensitive), name matches
+ * first, then newest. Text under 2 characters is ignored.
+ */
+export async function searchProducts(
+  query: string,
+  db: Queryable = getDb(),
+): Promise<ProductCardData[]> {
+  const text = query.trim();
+  if (text.length < 2) return [];
+  const pattern = `%${escapeLike(text)}%`;
+  const rows = await db
+    .select({ id: products.id, slug: products.slug, name: products.name })
+    .from(products)
+    .where(
+      and(
+        eq(products.status, "active"),
+        or(ilike(products.name, pattern), ilike(products.description, pattern)),
+      ),
+    )
+    .orderBy(
+      sql`case when ${products.name} ilike ${pattern} then 0 else 1 end`,
+      desc(products.createdAt),
+      desc(products.id),
+    )
+    .limit(48);
+  return toCards(rows, db);
 }
 
 /** Slugs and last-modified dates for the sitemap. */
