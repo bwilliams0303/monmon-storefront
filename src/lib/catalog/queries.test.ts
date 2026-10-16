@@ -1,11 +1,16 @@
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   getActiveProducts,
   getCollectionBySlug,
   getCollections,
+  getListingDetails,
+  getPrintSummaries,
   getProductBySlug,
   getProductsInCollection,
+  getShopTaxonomy,
   getSitemapEntries,
+  searchProducts,
 } from "./queries";
 import {
   collections,
@@ -187,6 +192,111 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
 
       const list = await getProductsInCollection(collection.id, tx);
       expect(list.map((p) => p.slug)).toEqual([`test-${id}-2`, `test-${id}-1`]);
+    });
+  });
+
+  it("searches active products by name or description, matching text literally", async () => {
+    await inRollback(async (tx) => {
+      const id = tag();
+      const v = [{ color: "Black", size: "S", priceCents: 1000, stock: 1 }];
+      const byName = await insertProduct(tx, `${id}-name`, { variants: v });
+      const byDescription = await insertProduct(tx, `${id}-desc`, { variants: v });
+      const draft = await insertProduct(tx, `${id}-draft`, { status: "draft", variants: v });
+      await tx.update(products).set({ name: `Zqxv Flannel ${id}` }).where(eq(products.id, byName.product.id));
+      await tx
+        .update(products)
+        .set({ description: `Made of zqxv flannel ${id}`, name: `Plain ${id}` })
+        .where(eq(products.id, byDescription.product.id));
+      await tx.update(products).set({ name: `Zqxv draft ${id}` }).where(eq(products.id, draft.product.id));
+
+      const found = await searchProducts(`  ZQXV flannel ${id} `, tx);
+      // Case-insensitive, trimmed, the name match first, drafts never.
+      expect(found.map((p) => p.slug)).toEqual([`test-${id}-name`, `test-${id}-desc`]);
+
+      // Wildcards are literal, and very short text is ignored.
+      expect(await searchProducts("%", tx)).toEqual([]);
+      expect(await searchProducts("z", tx)).toEqual([]);
+      expect(await searchProducts(`zqxv_flannel ${id}`, tx)).toEqual([]);
+      expect(await searchProducts(`zqxv%${id}`, tx)).toEqual([]);
+    });
+  });
+
+  it("returns sizes in variant order and the description for listings", async () => {
+    await inRollback(async (tx) => {
+      const id = tag();
+      const { product } = await insertProduct(tx, id, {
+        variants: [
+          { color: "Black", size: "M", priceCents: 1000, stock: 1 },
+          { color: "Black", size: "L", priceCents: 1000, stock: 1 },
+          { color: "White", size: "M", priceCents: 1000, stock: 1 },
+          { color: "White", size: "XL", priceCents: 1000, stock: 1, active: false },
+        ],
+      });
+      const details = await getListingDetails([product.id], tx);
+      expect(details.get(product.id)?.sizes).toEqual(["M", "L"]);
+      expect((await getListingDetails([], tx)).size).toBe(0);
+    });
+  });
+
+  describe("shop taxonomy and print summaries", () => {
+    // Uses the real print and audience slugs, which may already exist in a seeded database, so
+    // everything is looked up by product id and each test rolls back.
+    async function seedShop(tx: TestTx) {
+      const id = tag();
+      const v = [{ color: "Black", size: "S", priceCents: 4000, stock: 1 }];
+      const pricey = await insertProduct(tx, `${id}-pricey`, {
+        variants: [{ color: "Black", size: "S", priceCents: 6000, stock: 1 }],
+      });
+      const cheap = await insertProduct(tx, `${id}-cheap`, { variants: v });
+      const draft = await insertProduct(tx, `${id}-draft`, { status: "draft", variants: v });
+      const slugs = ["blossom", "women", "men"];
+      const existing = await tx.select().from(collections).where(inArray(collections.slug, slugs));
+      const missing = slugs.filter((s) => !existing.some((c) => c.slug === s));
+      const inserted = missing.length
+        ? await tx
+            .insert(collections)
+            .values(missing.map((slug) => ({ slug, name: slug })))
+            .returning()
+        : [];
+      const bySlug = new Map([...existing, ...inserted].map((c) => [c.slug, c.id]));
+      const link = (productId: number, slug: string) =>
+        ({ productId, collectionId: bySlug.get(slug)! });
+      await tx.insert(productCollections).values([
+        link(pricey.product.id, "blossom"),
+        link(pricey.product.id, "women"),
+        link(cheap.product.id, "blossom"),
+        link(cheap.product.id, "men"),
+        link(draft.product.id, "blossom"),
+        link(draft.product.id, "women"),
+      ]);
+      return { pricey: pricey.product, cheap: cheap.product, draft: draft.product };
+    }
+
+    it("maps active products to their prints and audiences", async () => {
+      await inRollback(async (tx) => {
+        const { pricey, cheap, draft } = await seedShop(tx);
+        const taxonomy = await getShopTaxonomy(tx);
+        expect(taxonomy.collections.has("blossom")).toBe(true);
+        expect(taxonomy.productPrints.get(pricey.id)).toEqual(["blossom"]);
+        expect(taxonomy.productAudiences.get(pricey.id)).toEqual(["women"]);
+        expect(taxonomy.productAudiences.get(cheap.id)).toEqual(["men"]);
+        // Drafts are left out entirely.
+        expect(taxonomy.productPrints.has(draft.id)).toBe(false);
+        expect(taxonomy.productAudiences.has(draft.id)).toBe(false);
+      });
+    });
+
+    it("summarises a print with its lowest price and audiences", async () => {
+      await inRollback(async (tx) => {
+        await seedShop(tx);
+        const blossom = (await getPrintSummaries(tx)).find((p) => p.slug === "blossom")!;
+        expect(blossom.fromCents).toBeLessThanOrEqual(4000);
+        const audiences = blossom.audiences.map((a) => a.slug);
+        expect(audiences).toContain("women");
+        expect(audiences).toContain("men");
+        // Header order: women before men.
+        expect(audiences.indexOf("women")).toBeLessThan(audiences.indexOf("men"));
+      });
     });
   });
 
