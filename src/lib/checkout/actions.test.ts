@@ -5,6 +5,7 @@ const consumeRateLimit = vi.fn();
 const startCheckout = vi.fn();
 const abandonCheckoutSession = vi.fn();
 const readPendingSessionId = vi.fn();
+const getSession = vi.fn();
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -12,9 +13,9 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT ${url}`);
   },
 }));
-vi.mock("@/lib/auth/config", () => ({ authConfig: () => ({ adminEmails: [] }) }));
+vi.mock("@/lib/auth/config", () => ({ authConfig: () => ({ adminEmails: ["owner@example.com"] }) }));
 vi.mock("@/lib/auth/customer", () => ({ upsertCustomer: vi.fn() }));
-vi.mock("@/lib/auth/dal", () => ({ getSession: async () => null }));
+vi.mock("@/lib/auth/dal", () => ({ getSession: () => getSession() }));
 vi.mock("@/lib/cart/store", () => ({ readCart: () => readCart(), writeCart: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/env", () => ({ env: () => ({ APP_STAGE: "development" }) }));
@@ -43,6 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   readCart.mockResolvedValue([{ variantId: 1, quantity: 1 }]);
   readPendingSessionId.mockResolvedValue("cs_test_previous");
+  getSession.mockResolvedValue(null);
 });
 
 describe("checkoutAction rate limit", () => {
@@ -74,45 +76,102 @@ describe("checkoutAction rate limit", () => {
   });
 });
 
-describe("checkoutAction in browse-only mode (production on test keys)", () => {
-  const saved = { stage: process.env.APP_STAGE, mode: process.env.PAYMENTS_TEST_MODE };
-  afterEach(() => {
-    for (const [key, value] of [
-      ["APP_STAGE", saved.stage],
-      ["PAYMENTS_TEST_MODE", saved.mode],
-    ] as const) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  });
+const admin = {
+  sub: "1",
+  email: "owner@example.com",
+  emailVerified: true,
+  name: null,
+  groups: ["admin"],
+  identityProvider: "Google",
+};
+const shopper = { ...admin, sub: "2", email: "shopper@example.com", groups: [] };
 
-  it("refuses before the rate limit, any hold or any Stripe session", async () => {
-    process.env.APP_STAGE = "production";
-    process.env.PAYMENTS_TEST_MODE = "true";
-    const state = await checkoutAction();
-    expect(state.error).toMatch(/checkout isn't open yet/i);
-    expect(state.error).toMatch(/nothing was charged/i);
+describe("checkoutAction while the store is closed", () => {
+  function setEnv(vars: Record<string, string>) {
+    for (const key of ["APP_STAGE", "STORE_CLOSED", "PAYMENTS_TEST_MODE"]) vi.stubEnv(key, undefined);
+    for (const [key, value] of Object.entries(vars)) vi.stubEnv(key, value);
+  }
+  afterEach(() => vi.unstubAllEnvs());
+
+  function expectNothingStarted() {
     expect(readCart).not.toHaveBeenCalled();
     expect(consumeRateLimit).not.toHaveBeenCalled();
     expect(abandonCheckoutSession).not.toHaveBeenCalled();
     expect(startCheckout).not.toHaveBeenCalled();
+  }
+
+  const closedCases = [
+    ["STORE_CLOSED in production", { APP_STAGE: "production", STORE_CLOSED: "true" }],
+    ["production on sandbox keys", { APP_STAGE: "production", PAYMENTS_TEST_MODE: "true" }],
+    ["STORE_CLOSED in development", { APP_STAGE: "development", STORE_CLOSED: "true" }],
+  ] as const;
+
+  it.each(closedCases)(
+    "refuses a signed-out visitor (%s) before the cart, rate limit, hold or Stripe",
+    async (_name, vars) => {
+      setEnv(vars);
+      const state = await checkoutAction();
+      expect(state.error).toMatch(/checkout isn't open yet/i);
+      expect(state.error).toMatch(/nothing was charged/i);
+      expectNothingStarted();
+    },
+  );
+
+  it("refuses a signed-in customer with the same friendly error (no redirect)", async () => {
+    setEnv({ APP_STAGE: "production", STORE_CLOSED: "true" });
+    getSession.mockResolvedValue(shopper);
+    const state = await checkoutAction();
+    expect(state.error).toMatch(/checkout isn't open yet/i);
+    expectNothingStarted();
   });
 
-  it("still starts checkout in production once the flag is off (live mode)", async () => {
-    process.env.APP_STAGE = "production";
-    delete process.env.PAYMENTS_TEST_MODE;
+  it("refuses an admin-group user whose email is not on the allow-list", async () => {
+    setEnv({ APP_STAGE: "production", STORE_CLOSED: "true" });
+    getSession.mockResolvedValue({ ...admin, email: "someone-else@example.com" });
+    const state = await checkoutAction();
+    expect(state.error).toMatch(/checkout isn't open yet/i);
+    expectNothingStarted();
+  });
+
+  it.each(closedCases)("lets an admin through (%s) with the rate limit unchanged", async (_name, vars) => {
+    setEnv(vars);
+    getSession.mockResolvedValue(admin);
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
+    await checkoutAction();
+    expect(consumeRateLimit).toHaveBeenCalledWith(expect.anything(), "checkout:203.0.113.9", CHECKOUT_START_LIMIT);
+    expect(startCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("still rate limits an admin", async () => {
+    setEnv({ APP_STAGE: "production", STORE_CLOSED: "true" });
+    getSession.mockResolvedValue(admin);
+    consumeRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 60 });
+    const state = await checkoutAction();
+    expect(state.error).toMatch(/too many checkout attempts/i);
+    expect(startCheckout).not.toHaveBeenCalled();
+  });
+
+  it("starts checkout for anyone once the store is open (production, live keys)", async () => {
+    setEnv({ APP_STAGE: "production" });
     consumeRateLimit.mockResolvedValue({ allowed: true });
     startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
     await checkoutAction();
     expect(startCheckout).toHaveBeenCalledTimes(1);
   });
 
-  it("is never closed on staging, even if the flag is set there", async () => {
-    process.env.APP_STAGE = "staging";
-    process.env.PAYMENTS_TEST_MODE = "true";
+  it("is never closed on staging, even if the variables are set there", async () => {
+    setEnv({ APP_STAGE: "staging", STORE_CLOSED: "true", PAYMENTS_TEST_MODE: "true" });
     consumeRateLimit.mockResolvedValue({ allowed: true });
     startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
     await checkoutAction();
     expect(startCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails closed on an unknown stage", async () => {
+    setEnv({ APP_STAGE: "prod" });
+    const state = await checkoutAction();
+    expect(state.error).toMatch(/checkout isn't open yet/i);
+    expectNothingStarted();
   });
 });

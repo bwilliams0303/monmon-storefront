@@ -1,4 +1,4 @@
-// Stage-aware key rules and the browse-only switch. Free of `server-only` so the hold-expiry
+// Stage-aware key rules and the store-closed switch. Free of `server-only` so the hold-expiry
 // Lambda (src/jobs/expire-holds.ts) can share them with `src/lib/env.ts`.
 import { z } from "zod";
 
@@ -10,10 +10,10 @@ export const appStageSchema = z
 export type AppStage = z.infer<typeof appStageSchema>;
 
 /**
- * "true" when production runs on Stripe/Shippo TEST keys (Stripe reviews the site before live
- * activation). SST sets it from `productionUsesTestKeys` in infra/payments.ts. Only production
- * reads it for the key rules; development and staging always use test keys. Anything other than
- * "true"/"false" is rejected at startup so a typo can't silently choose live mode.
+ * "true" when production runs on Stripe/Shippo TEST keys. SST sets it from
+ * `productionUsesTestKeys` in infra/payments.ts. Only production reads it for the key rules;
+ * development and staging always use test keys. Anything other than "true"/"false" is rejected
+ * at startup so a typo can't silently choose live mode.
  */
 export const paymentsTestModeSchema = z
   .enum(["true", "false"])
@@ -52,18 +52,20 @@ export function checkKeyForStage(
 type EnvSource = Record<string, string | undefined>;
 
 /**
- * Checkout is closed: shoppers can browse and fill a cart, but no stock hold or Stripe session
- * may be created. True in production while it runs on test keys (PAYMENTS_TEST_MODE=true), so
- * Stripe can review the site before live activation. Local development honours the same
- * variable so the mode can be tried on a laptop; the key rules there are unchanged. Staging
- * always has checkout open, and an unrecognised APP_STAGE fails closed.
+ * Checkout is closed to the public: shoppers can browse and fill a cart, but no stock hold or
+ * Stripe session may be created for them (admins are let through by checkoutAllowedFor in
+ * src/lib/checkout/access.ts). Closed when any of these hold:
+ * - STORE_CLOSED=true. SST sets it on production while `productionCheckoutOpen` is false
+ *   (infra/store.ts); development honours it too so it can be tried on a laptop.
+ * - PAYMENTS_TEST_MODE=true: production on Stripe sandbox keys is always closed, as a safety.
+ * Staging is never closed, and an unrecognised APP_STAGE fails closed.
  * Reads process.env directly so pages can call it without the full server env being valid.
  */
-export function isBrowseOnly(source: EnvSource = process.env): boolean {
+export function isStoreClosed(source: EnvSource = process.env): boolean {
   const stage = appStageSchema.safeParse(source.APP_STAGE);
   if (!stage.success) return true;
   if (stage.data === "staging") return false;
-  return source.PAYMENTS_TEST_MODE === "true";
+  return source.STORE_CLOSED === "true" || source.PAYMENTS_TEST_MODE === "true";
 }
 
 /** Everything but production is kept out of search engines (staging is a public URL). */

@@ -3,8 +3,8 @@
 // DNS for wearmonmon.com is a Route 53 public hosted zone in this AWS account. Production serves
 // the apex and redirects www to it. Until the first production deploy, the apex A record and the
 // www CNAME still point to a Shopify placeholder page: delete both first, or SST cannot create
-// its own (docs/DEPLOYMENT.md). Production is "browse only" while it runs on test keys
-// (infra/payments.ts).
+// its own (docs/DEPLOYMENT.md). Production's checkout is closed to the public until
+// `productionCheckoutOpen` is true (infra/store.ts).
 export const rootDomain = "wearmonmon.com";
 
 const stageDomains: Record<string, string> = {

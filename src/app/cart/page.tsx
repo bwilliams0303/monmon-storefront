@@ -3,11 +3,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
 import { ProductImage } from "@/components/product-image";
+import { getSession } from "@/lib/auth/dal";
 import { removeFromCartAction, setQuantityAction } from "@/lib/cart/actions";
 import { getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
 import { readCart } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
-import { isBrowseOnly } from "@/lib/stage";
+import { checkoutAllowedFor } from "@/lib/checkout/access";
+import { isStoreClosed } from "@/lib/stage";
 import { STORE_CONFIG } from "@/lib/store-config";
 
 export const metadata: Metadata = {
@@ -55,6 +57,11 @@ export default async function CartPage(props: PageProps<"/cart">) {
       </div>
     );
   }
+
+  // While the store is closed only admins may check out; everyone else sees a disabled button.
+  // The session is only read when closed, so an open store pays nothing extra here.
+  const storeClosed = isStoreClosed();
+  const canStartCheckout = !storeClosed || checkoutAllowedFor(await getSession());
 
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
   const freeShippingGap = threshold - detail.subtotalCents;
@@ -193,7 +200,17 @@ export default async function CartPage(props: PageProps<"/cart">) {
           </div>
 
           <div className="mt-6">
-            {isBrowseOnly() ? (
+            {canStartCheckout ? (
+              <>
+                <CartCheckoutButton disabled={!detail.canCheckout} />
+                {storeClosed ? (
+                  <p id="checkout-admin-note" className="mt-3 text-small text-moss">
+                    Store is closed to the public. You&apos;re checking out as an admin; this is a
+                    real charge in live mode.
+                  </p>
+                ) : null}
+              </>
+            ) : (
               <>
                 <button type="button" disabled aria-describedby="checkout-closed" className="btn-primary w-full">
                   Checkout
@@ -202,8 +219,6 @@ export default async function CartPage(props: PageProps<"/cart">) {
                   Checkout opens soon. Your cart is saved here until then.
                 </p>
               </>
-            ) : (
-              <CartCheckoutButton disabled={!detail.canCheckout} />
             )}
           </div>
         </aside>

@@ -7,7 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { formatPrice } from "@/lib/catalog/format";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
 import { STORE_CONFIG } from "@/lib/store-config";
-import { isBrowseOnly, isIndexable } from "@/lib/stage";
+import { isIndexable, isStoreClosed } from "@/lib/stage";
 import "./globals.css";
 
 // The header reads collections from the database and stock must be fresh, so
@@ -56,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <AnnouncementBar
-          browseOnly={isBrowseOnly()}
+          storeClosed={isStoreClosed()}
           message={`Free shipping on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
         />
         <SiteHeader />

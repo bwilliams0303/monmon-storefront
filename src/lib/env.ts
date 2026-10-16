@@ -6,8 +6,8 @@ const fields = z.object({
   /** Set by SST on deploy (`$app.stage`); unset means local development. */
   APP_STAGE: appStageSchema,
   /**
-   * "true" while production runs on Stripe/Shippo test keys (browse-only, before live
-   * activation; set from infra/payments.ts). Has no effect on the key rules in other stages.
+   * "true" while production runs on Stripe/Shippo test keys (set from infra/payments.ts;
+   * the store is closed to the public meanwhile). Has no effect on the key rules in other stages.
    */
   PAYMENTS_TEST_MODE: paymentsTestModeSchema,
 
