@@ -34,7 +34,7 @@ export function CartAddButton({ variantId, quantity, disabled, label }: Props) {
   }
 
   return (
-    <div className="relative flex-1">
+    <div>
       <button
         type="button"
         onClick={handleClick}
@@ -44,15 +44,10 @@ export function CartAddButton({ variantId, quantity, disabled, label }: Props) {
       >
         {pending ? "Adding..." : label}
       </button>
-      <p
-        role="status"
-        className={`absolute left-0 top-full mt-2 w-full text-sm ${
-          result && !result.ok ? "font-semibold text-ink-900" : "text-ink-600"
-        }`}
-      >
+      <p role="status" className="mt-3 min-h-6 text-small text-moss">
         {result?.message}{" "}
         {result?.ok ? (
-          <Link href="/cart" className="font-semibold text-sage-700 underline">
+          <Link href="/cart" className="font-medium text-olive underline underline-offset-4">
             View cart
           </Link>
         ) : null}
