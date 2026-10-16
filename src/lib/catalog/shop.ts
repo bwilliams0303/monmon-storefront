@@ -24,3 +24,6 @@ export const PRINT_SLUGS = ["blossom", "alpine-deer", "pine-and-ornament"] as co
 export function audienceLabel(slug: string): string | null {
   return AUDIENCES.find((a) => a.slug === slug)?.label ?? null;
 }
+
+/** The small label over the home page hero and the prints section. Change it with the season. */
+export const SEASON_LABEL = "The holiday collection";
