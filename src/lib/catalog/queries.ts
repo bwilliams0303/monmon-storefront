@@ -9,12 +9,15 @@ import {
   variants,
 } from "@/lib/db";
 import { getVariantAvailability, type Queryable } from "./availability";
+import { AUDIENCES, PRINT_SLUGS } from "./shop";
 import type {
   CatalogImage,
   CatalogVariant,
   CollectionSummary,
+  PrintSummary,
   ProductCardData,
   ProductDetail,
+  ShopTaxonomy,
 } from "./types";
 
 // Storefront reads. Only active products and active variants are ever returned.
@@ -203,6 +206,85 @@ export async function getProductBySlug(
     variants: catalogVariants,
     images: imageRows.map(toImage),
   };
+}
+
+/**
+ * Which print and audience collections (src/lib/catalog/shop.ts) each active product is in.
+ * Collections that don't exist yet are left out of `collections`.
+ */
+export async function getShopTaxonomy(db: Queryable = getDb()): Promise<ShopTaxonomy> {
+  const printSlugs: readonly string[] = PRINT_SLUGS;
+  const audienceSlugs: readonly string[] = AUDIENCES.map((a) => a.slug);
+  const slugs = [...printSlugs, ...audienceSlugs];
+
+  const [collectionRows, memberRows] = await Promise.all([
+    db
+      .select({
+        id: collections.id,
+        slug: collections.slug,
+        name: collections.name,
+        description: collections.description,
+      })
+      .from(collections)
+      .where(inArray(collections.slug, slugs)),
+    db
+      .select({ productId: productCollections.productId, slug: collections.slug })
+      .from(productCollections)
+      .innerJoin(collections, eq(collections.id, productCollections.collectionId))
+      .innerJoin(products, eq(products.id, productCollections.productId))
+      .where(and(inArray(collections.slug, slugs), eq(products.status, "active")))
+      .orderBy(asc(productCollections.position), asc(products.id)),
+  ]);
+
+  const productPrints = new Map<number, string[]>();
+  const productAudiences = new Map<number, string[]>();
+  for (const row of memberRows) {
+    const target = printSlugs.includes(row.slug) ? productPrints : productAudiences;
+    target.set(row.productId, [...(target.get(row.productId) ?? []), row.slug]);
+  }
+  return {
+    collections: new Map(collectionRows.map((c) => [c.slug, c])),
+    productPrints,
+    productAudiences,
+  };
+}
+
+/**
+ * This season's prints for the home page, in PRINT_SLUGS order: each with its lowest price, the
+ * first product photo, and which audiences it comes in. Prints without active products are skipped.
+ */
+export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintSummary[]> {
+  const taxonomy = await getShopTaxonomy(db);
+  const summaries: PrintSummary[] = [];
+
+  for (const slug of PRINT_SLUGS) {
+    const collection = taxonomy.collections.get(slug);
+    if (!collection) continue;
+    const productIds = [...taxonomy.productPrints]
+      .filter(([, prints]) => prints.includes(slug))
+      .map(([id]) => id);
+    if (productIds.length === 0) continue;
+
+    const rows = await db
+      .select({ id: products.id, slug: products.slug, name: products.name })
+      .from(products)
+      .where(inArray(products.id, productIds));
+    const cards = await toCards(rows, db);
+    const prices = cards.flatMap((c) => c.prices);
+    const audiences = AUDIENCES.filter((a) =>
+      productIds.some((id) => taxonomy.productAudiences.get(id)?.includes(a.slug)),
+    ).map((a) => ({ slug: a.slug, label: a.label }));
+
+    summaries.push({
+      slug,
+      name: collection.name,
+      description: collection.description,
+      fromCents: prices.length > 0 ? Math.min(...prices) : null,
+      image: cards.find((c) => c.image)?.image ?? null,
+      audiences,
+    });
+  }
+  return summaries;
 }
 
 /** Slugs and last-modified dates for the sitemap. */

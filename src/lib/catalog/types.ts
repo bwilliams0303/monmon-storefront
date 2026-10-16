@@ -45,3 +45,25 @@ export type CollectionSummary = {
   name: string;
   description: string;
 };
+
+/** A print collection on the home page (src/lib/catalog/shop.ts). */
+export type PrintSummary = {
+  slug: string;
+  name: string;
+  description: string;
+  /** Lowest active variant price across the print's products, or null if none have prices. */
+  fromCents: number | null;
+  image: CatalogImage | null;
+  /** The audiences (Women, Men, Kids, Baby) this print comes in, in header order. */
+  audiences: { slug: string; label: string }[];
+};
+
+/** Print and audience membership of active products, keyed by collection slug. */
+export type ShopTaxonomy = {
+  /** The print and audience collections that exist, by slug. */
+  collections: Map<string, CollectionSummary>;
+  /** productId -> print collection slugs */
+  productPrints: Map<number, string[]>;
+  /** productId -> audience collection slugs */
+  productAudiences: Map<number, string[]>;
+};
