@@ -21,34 +21,32 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
   }
 
   return (
-    <div className="mx-auto max-w-sm py-12">
-      <h1 className="heading-serif text-3xl">Sign in</h1>
+    <div className="container-page py-16 sm:py-24">
+      <div className="mx-auto max-w-[440px]">
+        <h1 className="heading-serif text-[36px] sm:text-[44px]">Sign in</h1>
 
-      {first(search.reset) === "success" ? (
-        <p
-          role="status"
-          className="mt-4 border border-line border-l-sage-700 bg-cream-200 p-4 text-sm text-ink-900"
-        >
-          Your password was updated. Sign in with your new password. You will be asked for an
-          emailed code.
+        {first(search.reset) === "success" ? (
+          <p role="status" className="mt-6 border-l-2 border-sage bg-oat p-4 text-small text-moss">
+            Your password was updated. Sign in with your new password. You will be asked for an emailed code.
+          </p>
+        ) : null}
+
+        {/* Plain links: /auth/login/start is a route handler that redirects off-site, so it must not be prefetched. */}
+        <div className="mt-8 space-y-4">
+          <a href={startSignInUrl(returnTo, "google")} className="btn-primary w-full">
+            Continue with Google
+          </a>
+          <a href={startSignInUrl(returnTo)} className="btn-secondary w-full">
+            Sign in with email
+          </a>
+        </div>
+
+        <p className="mt-8 text-center">
+          <Link href="/auth/forgot" className="link-caps inline-flex min-h-[44px] items-center">
+            Forgot password?
+          </Link>
         </p>
-      ) : null}
-
-      {/* Plain links: /auth/login/start is a route handler that redirects off-site, so it must not be prefetched. */}
-      <div className="mt-6 space-y-4">
-        <a href={startSignInUrl(returnTo, "google")} className="btn-primary block w-full text-center">
-          Continue with Google
-        </a>
-        <a href={startSignInUrl(returnTo)} className="btn-secondary block w-full text-center">
-          Sign in with email
-        </a>
       </div>
-
-      <p className="mt-6 text-center text-sm text-ink-600">
-        <Link href="/auth/forgot" className="text-sage-700 underline underline-offset-2 hover:text-ink-900">
-          Forgot password?
-        </Link>
-      </p>
     </div>
   );
 }

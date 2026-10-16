@@ -17,7 +17,7 @@ export default function ReturnsPolicyPage() {
   const customerPays = BUSINESS_FACTS.returnShippingPaidBy === "customer";
 
   return (
-    <PolicyPage title="Returns policy">
+    <PolicyPage title="Returns policy" lead="Not quite right? Exchange it for store credit.">
       <PolicySection title="The short version">
         <PolicyList>
           <li>
@@ -75,7 +75,7 @@ export default function ReturnsPolicyPage() {
       </PolicySection>
 
       <PolicySection title="How to start a return">
-        <ol className="list-decimal space-y-1.5 pl-6">
+        <ol className="list-decimal space-y-2 pl-6 marker:text-stone">
           <li>
             Email us at {BUSINESS_FACTS.contactEmail} within {BUSINESS_FACTS.returnWindowDays} days of delivery.
             Include your order number and the items you want to return.
@@ -126,7 +126,7 @@ export default function ReturnsPolicyPage() {
           If your item arrived damaged or defective, or we sent the wrong item, we will make it right and we
           pay for the return.
         </p>
-        <ol className="list-decimal space-y-1.5 pl-6">
+        <ol className="list-decimal space-y-2 pl-6 marker:text-stone">
           <li>
             Within {BUSINESS_FACTS.returnWindowDays} days of delivery, email {BUSINESS_FACTS.contactEmail} your
             order number and photos of the item with the tag still attached.
