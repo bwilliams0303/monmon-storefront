@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import {
   collections,
   getDb,
@@ -9,12 +9,15 @@ import {
   variants,
 } from "@/lib/db";
 import { getVariantAvailability, type Queryable } from "./availability";
+import { AUDIENCES, PRINT_SLUGS } from "./shop";
 import type {
   CatalogImage,
   CatalogVariant,
   CollectionSummary,
+  PrintSummary,
   ProductCardData,
   ProductDetail,
+  ShopTaxonomy,
 } from "./types";
 
 // Storefront reads. Only active products and active variants are ever returned.
@@ -203,6 +206,160 @@ export async function getProductBySlug(
     variants: catalogVariants,
     images: imageRows.map(toImage),
   };
+}
+
+/**
+ * Which print and audience collections (src/lib/catalog/shop.ts) each active product is in.
+ * Collections that don't exist yet are left out of `collections`.
+ */
+export async function getShopTaxonomy(db: Queryable = getDb()): Promise<ShopTaxonomy> {
+  const printSlugs: readonly string[] = PRINT_SLUGS;
+  const audienceSlugs: readonly string[] = AUDIENCES.map((a) => a.slug);
+  const slugs = [...printSlugs, ...audienceSlugs];
+
+  const [collectionRows, memberRows] = await Promise.all([
+    db
+      .select({
+        id: collections.id,
+        slug: collections.slug,
+        name: collections.name,
+        description: collections.description,
+      })
+      .from(collections)
+      .where(inArray(collections.slug, slugs)),
+    db
+      .select({ productId: productCollections.productId, slug: collections.slug })
+      .from(productCollections)
+      .innerJoin(collections, eq(collections.id, productCollections.collectionId))
+      .innerJoin(products, eq(products.id, productCollections.productId))
+      .where(and(inArray(collections.slug, slugs), eq(products.status, "active")))
+      .orderBy(asc(productCollections.position), asc(products.id)),
+  ]);
+
+  const productPrints = new Map<number, string[]>();
+  const productAudiences = new Map<number, string[]>();
+  for (const row of memberRows) {
+    const target = printSlugs.includes(row.slug) ? productPrints : productAudiences;
+    target.set(row.productId, [...(target.get(row.productId) ?? []), row.slug]);
+  }
+  return {
+    collections: new Map(collectionRows.map((c) => [c.slug, c])),
+    productPrints,
+    productAudiences,
+  };
+}
+
+/**
+ * This season's prints for the home page, in PRINT_SLUGS order: each with its lowest price, the
+ * first product photo, and which audiences it comes in. Prints without active products are skipped.
+ */
+export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintSummary[]> {
+  const taxonomy = await getShopTaxonomy(db);
+  const summaries: PrintSummary[] = [];
+
+  for (const slug of PRINT_SLUGS) {
+    const collection = taxonomy.collections.get(slug);
+    if (!collection) continue;
+    const productIds = [...taxonomy.productPrints]
+      .filter(([, prints]) => prints.includes(slug))
+      .map(([id]) => id);
+    if (productIds.length === 0) continue;
+
+    const rows = await db
+      .select({ id: products.id, slug: products.slug, name: products.name })
+      .from(products)
+      .where(inArray(products.id, productIds));
+    const cards = await toCards(rows, db);
+    const prices = cards.flatMap((c) => c.prices);
+    const audiences = AUDIENCES.filter((a) =>
+      productIds.some((id) => taxonomy.productAudiences.get(id)?.includes(a.slug)),
+    ).map((a) => ({ slug: a.slug, label: a.label }));
+
+    summaries.push({
+      slug,
+      name: collection.name,
+      description: collection.description,
+      fromCents: prices.length > 0 ? Math.min(...prices) : null,
+      image: cards.find((c) => c.image)?.image ?? null,
+      audiences,
+    });
+  }
+  return summaries;
+}
+
+/** Extra facts a listing page needs about each product card. */
+export type ListingDetails = {
+  description: string;
+  /** Sizes of the product's active variants, in the variants' own order, without repeats. */
+  sizes: string[];
+  createdAt: Date;
+};
+
+/** Description, active variant sizes and creation date for the given products, keyed by id. */
+export async function getListingDetails(
+  productIds: number[],
+  db: Queryable = getDb(),
+): Promise<Map<number, ListingDetails>> {
+  const details = new Map<number, ListingDetails>();
+  if (productIds.length === 0) return details;
+
+  const [productRows, variantRows] = await Promise.all([
+    db
+      .select({
+        id: products.id,
+        description: products.description,
+        createdAt: products.createdAt,
+      })
+      .from(products)
+      .where(inArray(products.id, productIds)),
+    db
+      .select({ productId: variants.productId, size: variants.size })
+      .from(variants)
+      .where(and(inArray(variants.productId, productIds), eq(variants.active, true)))
+      .orderBy(asc(variants.position), asc(variants.id)),
+  ]);
+  for (const row of productRows) {
+    details.set(row.id, { description: row.description, sizes: [], createdAt: row.createdAt });
+  }
+  for (const v of variantRows) {
+    const sizes = details.get(v.productId)?.sizes;
+    if (sizes && !sizes.includes(v.size)) sizes.push(v.size);
+  }
+  return details;
+}
+
+/** Escapes LIKE wildcards so shoppers' text is matched literally. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/**
+ * Active products whose name or description contains `query` (case-insensitive), name matches
+ * first, then newest. Text under 2 characters is ignored.
+ */
+export async function searchProducts(
+  query: string,
+  db: Queryable = getDb(),
+): Promise<ProductCardData[]> {
+  const text = query.trim();
+  if (text.length < 2) return [];
+  const pattern = `%${escapeLike(text)}%`;
+  const rows = await db
+    .select({ id: products.id, slug: products.slug, name: products.name })
+    .from(products)
+    .where(
+      and(
+        eq(products.status, "active"),
+        or(ilike(products.name, pattern), ilike(products.description, pattern)),
+      ),
+    )
+    .orderBy(
+      sql`case when ${products.name} ilike ${pattern} then 0 else 1 end`,
+      desc(products.createdAt),
+      desc(products.id),
+    )
+    .limit(48);
+  return toCards(rows, db);
 }
 
 /** Slugs and last-modified dates for the sitemap. */

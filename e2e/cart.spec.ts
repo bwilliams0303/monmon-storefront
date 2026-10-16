@@ -18,7 +18,7 @@ test("add to cart updates the header count, quantity, and removal", async ({ pag
 
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("link", { name: "View cart" })).toBeVisible();
-  await expect(headerCart(page)).toContainText("1 items");
+  await expect(headerCart(page)).toContainText("1 item");
 
   await page.getByRole("link", { name: "View cart" }).click();
   await expect(page).toHaveURL(/\/cart$/);

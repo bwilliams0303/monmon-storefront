@@ -1,47 +1,64 @@
-# How to use the brand styles
+# How to use the brand styles (style guide v3)
 
-Source of truth: `README.md` and `tokens.json` in this folder. Tokens live in `src/app/globals.css`.
+Source of truth: the owner's "Mon Mon Style Guide v3" and the homepage mockup (both in the shared
+Drive folder). Tokens live in `src/app/globals.css`. The storefront takes its layout cues from the
+mockup and, where the mockup is silent, from cozyearth.com: calm, image-led, lots of space.
 
-## Rules
+## The three rules
 
-- Lots of empty space. If a layout feels full, take something out.
-- Cream is the main colour (about 80%, with Oat). Green is about 15%, Lemon about 5%.
-- Text and marks are Olive or Moss. Stone is for muted text (captions, prices).
-- Sage is for icons and dividers, and for text only at 24px and up.
-- Lemon appears **once per layout** as a small accent fill. Never as text. The footer's lemon mark is the site chrome's only lemon, so a page can have one Lemon accent of its own (e.g. the hero).
-- On Lemon Soft, use Moss text (Stone is just under AA contrast there).
-- No italics, no script, no shadows, no gradients. Square corners.
-- Sentence case everywhere. Capitals only for small labels (NEW, sizes) with `.label-caps`, and sparingly. Buttons and navigation are sentence case.
-- The full logo goes only on Cream. Small spots use the lemon alone. Never recolor it or put it on a photo without a cream panel behind it.
+1. **Lots of empty space.** If a layout feels full, take something out.
+2. **One green, one lemon.** Text and marks are Olive or Moss. Lemon appears once per layout as a
+   small accent fill (a badge wash, the lemon mark), never as text.
+3. **Two fonts, no tricks.** No italics, no script, no drop shadows, no gradients.
+
+Also:
+
+- Warm White is the page. Linen separates the chrome (header, footer) and the odd band; Cream and
+  Oat are for quiet panels. Olive fills only the announcement bar, the join band and buttons.
+- Never write "luxury", "luxe" or "premium". Prices are plain: "From $68".
+- No city or home location in customer-facing copy.
+- No fabric claims beyond how it feels (soft, silky, breathable). No "cooling", "hypoallergenic".
+- The header wordmark is `<Logo />` (typeset MON MON with a short Sage seam). **Don't change it or
+  swap it for the image logo.** The full image logo is for the footer and big spaces only.
 
 ## Colour tokens
 
-Use as `bg-*`, `text-*`, `border-*` etc.
+Use as `bg-*`, `text-*`, `border-*`.
 
 | Class suffix | Hex | Use |
 |---|---|---|
-| `cream` | #f7f3ea | Page, inputs |
-| `oat` | #efeadf | Quiet panels, cards, footer, mobile menu |
-| `olive` | #556037 | Wordmark, headings, buttons, links |
-| `moss` | #49513f | Body text, small print |
-| `sage` | #79816b | Icons, dividers; text 24px and up only |
-| `stone` | #6e6852 | Captions, prices |
+| `warm-white` | #fbf8f1 | Page background, text on Olive |
+| `cream` | #f7f3ea | Soft sections, inputs |
+| `linen` | #f4eee0 | Header, footer, alternating bands |
+| `oat` | #efeadf | Quiet panels, cards |
+| `photo` | #ece6da | Empty photo slots |
+| `olive` | #556037 | Headings, buttons, links, announcement bar, join band |
+| `olive-deep` | #3e4730 | Hover on Olive |
+| `moss` | #49513f | Body text |
+| `sage` | #79816b | Icons, dividers; text only at 24px and up |
+| `stone` | #6e6852 | Muted text: captions, prices, eyebrows |
 | `lemon` | #eed084 | One small accent fill per layout, never text |
-| `lemon-soft` | #f4e5c0 | Sale tags, notices (Moss text) |
-| `line` | Sage 30% into Cream | Hairlines (never text) |
+| `lemon-soft` | #f4e5c0 | Badges ("Limited run", "New"), notices; Moss text |
+| `line` | #e6dfd0 | Hairlines |
+| `line-strong` | #d9d1bf | Tag and chip outlines |
+| `on-olive`, `on-olive-muted`, `on-olive-line` | | Text, muted text and field borders on Olive |
 
-The first brand pass's names (`cream-100`, `cream-200`, `cream-300`, `ink-900`, `ink-600`, `sage-700`, `sage-500`, `leaf-500`, `lemon-300`) still work and point at the new colours. Prefer the new names in new code.
+Older names (`cream-100`, `ink-900`, `ink-600`, `sage-700`...) still work for /admin. Don't use
+them in storefront code.
 
 ## Type
 
 | Class | Font | Size |
 |---|---|---|
-| `font-sans` (default) | Jost 400 | |
-| `font-display` (also `font-serif`) | Cormorant Garamond 500 / 600 | |
-| `text-display` | | 64/68 (use `text-[44px]` or `text-h1` on phones) |
-| `text-h1` | | 48/54 (36 on phones: `text-h2 sm:text-h1`) |
+| `font-sans` (default) | Jost 400 (500 for buttons, nav, small capitals) | |
+| `font-display` | Cormorant Garamond 500 (headings) / 600 (wordmark) | |
+| `text-display` | | 64/68: rarely |
+| `text-h1` | | 48/54. Page titles are 52px in the mockup: `text-[40px] sm:text-[52px]` |
 | `text-h2` / `text-h3` / `text-h4` | | 36/42, 28/34, 22/28 |
 | `text-lead` / `text-body` / `text-small` / `text-label` | | 18/30, 16/26, 14/22, 12/16 |
+
+Headings are sentence case, Olive, Cormorant 500. Small capitals are allowed only for eyebrows,
+nav, badges, tags and footer column titles (the classes below), never for body copy or headings.
 
 ## Component classes (`@layer components`)
 
@@ -49,30 +66,49 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 
 | Class | What it is |
 |---|---|
-| `.heading-serif` | Cormorant Garamond 500, Olive, line-height 1.15 (set the size with `text-h*`) |
-| `.wordmark` | Cormorant 600 capitals, 0.32em tracking, Olive |
-| `.label-caps` | Jost 12px capitals, 0.16em tracking, Stone |
-| `.btn-primary` | Olive fill, Cream text, Jost 15px sentence case, square, Moss on hover |
-| `.btn-secondary` | Transparent, Olive hairline and text, Oat on hover |
-| `.input` | Cream fill, `line` border, Olive focus ring. Also `textarea` and `select` |
-| `.card` | Oat, `line` hairline, square, 24px padding |
-| `.photo-frame` | Oat placeholder for a photo. Set the shape with `aspect-*`; a child `<img>` fills it |
+| `.container-page` | Page width: max 1280px, 16px gutters on phones, 32px from `sm` |
+| `.heading-serif` | Cormorant 500, Olive, line-height 1.12; size with `text-*` |
+| `.label-caps` | Eyebrow: Jost 500 12px capitals, 0.14em, Stone |
+| `.nav-caps` | Header nav: Jost 500 13px capitals, 0.12em (set the colour) |
+| `.link-caps` | Quiet underlined text link in capitals ("Our story", "Shop this look", "Size guide") |
+| `.btn-primary` | Olive fill, Warm White text, 4px corners, 48px tall |
+| `.btn-secondary` | Olive outline and text |
+| `.btn-light` | Warm White fill on the Olive band |
+| `.tag` | Pill outline (sizes, "Women", "Matches" items) |
+| `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current` |
+| `.badge` | Lemon Soft pill in small capitals, on a photo's top-left corner |
+| `.input` | Cream field, `line-strong` border, 4px corners, 48px tall |
+| `.card` | Linen panel with a hairline |
+| `.photo-frame` | Empty photo slot; set the shape with `aspect-*` |
+| `.wordmark` | Header wordmark only. Don't touch |
 
-```tsx
-<div className="card">
-  <p className="label-caps">New</p>
-  <h2 className="heading-serif text-h3">Blossom pajama set</h2>
-  <div className="photo-frame aspect-[4/5]" />
-  <button className="btn-primary" type="submit">Add to cart</button>
-</div>
-```
+## Shared components
 
-## Components
+- `<Logo />` (header wordmark, untouched) and `<FullLogo />` (image logo): `src/components/brand/logo.tsx`
+- `<LemonMark size={56} />`: the lemon alone, decorative: `src/components/brand/lemon-mark.tsx`
+- `<BrandPhoto name="homeHero" sizes="100vw" className="aspect-…" />`: a fixed lifestyle photo
+  spot. The slots and their shot notes are in `src/lib/brand-photos.ts`. Until a photo is added it
+  shows an empty panel (with the shot note outside production).
+- `<Breadcrumbs items={[{ href: "/", label: "Home" }, { label: "Women" }]} />`
+- Icons: `src/components/icons.tsx` (1.5px line icons, 24px grid).
+- Chrome, in the root layout: `AnnouncementBar`, `SiteHeader`, `JoinList` (the Olive band, on
+  shopping pages only), `SiteFooter`. Pages render only their own content inside `<main>`.
+- Shop structure: `src/lib/catalog/shop.ts` lists the audience collections (Women, Men, Kids,
+  Baby) and this season's print collections. `getShopTaxonomy()` and `getPrintSummaries()` in
+  `src/lib/catalog/queries.ts` read them.
 
-- `src/components/brand/logo.tsx`: `<Logo />` is the header wordmark with its short seam line; `<FullLogo />` is the stacked logo PNG (Cream only).
-- `src/components/brand/lemon-mark.tsx`: `<LemonMark size={32} />`, the lemon alone, decorative.
-- Header shop links live in `src/lib/nav.ts`.
+## Layout patterns from the mockup
 
-## Focus
+- Section rhythm: about 96 to 120px between sections on desktop (`pt-24`/`pt-28`), about 64px on phones.
+- Listing pages: breadcrumb, then a title row (52px title + one-line intro on the left, item count
+  on the right), then a hairline-ruled filter row, then a grid of 4:5 photo cards with
+  `gap-8`.
+- Card: 4:5 photo (badge top-left), then name (Cormorant 26 to 28px) and price (Jost 14 to 15px,
+  Stone) on one baseline row, then a one-line detail, then tags.
+- Split panels: photo on one side and copy on the other (`flex-wrap`, so they stack on phones).
 
-Keyboard focus is a 2px Olive outline everywhere (set in `globals.css`). Don't remove it.
+## Focus and motion
+
+Keyboard focus is a 2px Olive outline everywhere (Warm White on the Olive band). Don't remove it.
+Motion only in answer to a person's action (hover colour, opening a menu); `prefers-reduced-motion`
+is respected globally.

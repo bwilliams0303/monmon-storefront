@@ -14,7 +14,7 @@ import {
 import type { CatalogImage, CatalogVariant } from "@/lib/catalog/types";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { CartAddButton } from "./cart-add-button";
-import { ProductImage } from "./product-image";
+import { ProductGallery } from "./product/gallery";
 
 type Props = {
   name: string;
@@ -25,15 +25,19 @@ type Props = {
   initialSize: string | undefined;
   /** Rendered right under the price (the rating summary). */
   afterPrice?: ReactNode;
+  /** Small label over the name (the print, e.g. "Blossom"). */
+  eyebrow?: string;
+  /** Rendered under the Add to cart button (assurances, accordions). */
+  children?: ReactNode;
 };
 
 const LOW_STOCK_THRESHOLD = 5;
 
 const optionLabel =
-  "flex min-h-11 min-w-12 cursor-pointer items-center justify-center rounded border border-line px-4 py-2 text-base text-ink-900 hover:border-sage-700 " +
-  "peer-checked:border-sage-700 peer-checked:bg-sage-700 peer-checked:text-cream-100 " +
-  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sage-700 " +
-  "peer-disabled:cursor-not-allowed peer-disabled:bg-cream-200 peer-disabled:text-ink-600 peer-disabled:line-through peer-disabled:hover:border-line";
+  "flex min-h-11 min-w-12 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-line-strong px-[18px] text-[13px] leading-5 tracking-[0.04em] text-moss transition-colors hover:border-olive " +
+  "peer-checked:border-olive peer-checked:bg-olive peer-checked:text-warm-white " +
+  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-olive " +
+  "peer-disabled:cursor-not-allowed peer-disabled:border-line peer-disabled:text-stone peer-disabled:line-through peer-disabled:hover:border-line";
 
 export function ProductPurchase({
   name,
@@ -42,17 +46,17 @@ export function ProductPurchase({
   initialColor,
   initialSize,
   afterPrice,
+  eyebrow,
+  children,
 }: Props) {
   const [color, setColor] = useState(initialColor);
   const [size, setSize] = useState(initialSize);
-  const [imageIndex, setImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
 
   const colors = listColors(variants);
   const sizes = listSizes(variants);
   const variant = findVariant(variants, color, size);
   const galleryImages = imagesForColor(images, variants, color);
-  const mainImage = galleryImages[imageIndex] ?? galleryImages[0];
 
   const available = variant?.available ?? 0;
   const maxQuantity = Math.max(1, Math.min(available, STORE_CONFIG.maxQuantityPerLine));
@@ -69,7 +73,6 @@ export function ProductPurchase({
 
   function chooseColor(next: string) {
     setColor(next);
-    setImageIndex(0);
     setQuantity(1);
     syncUrl({ color: next, size });
   }
@@ -98,61 +101,26 @@ export function ProductPurchase({
       : "Add to cart";
 
   return (
-    <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-      <div>
-        {mainImage ? (
-          <div className="overflow-hidden bg-cream-200">
-            <ProductImage
-              // Re-mount on change so the browser picks the right srcset candidate.
-              key={mainImage.id}
-              image={mainImage}
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              priority={imageIndex === 0}
-              className="h-auto w-full"
-            />
-          </div>
-        ) : null}
-        {galleryImages.length > 1 ? (
-          <ul aria-label="Product images" className="mt-4 grid grid-cols-5 gap-2">
-            {galleryImages.map((image, index) => (
-              <li key={image.id}>
-                <button
-                  type="button"
-                  onClick={() => setImageIndex(index)}
-                  aria-label={`Show image ${index + 1} of ${galleryImages.length}`}
-                  aria-current={index === imageIndex}
-                  className={`block w-full overflow-hidden border-2 bg-cream-200 ${
-                    index === imageIndex ? "border-sage-700" : "border-transparent"
-                  }`}
-                >
-                  <ProductImage
-                    image={image}
-                    sizes="(min-width: 1024px) 10vw, 20vw"
-                    className="h-auto w-full"
-                  />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+    <div className="grid gap-10 lg:grid-cols-[58fr_42fr] lg:gap-16">
+      <ProductGallery
+        // Start from the first photo again when the color (and so the photo set) changes.
+        key={color ?? "all"}
+        images={galleryImages}
+      />
 
-      <div>
-        <h1 className="heading-serif text-4xl sm:text-5xl">
-          {name}
-        </h1>
-        <p className="mt-4 text-xl text-ink-600">
+      <div className="lg:sticky lg:top-6 lg:max-h-[calc(100svh-3rem)] lg:self-start lg:overflow-y-auto lg:p-1">
+        {eyebrow ? <p className="label-caps">{eyebrow}</p> : null}
+        <h1 className="heading-serif mt-2 text-[40px] sm:text-[44px]">{name}</h1>
+        <p className="mt-3 text-lead text-stone">
           {variant
             ? formatPrice(variant.priceCents)
             : priceLabel(variants.map((v) => v.priceCents))}
         </p>
         {afterPrice}
 
-        <fieldset className="mt-6">
-          <legend className="label-caps">
-            Color{color ? `: ${color}` : ""}
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
+        <fieldset className="mt-8">
+          <legend className="label-caps">Color{color ? `: ${color}` : ""}</legend>
+          <div className="mt-3 flex flex-wrap gap-2">
             {colors.map((c, i) => (
               <div key={c}>
                 <input
@@ -176,10 +144,8 @@ export function ProductPurchase({
         </fieldset>
 
         <fieldset className="mt-6">
-          <legend className="label-caps">
-            Size{size ? `: ${size}` : ""}
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <legend className="label-caps">Size{size ? `: ${size}` : ""}</legend>
+          <div className="mt-3 flex flex-wrap gap-2">
             {sizes.map((s, i) => {
               const ok = isCombinationAvailable(variants, color, s);
               return (
@@ -204,34 +170,39 @@ export function ProductPurchase({
           </div>
         </fieldset>
 
+        <div className="mt-6">
+          <label htmlFor="quantity" className="label-caps block">
+            Quantity
+          </label>
+          <select
+            id="quantity"
+            value={safeQuantity}
+            onChange={(e) => setQuantity(Number(e.target.value))}
+            disabled={available <= 0}
+            className="input mt-3 w-28"
+          >
+            {Array.from({ length: maxQuantity }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <p
           aria-live="polite"
-          className={`mt-4 text-base ${
-            variant && available <= 0 ? "font-semibold text-ink-900" : "text-ink-600"
+          className={`mt-6 text-small ${
+            variant && available <= 0
+              ? "font-medium text-moss"
+              : variant && available <= LOW_STOCK_THRESHOLD
+                ? "font-medium text-olive"
+                : "text-stone"
           }`}
         >
           {availabilityText}
         </p>
 
-        <div className="mb-8 mt-6 flex flex-wrap items-end gap-4 sm:flex-nowrap">
-          <div>
-            <label htmlFor="quantity" className="label-caps block">
-              Quantity
-            </label>
-            <select
-              id="quantity"
-              value={safeQuantity}
-              onChange={(e) => setQuantity(Number(e.target.value))}
-              disabled={available <= 0}
-              className="input mt-2 w-auto min-h-11 disabled:bg-cream-200 disabled:text-ink-600"
-            >
-              {Array.from({ length: maxQuantity }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="mt-3">
           <CartAddButton
             // Remount on selection changes so old feedback is cleared.
             key={`${variant?.id ?? "none"}-${safeQuantity}`}
@@ -241,6 +212,8 @@ export function ProductPurchase({
             label={buttonLabel}
           />
         </div>
+
+        {children}
       </div>
     </div>
   );

@@ -590,6 +590,18 @@ export const rateLimitHits = pgTable(
   (t) => [index("rate_limit_hits_key_created_idx").on(t.key, t.createdAt)],
 );
 
+/**
+ * "Join the list" sign-ups. Addresses are stored lowercased and trimmed; the unique index makes a repeat
+ * sign-up a no-op. Only collected here: marketing email must go through a separate service, not SES.
+ */
+export const newsletterSignups = pgTable("newsletter_signups", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  /** The page path the form was on (for example "/"), or null. */
+  source: text("source"),
+  createdAt: createdAt(),
+});
+
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type Variant = typeof variants.$inferSelect;

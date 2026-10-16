@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centsToDecimal, formatPrice, metaDescription, priceLabel } from "./format";
+import { centsToDecimal, formatPrice, formatPriceShort, metaDescription, priceLabel } from "./format";
 
 describe("formatPrice", () => {
   it("formats cents as USD", () => {
@@ -40,5 +40,13 @@ describe("metaDescription", () => {
     expect(result.length).toBeLessThanOrEqual(40);
     expect(result.endsWith("…")).toBe(true);
     expect(result).not.toMatch(/wor…$/);
+  });
+});
+
+describe("formatPriceShort", () => {
+  it("drops whole-dollar cents and keeps the rest", () => {
+    expect(formatPriceShort(6800)).toBe("$68");
+    expect(formatPriceShort(2850)).toBe("$28.50");
+    expect(priceLabel([6800, 7200], formatPriceShort)).toBe("From $68");
   });
 });

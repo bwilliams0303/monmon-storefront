@@ -32,15 +32,19 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
 
   if (!sessionId || !session || session.status !== "complete") {
     return (
-      <div className="mx-auto max-w-xl py-12 text-center">
-        <h1 className="heading-serif text-3xl">We couldn&apos;t find that order</h1>
-        <p className="mt-4 text-ink-600">
-          If you just paid, check your email for a confirmation. Otherwise your cart is
-          still waiting for you.
-        </p>
-        <Link href="/cart" className="btn-secondary mt-6 inline-block">
-          Back to cart
-        </Link>
+      <div className="container-page py-10 sm:py-16">
+        <div className="mx-auto max-w-xl py-8 text-center sm:py-16">
+          <h1 className="heading-serif text-[40px] sm:text-[52px]">
+            We couldn&apos;t find that order
+          </h1>
+          <p className="mt-4 text-stone">
+            If you just paid, check your email for a confirmation. Otherwise your cart is
+            still waiting for you.
+          </p>
+          <Link href="/cart" className="btn-secondary mt-8">
+            Back to cart
+          </Link>
+        </div>
       </div>
     );
   }
@@ -50,43 +54,48 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
   const lineItems = session.line_items?.data ?? [];
 
   return (
-    <div className="mx-auto max-w-xl py-8">
-      <CartFinish sessionId={sessionId} />
-      <h1 className="heading-serif text-3xl">Thank you for being part of Mon Mon</h1>
-      <p className="mt-4 text-ink-600">
-        {email
-          ? `We'll send a confirmation to ${email} once your order is processed.`
-          : "We'll send a confirmation email once your order is processed."}
-      </p>
+    <div className="container-page py-10 sm:py-16">
+      <div className="mx-auto max-w-2xl">
+        <CartFinish sessionId={sessionId} />
+        <p className="label-caps">Order received</p>
+        <h1 className="heading-serif mt-3 text-[40px] sm:text-[52px]">
+          Thank you for being part of Mon Mon
+        </h1>
+        <p className="mt-4 text-lead text-stone">
+          {email
+            ? `We'll send a confirmation to ${email} once your order is processed.`
+            : "We'll send a confirmation email once your order is processed."}
+        </p>
 
-      <section aria-labelledby="summary-heading" className="card mt-8">
-        <h2 id="summary-heading" className="label-caps">
-          Order summary
-        </h2>
-        <ul className="mt-4 divide-y divide-line border-y border-line">
-          {lineItems.map((item) => (
-            <li key={item.id} className="flex justify-between gap-4 py-3 text-sm">
-              <span className="text-ink-900">
-                {item.description} <span className="text-ink-600">x {item.quantity}</span>
-              </span>
-              <span className="text-ink-900">{formatPrice(item.amount_subtotal)}</span>
-            </li>
-          ))}
-        </ul>
-        <dl className="mt-4 space-y-1 text-sm">
-          <Row label="Subtotal" cents={session.amount_subtotal} />
-          {details && details.amount_discount > 0 ? (
-            <Row label="Discount" cents={-details.amount_discount} />
-          ) : null}
-          <Row label="Shipping" cents={details?.amount_shipping ?? 0} />
-          <Row label="Tax" cents={details?.amount_tax ?? 0} />
-          <Row label="Total" cents={session.amount_total} strong />
-        </dl>
-      </section>
+        <section aria-labelledby="summary-heading" className="card mt-10">
+          <h2 id="summary-heading" className="heading-serif text-h4">
+            Order summary
+          </h2>
+          <ul className="mt-5 divide-y divide-line border-y border-line">
+            {lineItems.map((item) => (
+              <li key={item.id} className="flex justify-between gap-4 py-4 text-small">
+                <span className="text-moss">
+                  {item.description} <span className="text-stone">x {item.quantity}</span>
+                </span>
+                <span className="text-moss">{formatPrice(item.amount_subtotal)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-5 space-y-2 text-small">
+            <Row label="Subtotal" cents={session.amount_subtotal} />
+            {details && details.amount_discount > 0 ? (
+              <Row label="Discount" cents={-details.amount_discount} />
+            ) : null}
+            <Row label="Shipping" cents={details?.amount_shipping ?? 0} />
+            <Row label="Tax" cents={details?.amount_tax ?? 0} />
+            <Row label="Total" cents={session.amount_total} strong />
+          </dl>
+        </section>
 
-      <Link href="/collections/all" className="btn-secondary mt-8 inline-block">
-        Keep shopping
-      </Link>
+        <Link href="/collections/all" className="btn-primary mt-10">
+          Keep shopping
+        </Link>
+      </div>
     </div>
   );
 }
@@ -102,7 +111,7 @@ function Row({
 }) {
   return (
     <div
-      className={`flex justify-between ${strong ? "border-t border-line pt-2 text-base font-semibold text-ink-900" : "text-ink-600"}`}
+      className={`flex justify-between ${strong ? "border-t border-line pt-3 text-body font-medium text-moss" : "text-stone"}`}
     >
       <dt>{label}</dt>
       <dd>{cents === null ? "" : formatPrice(cents)}</dd>

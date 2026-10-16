@@ -16,13 +16,13 @@ export default function ErrorPage({
   retry: () => void;
 }) {
   return (
-    <div role="alert" className="flex flex-col items-center py-16 text-center">
+    <div role="alert" className="container-page flex flex-col items-center py-20 text-center sm:py-28">
       <LemonMark size={56} />
-      <h1 className="heading-serif mt-6 text-4xl">Something went wrong</h1>
-      <p className="mt-3 text-ink-600">
+      <h1 className="heading-serif mt-8 text-[40px] sm:text-[52px]">Something went wrong</h1>
+      <p className="mt-4 max-w-md text-lead text-stone">
         That page didn&apos;t load. Nothing was changed. Please try again.
       </p>
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
         <button type="button" onClick={() => retry()} className="btn-primary">
           Try again
         </button>
@@ -31,7 +31,7 @@ export default function ErrorPage({
         </Link>
       </div>
       {error.digest ? (
-        <p className="mt-6 text-xs text-ink-600">Reference: {error.digest}</p>
+        <p className="mt-8 text-small text-stone">Reference: {error.digest}</p>
       ) : null}
     </div>
   );

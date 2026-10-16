@@ -40,19 +40,15 @@ export function CancelOrder({ target, remainingMs, untilText, totalText }: Props
   }, [remainingMs]);
 
   if (expired && !pending) {
-    return (
-      <p className="mt-6 border border-line bg-cream-200 p-4 text-sm text-ink-900">
-        {cancelWindowPassedText()}
-      </p>
-    );
+    return <p className="card mt-6 text-small text-moss">{cancelWindowPassedText()}</p>;
   }
 
   return (
-    <section aria-labelledby="cancel-order" className="mt-6 border border-line bg-cream-200 p-4">
-      <h2 id="cancel-order" className="label-caps">
+    <section aria-labelledby="cancel-order" className="card mt-6">
+      <h2 id="cancel-order" className="heading-serif text-h4">
         Cancel this order
       </h2>
-      <p className="mt-2 text-sm text-ink-900">
+      <p className="mt-2 text-small text-moss">
         You can cancel this order for a full refund until {untilText}.
       </p>
 
@@ -63,9 +59,9 @@ export function CancelOrder({ target, remainingMs, untilText, totalText }: Props
           ) : (
             <input type="hidden" name="orderId" value={target.orderId} />
           )}
-          <p className="text-sm text-ink-900">
-            This cancels the whole order and refunds {totalText} to your original payment method.
-            It can&apos;t be undone.
+          <p className="text-small text-moss">
+            This cancels the whole order and refunds {totalText} to your original payment method. It
+            can&apos;t be undone.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
             <button type="submit" disabled={pending} aria-busy={pending} className="btn-primary">
@@ -87,7 +83,7 @@ export function CancelOrder({ target, remainingMs, untilText, totalText }: Props
         </button>
       )}
 
-      <p role="alert" className="mt-2 min-h-5 text-sm font-semibold text-ink-900">
+      <p role="alert" className="mt-2 min-h-5 text-small font-medium text-moss">
         {state.error}
       </p>
     </section>

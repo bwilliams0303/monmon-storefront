@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { BrandPhoto } from "@/components/brand-photo";
+import { AUDIENCE_CONTENT, fitAndFabricRows } from "@/lib/catalog/audience-content";
+import { AUDIENCES, type AudienceSlug } from "@/lib/catalog/shop";
+
+/** "Fit & fabric": a photo beside a Linen panel with labelled rows. */
+export function FitAndFabric({ audience, sizes }: { audience: AudienceSlug; sizes: string[] }) {
+  const rows = fitAndFabricRows(audience, sizes);
+  return (
+    <section aria-labelledby="fit-fabric-heading" className="container-page pt-24 sm:pt-[104px]">
+      <div className="flex flex-wrap bg-linen">
+        <BrandPhoto
+          name={AUDIENCE_CONTENT[audience].fitPhoto}
+          sizes="(min-width: 1024px) 600px, 100vw"
+          className="min-h-72 flex-[1_1_460px] sm:min-h-[420px]"
+        />
+        <div className="flex flex-[1_1_420px] flex-col gap-6 px-6 py-10 sm:px-12 sm:py-14">
+          <h2 id="fit-fabric-heading" className="heading-serif text-h2">
+            Fit &amp; fabric
+          </h2>
+          <dl className="flex flex-col gap-4 text-[15px]">
+            {rows.map((row) => (
+              <div key={row.label}>
+                <dt className="label-caps">{row.label}</dt>
+                <dd>
+                  {row.value}
+                  {row.note ? <span className="block text-stone">{row.note}</span> : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** "Complete the family set": the other three audiences, each a square photo tile. */
+export function CompleteTheSet({
+  audience,
+  available,
+}: {
+  audience: AudienceSlug;
+  /** Audience slugs that have a collection; tiles for missing ones are left out. */
+  available: ReadonlySet<string>;
+}) {
+  const others = AUDIENCES.filter((a) => a.slug !== audience && available.has(a.slug));
+  if (others.length === 0) return null;
+  return (
+    <section aria-labelledby="family-set-heading" className="container-page pt-24 sm:pt-[104px]">
+      <h2 id="family-set-heading" className="heading-serif text-center text-h2">
+        Complete the family set
+      </h2>
+      <p className="mx-auto mt-2.5 text-center text-stone">
+        Same prints, made to match from baby to grown-ups.
+      </p>
+      <ul className="mt-9 flex flex-wrap gap-5">
+        {others.map((other) => (
+          <li key={other.slug} className="flex-[1_1_260px]">
+            <Link href={`/collections/${other.slug}`} className="group block">
+              <BrandPhoto
+                name={AUDIENCE_CONTENT[other.slug].familyPhoto}
+                sizes="(min-width: 1024px) 400px, 100vw"
+                className="aspect-square"
+              />
+              <span className="mt-3 flex items-baseline justify-between">
+                <span className="font-display text-2xl text-olive group-hover:underline">
+                  {other.label}
+                </span>
+                <span className="label-caps text-moss">Shop</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
