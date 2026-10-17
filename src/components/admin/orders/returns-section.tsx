@@ -109,11 +109,11 @@ export function ReturnsSection({
             {items.map((item) => (
               <label key={item.id} className="flex items-center gap-3 text-sm text-ink-900">
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={4}
                   name={`qty_${item.id}`}
-                  min={0}
-                  max={item.quantity}
-                  step={1}
                   defaultValue={item.quantity}
                   aria-label={`Number of ${item.productName} (${item.variantLabel}) coming back`}
                   className="w-20 rounded-md border border-line bg-cream-100 px-2 py-1.5"

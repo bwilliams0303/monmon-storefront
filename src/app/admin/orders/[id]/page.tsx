@@ -3,12 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatOrderDate } from "@/app/account/format";
 import { ActionForm } from "@/components/admin/orders/action-form";
+import { ActualWeightForm } from "@/components/admin/orders/actual-weight-form";
 import { ReturnsSection } from "@/components/admin/orders/returns-section";
 import {
   buyLabelAction,
   resendShippedEmailAction,
   resolveAttentionAction,
-  setActualWeightAction,
   setFulfillmentStatusAction,
   setOrderPackageAction,
 } from "@/lib/admin/orders/actions";
@@ -261,36 +261,8 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                   </p>
                 ) : null}
 
-                <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2">
-                  <ActionForm
-                    action={setActualWeightAction}
-                    label="Save weight"
-                    pendingLabel="Saving..."
-                  >
-                    <input type="hidden" name="orderId" value={order.id} />
-                    <label htmlFor="weightOz" className="block text-sm font-medium text-ink-900">
-                      Actual weight (oz)
-                    </label>
-                    <input
-                      id="weightOz"
-                      name="weightOz"
-                      inputMode="decimal"
-                      maxLength={8}
-                      defaultValue={order.actualWeightOz ?? undefined}
-                      aria-describedby="weightOz-hint"
-                      className="mb-1 mt-1 block w-40 rounded-md border border-line bg-cream-100 px-3 py-2 text-base"
-                    />
-                    <p id="weightOz-hint" className="mb-3 text-xs text-ink-600">
-                      Optional. The whole packed parcel on a scale. Leave it blank to use the calculated
-                      weight.
-                    </p>
-                  </ActionForm>
-                  {order.actualWeightOz !== null ? (
-                    <ActionForm action={setActualWeightAction} label="Clear weight" pendingLabel="Clearing...">
-                      <input type="hidden" name="orderId" value={order.id} />
-                      <input type="hidden" name="weightOz" value="" />
-                    </ActionForm>
-                  ) : null}
+                <div className="mt-4">
+                  <ActualWeightForm orderId={order.id} weightOz={order.actualWeightOz} />
                 </div>
 
                 <p className="mt-4 text-sm text-ink-900">

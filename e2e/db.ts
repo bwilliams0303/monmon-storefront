@@ -89,8 +89,8 @@ export async function insertTestOrder(input: {
   customerId?: number;
   /** How long ago it was placed, by the database clock. Default: just now. */
   secondsAgo?: number;
-  /** Admin-only scale weight on the order, and weight and folded size on every line (for the privacy test). */
-  withMeasurements?: { actualWeightOz: number; weightOz: number; lengthIn: number; widthIn: number; heightIn: number };
+  /** Admin-only weight and folded size on every line, and optionally the scale weight on the order. */
+  withMeasurements?: { actualWeightOz?: number; weightOz: number; lengthIn: number; widthIn: number; heightIn: number };
   items: { name: string; variantLabel: string; unitPriceCents: number; quantity: number }[];
 }): Promise<{ id: number; viewToken: string }> {
   const subtotal = input.items.reduce((sum, i) => sum + i.unitPriceCents * i.quantity, 0);
@@ -116,7 +116,9 @@ export async function insertTestOrder(input: {
   );
   const order = rows[0];
   const m = input.withMeasurements;
-  if (m) await query("update orders set actual_weight_oz = $2 where id = $1", [order.id, m.actualWeightOz]);
+  if (m?.actualWeightOz !== undefined) {
+    await query("update orders set actual_weight_oz = $2 where id = $1", [order.id, m.actualWeightOz]);
+  }
   for (const item of input.items) {
     await query(
       `insert into order_items (order_id, product_name, variant_label, sku, unit_price_cents, quantity,

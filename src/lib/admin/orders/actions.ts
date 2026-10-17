@@ -84,7 +84,7 @@ export async function setActualWeightAction(
   await requireAdmin();
   const parsed = actualWeightSchema.safeParse({
     orderId: field(formData, "orderId"),
-    weightOz: field(formData, "weightOz") ?? "",
+    weightOz: formData.get("clear") ? "" : (field(formData, "weightOz") ?? ""),
   });
   if (!parsed.success) return failed(firstIssue(parsed.error));
 
