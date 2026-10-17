@@ -80,6 +80,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
   type FakeOptions = {
     ratesError?: Error;
+    rates?: ShippoRate[];
     purchase?: Partial<ShippoPurchase>;
     delayMs?: number;
   };
@@ -99,7 +100,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
       getRates: vi.fn(async (input: Parameters<ShippoClient["getRates"]>[0]) => {
         void input;
         if (options.ratesError) throw options.ratesError;
-        return RATES;
+        return options.rates ?? RATES;
       }),
       getRate: vi.fn(async () => RATES[2]),
       buyLabel: vi.fn(async () => {
@@ -176,6 +177,21 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     expect(result).toMatchObject({ ok: false });
     expect(shippo.getRates).not.toHaveBeenCalled();
+    expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
+  });
+
+  it("never buys from a carrier other than USPS or UPS", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, deps } = setup({
+      rates: [{ id: "rate_fedex", provider: "FedEx", service: "Ground", amountCents: 300, estimatedDays: 3 }],
+    });
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toContain("no USPS or UPS rates");
+    expect(shippo.buyLabel).not.toHaveBeenCalled();
     expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
   });
 
