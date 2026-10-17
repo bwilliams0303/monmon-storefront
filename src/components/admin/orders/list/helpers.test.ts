@@ -35,6 +35,7 @@ describe("labelEligibility", () => {
     paymentStatus: "paid",
     fulfillmentStatus: "unfulfilled",
     packageName: "Small",
+    problem: null,
     cancelableUntil: null,
   } as const;
 
@@ -47,6 +48,16 @@ describe("labelEligibility", () => {
     ["shipped", { fulfillmentStatus: "shipped" }, "already shipped"],
     ["refunded", { paymentStatus: "refunded" }, "refunded"],
     ["without a package", { packageName: null }, "package"],
+    [
+      "that needs splitting",
+      { packageName: null, problem: { kind: "needs_splitting", message: "Split the order into two parcels." } },
+      "Split the order into two parcels.",
+    ],
+    [
+      "with an item that has no weight",
+      { packageName: null, problem: { kind: "missing_measurements", message: "No weight is saved for Tee." } },
+      "No weight is saved for Tee.",
+    ],
     [
       "inside the customer cancel window",
       { cancelableUntil: "3:45 PM MDT" },

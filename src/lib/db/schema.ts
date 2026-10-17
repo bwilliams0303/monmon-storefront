@@ -90,11 +90,26 @@ export const variants = pgTable(
     stock: integer("stock").notNull().default(0),
     position: integer("position").notNull().default(0),
     active: boolean("active").notNull().default(true),
+    /**
+     * ADMIN ONLY, never shown to customers. Weight (ounces) and folded size (inches) of one unit,
+     * used to pick a package and work out what an order weighs. Null for variants made before
+     * these existed: they still sell, but orders containing them need a package chosen and a scale
+     * weight entered by hand. New and edited variants must have all four.
+     */
+    weightOz: numeric("weight_oz", { precision: 7, scale: 2, mode: "number" }),
+    lengthIn: numeric("length_in", { precision: 6, scale: 2, mode: "number" }),
+    widthIn: numeric("width_in", { precision: 6, scale: 2, mode: "number" }),
+    heightIn: numeric("height_in", { precision: 6, scale: 2, mode: "number" }),
   },
   (t) => [
     index("variants_product_id_idx").on(t.productId),
     check("variants_stock_nonnegative", sql`${t.stock} >= 0`),
     check("variants_price_nonnegative", sql`${t.priceCents} >= 0`),
+    check("variants_weight_positive", sql`${t.weightOz} IS NULL OR ${t.weightOz} > 0`),
+    check(
+      "variants_size_positive",
+      sql`(${t.lengthIn} IS NULL OR ${t.lengthIn} > 0) AND (${t.widthIn} IS NULL OR ${t.widthIn} > 0) AND (${t.heightIn} IS NULL OR ${t.heightIn} > 0)`,
+    ),
   ],
 );
 
@@ -190,10 +205,15 @@ export const orders = pgTable(
     /** Set only by the Stripe webhook; admins never edit it. */
     paymentStatus: paymentStatus("payment_status").notNull().default("paid"),
     fulfillmentStatus: fulfillmentStatus("fulfillment_status").notNull().default("unfulfilled"),
-    /** The package chosen for this order. Null means "use the default preset". */
+    /** The package an admin chose for this order. Null means "use the recommended package". */
     packagePresetId: integer("package_preset_id").references(() => packagePresets.id, {
       onDelete: "set null",
     }),
+    /**
+     * Weight of the packed parcel from a scale, in ounces. When set it is the label weight;
+     * null means "work it out from the items".
+     */
+    actualWeightOz: numeric("actual_weight_oz", { precision: 7, scale: 2, mode: "number" }),
     needsAttention: boolean("needs_attention").notNull().default(false),
     attentionReason: text("attention_reason"),
     /** Our row for the discount code used (null when none, or if the row was removed). */
@@ -262,7 +282,10 @@ export const orders = pgTable(
   ],
 );
 
-/** Box sizes an admin picks from when buying a label. At most one default. */
+/**
+ * Box and mailer sizes. The dimensions are inner dimensions and `weightOz` is the EMPTY package
+ * weight. `maxContentsOz` ("holds up to") is an optional extra cap on the weight of the items inside.
+ */
 export const packagePresets = pgTable(
   "package_presets",
   {
@@ -272,6 +295,8 @@ export const packagePresets = pgTable(
     widthIn: numeric("width_in", { precision: 6, scale: 2, mode: "number" }).notNull(),
     heightIn: numeric("height_in", { precision: 6, scale: 2, mode: "number" }).notNull(),
     weightOz: numeric("weight_oz", { precision: 7, scale: 2, mode: "number" }).notNull(),
+    maxContentsOz: numeric("max_contents_oz", { precision: 7, scale: 2, mode: "number" }),
+    /** Unused: orders get a recommended package now, not a default one. Drop in a later migration. */
     isDefault: boolean("is_default").notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -283,6 +308,10 @@ export const packagePresets = pgTable(
     check(
       "package_presets_positive",
       sql`${t.lengthIn} > 0 AND ${t.widthIn} > 0 AND ${t.heightIn} > 0 AND ${t.weightOz} > 0`,
+    ),
+    check(
+      "package_presets_max_contents_positive",
+      sql`${t.maxContentsOz} IS NULL OR ${t.maxContentsOz} > 0`,
     ),
   ],
 );
@@ -303,6 +332,14 @@ export const orderItems = pgTable(
     sku: text("sku").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     quantity: integer("quantity").notNull(),
+    /**
+     * ADMIN ONLY. One unit's weight (ounces) and folded size (inches), copied from the variant when
+     * the order was created. Null: use the variant's current values.
+     */
+    weightOz: numeric("weight_oz", { precision: 7, scale: 2, mode: "number" }),
+    lengthIn: numeric("length_in", { precision: 6, scale: 2, mode: "number" }),
+    widthIn: numeric("width_in", { precision: 6, scale: 2, mode: "number" }),
+    heightIn: numeric("height_in", { precision: 6, scale: 2, mode: "number" }),
   },
   (t) => [
     index("order_items_order_id_idx").on(t.orderId),
@@ -502,6 +539,8 @@ export const returnLabels = pgTable(
     adminEmail: text("admin_email").notNull(),
     /** Set while a request is buying the label. */
     claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    /** What is coming back, as `{ orderItemId, quantity }` lines. Null means the whole order. */
+    contents: jsonb("contents").$type<{ orderItemId: number; quantity: number }[]>(),
     /** Unique so one Shippo purchase can never back two rows. */
     shippoTransactionId: text("shippo_transaction_id").unique(),
     carrier: text("carrier"),

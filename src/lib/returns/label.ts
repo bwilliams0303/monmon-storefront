@@ -3,8 +3,13 @@ import { and, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { orders, packagePresets, returnLabels, type Db, type Order, type ReturnLabel } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { returnLabelEmail } from "@/lib/email/returns";
-import { effectivePackage } from "@/lib/orders/package";
+import { loadOrderLines, selectReturned } from "@/lib/shipping/order-items";
 import { pickRate } from "@/lib/shipping/rates";
+import {
+  formatWeight,
+  recommendPackage,
+  resolveShipment,
+} from "@/lib/shipping/recommend";
 import { ShippoError, type ShippoAddress, type ShippoClient } from "@/lib/shipping/shippo";
 
 export type ReturnLabelDeps = { db: Db; shippo: ShippoClient; sendEmail: SendEmail };
@@ -32,13 +37,40 @@ function customerAddress(order: Order): ShippoAddress | null {
   };
 }
 
+type ReturnContents = { orderItemId: number; quantity: number }[] | null;
+
+/** The package and weight for what is coming back: the smallest package that holds it, plus 1 oz. */
+async function returnShipment(db: Db, orderId: number, contents: ReturnContents) {
+  const presets = await db.select().from(packagePresets);
+  const lines = (await loadOrderLines(db, [orderId])).get(orderId) ?? [];
+  const items = selectReturned(lines, contents);
+  const shipment = resolveShipment({ items, presets, chosenPresetId: null, actualWeightOz: null });
+  if (shipment.ok) return shipment;
+
+  // The outbound messages talk about picking a package or typing a scale weight; a return label has neither.
+  const recommendation = recommendPackage(items, presets);
+  const message =
+    recommendation.status === "missing_measurements"
+      ? `No weight or folded size is saved for ${recommendation.missing.join(", ")}, so the return package cannot be worked out. Add them on the product page first.`
+      : recommendation.status === "needs_splitting"
+        ? `The returned items (${formatWeight(recommendation.contentsOz)}, about ${Math.round(recommendation.itemVolumeIn3)} in³) do not fit any package. Send two return labels, each for some of the items.`
+        : "There are no package sizes yet. Add one on the Packages page.";
+  return { ok: false as const, message };
+}
+
 export function listReturnLabels(db: Db, orderId: number): Promise<ReturnLabel[]> {
   return db.select().from(returnLabels).where(eq(returnLabels.orderId, orderId)).orderBy(desc(returnLabels.id));
 }
 
 /**
- * Buys a prepaid Shippo RETURN label (customer's address back to ours, in the order's package) and
- * emails it to the customer. For our own mistakes only, so the customer pays nothing.
+ * Buys a prepaid Shippo RETURN label (customer's address back to ours) and emails it to the
+ * customer. For our own mistakes only, so the customer pays nothing.
+ *
+ * The parcel is worked out from what is coming back (`items`, saved on the label row; omitted
+ * means the whole order): the smallest package those items fit, weighing the items +
+ * that package + 1 oz rounded up (see `resolveShipment`). The order's own package and scale
+ * weight describe the outbound parcel and are not used. Too big for every package, or an item with
+ * no weight, is refused before Shippo is called.
  *
  * Shippo makes return labels scan-based: they cost nothing until the carrier scans them, so a label
  * that is never used is never charged. Shippo wants the shipment described like the outbound one
@@ -51,7 +83,7 @@ export function listReturnLabels(db: Db, orderId: number): Promise<ReturnLabel[]
  * (a new requestId) buys another label on purpose.
  */
 export async function emailReturnLabel(
-  input: { orderId: number; requestId: string },
+  input: { orderId: number; requestId: string; items?: NonNullable<ReturnContents> },
   adminEmail: string,
   deps: ReturnLabelDeps,
 ): Promise<ReturnLabelResult> {
@@ -66,9 +98,12 @@ export async function emailReturnLabel(
     if (!customerAddress(order)) {
       return { error: "The shipping address on this order is incomplete, so a label cannot be bought." };
     }
+    // Refuse before saving anything when the package or weight cannot be worked out.
+    const shipment = await returnShipment(tx as unknown as Db, order.id, input.items ?? null);
+    if (!shipment.ok) return { error: shipment.message };
     const [row] = await tx
       .insert(returnLabels)
-      .values({ orderId: order.id, requestId: input.requestId, adminEmail })
+      .values({ orderId: order.id, requestId: input.requestId, adminEmail, contents: input.items ?? null })
       .returning();
     return { row };
   });
@@ -107,13 +142,13 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
     if (!claimed.shippoTransactionId) {
       const address = customerAddress(order);
       if (!address) return fail("The shipping address on this order is incomplete, so a label cannot be bought.");
-      const presets = await db.select().from(packagePresets);
-      const preset = effectivePackage(order, presets);
-      if (!preset) return fail("Add a package size first (see the Packages page).");
+      const shipment = await returnShipment(db, order.id, claimed.contents);
+      if (!shipment.ok) return fail(shipment.message);
+      const { preset } = shipment;
 
       const rates = await shippo.getRates({
         to: address,
-        parcel: { length: preset.lengthIn, width: preset.widthIn, height: preset.heightIn, weightOz: preset.weightOz },
+        parcel: { length: preset.lengthIn, width: preset.widthIn, height: preset.heightIn, weightOz: shipment.weightOz },
         isReturn: true,
       });
       const rate = pickRate(rates);

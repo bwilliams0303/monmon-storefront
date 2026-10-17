@@ -37,13 +37,13 @@ export function SetPackageDialog({
   run: RunBulk;
 }) {
   const [choice, setChoice] = useState<string>("");
-  const defaultPreset = presets.find((preset) => preset.isDefault) ?? presets[0];
 
   return (
     <Modal title="Set package" onClose={onClose}>
       <p className="mt-2 text-sm text-ink-600">
         Choose the package size for {countLabel(rows.length)}. Orders that already shipped are
-        skipped. The shipping label is bought with this package.
+        skipped. The shipping label is bought with this package; its weight is the items plus the
+        empty package plus 1 oz.
       </p>
       <fieldset className="mt-4 space-y-2">
         <legend className="sr-only">Package</legend>
@@ -57,9 +57,9 @@ export function SetPackageDialog({
             className="mt-1"
           />
           <span>
-            <span className="block text-sm font-medium">Default</span>
+            <span className="block text-sm font-medium">Recommended</span>
             <span className="block text-sm text-ink-600">
-              {defaultPreset ? `Use the default package (${defaultPreset.name}).` : "No packages set up yet."}
+              The smallest package that holds each order&apos;s items. Clears a package you picked before.
             </span>
           </span>
         </label>
@@ -265,7 +265,7 @@ export function BuyLabelsDialog({
             </p>
           ) : (
             <p className="mt-3 text-sm text-ink-900">
-              <strong>{countLabel(eligible.length)}</strong> will get a label, using the package shown.
+              <strong>{countLabel(eligible.length)}</strong> will get a label, using the package and weight shown.
               Postage is charged to your Shippo account and each customer is emailed their tracking link.
             </p>
           )}
@@ -277,7 +277,10 @@ export function BuyLabelsDialog({
                   <span className="font-medium">
                     {row.number} <span className="font-normal text-ink-600">{row.customer}</span>
                   </span>
-                  <span className="text-ink-900">{row.packageName}</span>
+                  <span className="text-ink-900">
+                    {row.packageName}
+                    {row.weightLabel ? ` · ${row.weightLabel}` : ""}
+                  </span>
                 </li>
               ))}
             </ul>

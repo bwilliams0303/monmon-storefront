@@ -89,9 +89,10 @@ export function ReturnsSection({
 
       <h3 className="mt-6 text-sm font-semibold text-ink-900">Prepaid return label (our mistakes only)</h3>
       <p className="mt-1 text-sm text-ink-600">
-        For a damaged or wrong item, after the customer has emailed photos showing the tag. This buys a return
-        label in the order&apos;s package and emails it to {order.email}. Postage is only charged if the label is
-        used. Then record the return above when the item arrives.
+        For a damaged or wrong item, after the customer has emailed photos showing the tag. Say what is coming
+        back: the site picks the smallest package that holds it, buys a return label and emails it to{" "}
+        {order.email}. Postage is only charged if the label is used. Then record the return above when the item
+        arrives.
       </p>
       {order.fulfillmentStatus === "shipped" ? (
         <ActionForm
@@ -103,6 +104,26 @@ export function ReturnsSection({
         >
           <input type="hidden" name="orderId" value={order.id} />
           <input type="hidden" name="requestId" value={labelRequestId} />
+          <fieldset className="mb-3 space-y-2">
+            <legend className="text-sm font-medium text-ink-900">What is coming back?</legend>
+            {items.map((item) => (
+              <label key={item.id} className="flex items-center gap-3 text-sm text-ink-900">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={4}
+                  name={`qty_${item.id}`}
+                  defaultValue={item.quantity}
+                  aria-label={`Number of ${item.productName} (${item.variantLabel}) coming back`}
+                  className="w-20 rounded-md border border-line bg-cream-100 px-2 py-1.5"
+                />
+                <span>
+                  of {item.quantity} &middot; {item.productName} ({item.variantLabel})
+                </span>
+              </label>
+            ))}
+          </fieldset>
         </ActionForm>
       ) : (
         <p className="mt-2 text-sm text-ink-900">A return label can be sent once the order has shipped.</p>
