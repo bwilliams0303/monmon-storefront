@@ -32,7 +32,10 @@ function authTrigger(name: string, handler: string) {
     environment: { ADMIN_EMAILS: adminEmails.value },
   });
 }
-const preSignUp = authTrigger("AuthPreSignUp", "src/auth-triggers/pre-sign-up.handler");
+const preSignUp = authTrigger(
+  "AuthPreSignUp",
+  "src/auth-triggers/pre-sign-up.handler",
+);
 const postConfirmation = authTrigger(
   "AuthPostConfirmation",
   "src/auth-triggers/post-confirmation.handler",
@@ -60,6 +63,10 @@ export const userPool = new sst.aws.CognitoUserPool("Auth", {
     userPool: {
       userPoolTier: "ESSENTIALS",
       mfaConfiguration,
+      // Production's pool holds every real customer account; refuse deletion (console, CLI or
+      // `sst remove`) until someone turns this off by hand. Other stages stay deletable so they
+      // can be torn down (docs/DEPLOYMENT.md, "Production protections").
+      deletionProtection: isProduction ? "ACTIVE" : "INACTIVE",
       // Cognito cannot email a reset code to a user whose MFA is email, so its self-service
       // "Forgot your password?" would dead-end. Turn it off; the site runs its own reset flow
       // (src/lib/auth/password-reset) and sets the password with AdminSetUserPassword.
@@ -106,7 +113,9 @@ for (const [name, fn] of [
               "cognito-idp:AdminLinkProviderForUser",
               // Only the post-confirmation merge deletes (a Google_ profile that has never
               // been linked, so its identity can be re-linked to the native user).
-              ...(fn === postConfirmation ? ["cognito-idp:AdminDeleteUser"] : []),
+              ...(fn === postConfirmation
+                ? ["cognito-idp:AdminDeleteUser"]
+                : []),
             ],
             Resource: arn,
           },
@@ -160,7 +169,9 @@ export const webClient = userPool.addClient("WebClient", {
 // Managed login (v2) needs a branding record per client; start from Cognito's defaults.
 // The pool id is read through the domain URL so the domain (version 2) exists first.
 new aws.cognito.ManagedLoginBranding("WebBranding", {
-  userPoolId: $resolve([userPool.domainUrl!, userPool.id]).apply(([, id]) => id),
+  userPoolId: $resolve([userPool.domainUrl!, userPool.id]).apply(
+    ([, id]) => id,
+  ),
   clientId: webClient.id,
   useCognitoProvidedValues: true,
 });
