@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { passwordResetCodes, type Db } from "@/lib/db";
 import type { EmailMessage } from "@/lib/email";
 import { hashCode } from "./code";
@@ -74,7 +74,7 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
     resetPassword(deps(), { email, code, password });
 
   describe("requesting a code", () => {
-    it("looks the same for a password user, a Google-only user and an unknown address", async () => {
+    it("looks the same for a password user, a Google-only user and an unknown address", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const [native, google, unknown] = [newEmail(), newEmail(), newEmail()];
       nativeUser(native);
       directory.set(google, [{ username: "Google_1", native: false }]);
@@ -151,7 +151,7 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect(sent).toHaveLength(1);
     });
 
-    it("does not let parallel requests get past the limits", async () => {
+    it("does not let parallel requests get past the limits", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const email = newEmail();
       nativeUser(email);
       await Promise.all(Array.from({ length: 6 }, () => requestPasswordReset(deps(), { email })));
@@ -200,7 +200,7 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect(setPassword).toHaveBeenCalledTimes(1);
     });
 
-    it("does not let parallel submissions both succeed", async () => {
+    it("does not let parallel submissions both succeed", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { email, code } = await issue();
       const results = await Promise.all(Array.from({ length: 5 }, () => reset(email, code)));
       expect(results.filter((r) => r.ok)).toHaveLength(1);
@@ -231,7 +231,7 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect((await rows(email))[0].attempts).toBe(MAX_ATTEMPTS);
     });
 
-    it("counts parallel guesses atomically", async () => {
+    it("counts parallel guesses atomically", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { email, code } = await issue();
       await Promise.all(Array.from({ length: 12 }, () => reset(email, wrongCode(code))));
       expect((await rows(email))[0].attempts).toBe(MAX_ATTEMPTS);

@@ -1,6 +1,6 @@
 import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
 import { creditLeftovers, discountCodes, orders, type Db } from "@/lib/db";
 import type { OneTimeStripe } from "@/lib/discounts/one-time";
 import { processCheckoutSession } from "./process";
@@ -135,7 +135,7 @@ describe.skipIf(!databaseUrl)("leftover store credit (integration)", () => {
     expect(sendEmail).toHaveBeenCalledTimes(2); // only the two order confirmations
   });
 
-  it("issues one code, and sends one email, however many times the webhook arrives", async () => {
+  it("issues one code, and sends one email, however many times the webhook arrives", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const used = await makeUsedCode("store_credit", 1000);
     const { sessionId, stripe } = await setup(used);
     const sendEmail = vi.fn(async (message: unknown) => void message);

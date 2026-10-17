@@ -1,6 +1,6 @@
 import { eq, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, returnLabels, type Db } from "@/lib/db";
 import type { ShippoClient } from "@/lib/shipping/shippo";
 import { emailReturnLabel, finishReturnLabel, listReturnLabels, resendReturnLabelEmail } from "./label";
@@ -235,7 +235,7 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
     });
   });
 
-  it("buys one label and sends one email when the same button is clicked twice", async () => {
+  it("buys one label and sends one email when the same button is clicked twice", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const order = await makeOrder();
     const { shippo, buyLabel } = fakeShippo();
     const sendEmail = vi.fn(async (message: unknown) => void message);

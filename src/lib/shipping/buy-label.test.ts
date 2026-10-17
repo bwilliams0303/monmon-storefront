@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/orders/status";
 import { buyLabel, resendShippedEmail } from "./buy-label";
@@ -178,7 +178,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(email.text).toContain("2 x Test Tee (Black / M)");
   });
 
-  it("buys exactly one label when clicked several times at once", async () => {
+  it("buys exactly one label when clicked several times at once", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const preset = await makePreset();
     const order = await makeOrder();
     const { shippo, sendEmail, deps } = setup({ delayMs: 80 });

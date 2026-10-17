@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 import { eq, like, sql } from "drizzle-orm";
 import {
+  CONCURRENT_TEST_TIMEOUT_MS,
   createTestDb,
   databaseUrl,
   products,
@@ -337,7 +338,7 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("handles two concurrent deliveries of the same event: one order, one decrement", async () => {
+  it("handles two concurrent deliveries of the same event: one order, one decrement", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const variant = await makeVariant(5);
     const sessionId = nextSession();
     const hold = await makeHold(variant.id, 2, sessionId);

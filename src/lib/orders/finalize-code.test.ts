@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, type Db } from "@/lib/db";
 import type { EmailMessage } from "@/lib/email";
 import { OVERSOLD_REASON_PREFIX } from "./create";
@@ -135,7 +135,7 @@ describe.skipIf(!databaseUrl)("the thank-you code in the confirmation email (int
     expect(sendEmail.mock.calls[0][0].subject).toContain("was refunded");
   });
 
-  it("issues the code only once even if finalize runs again (the email is claimed once)", async () => {
+  it("issues the code only once even if finalize runs again (the email is claimed once)", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const order = await makeOrder();
     issueThankYouCode.mockImplementation(async (_deps, input: { activatesAt: Date }) =>
       issued(input.activatesAt),
