@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  actualWeightSchema,
   bulkPackageSchema,
   bulkStatusSchema,
   orderIdsSchema,
@@ -11,19 +12,20 @@ const valid = { name: "Small box", lengthIn: "10", widthIn: "8.5", heightIn: "4"
 
 describe("package preset validation", () => {
   it("accepts a good preset and converts the numbers", () => {
-    const parsed = packageSchema.parse({ ...valid, isDefault: "on" });
-    expect(parsed).toEqual({
+    expect(packageSchema.parse({ ...valid, maxContentsOz: "64" })).toEqual({
       name: "Small box",
       lengthIn: 10,
       widthIn: 8.5,
       heightIn: 4,
       weightOz: 12,
-      isDefault: true,
+      maxContentsOz: 64,
     });
   });
 
-  it("defaults to not-default when the checkbox is absent", () => {
-    expect(packageSchema.parse(valid).isDefault).toBe(false);
+  it("treats a blank or missing 'Holds up to' as not set, so it is never recommended", () => {
+    expect(packageSchema.parse({ ...valid, maxContentsOz: "" }).maxContentsOz).toBeNull();
+    expect(packageSchema.parse({ ...valid, maxContentsOz: "  " }).maxContentsOz).toBeNull();
+    expect(packageSchema.parse(valid).maxContentsOz).toBeNull();
   });
 
   it.each([
@@ -34,8 +36,32 @@ describe("package preset validation", () => {
     ["empty weight", { weightOz: "" }],
     ["absurd weight", { weightOz: "99999" }],
     ["absurd size", { lengthIn: "500" }],
+    ["zero holds-up-to", { maxContentsOz: "0" }],
+    ["negative holds-up-to", { maxContentsOz: "-5" }],
+    ["text holds-up-to", { maxContentsOz: "lots" }],
+    ["absurd holds-up-to", { maxContentsOz: "99999" }],
   ])("rejects %s", (_label, override) => {
     expect(packageSchema.safeParse({ ...valid, ...override }).success).toBe(false);
+  });
+});
+
+describe("actual weight validation", () => {
+  it("accepts a positive weight with decimals, and a blank to clear it", () => {
+    expect(actualWeightSchema.parse({ orderId: "4", weightOz: "41.5" })).toEqual({ orderId: 4, weightOz: 41.5 });
+    expect(actualWeightSchema.parse({ orderId: "4", weightOz: "" })).toEqual({ orderId: 4, weightOz: null });
+    expect(actualWeightSchema.parse({ orderId: "4" })).toEqual({ orderId: 4, weightOz: null });
+  });
+
+  it.each([["zero", "0"], ["negative", "-3"], ["text", "heavy"], ["too small", "0.05"], ["too heavy", "2401"]])(
+    "rejects %s",
+    (_label, weightOz) => {
+      expect(actualWeightSchema.safeParse({ orderId: "4", weightOz }).success).toBe(false);
+    },
+  );
+
+  it("needs a real order id", () => {
+    expect(actualWeightSchema.safeParse({ orderId: "abc", weightOz: "5" }).success).toBe(false);
+    expect(actualWeightSchema.safeParse({ weightOz: "5" }).success).toBe(false);
   });
 });
 
@@ -66,7 +92,7 @@ describe("bulk order ids", () => {
     expect(bulkStatusSchema.safeParse({ orderIds: [1], to: "paid" }).success).toBe(false);
   });
 
-  it("allows a null package (default) but not a junk one", () => {
+  it("allows a null package (recommended) but not a junk one", () => {
     expect(bulkPackageSchema.safeParse({ orderIds: [1], packageId: null }).success).toBe(true);
     expect(bulkPackageSchema.safeParse({ orderIds: [1], packageId: "3" }).success).toBe(false);
     expect(bulkPackageSchema.safeParse({ orderIds: [1], packageId: 0 }).success).toBe(false);

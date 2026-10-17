@@ -1,42 +1,9 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb, databaseUrl, tag, type TestTx } from "@/lib/catalog/test-db";
-import { orders, packagePresets, type Db, type PackagePreset } from "@/lib/db";
-import { effectivePackage, setOrderPackage } from "./package";
+import { orders, packagePresets, type Db } from "@/lib/db";
+import { setOrderActualWeight, setOrderPackage } from "./package";
 import type { FulfillmentStatus } from "./status";
-
-const preset = (id: number, isDefault = false): PackagePreset => ({
-  id,
-  name: `P${id}`,
-  lengthIn: 1,
-  widthIn: 1,
-  heightIn: 1,
-  weightOz: 1,
-  isDefault,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-});
-
-describe("effectivePackage", () => {
-  const presets = [preset(1), preset(2, true), preset(3)];
-
-  it("uses the order's package when it exists", () => {
-    expect(effectivePackage({ packagePresetId: 3 }, presets)?.id).toBe(3);
-  });
-
-  it("resolves null to the default preset", () => {
-    expect(effectivePackage({ packagePresetId: null }, presets)?.id).toBe(2);
-  });
-
-  it("falls back to the default when the saved package is gone from the list", () => {
-    expect(effectivePackage({ packagePresetId: 99 }, presets)?.id).toBe(2);
-  });
-
-  it("falls back to the first preset when none is the default, and to null when there are none", () => {
-    expect(effectivePackage({ packagePresetId: null }, [preset(5), preset(6)])?.id).toBe(5);
-    expect(effectivePackage({ packagePresetId: null }, [])).toBeNull();
-  });
-});
 
 describe.skipIf(!databaseUrl)("setOrderPackage (integration)", () => {
   const { pool, inRollback } = createTestDb();
@@ -138,6 +105,73 @@ describe.skipIf(!databaseUrl)("setOrderPackage (integration)", () => {
       await tx.delete(packagePresets).where(eq(packagePresets.id, p.id));
 
       expect(await packageOf(t, a.id)).toBeNull();
+    });
+  });
+});
+
+describe.skipIf(!databaseUrl)("setOrderActualWeight (integration)", () => {
+  const { pool, inRollback } = createTestDb();
+  afterAll(() => pool.end());
+
+  async function seed(tx: TestTx, status: FulfillmentStatus) {
+    const [order] = await tx
+      .insert(orders)
+      .values({
+        stripeCheckoutSessionId: `cs_test_wt_${tag()}`,
+        email: "buyer@example.com",
+        subtotalCents: 100,
+        totalCents: 100,
+        fulfillmentStatus: status,
+      })
+      .returning();
+    return order;
+  }
+  const weightOf = async (t: Db, id: number) =>
+    (await t.select().from(orders).where(eq(orders.id, id)))[0].actualWeightOz;
+
+  it("saves the scale weight on unfulfilled and on-hold orders, decimals included, and clears it with null", async () => {
+    await inRollback(async (tx) => {
+      const t = tx as unknown as Db;
+      const a = await seed(tx, "unfulfilled");
+      const b = await seed(tx, "on_hold");
+
+      expect(await setOrderActualWeight(t, a.id, 41.5)).toEqual({ orderId: a.id, ok: true });
+      expect(await setOrderActualWeight(t, b.id, 12)).toEqual({ orderId: b.id, ok: true });
+      expect(await weightOf(t, a.id)).toBe(41.5);
+      expect(await weightOf(t, b.id)).toBe(12);
+
+      expect(await setOrderActualWeight(t, a.id, null)).toEqual({ orderId: a.id, ok: true });
+      expect(await weightOf(t, a.id)).toBeNull();
+    });
+  });
+
+  it("refuses shipped, canceled and missing orders and leaves them alone", async () => {
+    await inRollback(async (tx) => {
+      const t = tx as unknown as Db;
+      const shipped = await seed(tx, "shipped");
+      const canceled = await seed(tx, "canceled");
+
+      expect(await setOrderActualWeight(t, shipped.id, 20)).toMatchObject({ ok: false });
+      expect(await setOrderActualWeight(t, canceled.id, 20)).toMatchObject({ ok: false });
+      expect(await setOrderActualWeight(t, 2_000_000_000, 20)).toEqual({
+        orderId: 2_000_000_000,
+        ok: false,
+        error: "That order could not be found.",
+      });
+      expect(await weightOf(t, shipped.id)).toBeNull();
+      expect(await weightOf(t, canceled.id)).toBeNull();
+    });
+  });
+
+  it("rejects weights that are not from 0.1 to 2400 oz", async () => {
+    await inRollback(async (tx) => {
+      const t = tx as unknown as Db;
+      const a = await seed(tx, "unfulfilled");
+      for (const bad of [0, -3, 0.01, 2401, Number.NaN]) {
+        await expect(setOrderActualWeight(t, a.id, bad)).rejects.toThrow();
+      }
+      await expect(setOrderActualWeight(t, 0, 20)).rejects.toThrow();
+      expect(await weightOf(t, a.id)).toBeNull();
     });
   });
 });

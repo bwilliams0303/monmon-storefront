@@ -58,6 +58,11 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
         size: "M",
         color: "Black",
         priceCents: 2500,
+        // The measurements are looked up here for an order line that has none saved.
+        weightOz: 14,
+        lengthIn: 0.3,
+        widthIn: 0.3,
+        heightIn: 0.3,
         stock,
       })
       .returning();

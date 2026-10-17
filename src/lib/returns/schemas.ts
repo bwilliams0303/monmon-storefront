@@ -91,3 +91,39 @@ export const returnIdSchema = z.object({ returnId: id });
 
 /** The Email a prepaid return label button. */
 export const returnLabelFormSchema = z.object({ orderId: id, requestId: z.uuid() });
+
+export type ParsedReturnLabelForm =
+  | { ok: true; data: { orderId: number; requestId: string; items?: { orderItemId: number; quantity: number }[] } }
+  | { ok: false; error: string };
+
+/**
+ * Reads the prepaid return label form. Like the return form, what is coming back arrives as
+ * qty_<order item id> fields; zero or blank means "not returning". A form with no qty fields at
+ * all means the whole order, and a form whose quantities are all zero is an error (nothing to ship back).
+ */
+export function parseReturnLabelForm(formData: FormData): ParsedReturnLabelForm {
+  const items: { orderItemId: number; quantity: number }[] = [];
+  let sawQuantityField = false;
+  for (const [key, raw] of formData.entries()) {
+    const match = /^qty_(\d{1,10})$/.exec(key);
+    if (!match || typeof raw !== "string") continue;
+    sawQuantityField = true;
+    if (raw.trim() === "") continue;
+    const quantity = Number(raw);
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 1000) {
+      return { ok: false, error: "Item quantities must be whole numbers." };
+    }
+    if (quantity > 0) items.push({ orderItemId: Number(match[1]), quantity });
+  }
+  if (sawQuantityField && items.length === 0) {
+    return { ok: false, error: "Choose at least one item that is coming back." };
+  }
+  if (items.length > MAX_RETURN_LINES) return { ok: false, error: "That is too many items." };
+
+  const parsed = returnLabelFormSchema.safeParse({
+    orderId: formData.get("orderId") ?? undefined,
+    requestId: formData.get("requestId") ?? undefined,
+  });
+  if (!parsed.success) return { ok: false, error: "That order could not be found." };
+  return { ok: true, data: { ...parsed.data, ...(sawQuantityField ? { items } : {}) } };
+}

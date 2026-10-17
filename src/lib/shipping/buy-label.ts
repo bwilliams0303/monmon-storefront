@@ -2,13 +2,14 @@ import "server-only";
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { orders, packagePresets, type Db, type Order } from "@/lib/db";
 import { afterCancelWindow } from "@/lib/orders/cancel";
-import { effectivePackage } from "@/lib/orders/package";
 import { getOrderView } from "@/lib/orders/view";
 import { SHIPPABLE_PAYMENT_STATUSES, canBuyLabel } from "@/lib/orders/status";
 import type { SendEmail } from "@/lib/email";
 import { orderNumber, orderShippedEmail } from "@/lib/email/templates";
 import { ShippoError, type ShippoAddress, type ShippoClient, type ShippoPurchase } from "./shippo";
+import { loadOrderLines } from "./order-items";
 import { pickRate } from "./rates";
+import { resolveShipment } from "./recommend";
 
 export type LabelDeps = { db: Db; shippo: ShippoClient; sendEmail: SendEmail };
 
@@ -43,8 +44,11 @@ function shippoAddress(order: Order): ShippoAddress | null {
  * has passed (see `canBuyLabel`); an order on hold, shipped, canceled, fully refunded, inside
  * the window or being canceled is refused.
  *
- * The package: `packageId` if given, else the package saved on the order, else the
- * default preset. The package used is saved on the order.
+ * The package and weight (see `resolveShipment`): the package is `packageId` if given, else the
+ * one an admin saved on the order, else the recommended one for the items; the weight is the
+ * scale weight saved on the order, else the items' weight + the package + 1 oz, rounded up.
+ * An order that is too big for every package, or whose weight is unknown, is refused with a plain
+ * message before Shippo is called. The package used is saved on the order.
  *
  * Safety, in order:
  * 1. An atomic UPDATE "claims" the order (fulfillment `unfulfilled`, payment payable, no live claim,
@@ -121,11 +125,18 @@ export async function buyLabel(
         return fail("The shipping address on this order is incomplete, so a label cannot be bought.");
       }
       const presets = await db.select().from(packagePresets);
-      const preset =
-        packageId !== null
-          ? presets.find((p) => p.id === packageId)
-          : effectivePackage(claimed, presets);
-      if (!preset) return fail("Pick a package size first (see the Packages page).");
+      if (packageId !== null && !presets.some((p) => p.id === packageId)) {
+        return fail("That package no longer exists. Pick another one.");
+      }
+      const items = (await loadOrderLines(db, [orderId])).get(orderId) ?? [];
+      const shipment = resolveShipment({
+        items,
+        presets,
+        chosenPresetId: packageId ?? claimed.packagePresetId,
+        actualWeightOz: claimed.actualWeightOz,
+      });
+      if (!shipment.ok) return fail(shipment.message);
+      const { preset } = shipment;
 
       const rates = await shippo.getRates({
         to: address,
@@ -133,7 +144,7 @@ export async function buyLabel(
           length: preset.lengthIn,
           width: preset.widthIn,
           height: preset.heightIn,
-          weightOz: preset.weightOz,
+          weightOz: shipment.weightOz,
         },
       });
       const rate = pickRate(rates);

@@ -6,17 +6,13 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { getDb, orders } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { setFulfillmentStatus } from "@/lib/orders/fulfillment";
-import { setOrderPackage, type OrderResult } from "@/lib/orders/package";
+import { setOrderActualWeight, setOrderPackage, type OrderResult } from "@/lib/orders/package";
 import { buyLabel, resendShippedEmail, type LabelResult } from "@/lib/shipping/buy-label";
 import { getShippo } from "@/lib/shipping/shippo";
 import { buyOneLabel, resolveAttention } from "./bulk";
+import { createPackage, deletePackage, updatePackage } from "./packages";
 import {
-  createPackage,
-  deletePackage,
-  setDefaultPackage,
-  updatePackage,
-} from "./packages";
-import {
+  actualWeightSchema,
   bulkPackageSchema,
   bulkResolveSchema,
   bulkStatusSchema,
@@ -63,7 +59,7 @@ export async function buyLabelAction(
   return result.ok ? done(result.message) : failed(result.error);
 }
 
-/** Saves the package chosen for one order (empty = use the default preset). */
+/** Saves the package chosen for one order (empty = use the recommended package). */
 export async function setOrderPackageAction(
   _prev: AdminActionState,
   formData: FormData,
@@ -80,6 +76,24 @@ export async function setOrderPackageAction(
   return result.ok ? done("Package saved.") : failed(result.error);
 }
 
+/** Saves, or with a blank field clears, the weight from a scale for one order. */
+export async function setActualWeightAction(
+  _prev: AdminActionState,
+  formData: FormData,
+): Promise<AdminActionState> {
+  await requireAdmin();
+  const parsed = actualWeightSchema.safeParse({
+    orderId: field(formData, "orderId"),
+    weightOz: field(formData, "weightOz") ?? "",
+  });
+  if (!parsed.success) return failed(firstIssue(parsed.error));
+
+  const result = await setOrderActualWeight(getDb(), parsed.data.orderId, parsed.data.weightOz);
+  refreshOrder(parsed.data.orderId);
+  if (!result.ok) return failed(result.error);
+  return done(parsed.data.weightOz === null ? "Scale weight cleared." : "Scale weight saved.");
+}
+
 /** What the bulk actions return: a message for the whole request, or one result per order. */
 export type BulkActionResult = { error: string } | { error: null; results: OrderResult[] };
 
@@ -89,7 +103,7 @@ function refreshList() {
   revalidatePath("/admin");
 }
 
-/** Sets (or, with `packageId: null`, resets to default) the package on up to 100 orders. */
+/** Sets (or, with `packageId: null`, resets to the recommended package) the package on up to 100 orders. */
 export async function bulkSetPackageAction(
   orderIds: number[],
   packageId: number | null,
@@ -216,18 +230,6 @@ export async function savePackageAction(
   await createPackage(getDb(), parsed.data);
   revalidatePackages();
   return done("Package added.");
-}
-
-export async function setDefaultPackageAction(
-  _prev: AdminActionState,
-  formData: FormData,
-): Promise<AdminActionState> {
-  await requireAdmin();
-  const parsed = packageIdSchema.safeParse({ packageId: field(formData, "packageId") });
-  if (!parsed.success) return failed("That package could not be found.");
-  const found = await setDefaultPackage(getDb(), parsed.data.packageId);
-  revalidatePackages();
-  return found ? done("Default package changed.") : failed("That package no longer exists.");
 }
 
 export async function deletePackageAction(
