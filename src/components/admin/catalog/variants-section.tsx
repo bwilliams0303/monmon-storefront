@@ -5,12 +5,13 @@ import {
 } from "@/lib/admin/catalog/variant-actions";
 import { centsToInput } from "@/lib/admin/catalog/parse";
 import type { AdminVariant } from "@/lib/admin/catalog/products";
+import { formatWeight } from "@/lib/shipping/recommend";
 import { ActionForm, Field, SubmitButton } from "./action-form";
 import { cardClass, inputClass } from "./styles";
 
 function VariantFields({ variant, nextPosition }: { variant?: AdminVariant; nextPosition?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
       <Field label="Color" name="color">
         <input name="color" required maxLength={40} defaultValue={variant?.color} className={inputClass} />
       </Field>
@@ -27,6 +28,46 @@ function VariantFields({ variant, nextPosition }: { variant?: AdminVariant; next
           inputMode="decimal"
           placeholder="28.00"
           defaultValue={variant ? centsToInput(variant.priceCents) : undefined}
+          className={inputClass}
+        />
+      </Field>
+      <Field label="Weight (oz)" name="weight" hint="Weigh one folded set in ounces (16 oz = 1 lb).">
+        <input
+          name="weight"
+          required
+          inputMode="decimal"
+          placeholder="14"
+          defaultValue={variant?.weightOz ?? undefined}
+          className={inputClass}
+        />
+      </Field>
+      <Field label="Folded length (in)" name="length" hint="Measure one folded set, in inches.">
+        <input
+          name="length"
+          required
+          inputMode="decimal"
+          placeholder="11"
+          defaultValue={variant?.lengthIn ?? undefined}
+          className={inputClass}
+        />
+      </Field>
+      <Field label="Folded width (in)" name="width">
+        <input
+          name="width"
+          required
+          inputMode="decimal"
+          placeholder="9"
+          defaultValue={variant?.widthIn ?? undefined}
+          className={inputClass}
+        />
+      </Field>
+      <Field label="Folded height (in)" name="height">
+        <input
+          name="height"
+          required
+          inputMode="decimal"
+          placeholder="2"
+          defaultValue={variant?.heightIn ?? undefined}
           className={inputClass}
         />
       </Field>
@@ -79,8 +120,24 @@ export function VariantsSection({
               {variant.active ? null : (
                 <span className="ml-2 rounded-full bg-cream-300 px-2 py-0.5 text-xs">Hidden</span>
               )}
+              {variant.weightOz === null || variant.lengthIn === null || variant.widthIn === null || variant.heightIn === null ? (
+                <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
+                  Weight or size missing
+                </span>
+              ) : null}
             </h3>
             <p className="text-sm text-ink-600">
+              {variant.weightOz === null ? null : (
+                <>
+                  Weight <strong>{formatWeight(variant.weightOz)}</strong>
+                  {variant.lengthIn !== null && variant.widthIn !== null && variant.heightIn !== null ? (
+                    <>
+                      , folded <strong>{variant.lengthIn} x {variant.widthIn} x {variant.heightIn} in</strong>
+                    </>
+                  ) : null}{" "}
+                  ·{" "}
+                </>
+              )}
               On hand <strong>{variant.onHand}</strong> · On hold in checkouts{" "}
               <strong>{variant.onHold}</strong> · Available <strong>{variant.available}</strong>
             </p>

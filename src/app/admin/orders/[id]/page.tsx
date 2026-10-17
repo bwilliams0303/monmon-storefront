@@ -8,6 +8,7 @@ import {
   buyLabelAction,
   resendShippedEmailAction,
   resolveAttentionAction,
+  setActualWeightAction,
   setFulfillmentStatusAction,
   setOrderPackageAction,
 } from "@/lib/admin/orders/actions";
@@ -17,7 +18,6 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
-import { effectivePackage } from "@/lib/orders/package";
 import {
   FULFILLMENT_STATUS_LABELS,
   PAYMENT_STATUS_LABELS,
@@ -25,6 +25,15 @@ import {
   canTransitionFulfillment,
 } from "@/lib/orders/status";
 import { listReturnLabels } from "@/lib/returns/label";
+import { loadOrderLines } from "@/lib/shipping/order-items";
+import {
+  explainRecommendation,
+  fitsPackage,
+  formatWeight,
+  missingMeasurements,
+  recommendPackage,
+  resolveShipment,
+} from "@/lib/shipping/recommend";
 import { listReturns, returnedQuantities } from "@/lib/returns/service";
 import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
 
@@ -71,7 +80,20 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
     : [];
   const trackingUrl = safeHttpUrl(order.trackingUrl);
   const labelUrl = safeHttpUrl(order.labelUrl);
-  const chosenPreset = effectivePackage(order, presets);
+  const lines = (await loadOrderLines(db, [orderId])).get(orderId) ?? [];
+  const recommendation = recommendPackage(lines, presets);
+  const shipment = resolveShipment({
+    items: lines,
+    presets,
+    chosenPresetId: order.packagePresetId,
+    actualWeightOz: order.actualWeightOz,
+  });
+  const weightByItem = new Map(lines.map((line) => [line.orderItemId, line.weightOz]));
+  const itemWeight = (itemId: number) => {
+    const weight = weightByItem.get(itemId);
+    return weight === null || weight === undefined ? "No weight saved" : `${formatWeight(weight)} each`;
+  };
+  const chosenPreset = presets.find((preset) => preset.id === order.packagePresetId) ?? null;
   const labelCheck = canBuyLabel(order);
 
   const totals: [string, string][] = [["Subtotal", formatPrice(order.subtotalCents)]];
@@ -104,7 +126,14 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
 
   const labelAlreadyBought = order.fulfillmentStatus === "unfulfilled" && order.shippoTransactionId;
   const describePreset = (preset: (typeof presets)[number]) =>
-    `${preset.name} (${preset.lengthIn} x ${preset.widthIn} x ${preset.heightIn} in, ${preset.weightOz} oz)`;
+    `${preset.name} (${preset.lengthIn} x ${preset.widthIn} x ${preset.heightIn} in, ${preset.weightOz} oz empty${
+      preset.maxContentsOz === null ? "" : `, holds up to ${preset.maxContentsOz} oz`
+    })`;
+  // A package picked by hand that the items do not fit (only known when every item has its measurements).
+  const overloaded =
+    chosenPreset !== null &&
+    missingMeasurements(lines).length === 0 &&
+    !fitsPackage(lines, chosenPreset);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -167,6 +196,38 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             )}
             {labelAlreadyBought ? null : (
               <>
+                <div className="mt-4 rounded-md border border-line bg-cream-300 p-3 text-sm text-ink-900">
+                  {recommendation.status === "ok" ? (
+                    <>
+                      <p>
+                        Recommended: <strong>{explainRecommendation(recommendation)}</strong>.
+                      </p>
+                      <p className="mt-1">
+                        Label weight: contents {recommendation.contentsOz} oz + package{" "}
+                        {recommendation.preset.weightOz} oz + 1 oz ={" "}
+                        <strong>{formatWeight(recommendation.labelWeightOz)}</strong> (
+                        {recommendation.labelWeightOz} oz).
+                      </p>
+                    </>
+                  ) : recommendation.status === "needs_splitting" ? (
+                    <p>
+                      <strong>Needs splitting.</strong> The items ({formatWeight(recommendation.contentsOz)}, about{" "}
+                      {Math.round(recommendation.itemVolumeIn3)} in³) do not fit any package. Ship it in two
+                      parcels, or pick a package by hand below.
+                    </p>
+                  ) : recommendation.status === "missing_measurements" ? (
+                    <p>
+                      <strong>Missing item size or weight.</strong> Nothing is saved for{" "}
+                      {recommendation.missing.join(", ")}. Add the weight and folded size on the product page, or
+                      pick a package below and type the weight from a scale.
+                    </p>
+                  ) : (
+                    <p>
+                      <strong>No package to recommend.</strong> Add a package size on the Packages page, or
+                      pick one by hand below.
+                    </p>
+                  )}
+                </div>
                 <ActionForm
                   action={setOrderPackageAction}
                   label="Save package"
@@ -184,7 +245,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                     className="mb-3 mt-1 block w-full max-w-sm rounded-md border border-line bg-cream-100 px-3 py-2 text-base"
                   >
                     <option value="">
-                      Default{chosenPreset && order.packagePresetId === null ? `: ${chosenPreset.name}` : ""}
+                      Recommended{recommendation.status === "ok" ? `: ${recommendation.preset.name}` : ""}
                     </option>
                     {presets.map((preset) => (
                       <option key={preset.id} value={preset.id}>
@@ -193,9 +254,58 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                     ))}
                   </select>
                 </ActionForm>
-                <p className="mt-2 text-sm text-ink-900">
-                  The label will use: {chosenPreset ? describePreset(chosenPreset) : "no package yet"}.
-                  Save a different package before buying to change it.
+                {overloaded && chosenPreset ? (
+                  <p role="alert" className="mb-3 text-sm font-medium text-red-700">
+                    Careful: the items may not fit in {chosenPreset.name} (by size or weight). The label will
+                    still use it because you picked it.
+                  </p>
+                ) : null}
+
+                <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2">
+                  <ActionForm
+                    action={setActualWeightAction}
+                    label="Save weight"
+                    pendingLabel="Saving..."
+                  >
+                    <input type="hidden" name="orderId" value={order.id} />
+                    <label htmlFor="weightOz" className="block text-sm font-medium text-ink-900">
+                      Actual weight (oz)
+                    </label>
+                    <input
+                      id="weightOz"
+                      name="weightOz"
+                      inputMode="decimal"
+                      maxLength={8}
+                      defaultValue={order.actualWeightOz ?? undefined}
+                      aria-describedby="weightOz-hint"
+                      className="mb-1 mt-1 block w-40 rounded-md border border-line bg-cream-100 px-3 py-2 text-base"
+                    />
+                    <p id="weightOz-hint" className="mb-3 text-xs text-ink-600">
+                      Optional. The whole packed parcel on a scale. Leave it blank to use the calculated
+                      weight.
+                    </p>
+                  </ActionForm>
+                  {order.actualWeightOz !== null ? (
+                    <ActionForm action={setActualWeightAction} label="Clear weight" pendingLabel="Clearing...">
+                      <input type="hidden" name="orderId" value={order.id} />
+                      <input type="hidden" name="weightOz" value="" />
+                    </ActionForm>
+                  ) : null}
+                </div>
+
+                <p className="mt-4 text-sm text-ink-900">
+                  {shipment.ok ? (
+                    <>
+                      The label will use: <strong>{shipment.preset.name}</strong>,{" "}
+                      <strong>{formatWeight(shipment.weightOz)}</strong>
+                      {shipment.weightFromScale ? " (weight from your scale)" : ""}. Save a different package or
+                      weight before buying to change it.
+                    </>
+                  ) : (
+                    <span role="alert" className="font-medium text-red-700">
+                      A label cannot be bought yet. {shipment.message}
+                    </span>
+                  )}
                 </p>
               </>
             )}
@@ -207,7 +317,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 </Link>
                 .
               </p>
-            ) : (
+            ) : !labelAlreadyBought && !shipment.ok ? null : (
               <ActionForm
                 action={buyLabelAction}
                 label={labelAlreadyBought ? "Finish label" : "Buy label"}
@@ -303,7 +413,10 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             <div>
               <p className="font-medium text-ink-900">{item.productName}</p>
               <p className="text-sm text-ink-600">{item.variantLabel}</p>
-              <p className="text-sm text-ink-600">SKU {item.sku} &middot; Qty {item.quantity}</p>
+              <p className="text-sm text-ink-600">
+                SKU {item.sku} &middot; Qty {item.quantity} &middot;{" "}
+                {itemWeight(item.id)}
+              </p>
             </div>
             <p className="text-sm font-medium text-ink-900">
               {formatPrice(item.unitPriceCents * item.quantity)}

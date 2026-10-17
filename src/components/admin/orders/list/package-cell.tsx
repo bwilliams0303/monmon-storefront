@@ -2,12 +2,34 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { bulkSetPackageAction } from "@/lib/admin/orders/actions";
-import { canEditPackage, type ListRow, type PresetOption } from "./helpers";
+import { SHIPPING_PROBLEM_BADGES, canEditPackage, type ListRow, type PresetOption } from "./helpers";
 import { focusRing } from "./modal";
+
+/** What a label would use: "Large poly mailer · 3 lb 9 oz", or a badge saying why that is unknown. */
+function Summary({ row }: { row: ListRow }) {
+  if (row.problem) {
+    return (
+      <span
+        title={row.problem.message}
+        className="mt-1 block w-fit rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-900"
+      >
+        {SHIPPING_PROBLEM_BADGES[row.problem.kind]}
+      </span>
+    );
+  }
+  if (!row.packageName) return <span className="text-ink-600">None</span>;
+  return (
+    <span className="mt-1 block text-xs text-ink-900">
+      {row.packageName}
+      {row.weightLabel ? ` · ${row.weightLabel}${row.weightFromScale ? " (scale)" : ""}` : ""}
+    </span>
+  );
+}
 
 /**
  * The Package column: a select that saves straight away for orders that can still
- * change, plain text for shipped and canceled ones.
+ * change, then the package and weight a label would use. Plain text for shipped and
+ * canceled orders.
  */
 export function PackageCell({ row, presets }: { row: ListRow; presets: PresetOption[] }) {
   const [pending, startTransition] = useTransition();
@@ -15,10 +37,12 @@ export function PackageCell({ row, presets }: { row: ListRow; presets: PresetOpt
   const [shown, setShown] = useOptimistic(row.packagePresetId ?? "");
 
   if (!canEditPackage(row)) {
-    return <span className="text-ink-600">{row.packageName ?? "None"}</span>;
+    return (
+      <span className="text-ink-600">
+        <Summary row={row} />
+      </span>
+    );
   }
-
-  const defaultName = presets.find((preset) => preset.isDefault)?.name ?? presets[0]?.name;
 
   function change(value: string) {
     const next = value === "" ? null : Number(value);
@@ -44,14 +68,14 @@ export function PackageCell({ row, presets }: { row: ListRow; presets: PresetOpt
         onChange={(event) => change(event.target.value)}
         className={`w-full min-w-36 rounded-md border border-line bg-cream-100 px-2 py-1.5 text-sm ${focusRing}`}
       >
-        <option value="">Default{defaultName ? ` (${defaultName})` : ""}</option>
+        <option value="">Recommended</option>
         {presets.map((preset) => (
           <option key={preset.id} value={preset.id}>
             {preset.name}
           </option>
         ))}
       </select>
-      {pending ? <p className="mt-1 text-xs text-ink-600">Saving...</p> : null}
+      {pending ? <p className="mt-1 text-xs text-ink-600">Saving...</p> : <Summary row={row} />}
       {error ? (
         <p role="alert" className="mt-1 text-xs font-medium text-red-700">
           {error}
