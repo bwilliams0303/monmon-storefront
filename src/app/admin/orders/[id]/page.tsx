@@ -162,7 +162,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             ) : (
               <p className="mt-2 text-sm text-ink-900">
                 Customer chose: {order.shippingRateName ?? "standard shipping"}. The cheapest USPS
-                label is bought automatically.
+                label is bought automatically (UPS only if USPS has no rate).
               </p>
             )}
             {labelAlreadyBought ? null : (

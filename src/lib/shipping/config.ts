@@ -17,10 +17,8 @@ export const SHIP_FROM = {
 } as const;
 
 /**
- * Which Shippo rate "Buy label" picks: the cheapest rate from this carrier, or
- * the cheapest rate overall when that carrier returns nothing for the package.
+ * Which Shippo rate "Buy label" picks: the cheapest rate from the first carrier
+ * in this list that returns one. Only these carriers are ever bought; FedEx and
+ * any other carrier are ignored even if switched on in Shippo.
  */
-export const LABEL_RATE_PREFERENCE = {
-  preferredCarrier: "USPS",
-  fallback: "cheapest_overall",
-} as const;
+export const LABEL_CARRIERS = ["USPS", "UPS"] as const;

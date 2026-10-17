@@ -15,9 +15,18 @@ describe("pickRate", () => {
     expect(picked?.id).toBe("ga");
   });
 
-  it("falls back to the cheapest rate overall when there is no USPS rate", () => {
-    const picked = pickRate([rate("fedex", "FedEx", 800), rate("ups", "UPS", 600)]);
+  it("uses the cheapest UPS rate when there is no USPS rate", () => {
+    const picked = pickRate([rate("ups2", "UPS", 900), rate("fedex", "FedEx", 300), rate("ups", "UPS", 600)]);
     expect(picked?.id).toBe("ups");
+  });
+
+  it("matches carrier names regardless of case", () => {
+    expect(pickRate([rate("a", "usps", 500)])?.id).toBe("a");
+  });
+
+  it("never picks another carrier, even when it is the only or cheapest option", () => {
+    expect(pickRate([rate("fedex", "FedEx", 300), rate("dhl", "DHL Express", 200)])).toBeUndefined();
+    expect(pickRate([rate("fedex", "FedEx", 100), rate("ups", "UPS", 700)])?.id).toBe("ups");
   });
 
   it("breaks price ties with the faster service", () => {

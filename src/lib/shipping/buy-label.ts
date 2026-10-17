@@ -137,7 +137,7 @@ export async function buyLabel(
         },
       });
       const rate = pickRate(rates);
-      if (!rate) return fail("Shippo returned no usable shipping rates for this package.");
+      if (!rate) return fail("Shippo returned no USPS or UPS rates for this package.");
 
       purchase = await shippo.buyLabel(rate.id, orderNumber(claimed));
       if (purchase.status === "ERROR") {

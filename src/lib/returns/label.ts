@@ -117,7 +117,7 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
         isReturn: true,
       });
       const rate = pickRate(rates);
-      if (!rate) return fail("Shippo returned no usable rates for this return label.");
+      if (!rate) return fail("Shippo returned no USPS or UPS rates for this return label.");
 
       const purchase = await shippo.buyLabel(rate.id, `Return for order ${order.id}`);
       if (purchase.status === "ERROR") {
