@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { updateThankYouOffer } from "@/lib/admin/discounts/one-time";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { discountCodes, orders, thankYouOffer, type Db } from "@/lib/db";
 import {
   activateDueCodes,
@@ -243,7 +243,7 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
       expect(await rowsForOrder(orderId)).toHaveLength(1);
     });
 
-    it("makes exactly one row and one Stripe promotion code when called at the same time", async () => {
+    it("makes exactly one row and one Stripe promotion code when called at the same time", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { stripe, mocks, state } = fakeStripe();
       const orderId = await makeOrder();
       const activatesAt = new Date(Date.now() + HOUR);

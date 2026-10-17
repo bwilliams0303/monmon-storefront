@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/orders/status";
 import { buyLabel, resendShippedEmail } from "./buy-label";
@@ -46,8 +46,9 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
   // Smaller than any real package (0.125 in3), and the test items are smaller still (0.3 in per side),
   // so it is the recommended package for any normal test order even though other test files share this
-  // table. The return label tests make an identical one, so which of the two is picked does not matter.
-  // Made once, removed in afterAll.
+  // table. The return label tests' tiny package is too narrow for these items, so it is never picked:
+  // that file deletes it in its own afterAll, which would clear (on delete set null) the package saved
+  // on our orders. Made once, removed in afterAll.
   let tinyMade = false;
   async function tinyPreset() {
     if (!tinyMade) {
@@ -177,7 +178,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(email.text).toContain("2 x Test Tee (Black / M)");
   });
 
-  it("buys exactly one label when clicked several times at once", async () => {
+  it("buys exactly one label when clicked several times at once", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const preset = await makePreset();
     const order = await makeOrder();
     const { shippo, sendEmail, deps } = setup({ delayMs: 80 });

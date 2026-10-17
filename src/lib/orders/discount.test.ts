@@ -1,6 +1,6 @@
 import { eq, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import { processCheckoutSession } from "./process";
 import { sessionPromotionCode } from "./session";
@@ -143,7 +143,7 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("records the same code once when the webhook is delivered twice", async () => {
+  it("records the same code once when the webhook is delivered twice", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const code = await makeCode();
     const variant = await makeVariant();
     const sessionId = `${sessionPrefix}${++counter}`;

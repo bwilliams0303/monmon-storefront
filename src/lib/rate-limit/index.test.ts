@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { rateLimitHits, type Db } from "@/lib/db";
 import { consumeRateLimit, hashRateLimitKey, waitText } from "./index";
 
@@ -76,13 +76,18 @@ describe.skipIf(!databaseUrl)("consumeRateLimit (integration)", () => {
     expect((await consumeRateLimit(db, key, rule, { secret, now: after })).allowed).toBe(true);
   });
 
-  it("never lets concurrent calls exceed the limit", async () => {
+  it("never lets concurrent calls exceed the limit", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const key = keyFor("concurrent");
     const results = await Promise.all(
       Array.from({ length: 12 }, () => consumeRateLimit(db, key, rule, { secret })),
     );
     expect(results.filter((r) => r.allowed)).toHaveLength(3);
     expect(results.filter((r) => !r.allowed)).toHaveLength(9);
+    const rows = await testDb
+      .select()
+      .from(rateLimitHits)
+      .where(eq(rateLimitHits.key, hashRateLimitKey(key, secret)));
+    expect(rows).toHaveLength(3);
   });
 
   it("stores only the hash, never the raw key", async () => {

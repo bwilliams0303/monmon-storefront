@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq, inArray, like } from "drizzle-orm";
 import {
+  CONCURRENT_TEST_TIMEOUT_MS,
   createTestDb,
   databaseUrl,
   products,
@@ -242,7 +243,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     expect((await holdsFor([v.id]))[0].status).toBe("released");
   });
 
-  it("lets exactly one of two simultaneous checkouts take the last unit", async () => {
+  it("lets exactly one of two simultaneous checkouts take the last unit", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const v = await makeVariant({ stock: 1 });
     const { stripe } = fakeStripe();
 
@@ -258,7 +259,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     expect(holds[0].status).toBe("active");
   });
 
-  it("never holds more than is on hand under heavy contention", async () => {
+  it("never holds more than is on hand under heavy contention", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const v = await makeVariant({ stock: 3 });
     const { stripe } = fakeStripe();
 
@@ -275,7 +276,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     expect(held).toBe(3);
   });
 
-  it("does not deadlock when carts list the same variants in opposite orders", async () => {
+  it("does not deadlock when carts list the same variants in opposite orders", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const a = await makeVariant({ stock: 6 });
     const b = await makeVariant({ stock: 6 });
     const { stripe } = fakeStripe();

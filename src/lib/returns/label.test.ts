@@ -1,6 +1,6 @@
 import { eq, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, returnLabels, type Db } from "@/lib/db";
 import type { ShippoClient } from "@/lib/shipping/shippo";
 import { emailReturnLabel, finishReturnLabel, listReturnLabels, resendReturnLabelEmail } from "./label";
@@ -28,12 +28,13 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
   ) {
     const n = ++counter;
     if (presetId === null) {
-      // Smaller than any real package (0.125 in3), and the test items are smaller still (0.3 in per side), so
+      // Smaller than any real package (0.0625 in3), and the test items are smaller still (0.2 in per side), so
       // it is the recommended package for any normal order even though other test files share this table.
-      // The label buying tests make an identical one, so which of the two is picked does not matter.
+      // Its 0.25 in sides are too short for the 0.3 in items of the label buying tests, so they never pick
+      // it: a file whose orders saved this package would see it vanish when afterAll deletes it.
       const [preset] = await testDb
         .insert(packagePresets)
-        .values({ name: `Return test tiny ${run}`, lengthIn: 0.5, widthIn: 0.5, heightIn: 0.5, weightOz: 1 })
+        .values({ name: `Return test tiny ${run}`, lengthIn: 1, widthIn: 0.25, heightIn: 0.25, weightOz: 1 })
         .returning();
       presetId = preset.id;
     }
@@ -63,9 +64,9 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
           unitPriceCents: 1000,
           quantity: spec.quantity ?? 1,
           weightOz: spec.weightOz,
-          lengthIn: spec.sideIn ?? 0.3,
-          widthIn: spec.sideIn ?? 0.3,
-          heightIn: spec.sideIn ?? 0.3,
+          lengthIn: spec.sideIn ?? 0.2,
+          widthIn: spec.sideIn ?? 0.2,
+          heightIn: spec.sideIn ?? 0.2,
         })),
       )
       .returning();
@@ -126,7 +127,7 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
       isReturn: true,
       to: { name: "Pat Buyer", street1: "1 Test Lane", zip: "84057" },
       // 14 oz tee + the 1 oz empty package + 1 oz = 16 oz.
-      parcel: { length: 0.5, width: 0.5, height: 0.5, weightOz: 16 },
+      parcel: { length: 1, width: 0.25, height: 0.25, weightOz: 16 },
     });
     expect(buyLabel).toHaveBeenCalledWith("rate_usps", expect.any(String));
     const [label] = await listReturnLabels(db, order.id);
@@ -234,7 +235,7 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
     });
   });
 
-  it("buys one label and sends one email when the same button is clicked twice", async () => {
+  it("buys one label and sends one email when the same button is clicked twice", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const order = await makeOrder();
     const { shippo, buyLabel } = fakeShippo();
     const sendEmail = vi.fn(async (message: unknown) => void message);
