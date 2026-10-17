@@ -216,7 +216,7 @@ export function resolveShipment(input: {
     return {
       ok: false,
       problem: "no_packages",
-      message: "There are no package sizes yet. Add one on the Packages page, or pick one by hand.",
+      message: "There are no package sizes yet. Add one on the Packages page.",
     };
   }
 

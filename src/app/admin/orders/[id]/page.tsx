@@ -223,8 +223,8 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                     </p>
                   ) : (
                     <p>
-                      <strong>No package to recommend.</strong> Add a package size on the Packages page, or
-                      pick one by hand below.
+                      <strong>No package to recommend.</strong> There are no package sizes yet. Add one on the
+                      Packages page.
                     </p>
                   )}
                 </div>
