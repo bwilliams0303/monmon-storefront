@@ -1,7 +1,7 @@
 // Seeds local development data. Idempotent: safe to run repeatedly.
 // Run with: npm run db:seed
 // Not a Next.js module: must not import server-only code.
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { createPool } from "../src/lib/db/connect.ts";
 import * as schema from "../src/lib/db/schema.ts";
@@ -10,6 +10,7 @@ const {
   collections,
   discountCodes,
   images,
+  packagePresets,
   productCollections,
   products,
   variants,
@@ -23,6 +24,9 @@ if (!url) {
 
 const SIZES = ["S", "M", "L", "XL"] as const;
 
+/** One folded unit: weight in ounces and size in inches. Sample numbers only; the real ones are entered in the admin. */
+type Fold = { weightOz: number; lengthIn: number; widthIn: number; heightIn: number };
+
 type SeedProduct = {
   slug: string;
   name: string;
@@ -30,6 +34,7 @@ type SeedProduct = {
   status: "active" | "draft";
   skuPrefix: string;
   priceCents: number;
+  fold: Fold;
   /** color name -> placeholder image basename in public/seed */
   colors: Record<string, string>;
   collections: string[];
@@ -72,6 +77,15 @@ const seedCollections = [
   { slug: "pine-and-ornament", name: "Pine & Ornament", description: "Evergreen sprigs and small ornaments." },
 ];
 
+// Sample package sizes (inner dimensions, empty weight). "Holds up to" is optional and left blank:
+// packages are chosen by size.
+const seedPackages = [
+  { name: "Small poly mailer", lengthIn: 10, widthIn: 13, heightIn: 2, weightOz: 1 },
+  { name: "Large poly mailer", lengthIn: 14.5, widthIn: 19, heightIn: 4, weightOz: 2 },
+  { name: "Medium box", lengthIn: 12, widthIn: 10, heightIn: 6, weightOz: 10 },
+  { name: "Large box", lengthIn: 16, widthIn: 12, heightIn: 8, weightOz: 16 },
+];
+
 const seedProducts: SeedProduct[] = [
   {
     slug: "classic-tee",
@@ -80,6 +94,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "CT",
     priceCents: 2800,
+    fold: { weightOz: 8, lengthIn: 11, widthIn: 9, heightIn: 1.5 },
     colors: { Black: "black", White: "white" },
     collections: ["essentials", "baby", "pine-and-ornament"],
     stock: { "Black/XL": 0, "White/S": 1 }, // sold out; last one
@@ -91,6 +106,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "PT",
     priceCents: 3200,
+    fold: { weightOz: 8, lengthIn: 11, widthIn: 9, heightIn: 1.5 },
     colors: { Navy: "navy", Sage: "sage" },
     collections: ["essentials", "new-arrivals", "women", "blossom"],
   },
@@ -101,6 +117,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "EH",
     priceCents: 6400,
+    fold: { weightOz: 24, lengthIn: 14, widthIn: 11, heightIn: 3 },
     colors: { "Heather Gray": "heather", Black: "black" },
     collections: ["essentials", "men", "alpine-deer"],
   },
@@ -111,6 +128,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "CS",
     priceCents: 5400,
+    fold: { weightOz: 20, lengthIn: 13, widthIn: 10, heightIn: 2.5 },
     colors: { Sage: "sage", Navy: "navy" },
     collections: ["new-arrivals", "women", "alpine-deer"],
   },
@@ -121,6 +139,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "LL",
     priceCents: 3800,
+    fold: { weightOz: 7, lengthIn: 9, widthIn: 7, heightIn: 1.5 }, // a toddler set
     colors: { White: "white", Sage: "sage" },
     collections: ["kids", "blossom"],
   },
@@ -131,6 +150,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "NC",
     priceCents: 6800,
+    fold: { weightOz: 14, lengthIn: 11, widthIn: 9, heightIn: 2 }, // an adult set
     colors: { Navy: "navy", "Heather Gray": "heather" },
     collections: ["men", "pine-and-ornament"],
   },
@@ -141,6 +161,7 @@ const seedProducts: SeedProduct[] = [
     status: "draft",
     skuPrefix: "LJ",
     priceCents: 9800,
+    fold: { weightOz: 30, lengthIn: 16, widthIn: 12, heightIn: 4 },
     colors: { Black: "black" },
     collections: [],
   },
@@ -190,7 +211,8 @@ try {
         })
         .returning();
 
-      // Variants: stock is only set on first insert so re-seeding does not reset it.
+      // Variants: stock is only set on first insert so re-seeding does not reset it. Weight and folded
+      // size fill in only where they are still empty, so re-seeding never overwrites what an admin typed.
       let position = 0;
       const firstVariantByColor = new Map<string, number>();
       for (const [color] of Object.entries(p.colors)) {
@@ -205,6 +227,10 @@ try {
               color,
               priceCents: p.priceCents,
               stock: p.stock?.[`${color}/${size}`] ?? DEFAULT_STOCK,
+              weightOz: p.fold.weightOz,
+              lengthIn: p.fold.lengthIn,
+              widthIn: p.fold.widthIn,
+              heightIn: p.fold.heightIn,
               position: position++,
             })
             .onConflictDoUpdate({
@@ -214,6 +240,10 @@ try {
                 size,
                 color,
                 priceCents: p.priceCents,
+                weightOz: sql`coalesce(${variants.weightOz}, ${p.fold.weightOz})`,
+                lengthIn: sql`coalesce(${variants.lengthIn}, ${p.fold.lengthIn})`,
+                widthIn: sql`coalesce(${variants.widthIn}, ${p.fold.widthIn})`,
+                heightIn: sql`coalesce(${variants.heightIn}, ${p.fold.heightIn})`,
                 position: position - 1,
               },
             })
@@ -247,6 +277,13 @@ try {
           .values({ productId: product.id, collectionId: collectionId.get(slug)! })
           .onConflictDoNothing();
       }
+    }
+
+    // Sample packages: added once by name, never changed afterwards.
+    const existing = await tx.select({ name: packagePresets.name }).from(packagePresets);
+    const have = new Set(existing.map((row) => row.name));
+    for (const preset of seedPackages) {
+      if (!have.has(preset.name)) await tx.insert(packagePresets).values(preset);
     }
 
     // Sample discount mirror row. Stripe ids are placeholders, NOT real Stripe objects.
