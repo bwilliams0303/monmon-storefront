@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { orderItems, orders, type Db } from "@/lib/db";
+import { customerOrderColumns, customerOrderItemColumns } from "@/lib/orders/customer-columns";
 
 /** Newest first. Only this customer's orders. */
 export async function listCustomerOrders(db: Db, customerId: number) {
@@ -34,13 +35,14 @@ export async function getCustomerOrder(db: Db, customerId: number, rawId: unknow
   if (!id.success) return null;
 
   const [order] = await db
-    .select()
+    .select(customerOrderColumns)
     .from(orders)
     .where(and(eq(orders.id, id.data), eq(orders.customerId, customerId)));
   if (!order) return null;
 
+  // Explicit columns: no weights or folded sizes for a customer (see customer-columns.ts).
   const items = await db
-    .select()
+    .select(customerOrderItemColumns)
     .from(orderItems)
     .where(eq(orderItems.orderId, order.id))
     .orderBy(orderItems.id);

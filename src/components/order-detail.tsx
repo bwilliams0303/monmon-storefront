@@ -3,7 +3,7 @@ import { formatPrice } from "@/lib/catalog/format";
 import { orderNumber } from "@/lib/email/templates";
 import { addressLines, formatOrderDate, orderProgress, safeHttpUrl, totalsRows } from "@/lib/orders/display";
 import type { ReviewTarget } from "@/lib/reviews/service";
-import type { Order } from "@/lib/db/schema";
+import type { CustomerOrder as Order } from "@/lib/orders/customer-columns";
 import type { ThankYouView } from "@/lib/orders/thank-you";
 import type { OrderViewItem } from "@/lib/orders/view";
 

@@ -89,6 +89,8 @@ export async function insertTestOrder(input: {
   customerId?: number;
   /** How long ago it was placed, by the database clock. Default: just now. */
   secondsAgo?: number;
+  /** Admin-only scale weight on the order, and weight and folded size on every line (for the privacy test). */
+  withMeasurements?: { actualWeightOz: number; weightOz: number; lengthIn: number; widthIn: number; heightIn: number };
   items: { name: string; variantLabel: string; unitPriceCents: number; quantity: number }[];
 }): Promise<{ id: number; viewToken: string }> {
   const subtotal = input.items.reduce((sum, i) => sum + i.unitPriceCents * i.quantity, 0);
@@ -113,11 +115,24 @@ export async function insertTestOrder(input: {
     ],
   );
   const order = rows[0];
+  const m = input.withMeasurements;
+  if (m) await query("update orders set actual_weight_oz = $2 where id = $1", [order.id, m.actualWeightOz]);
   for (const item of input.items) {
     await query(
-      `insert into order_items (order_id, product_name, variant_label, sku, unit_price_cents, quantity)
-       values ($1, $2, $3, 'E2E-SKU', $4, $5)`,
-      [order.id, item.name, item.variantLabel, item.unitPriceCents, item.quantity],
+      `insert into order_items (order_id, product_name, variant_label, sku, unit_price_cents, quantity,
+         weight_oz, length_in, width_in, height_in)
+       values ($1, $2, $3, 'E2E-SKU', $4, $5, $6, $7, $8, $9)`,
+      [
+        order.id,
+        item.name,
+        item.variantLabel,
+        item.unitPriceCents,
+        item.quantity,
+        m?.weightOz ?? null,
+        m?.lengthIn ?? null,
+        m?.widthIn ?? null,
+        m?.heightIn ?? null,
+      ],
     );
   }
   return { id: order.id, viewToken: order.view_token };
@@ -145,4 +160,29 @@ export async function deleteTestCustomer(customerId: number): Promise<void> {
 export async function customerIdByEmail(email: string): Promise<number | null> {
   const rows = await query<{ id: number }>("select id from customers where lower(email) = lower($1)", [email]);
   return rows[0]?.id ?? null;
+}
+
+export type Measurements = { weightOz: number | null; lengthIn: number | null; widthIn: number | null; heightIn: number | null };
+
+/** A variant's admin-only weight and folded size (null when never entered). */
+export async function getVariantMeasurements(sku: string): Promise<Measurements> {
+  const rows = await query<{ weight_oz: string | null; length_in: string | null; width_in: string | null; height_in: string | null }>(
+    "select weight_oz, length_in, width_in, height_in from variants where sku = $1",
+    [sku],
+  );
+  if (rows.length !== 1) throw new Error(`No variant with sku ${sku}. Did you run npm run db:seed?`);
+  const num = (value: string | null) => (value === null ? null : Number(value));
+  return {
+    weightOz: num(rows[0].weight_oz),
+    lengthIn: num(rows[0].length_in),
+    widthIn: num(rows[0].width_in),
+    heightIn: num(rows[0].height_in),
+  };
+}
+
+export async function setVariantMeasurements(sku: string, m: Measurements): Promise<void> {
+  await query(
+    "update variants set weight_oz = $2, length_in = $3, width_in = $4, height_in = $5 where sku = $1",
+    [sku, m.weightOz, m.lengthIn, m.widthIn, m.heightIn],
+  );
 }
