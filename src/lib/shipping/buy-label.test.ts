@@ -46,8 +46,9 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
   // Smaller than any real package (0.125 in3), and the test items are smaller still (0.3 in per side),
   // so it is the recommended package for any normal test order even though other test files share this
-  // table. The return label tests make an identical one, so which of the two is picked does not matter.
-  // Made once, removed in afterAll.
+  // table. The return label tests' tiny package is too narrow for these items, so it is never picked:
+  // that file deletes it in its own afterAll, which would clear (on delete set null) the package saved
+  // on our orders. Made once, removed in afterAll.
   let tinyMade = false;
   async function tinyPreset() {
     if (!tinyMade) {
