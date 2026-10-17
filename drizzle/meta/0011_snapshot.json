@@ -1,5 +1,5 @@
 {
-  "id": "7e1cab03-11e3-4074-b927-c58b90017168",
+  "id": "2169800d-c5fa-43f8-83a7-6d06283e574c",
   "prevId": "f4bfb93d-6aa2-4b7c-bdfd-df044a5f572b",
   "version": "7",
   "dialect": "postgresql",
@@ -608,6 +608,24 @@
         "weight_oz": {
           "name": "weight_oz",
           "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "length_in": {
+          "name": "length_in",
+          "type": "numeric(6, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width_in": {
+          "name": "width_in",
+          "type": "numeric(6, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height_in": {
+          "name": "height_in",
+          "type": "numeric(6, 2)",
           "primaryKey": false,
           "notNull": false
         }
@@ -2437,6 +2455,24 @@
           "type": "numeric(7, 2)",
           "primaryKey": false,
           "notNull": false
+        },
+        "length_in": {
+          "name": "length_in",
+          "type": "numeric(6, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width_in": {
+          "name": "width_in",
+          "type": "numeric(6, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height_in": {
+          "name": "height_in",
+          "type": "numeric(6, 2)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2494,6 +2530,10 @@
         "variants_weight_positive": {
           "name": "variants_weight_positive",
           "value": "\"variants\".\"weight_oz\" IS NULL OR \"variants\".\"weight_oz\" > 0"
+        },
+        "variants_size_positive": {
+          "name": "variants_size_positive",
+          "value": "(\"variants\".\"length_in\" IS NULL OR \"variants\".\"length_in\" > 0) AND (\"variants\".\"width_in\" IS NULL OR \"variants\".\"width_in\" > 0) AND (\"variants\".\"height_in\" IS NULL OR \"variants\".\"height_in\" > 0)"
         }
       },
       "isRLSEnabled": false

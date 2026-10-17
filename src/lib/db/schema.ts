@@ -91,17 +91,25 @@ export const variants = pgTable(
     position: integer("position").notNull().default(0),
     active: boolean("active").notNull().default(true),
     /**
-     * Weight of one folded unit in ounces, used to work out what an order weighs. Null for
-     * variants made before weights existed: they still sell, but orders containing them need
-     * a package chosen and a scale weight entered by hand. New and edited variants must have one.
+     * ADMIN ONLY, never shown to customers. Weight (ounces) and folded size (inches) of one unit,
+     * used to pick a package and work out what an order weighs. Null for variants made before
+     * these existed: they still sell, but orders containing them need a package chosen and a scale
+     * weight entered by hand. New and edited variants must have all four.
      */
     weightOz: numeric("weight_oz", { precision: 7, scale: 2, mode: "number" }),
+    lengthIn: numeric("length_in", { precision: 6, scale: 2, mode: "number" }),
+    widthIn: numeric("width_in", { precision: 6, scale: 2, mode: "number" }),
+    heightIn: numeric("height_in", { precision: 6, scale: 2, mode: "number" }),
   },
   (t) => [
     index("variants_product_id_idx").on(t.productId),
     check("variants_stock_nonnegative", sql`${t.stock} >= 0`),
     check("variants_price_nonnegative", sql`${t.priceCents} >= 0`),
     check("variants_weight_positive", sql`${t.weightOz} IS NULL OR ${t.weightOz} > 0`),
+    check(
+      "variants_size_positive",
+      sql`(${t.lengthIn} IS NULL OR ${t.lengthIn} > 0) AND (${t.widthIn} IS NULL OR ${t.widthIn} > 0) AND (${t.heightIn} IS NULL OR ${t.heightIn} > 0)`,
+    ),
   ],
 );
 
@@ -275,9 +283,8 @@ export const orders = pgTable(
 );
 
 /**
- * Box and mailer sizes. `weightOz` is the EMPTY package weight; `maxContentsOz` ("holds up
- * to") is how much the items inside may weigh. A package without `maxContentsOz` is never
- * recommended automatically but can still be chosen by hand.
+ * Box and mailer sizes. The dimensions are inner dimensions and `weightOz` is the EMPTY package
+ * weight. `maxContentsOz` ("holds up to") is an optional extra cap on the weight of the items inside.
  */
 export const packagePresets = pgTable(
   "package_presets",
@@ -325,8 +332,14 @@ export const orderItems = pgTable(
     sku: text("sku").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     quantity: integer("quantity").notNull(),
-    /** One unit's weight in ounces, copied from the variant when the order was created. Null: use the variant's current weight. */
+    /**
+     * ADMIN ONLY. One unit's weight (ounces) and folded size (inches), copied from the variant when
+     * the order was created. Null: use the variant's current values.
+     */
     weightOz: numeric("weight_oz", { precision: 7, scale: 2, mode: "number" }),
+    lengthIn: numeric("length_in", { precision: 6, scale: 2, mode: "number" }),
+    widthIn: numeric("width_in", { precision: 6, scale: 2, mode: "number" }),
+    heightIn: numeric("height_in", { precision: 6, scale: 2, mode: "number" }),
   },
   (t) => [
     index("order_items_order_id_idx").on(t.orderId),
