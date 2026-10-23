@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Mon Mon brand tokens, from the owner's style guide v3 (docs/brand/USAGE.md).
+ * Mon Mon brand tokens, from the owner's style guide v4 (docs/brand/USAGE.md).
  * Balance: about 80% Warm White and Cream, 15% green, 5% Lemon.
  *
  * Contrast on Warm White: Olive 6.4, Moss 7.9, Stone 5.3, Sage 3.9 (24px text and up only).
@@ -123,7 +123,7 @@ body {
     font-family: var(--font-sans);
     font-size: 12px;
     line-height: 16px;
-    font-weight: 500;
+    font-weight: 400;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-stone);
@@ -134,7 +134,7 @@ body {
     font-family: var(--font-sans);
     font-size: 13px;
     line-height: 20px;
-    font-weight: 500;
+    font-weight: 400;
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }
@@ -142,7 +142,7 @@ body {
     font-family: var(--font-sans);
     font-size: 13px;
     line-height: 20px;
-    font-weight: 500;
+    font-weight: 400;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-olive);
@@ -174,7 +174,7 @@ body {
     color: var(--color-olive);
   }
 
-  /* Buttons: Jost Medium 14px, lightly spaced, 4px corners. Work on <button> and <a>. */
+  /* Buttons: Jost Regular 14px, lightly spaced, 4px corners. Work on <button> and <a>. */
   .btn-primary,
   .btn-secondary,
   .btn-light {
@@ -189,7 +189,7 @@ body {
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 20px;
-    font-weight: 500;
+    font-weight: 400;
     letter-spacing: 0.08em;
     text-decoration: none;
     cursor: pointer;
@@ -287,7 +287,7 @@ body {
     font-family: var(--font-sans);
     font-size: 11px;
     line-height: 14px;
-    font-weight: 500;
+    font-weight: 400;
     letter-spacing: 0.14em;
     text-transform: uppercase;
   }
