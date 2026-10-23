@@ -77,7 +77,7 @@ export async function SiteHeader() {
                 {cartCount > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="absolute right-0.5 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-olive px-1 text-[11px] font-medium leading-none text-warm-white"
+                    className="absolute right-0.5 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-olive px-1 text-[11px] leading-none text-warm-white"
                   >
                     {cartCount}
                   </span>

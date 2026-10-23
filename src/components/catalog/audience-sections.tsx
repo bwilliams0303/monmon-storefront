@@ -52,7 +52,7 @@ export function CompleteTheSet({
         Complete the family set
       </h2>
       <p className="mx-auto mt-2.5 text-center text-stone">
-        Same prints, made to match from baby to grown-ups.
+        Same prints, made to match, baby to adult.
       </p>
       <ul className="mt-9 flex flex-wrap gap-5">
         {others.map((other) => (

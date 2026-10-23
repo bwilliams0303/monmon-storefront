@@ -7,7 +7,7 @@ import { SITE_NAME } from "@/lib/site";
 
 const TITLE = "Shop all";
 const INTRO =
-  "Three prints, made to match from baby to grown-ups. Pick a print, then every size your family needs.";
+  "Three prints, made to match, baby to adult. Pick a print, then every size your family needs.";
 const DESCRIPTION = `Shop everything from ${SITE_NAME}.`;
 
 export const metadata: Metadata = {

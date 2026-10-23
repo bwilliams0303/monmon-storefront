@@ -16,7 +16,7 @@ export function AnnouncementBar({ storeClosed, message }: { storeClosed: boolean
     <div
       role="region"
       aria-label="Store notice"
-      className="bg-olive px-4 py-2.5 text-center text-[12px] font-medium uppercase leading-4 tracking-[0.14em] text-warm-white"
+      className="bg-olive px-4 py-2.5 text-center text-[12px] uppercase leading-4 tracking-[0.14em] text-warm-white"
     >
       {storeClosed ? (
         <>

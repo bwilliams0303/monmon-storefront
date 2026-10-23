@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { BrandPhoto } from "@/components/brand-photo";
-import { SEASON_LABEL } from "@/lib/catalog/shop";
 
 export function Hero() {
   return (
@@ -10,12 +9,12 @@ export function Hero() {
       </div>
       <div className="container-page relative w-full pb-6 pt-40 sm:pb-[72px] sm:pt-16">
         <div className="max-w-[520px] bg-warm-white/[0.94] p-6 sm:p-10 sm:pb-11">
-          <p className="label-caps">{SEASON_LABEL}</p>
-          <h1 className="heading-serif mt-3.5 text-[38px] leading-[1.08] sm:text-[52px]">
+          {/* No season label here: the guide says to lead with how it feels, not the season. */}
+          <h1 className="heading-serif text-[38px] leading-[1.08] sm:text-[52px]">
             Matching pajamas for slow mornings
           </h1>
           <p className="mt-4 text-[17px] text-stone">
-            Soft bamboo, made to match. From baby to grown-ups.
+            Silky-soft bamboo, made to match, baby to adult.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link href="/collections/all" className="btn-primary">

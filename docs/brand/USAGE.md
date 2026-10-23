@@ -1,6 +1,6 @@
-# How to use the brand styles (style guide v3)
+# How to use the brand styles (style guide v4)
 
-Source of truth: the owner's "Mon Mon Style Guide v3" and the homepage mockup (both in the shared
+Source of truth: the owner's "Mon Mon Style Guide v4" (tagline: "Made to match, baby to adult.") and the homepage mockup (both in the shared
 Drive folder). Tokens live in `src/app/globals.css`. The storefront takes its layout cues from the
 mockup and, where the mockup is silent, from cozyearth.com: calm, image-led, lots of space.
 
@@ -16,6 +16,8 @@ Also:
 - Warm White is the page. Linen separates the chrome (header, footer) and the odd band; Cream and
   Oat are for quiet panels. Olive fills only the announcement bar, the join band and buttons.
 - Never write "luxury", "luxe" or "premium". Prices are plain: "From $68".
+- Lead with how it feels, not the season: no season label on the hero.
+- Say "baby to adult" (the v4 tagline), not "baby to grown-ups".
 - No city or home location in customer-facing copy.
 - No fabric claims beyond how it feels (soft, silky, breathable). No "cooling", "hypoallergenic".
 - The header wordmark is `<Logo />` (typeset MON MON with a short Sage seam). **Don't change it or
@@ -50,7 +52,7 @@ them in storefront code.
 
 | Class | Font | Size |
 |---|---|---|
-| `font-sans` (default) | Jost 400 (500 for buttons, nav, small capitals) | |
+| `font-sans` (default) | Jost Regular 400 for everything: body, prices, buttons, nav, small capitals. 500 only for a word of emphasis | |
 | `font-display` | Cormorant Garamond 500 (headings) / 600 (wordmark) | |
 | `text-display` | | 64/68: rarely |
 | `text-h1` | | 48/54. Page titles are 52px in the mockup: `text-[40px] sm:text-[52px]` |
@@ -68,8 +70,8 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 |---|---|
 | `.container-page` | Page width: max 1280px, 16px gutters on phones, 32px from `sm` |
 | `.heading-serif` | Cormorant 500, Olive, line-height 1.12; size with `text-*` |
-| `.label-caps` | Eyebrow: Jost 500 12px capitals, 0.14em, Stone |
-| `.nav-caps` | Header nav: Jost 500 13px capitals, 0.12em (set the colour) |
+| `.label-caps` | Eyebrow: Jost 12px capitals, 0.14em, Stone |
+| `.nav-caps` | Header nav: Jost 13px capitals, 0.12em (set the colour) |
 | `.link-caps` | Quiet underlined text link in capitals ("Our story", "Shop this look", "Size guide") |
 | `.btn-primary` | Olive fill, Warm White text, 4px corners, 48px tall |
 | `.btn-secondary` | Olive outline and text |

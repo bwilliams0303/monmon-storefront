@@ -14,9 +14,10 @@ import "./globals.css";
 // render per request (also keeps `next build` from needing DATABASE_URL).
 export const dynamic = "force-dynamic";
 
-// Brand fonts (docs/brand/USAGE.md): two fonts, no italics. Jost is everything readable (body
-// 400; buttons, navigation and small capitals 500); Cormorant Garamond is headings (500) and the
-// wordmark (600). Exposed to Tailwind as font-sans and font-display through globals.css.
+// Brand fonts (docs/brand/USAGE.md): two fonts, no italics. Jost Regular (400) is everything
+// readable: body, prices, buttons, navigation, small capitals. 500 is loaded only for the odd word
+// of emphasis (<strong>, form errors). Cormorant Garamond is headings (500) and the wordmark
+// (600). Exposed to Tailwind as font-sans and font-display through globals.css.
 const jost = Jost({
   variable: "--font-jost",
   subsets: ["latin"],

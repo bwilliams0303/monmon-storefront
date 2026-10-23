@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandPhoto } from "@/components/brand-photo";
-import { LemonMark } from "@/components/brand/lemon-mark";
+import { FamilyIcon, LeafIcon, ShirtIcon } from "@/components/icons";
 import { SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -13,14 +13,17 @@ export const metadata: Metadata = {
 const PILLARS = [
   {
     title: "Made to match",
-    body: "Every print comes in sizes from baby to grown-ups, so the whole family can wear it together.",
+    Icon: FamilyIcon,
+    body: "Every print comes in sizes from baby to adult, so the whole family can wear it together.",
   },
   {
     title: "Soft on skin",
+    Icon: LeafIcon,
     body: "Silky, breathable bamboo fabric for comfortable sleep, night after night.",
   },
   {
     title: "Small batches",
+    Icon: ShirtIcon,
     body: "Three quiet prints a season, made in limited runs.",
   },
 ];
@@ -52,7 +55,8 @@ export default function AboutPage() {
         <ul className="grid gap-10 sm:grid-cols-3 sm:gap-8">
           {PILLARS.map((pillar) => (
             <li key={pillar.title} className="flex flex-col items-start gap-3">
-              <LemonMark size={36} />
+              {/* Sage line icons: the footer logo is this page's one lemon (style guide rule 2). */}
+              <pillar.Icon size={28} className="text-sage" />
               <h2 className="heading-serif text-[26px]">{pillar.title}</h2>
               <p className="text-body text-stone">{pillar.body}</p>
             </li>

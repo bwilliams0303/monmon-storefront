@@ -58,7 +58,7 @@ export default function ReturnsPolicyPage() {
       <PolicySection title="Returns for store credit">
         <p>
           After the {BUSINESS_FACTS.cancelWindow} cancel window, we accept returns for{" "}
-          <strong className="font-semibold">store credit</strong>, not money back, when all of these are true:
+          <strong className="font-medium">store credit</strong>, not money back, when all of these are true:
         </p>
         <PolicyList>
           <li>The items are unworn and unwashed.</li>
@@ -68,7 +68,7 @@ export default function ReturnsPolicyPage() {
           </li>
         </PolicyList>
         <p>
-          <strong className="font-semibold">Not returnable:</strong> items that have been worn or washed, and
+          <strong className="font-medium">Not returnable:</strong> items that have been worn or washed, and
           items with the tags removed.
           {BUSINESS_FACTS.finalSaleItems ? <> {BUSINESS_FACTS.finalSaleItems}</> : null}
         </p>

@@ -29,29 +29,29 @@ export default function PrivacyPolicyPage() {
       <PolicySection title="What we collect">
         <PolicyList>
           <li>
-            <strong className="font-semibold">Orders:</strong> your name, email, shipping and
+            <strong className="font-medium">Orders:</strong> your name, email, shipping and
             billing address, phone number if you give one, and what you bought.
           </li>
           <li>
-            <strong className="font-semibold">Payment:</strong> you pay on Stripe&apos;s secure
+            <strong className="font-medium">Payment:</strong> you pay on Stripe&apos;s secure
             page. We never see or store your full card number; Stripe gives us the order result,
             the card brand and the last four digits.
           </li>
           <li>
-            <strong className="font-semibold">Account:</strong> if you create an account, your
+            <strong className="font-medium">Account:</strong> if you create an account, your
             email and name, and your order history. Passwords are handled by our sign-in provider
             and are never visible to us. If you choose Google sign-in, Google tells us your name
             and email.
           </li>
           <li>
-            <strong className="font-semibold">Reviews:</strong> if you write a review, the rating,
+            <strong className="font-medium">Reviews:</strong> if you write a review, the rating,
             text and your first name, which are shown publicly once approved.
           </li>
           <li>
-            <strong className="font-semibold">Messages:</strong> anything you email us.
+            <strong className="font-medium">Messages:</strong> anything you email us.
           </li>
           <li>
-            <strong className="font-semibold">Server logs:</strong> when you visit, our hosting
+            <strong className="font-medium">Server logs:</strong> when you visit, our hosting
             records technical details such as your IP address, browser type and the pages
             requested, for security and troubleshooting.
           </li>
@@ -76,21 +76,21 @@ export default function PrivacyPolicyPage() {
         </p>
         <PolicyList>
           <li>
-            <strong className="font-semibold">Stripe</strong>: payments and Stripe Tax (sales tax
+            <strong className="font-medium">Stripe</strong>: payments and Stripe Tax (sales tax
             calculation).
           </li>
           <li>
-            <strong className="font-semibold">Shippo and the carriers</strong> (such as USPS):
+            <strong className="font-medium">Shippo and the carriers</strong> (such as USPS):
             your name, address and phone number, to buy and print shipping labels and deliver your
             package.
           </li>
           <li>
-            <strong className="font-semibold">Amazon Web Services (AWS)</strong>: hosts this
+            <strong className="font-medium">Amazon Web Services (AWS)</strong>: hosts this
             website and our data, provides sign-in (Amazon Cognito), and sends our emails (Amazon
             SES).
           </li>
           <li>
-            <strong className="font-semibold">Google</strong>: only if you choose to sign in with
+            <strong className="font-medium">Google</strong>: only if you choose to sign in with
             Google.
           </li>
         </PolicyList>

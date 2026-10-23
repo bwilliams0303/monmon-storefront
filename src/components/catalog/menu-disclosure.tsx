@@ -38,7 +38,7 @@ export function MenuDisclosure({
             <Link
               href={option.href}
               aria-current={option.current ? "true" : undefined}
-              className="flex min-h-11 items-center px-4 text-[13px] text-moss hover:bg-linen aria-[current=true]:font-medium aria-[current=true]:text-olive"
+              className="flex min-h-11 items-center px-4 text-[13px] text-moss hover:bg-linen aria-[current=true]:text-olive"
             >
               {option.label}
             </Link>
