@@ -36,8 +36,8 @@ export async function resolveAttention(db: Db, orderIds: number[]): Promise<Orde
 }
 
 /**
- * Buys the label for ONE order using the package saved on it (else the recommended
- * one) and its scale weight (else the calculated weight). Always goes through `buyLabel`, which is idempotent and refuses orders
+ * Buys the label for ONE order using the package saved on it (else the default
+ * preset). Always goes through `buyLabel`, which is idempotent and refuses orders
  * that are on hold, shipped, canceled or refunded, so no order can get two labels
  * even if this is called twice at once. Bulk buying calls this once per order.
  */

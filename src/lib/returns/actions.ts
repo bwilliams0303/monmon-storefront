@@ -8,7 +8,7 @@ import { sendEmail } from "@/lib/email";
 import { getShippo } from "@/lib/shipping/shippo";
 import { getStripe } from "@/lib/stripe";
 import { emailReturnLabel, finishReturnLabel, resendReturnLabelEmail } from "./label";
-import { parseReturnForm, parseReturnLabelForm, returnIdSchema } from "./schemas";
+import { parseReturnForm, returnIdSchema, returnLabelFormSchema } from "./schemas";
 import { finishReturn, recordReturn, resendReturnEmail, type ReturnResult } from "./service";
 
 const done = (message: string): AdminActionState => ({ error: null, message });
@@ -76,8 +76,11 @@ export async function emailReturnLabelAction(
   formData: FormData,
 ): Promise<AdminActionState> {
   const session = await requireAdmin();
-  const parsed = parseReturnLabelForm(formData);
-  if (!parsed.ok) return failed(parsed.error);
+  const parsed = returnLabelFormSchema.safeParse({
+    orderId: formData.get("orderId") ?? undefined,
+    requestId: formData.get("requestId") ?? undefined,
+  });
+  if (!parsed.success) return failed("That order could not be found.");
 
   const result = await emailReturnLabel(parsed.data, session.email, labelDeps());
   refresh();

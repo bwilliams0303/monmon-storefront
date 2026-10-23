@@ -1,5 +1,5 @@
 import { formatPrice } from "@/lib/catalog/format";
-import type { CustomerOrder as Order, CustomerOrderItem as OrderItem } from "@/lib/orders/customer-columns";
+import type { Order, OrderItem } from "@/lib/db/schema";
 import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import {

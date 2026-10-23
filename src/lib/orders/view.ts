@@ -1,21 +1,23 @@
 import "server-only";
 import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { customers, images, orderItems, orders, variants, type Db, type Order } from "@/lib/db";
 import {
-  customerOrderColumns,
-  customerOrderItemColumns,
-  type CustomerOrder,
-  type CustomerOrderItem,
-} from "@/lib/orders/customer-columns";
+  customers,
+  images,
+  orderItems,
+  orders,
+  variants,
+  type Db,
+  type Order,
+  type OrderItem,
+} from "@/lib/db";
 import { emailImageUrl } from "@/lib/images/email-url";
 import { absoluteUrl } from "@/lib/site";
 
 /** `url` is the stored WebP (the site); `jpegUrl` the JPEG copy for emails (Outlook desktop cannot show WebP). */
 export type OrderItemImage = { url: string; alt: string; jpegUrl?: string };
-// Customer-facing, so these carry no weights or folded sizes (see customer-columns.ts).
-export type OrderViewItem = CustomerOrderItem & { image: OrderItemImage | null };
-export type OrderView = { order: CustomerOrder; items: OrderViewItem[] };
+export type OrderViewItem = OrderItem & { image: OrderItemImage | null };
+export type OrderView = { order: Order; items: OrderViewItem[] };
 
 const tokenSchema = z.uuid();
 
@@ -26,7 +28,7 @@ const tokenSchema = z.uuid();
  */
 export async function attachItemImages(
   db: Db,
-  items: readonly CustomerOrderItem[],
+  items: readonly OrderItem[],
 ): Promise<OrderViewItem[]> {
   const variantIds = [...new Set(items.flatMap((item) => (item.variantId ? [item.variantId] : [])))];
   if (variantIds.length === 0) return items.map((item) => ({ ...item, image: null }));
@@ -66,14 +68,14 @@ export async function attachItemImages(
 
 /** One order with its items and pictures by id (for emails and admin previews). */
 export async function getOrderView(db: Db, orderId: number): Promise<OrderView | null> {
-  const [order] = await db.select(customerOrderColumns).from(orders).where(eq(orders.id, orderId));
+  const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
   if (!order) return null;
   return { order, items: await loadItems(db, order.id) };
 }
 
 async function loadItems(db: Db, orderId: number): Promise<OrderViewItem[]> {
   const items = await db
-    .select(customerOrderItemColumns)
+    .select()
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId))
     .orderBy(orderItems.id);
@@ -87,10 +89,7 @@ async function loadItems(db: Db, orderId: number): Promise<OrderViewItem[]> {
 export async function getOrderByViewToken(db: Db, rawToken: unknown): Promise<OrderView | null> {
   const token = tokenSchema.safeParse(rawToken);
   if (!token.success) return null;
-  const [order] = await db
-    .select(customerOrderColumns)
-    .from(orders)
-    .where(eq(orders.viewToken, token.data));
+  const [order] = await db.select().from(orders).where(eq(orders.viewToken, token.data));
   if (!order) return null;
   return { order, items: await loadItems(db, order.id) };
 }

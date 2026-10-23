@@ -52,31 +52,6 @@ export function parseStock(input: string): number | null {
   return n <= MAX_STOCK ? n : null;
 }
 
-/** The heaviest one folded unit may weigh, in ounces. */
-export const MAX_VARIANT_WEIGHT_OZ = 400;
-
-/**
- * Ounces for one folded unit: "14", "6.5", "6.25 oz". Null for blanks, zero, negatives, letters,
- * more than 2 decimals or more than 400 oz. (Weights are stored with 2 decimals.)
- */
-export function parseWeightOz(input: string): number | null {
-  const text = input.trim().replace(/\s*oz\.?$/i, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
-  const ounces = Number(text);
-  return ounces >= 0.1 && ounces <= MAX_VARIANT_WEIGHT_OZ ? ounces : null;
-}
-
-/** The longest any side of one folded unit may be, in inches. */
-export const MAX_FOLDED_SIDE_IN = 60;
-
-/** Inches for one side of a folded unit: "11", "1.5", "9 in". Same rules as `parseWeightOz`, from 0.1 to 60. */
-export function parseInches(input: string): number | null {
-  const text = input.trim().replace(/\s*(in|inch|inches|")\.?$/i, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
-  const inches = Number(text);
-  return inches >= 0.1 && inches <= MAX_FOLDED_SIDE_IN ? inches : null;
-}
-
 /** Moves the item at `index` one step up (-1) or down (+1); returns a new array. */
 export function moveItem<T>(list: readonly T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction;
@@ -117,19 +92,6 @@ export const collectionSchema = z.object({
   description: z.string().trim().max(2000, "The description is too long."),
 });
 
-const foldedSide = (label: string) =>
-  z.string().transform((value, ctx) => {
-    const inches = parseInches(value);
-    if (inches === null) {
-      ctx.addIssue({
-        code: "custom",
-        message: `Enter the folded ${label} in inches, like 11 or 1.5 (up to ${MAX_FOLDED_SIDE_IN}).`,
-      });
-      return z.NEVER;
-    }
-    return inches;
-  });
-
 export const variantSchema = z.object({
   size: text("a size", 40),
   color: text("a color", 40),
@@ -158,22 +120,6 @@ export const variantSchema = z.object({
     }
     return units;
   }),
-  /** Required: it is how an order's shipping weight is worked out. */
-  weight: z.string().transform((value, ctx) => {
-    const ounces = parseWeightOz(value);
-    if (ounces === null) {
-      ctx.addIssue({
-        code: "custom",
-        message: `Enter the weight in ounces, like 14 or 6.5 (up to ${MAX_VARIANT_WEIGHT_OZ}).`,
-      });
-      return z.NEVER;
-    }
-    return ounces;
-  }),
-  /** Required, like the weight: the folded size decides which package an order goes in. */
-  length: foldedSide("length"),
-  width: foldedSide("width"),
-  height: foldedSide("height"),
   position: z.coerce.number().int().min(0).max(1000).catch(0),
   /**
    * On-hand stock when the page was loaded. If the admin left the field alone we don't

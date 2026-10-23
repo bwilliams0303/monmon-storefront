@@ -2,11 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import {
-  bulkResolveAttentionAction,
-  bulkSetPackageAction,
-  type BulkActionResult,
-} from "@/lib/admin/orders/actions";
+import { bulkResolveAttentionAction, type BulkActionResult } from "@/lib/admin/orders/actions";
 import { BuyLabelsDialog, SetPackageDialog, StatusDialog, type RunBulk } from "./dialogs";
 import {
   printUrl,
@@ -115,7 +111,6 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
             slipsHref={printUrl("packing-slips", chosenIds)}
             onChoose={(action) => {
               if (action === "resolve") run(() => bulkResolveAttentionAction(chosenIds));
-              else if (action === "recommended") run(() => bulkSetPackageAction(chosenIds, null));
               else setDialog(action);
             }}
           />
@@ -155,7 +150,7 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
               <th scope="col" className="py-2 pr-4 font-medium">Payment</th>
               <th scope="col" className="py-2 pr-4 font-medium">Fulfillment</th>
               <th scope="col" className="py-2 pr-4 font-medium">Shipping</th>
-              <th scope="col" className="py-2 font-medium">Package and weight</th>
+              <th scope="col" className="py-2 font-medium">Package</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -219,7 +214,7 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
   );
 }
 
-type MenuChoice = "package" | "recommended" | "status" | "resolve" | "buy";
+type MenuChoice = "package" | "status" | "resolve" | "buy";
 
 function ActionsMenu({
   disabled,
@@ -308,9 +303,6 @@ function ActionsMenu({
           <hr className="my-1 border-line" />
           <button type="button" role="menuitem" className={menuItem} onClick={() => choose("package")}>
             Set package...
-          </button>
-          <button type="button" role="menuitem" className={menuItem} onClick={() => choose("recommended")}>
-            Use recommended package
           </button>
           <button type="button" role="menuitem" className={menuItem} onClick={() => choose("status")}>
             Change fulfillment status...
