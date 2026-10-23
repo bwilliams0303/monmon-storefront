@@ -10,7 +10,6 @@ import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
 import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
-import { formatWeight } from "@/lib/shipping/recommend";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -38,45 +37,36 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
   });
   const { rows, hasNext, presets } = await listOrders(getDb(), filter, page);
 
-  const listRows: ListRow[] = rows.map((order) => {
-    const { shipment } = order;
-    // Only orders that can still ship need a warning; a shipped order's package is just a record.
-    const canStillShip = order.fulfillmentStatus === "unfulfilled" || order.fulfillmentStatus === "on_hold";
-    return {
-      id: order.id,
-      number: orderNumber(order),
-      placed: formatOrderDate(order.createdAt),
-      customer: order.customerName ?? order.email,
-      items: order.itemCount,
-      total: formatPrice(order.totalCents),
-      paymentStatus: order.paymentStatus,
-      fulfillmentStatus: order.fulfillmentStatus,
-      shipping: order.shippingRateName,
-      packagePresetId: order.packagePresetId,
-      packageName: shipment.ok ? shipment.preset.name : null,
-      weightLabel: shipment.ok ? formatWeight(shipment.weightOz) : null,
-      weightFromScale: shipment.ok && shipment.weightFromScale,
-      problem: !shipment.ok && canStillShip ? { kind: shipment.problem, message: shipment.message } : null,
-      hasLabel: order.hasLabel,
-      needsAttention: order.needsAttention,
-      cancelableUntil:
-        order.inCancelWindow &&
-        order.paymentStatus === "paid" &&
-        (order.fulfillmentStatus === "unfulfilled" || order.fulfillmentStatus === "on_hold") &&
-        !order.hasLabel &&
-        !order.cancelClaimedAt &&
-        !order.canceledAt
-          ? formatMoment(cancelDeadline(order.createdAt), new Date())
-          : null,
-      canceledByCustomer: order.canceledAt !== null,
-    };
-  });
+  const listRows: ListRow[] = rows.map((order) => ({
+    id: order.id,
+    number: orderNumber(order),
+    placed: formatOrderDate(order.createdAt),
+    customer: order.customerName ?? order.email,
+    items: order.itemCount,
+    total: formatPrice(order.totalCents),
+    paymentStatus: order.paymentStatus,
+    fulfillmentStatus: order.fulfillmentStatus,
+    shipping: order.shippingRateName,
+    packagePresetId: order.packagePresetId,
+    packageName: order.packageName,
+    hasLabel: order.hasLabel,
+    needsAttention: order.needsAttention,
+    cancelableUntil:
+      order.inCancelWindow &&
+      order.paymentStatus === "paid" &&
+      (order.fulfillmentStatus === "unfulfilled" || order.fulfillmentStatus === "on_hold") &&
+      !order.hasLabel &&
+      !order.cancelClaimedAt &&
+      !order.canceledAt
+        ? formatMoment(cancelDeadline(order.createdAt), new Date())
+        : null,
+    canceledByCustomer: order.canceledAt !== null,
+  }));
   const options: PresetOption[] = presets.map((preset) => ({
     id: preset.id,
     name: preset.name,
-    description: `${preset.lengthIn} x ${preset.widthIn} x ${preset.heightIn} in, ${preset.weightOz} oz empty${
-      preset.maxContentsOz === null ? "" : `, holds up to ${preset.maxContentsOz} oz`
-    }`,
+    description: `${preset.lengthIn} x ${preset.widthIn} x ${preset.heightIn} in, ${preset.weightOz} oz`,
+    isDefault: preset.isDefault,
   }));
 
   const link =

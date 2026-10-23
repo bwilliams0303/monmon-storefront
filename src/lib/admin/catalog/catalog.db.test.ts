@@ -24,10 +24,6 @@ function variantInput(extra: Record<string, string> = {}) {
     sku: `SKU-${tag()}`,
     price: "28.00",
     stock: "5",
-    weight: "14",
-    length: "11",
-    width: "9",
-    height: "2",
     position: "0",
     ...extra,
   });
@@ -191,24 +187,6 @@ describe.skipIf(!databaseUrl)("admin catalog (database)", () => {
         await tx.update(variants).set({ stock: 23 }).where(eq(variants.id, v.id));
         await updateVariant(db, v.id, { ...variantInput({ stock: "25", price: "30" }), sku: v.sku, stockWas: 25 });
         expect((await getProductForAdmin(db, id))!.variants[0]).toMatchObject({ onHand: 23, priceCents: 3000 });
-      });
-    });
-
-    it("saves a variant's weight and folded size when it is added and when it is edited", async () => {
-      await inRollback(async (tx) => {
-        const db = asDb(tx);
-        const { id } = await newProduct(db);
-        await addVariant(db, id, variantInput({ weight: "6.5", length: "9", width: "7", height: "1.5" }));
-        const [v] = (await getProductForAdmin(db, id))!.variants;
-        expect(v).toMatchObject({ weightOz: 6.5, lengthIn: 9, widthIn: 7, heightIn: 1.5 });
-
-        await updateVariant(db, v.id, { ...variantInput({ weight: "7", length: "10", width: "8", height: "2" }), sku: v.sku, stockWas: 5 });
-        expect((await getProductForAdmin(db, id))!.variants[0]).toMatchObject({
-          weightOz: 7,
-          lengthIn: 10,
-          widthIn: 8,
-          heightIn: 2,
-        });
       });
     });
 

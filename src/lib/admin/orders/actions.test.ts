@@ -23,7 +23,7 @@ import {
   resendShippedEmailAction,
   resolveAttentionAction,
   savePackageAction,
-  setActualWeightAction,
+  setDefaultPackageAction,
   setFulfillmentStatusAction,
   setOrderPackageAction,
 } from "./actions";
@@ -52,7 +52,7 @@ describe("admin order actions", () => {
       savePackageAction,
       { name: "Box", lengthIn: "1", widthIn: "1", heightIn: "1", weightOz: "1" },
     ],
-    setActualWeightAction: [setActualWeightAction, { orderId: "1", weightOz: "20" }],
+    setDefaultPackageAction: [setDefaultPackageAction, { packageId: "1" }],
     deletePackageAction: [deletePackageAction, { packageId: "1" }],
   } as const;
 
@@ -123,20 +123,8 @@ describe("admin order actions", () => {
       form({ name: "", lengthIn: "1", widthIn: "1", heightIn: "1", weightOz: "1" }),
     );
 
-    const badHoldsUpTo = await savePackageAction(
-      initial,
-      form({ name: "Box", lengthIn: "1", widthIn: "1", heightIn: "1", weightOz: "1", maxContentsOz: "-4" }),
-    );
-    const badWeight = await setActualWeightAction(initial, form({ orderId: "1", weightOz: "heavy" }));
-    const tooHeavy = await setActualWeightAction(initial, form({ orderId: "1", weightOz: "5000" }));
-    const noOrder = await setActualWeightAction(initial, form({ orderId: "abc", weightOz: "5" }));
-
     expect(buy.error).toBeTruthy();
     expect(save.error).toBe("Enter a name");
-    expect(badHoldsUpTo.error).toBe("Must be at least 0.1 oz");
-    expect(badWeight.error).toBe("Enter a number");
-    expect(tooHeavy.error).toBe("Must be 2400 oz (150 lb) or less");
-    expect(noOrder.error).toBeTruthy();
     expect(getDb).not.toHaveBeenCalled();
   });
 });

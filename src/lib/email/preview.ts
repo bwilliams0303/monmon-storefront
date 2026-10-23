@@ -1,4 +1,4 @@
-import type { CustomerOrder as Order } from "@/lib/orders/customer-columns";
+import type { Order } from "@/lib/db/schema";
 import type { OrderView } from "@/lib/orders/view";
 import { siteUrl } from "@/lib/site";
 import type { EmailMessage } from "./index";

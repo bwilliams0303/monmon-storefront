@@ -43,7 +43,7 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
   let counter = 0;
   const nextSession = () => `${sessionPrefix}${++counter}`;
 
-  async function makeVariant(stock: number, weightOz: number | null = null, sizeIn: number | null = null) {
+  async function makeVariant(stock: number) {
     const n = ++counter;
     const [product] = await testDb
       .insert(products)
@@ -57,10 +57,6 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
         size: "M",
         color: "Black",
         priceCents: 2500,
-        weightOz,
-        lengthIn: sizeIn,
-        widthIn: sizeIn,
-        heightIn: sizeIn,
         stock,
       })
       .returning();
@@ -211,42 +207,6 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
     expect(sendEmail.mock.calls[0][0]).toMatchObject({
       to: "buyer@example.com",
       subject: expect.stringContaining(`MM-${order.id}`),
-    });
-  });
-
-  it("saves each unit's weight and folded size on the order line, so a later edit to the variant does not change the order", async () => {
-    const weighed = await makeVariant(5, 14, 9);
-    const unweighed = await makeVariant(5);
-    const sessionId = nextSession();
-    const { deps } = setup([
-      fakeCheckoutSession({
-        id: sessionId,
-        lines: [
-          { variantId: weighed.id, quantity: 2 },
-          { variantId: unweighed.id, quantity: 1 },
-        ],
-      }),
-    ]);
-
-    await processCheckoutSession(sessionId, deps);
-    await testDb
-      .update(variants)
-      .set({ weightOz: 99, lengthIn: 50, widthIn: 50, heightIn: 50 })
-      .where(eq(variants.id, weighed.id));
-
-    const [order] = await ordersFor(sessionId);
-    const items = await testDb.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-    expect(items.find((item) => item.variantId === weighed.id)).toMatchObject({
-      weightOz: 14,
-      lengthIn: 9,
-      widthIn: 9,
-      heightIn: 9,
-    });
-    expect(items.find((item) => item.variantId === unweighed.id)).toMatchObject({
-      weightOz: null,
-      lengthIn: null,
-      widthIn: null,
-      heightIn: null,
     });
   });
 

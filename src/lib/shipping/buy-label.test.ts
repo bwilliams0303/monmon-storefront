@@ -29,7 +29,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     await pool.end();
   });
 
-  async function makePreset(values: Partial<typeof packagePresets.$inferInsert> = {}) {
+  async function makePreset() {
     const [preset] = await testDb
       .insert(packagePresets)
       .values({
@@ -37,35 +37,13 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
         lengthIn: 10,
         widthIn: 8,
         heightIn: 4,
-        weightOz: 12.5, // empty package weight
-        ...values,
+        weightOz: 12.5,
       })
       .returning();
     return preset;
   }
 
-  // Smaller than any real package (0.125 in3), and the test items are smaller still (0.3 in per side),
-  // so it is the recommended package for any normal test order even though other test files share this
-  // table. The return label tests' tiny package is too narrow for these items, so it is never picked:
-  // that file deletes it in its own afterAll, which would clear (on delete set null) the package saved
-  // on our orders. Made once, removed in afterAll.
-  let tinyMade = false;
-  async function tinyPreset() {
-    if (!tinyMade) {
-      await makePreset({ lengthIn: 0.5, widthIn: 0.5, heightIn: 0.5, weightOz: 1 });
-      tinyMade = true;
-    }
-  }
-
-  /**
-   * `item.weightOz` is one unit's weight (null = unknown); the order has `item.quantity` of them, each
-   * folded `item.sideIn` on every side (null = size unknown).
-   */
-  async function makeOrder(
-    values: Partial<typeof orders.$inferInsert> = {},
-    item: { weightOz?: number | null; quantity?: number; sideIn?: number | null } = {},
-  ) {
-    const side = item.sideIn === undefined ? 0.3 : item.sideIn;
+  async function makeOrder(values: Partial<typeof orders.$inferInsert> = {}) {
     const [order] = await testDb
       .insert(orders)
       .values({
@@ -92,11 +70,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
       variantLabel: "Black / M",
       sku: `LBL-${run}-${counter}`,
       unitPriceCents: 2500,
-      quantity: item.quantity ?? 2,
-      weightOz: item.weightOz === undefined ? 14 : item.weightOz,
-      lengthIn: side,
-      widthIn: side,
-      heightIn: side,
+      quantity: 2,
     });
     return order;
   }
@@ -148,12 +122,11 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     expect(result.ok).toBe(true);
     expect(shippo.getRates).toHaveBeenCalledTimes(1);
-    // 2 tees x 14 oz + the 12.5 oz empty package + 1 oz = 41.5, rounded up to 42.
     expect(shippo.getRates.mock.calls[0][0].parcel).toEqual({
       length: 10,
       width: 8,
       height: 4,
-      weightOz: 42,
+      weightOz: 12.5,
     });
     expect(shippo.buyLabel).toHaveBeenCalledWith("rate_ga", `MM-${order.id}`);
 
@@ -370,137 +343,13 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     const first = setup();
 
     expect((await buyLabel(withSaved.id, null, first.deps)).ok).toBe(true);
-    expect(first.shippo.getRates.mock.calls[0][0].parcel.weightOz).toBe(42);
+    expect(first.shippo.getRates.mock.calls[0][0].parcel.weightOz).toBe(12.5);
     expect((await reload(withSaved.id)).packagePresetId).toBe(saved.id);
 
     const picked = await makeOrder();
     const second = setup();
     expect((await buyLabel(picked.id, other.id, second.deps)).ok).toBe(true);
     expect((await reload(picked.id)).packagePresetId).toBe(other.id);
-  });
-
-  describe("package and weight", () => {
-    const parcelOf = (shippo: ReturnType<typeof setup>["shippo"]) => shippo.getRates.mock.calls[0][0].parcel;
-
-    it("uses the recommended package and the calculated weight when nothing was chosen", async () => {
-      await tinyPreset();
-      const order = await makeOrder(); // 2 x 14 oz = 28 oz
-      const { shippo, deps } = setup();
-
-      expect((await buyLabel(order.id, null, deps)).ok).toBe(true);
-
-      // The tiny package (0.5 x 0.5 x 0.5, 1 oz empty): 28 + 1 + 1 = 30 oz.
-      expect(parcelOf(shippo)).toEqual({ length: 0.5, width: 0.5, height: 0.5, weightOz: 30 });
-      // What was bought with is saved on the order.
-      expect((await reload(order.id)).packagePresetId).not.toBeNull();
-    });
-
-    it("rounds the calculated weight up to a whole ounce", async () => {
-      const preset = await makePreset({ weightOz: 2 });
-      const order = await makeOrder({}, { weightOz: 6.25, quantity: 3 }); // 18.75 + 2 + 1 = 21.75
-      const { shippo, deps } = setup();
-
-      expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
-      expect(parcelOf(shippo).weightOz).toBe(22);
-    });
-
-    it("a package chosen on the order beats the recommendation, and its own empty weight is used", async () => {
-      await tinyPreset();
-      const chosen = await makePreset({ weightOz: 20 });
-      const order = await makeOrder({ packagePresetId: chosen.id });
-      const { shippo, deps } = setup();
-
-      expect((await buyLabel(order.id, null, deps)).ok).toBe(true);
-      expect(parcelOf(shippo)).toEqual({ length: 10, width: 8, height: 4, weightOz: 49 }); // 28 + 20 + 1
-    });
-
-    it("a weight from a scale beats the calculated weight and is sent as typed", async () => {
-      const preset = await makePreset();
-      const order = await makeOrder({ actualWeightOz: 55.5 });
-      const { shippo, deps } = setup();
-
-      expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
-      expect(parcelOf(shippo).weightOz).toBe(55.5);
-    });
-
-    it("refuses an order that fits no package, in plain words, without calling Shippo", async () => {
-      await tinyPreset();
-      const order = await makeOrder({}, { sideIn: 500 }); // longer than any package
-      const { shippo, sendEmail, deps } = setup();
-
-      const result = await buyLabel(order.id, null, deps);
-
-      expect(result.ok).toBe(false);
-      expect(result.ok ? "" : result.error).toMatch(/do not fit any package/);
-      expect(shippo.getRates).not.toHaveBeenCalled();
-      expect(shippo.buyLabel).not.toHaveBeenCalled();
-      expect(sendEmail).not.toHaveBeenCalled();
-      expect(await reload(order.id)).toMatchObject({ fulfillmentStatus: "unfulfilled", labelClaimedAt: null });
-    });
-
-    it("lets an admin ship a too-big order by choosing a package by hand", async () => {
-      const preset = await makePreset();
-      const order = await makeOrder({}, { sideIn: 500, weightOz: 5000, quantity: 1 });
-      const { shippo, deps } = setup();
-
-      expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
-      expect(parcelOf(shippo).weightOz).toBe(5014); // 5000 + 12.5 + 1, rounded up
-    });
-
-    it("sends an order with a weight cap too low for the items to a bigger package", async () => {
-      await tinyPreset();
-      // 28 oz of items: a package capped at 1 oz is skipped even though it is smaller than anything else
-      // (a cap this low also keeps it out of the way of other test files sharing the table).
-      await makePreset({ lengthIn: 0.45, widthIn: 0.45, heightIn: 0.45, weightOz: 3, maxContentsOz: 1 });
-      const order = await makeOrder();
-      const { shippo, deps } = setup();
-
-      expect((await buyLabel(order.id, null, deps)).ok).toBe(true);
-      expect(parcelOf(shippo)).toEqual({ length: 0.5, width: 0.5, height: 0.5, weightOz: 30 });
-    });
-
-    it("refuses when an item has no weight and no scale weight was typed, without calling Shippo", async () => {
-      const preset = await makePreset();
-      const order = await makeOrder({}, { weightOz: null });
-      const { shippo, deps } = setup();
-
-      for (const packageId of [null, preset.id]) {
-        const result = await buyLabel(order.id, packageId, deps);
-        expect(result.ok).toBe(false);
-        expect(result.ok ? "" : result.error).toContain("Test Tee (Black / M)");
-      }
-      expect(shippo.getRates).not.toHaveBeenCalled();
-      expect(await reload(order.id)).toMatchObject({ fulfillmentStatus: "unfulfilled", labelClaimedAt: null });
-    });
-
-    it("ships an order with an unweighed item once a package is chosen and a scale weight typed", async () => {
-      const preset = await makePreset();
-      const order = await makeOrder({ packagePresetId: preset.id, actualWeightOz: 31 }, { weightOz: null });
-      const { shippo, deps } = setup();
-
-      expect((await buyLabel(order.id, null, deps)).ok).toBe(true);
-      expect(parcelOf(shippo)).toEqual({ length: 10, width: 8, height: 4, weightOz: 31 });
-    });
-
-    it("still needs a package for an unweighed item, even with a scale weight", async () => {
-      await tinyPreset();
-      const order = await makeOrder({ actualWeightOz: 31 }, { weightOz: null });
-      const { shippo, deps } = setup();
-
-      const result = await buyLabel(order.id, null, deps);
-
-      expect(result.ok).toBe(false);
-      expect(shippo.getRates).not.toHaveBeenCalled();
-    });
-
-    it("does not look at the weights at all when finishing a label that was already bought", async () => {
-      const preset = await makePreset();
-      const order = await makeOrder({ shippoTransactionId: `tx_${run}_done` }, { weightOz: null });
-      const { shippo, deps } = setup();
-
-      expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
-      expect(shippo.getRates).not.toHaveBeenCalled();
-    });
   });
 
   it("will not buy a label for an incomplete address or a missing package", async () => {

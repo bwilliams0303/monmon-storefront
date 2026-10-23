@@ -87,11 +87,6 @@ export type AdminVariant = {
   size: string;
   color: string;
   priceCents: number;
-  /** Admin only. One folded unit in ounces and inches; null for items made before these existed. */
-  weightOz: number | null;
-  lengthIn: number | null;
-  widthIn: number | null;
-  heightIn: number | null;
   position: number;
   active: boolean;
   /** Units on the shelf. */
@@ -135,10 +130,6 @@ export async function variantsWithHolds(
       size: row.size,
       color: row.color,
       priceCents: row.priceCents,
-      weightOz: row.weightOz,
-      lengthIn: row.lengthIn,
-      widthIn: row.widthIn,
-      heightIn: row.heightIn,
       position: row.position,
       active: row.active,
       onHand: row.stock,

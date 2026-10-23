@@ -90,10 +90,6 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         sku: variants.sku,
         stock: variants.stock,
         priceCents: variants.priceCents,
-        weightOz: variants.weightOz,
-        lengthIn: variants.lengthIn,
-        widthIn: variants.widthIn,
-        heightIn: variants.heightIn,
       })
       .from(variants)
       .where(inArray(variants.id, ids))
@@ -139,11 +135,6 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         sku: byId.get(line.variantId)?.sku ?? "unknown",
         unitPriceCents: line.unitPriceCents,
         quantity: line.quantity,
-        // Admin-only shipping data as it is now, so a later edit to the variant does not change this order.
-        weightOz: byId.get(line.variantId)?.weightOz ?? null,
-        lengthIn: byId.get(line.variantId)?.lengthIn ?? null,
-        widthIn: byId.get(line.variantId)?.widthIn ?? null,
-        heightIn: byId.get(line.variantId)?.heightIn ?? null,
       })),
     );
 

@@ -88,10 +88,6 @@ export async function addVariant(
       color: input.color,
       priceCents: input.price,
       stock: input.stock,
-      weightOz: input.weight,
-      lengthIn: input.length,
-      widthIn: input.width,
-      heightIn: input.height,
       position: input.position,
     });
   } catch (error) {
@@ -123,10 +119,6 @@ export async function updateVariant(
           size: input.size,
           color: input.color,
           priceCents: input.price,
-          weightOz: input.weight,
-          lengthIn: input.length,
-          widthIn: input.width,
-          heightIn: input.height,
           // Untouched stock is left to whatever it is now (a sale may have happened).
           ...(input.stockWas === input.stock ? {} : { stock: input.stock }),
           position: input.position,
