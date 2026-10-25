@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const revokeRefreshToken = vi.fn();
+const clearSessionCookies = vi.fn();
+const readTokenCookies = vi.fn();
+vi.mock("@/lib/auth/config", () => ({
+  authConfig: () => ({ marker: "config" }),
+}));
+vi.mock("@/lib/auth/cookies", () => ({
+  clearSessionCookies: () => clearSessionCookies(),
+  readTokenCookies: () => readTokenCookies(),
+}));
+vi.mock("@/lib/auth/login", () => ({
+  buildLogoutUrl: () => "https://cognito.example/logout",
+}));
+vi.mock("@/lib/auth/tokens", () => ({
+  revokeRefreshToken: (...args: unknown[]) => revokeRefreshToken(...args),
+}));
+vi.mock("@/lib/site", () => ({ siteUrl: () => "https://shop.example" }));
+
+import { POST } from "./route";
+import { NextRequest } from "next/server";
+
+const call = (headers: Record<string, string>) =>
+  POST(
+    new NextRequest("https://shop.example/auth/logout", {
+      method: "POST",
+      headers,
+    }),
+  );
+
+beforeEach(() => {
+  revokeRefreshToken.mockReset();
+  clearSessionCookies.mockReset();
+  readTokenCookies.mockReset().mockResolvedValue({ refreshToken: "refresh" });
+});
+
+describe("POST /auth/logout", () => {
+  it("signs out when the Origin is the site's own", async () => {
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://cognito.example/logout");
+    expect(revokeRefreshToken).toHaveBeenCalled();
+    expect(clearSessionCookies).toHaveBeenCalled();
+  });
+
+  it("signs out when Origin is absent but the browser says same-origin", async () => {
+    expect((await call({ "sec-fetch-site": "same-origin" })).status).toBe(303);
+  });
+
+  it("refuses a foreign Origin, even if sec-fetch-site claims same-origin", async () => {
+    const response = await call({
+      origin: "https://evil.example",
+      "sec-fetch-site": "same-origin",
+    });
+    expect(response.status).toBe(403);
+    expect((await call({ origin: "null" })).status).toBe(403);
+  });
+
+  it("refuses requests with neither Origin nor a same-origin Sec-Fetch-Site", async () => {
+    for (const headers of [{}, { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }]) {
+      expect((await call(headers)).status, JSON.stringify(headers)).toBe(403);
+    }
+    expect(revokeRefreshToken).not.toHaveBeenCalled();
+    expect(clearSessionCookies).not.toHaveBeenCalled();
+  });
+});
