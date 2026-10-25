@@ -12,6 +12,8 @@ export type ErrorContext = {
   routePath?: string;
   /** Overrides `error.digest` when given. */
   digest?: string;
+  /** What was being done, e.g. "Return 12: refund not saved". Ids only: no codes, emails or addresses. */
+  label?: string;
 };
 
 /** One JSON line per error. Every key is always present (null when unknown) so log queries stay stable. */
@@ -59,7 +61,7 @@ export function buildErrorReport(error: unknown, context: ErrorContext = {}): Er
   return {
     level: "error",
     time: new Date().toISOString(),
-    message: clean(message, MAX_MESSAGE_CHARS),
+    message: clean(context.label ? `${context.label}: ${message}` : message, MAX_MESSAGE_CHARS),
     name,
     digest: context.digest ?? readString(error, "digest"),
     path: context.path ? redactPath(context.path) : null,

@@ -1,4 +1,5 @@
 import "server-only";
+import { reportError } from "@/lib/monitoring";
 import { and, eq, isNull } from "drizzle-orm";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import { sessionPromotionCode } from "./session";
@@ -25,6 +26,6 @@ export async function recordOrderDiscount(db: Db, orderId: number, rawSession: u
       .set({ discountCodeId: row?.id ?? null, discountCode: code })
       .where(and(eq(orders.id, orderId), isNull(orders.discountCode)));
   } catch (error) {
-    console.error(`Could not record the discount code for order ${orderId}:`, error);
+    reportError(error, { label: `Could not record the discount code for order ${orderId}` });
   }
 }

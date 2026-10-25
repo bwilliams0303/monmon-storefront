@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { reportError } from "@/lib/monitoring";
 import { fail, formStrings, type ActionState } from "@/lib/admin/catalog/parse";
 import { authConfig } from "@/lib/auth/config";
 import { upsertCustomer } from "@/lib/auth/customer";
@@ -34,7 +35,7 @@ export async function submitReviewAction(
     }
     return fail(result.message, result.fieldErrors);
   } catch (error) {
-    console.error("Saving a review failed:", error);
+    reportError(error, { label: "Saving a review failed" });
     return fail("Something went wrong on our side. Please try again.");
   }
 }

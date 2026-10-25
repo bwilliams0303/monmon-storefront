@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { reportError } from "@/lib/monitoring";
 import { requireCustomer } from "@/lib/auth/dal";
 import { getCustomerOrder } from "@/lib/auth/orders";
 import { getDb } from "@/lib/db";
@@ -27,7 +28,7 @@ async function runCancel(orderId: number, limitKey: string): Promise<CancelOrder
     const result = await cancelOrder(orderId, { db, stripe: getStripe(), sendEmail });
     return result.ok ? { error: null, message: result.message } : failed(result.error);
   } catch (error) {
-    console.error(`Customer cancel of order ${orderId} failed`, error);
+    reportError(error, { label: `Customer cancel of order ${orderId} failed` });
     return failed("Something went wrong on our side, and your order has not been changed. Please try again.");
   }
 }

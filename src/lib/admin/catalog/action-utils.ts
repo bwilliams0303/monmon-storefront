@@ -1,4 +1,5 @@
 import "server-only";
+import { reportError } from "@/lib/monitoring";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb, products } from "@/lib/db";
@@ -13,7 +14,7 @@ export async function guard<T>(body: () => Promise<T>): Promise<T | ActionState>
   try {
     return await body();
   } catch (error) {
-    console.error("Admin action failed:", error);
+    reportError(error, { label: "Admin action failed" });
     return fail("Something went wrong on our side. Please try again in a moment.");
   }
 }

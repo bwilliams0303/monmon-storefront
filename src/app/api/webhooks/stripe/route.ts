@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
+import { redactText, reportError } from "@/lib/monitoring";
 import { handleStripeEvent, verifyStripeEvent } from "@/lib/orders/events";
 import { getStripe } from "@/lib/stripe";
 
@@ -29,20 +30,19 @@ export async function POST(request: Request) {
       PAYMENTS_TEST_MODE,
     );
   } catch (error) {
-    console.warn(
-      "Rejected Stripe webhook:",
-      error instanceof Error ? error.message : error,
-    );
+    console.warn("Rejected Stripe webhook:", redactText(error instanceof Error ? error.message : String(error)));
     return new Response("Invalid signature", { status: 400 });
   }
 
   try {
     await handleStripeEvent(event, { db: getDb(), stripe, sendEmail, stage });
   } catch (error) {
-    console.error(
-      `Stripe webhook ${event.type} (${event.id}) failed:`,
-      error instanceof Error ? error.message : error,
-    );
+    reportError(error, {
+      label: `Stripe webhook ${event.type} (${event.id}) failed`,
+      path: "/api/webhooks/stripe",
+      method: "POST",
+      routeType: "route",
+    });
     return new Response("Webhook handler failed", { status: 500 });
   }
   return Response.json({ received: true });

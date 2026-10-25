@@ -6,6 +6,7 @@ import { buildAuthorizeUrl, completeLogin } from "@/lib/auth/login";
 import { signInRateLimitResponse } from "@/lib/auth/sign-in-limit";
 import { idTokenVerifier } from "@/lib/auth/verifier";
 import { getDb } from "@/lib/db";
+import { reportError } from "@/lib/monitoring";
 import { siteUrl } from "@/lib/site";
 
 function redirectTo(path: string) {
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest) {
     await syncCustomerOnLogin(getDb(), result.session, config.adminEmails);
   } catch (error) {
     // Sign-in itself succeeded; the customer row is created on demand by requireCustomer().
-    console.error("Could not sync customer on login:", error instanceof Error ? error.message : error);
+    reportError(error, { label: "Could not sync customer on login", path: "/auth/callback", method: "GET" });
   }
   await writeSessionCookies(result.tokens);
   return redirectTo(result.returnTo);

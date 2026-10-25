@@ -137,7 +137,11 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
 
     const { order, result, sendEmail } = await pay([{ promotion_code: code.stripePromotionCodeId }], failing);
 
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining("Could not record the discount code"), expect.any(Error));
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(logged.mock.calls[0][0]))).toMatchObject({
+      level: "error",
+      message: expect.stringContaining("Could not record the discount code"),
+    });
     expect(result.outcome).toBe("created");
     expect(order).toMatchObject({ discountCodeId: null, discountCode: null, paymentStatus: "paid" });
     expect(sendEmail).toHaveBeenCalledTimes(1);
