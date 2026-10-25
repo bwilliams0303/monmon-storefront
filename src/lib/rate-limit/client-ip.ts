@@ -1,20 +1,18 @@
 import "server-only";
 import { headers } from "next/headers";
+import { CLIENT_IP_HEADER } from "@/lib/origin-lock";
 
 /**
- * How many proxies in front of the app append to `x-forwarded-for` and are trusted.
+ * Deployed (ORIGIN_VERIFY_SECRET is set, infra/web.ts): the CloudFront function in front of the site
+ * writes the address it saw into `x-monmon-client-ip`, overwriting anything the visitor sent
+ * (infra/edge.ts), and src/proxy.ts has already refused every request that did not come through
+ * CloudFront. So that header is the client's address and nothing else is consulted. No usable value
+ * shares the key "unknown" (fails closed, not open).
  *
- * Production runs behind CloudFront (SST's Nextjs origin request policy forwards all viewer headers,
- * including a client-supplied `x-forwarded-for`). CloudFront APPENDS the address it saw the TCP
- * connection from to whatever the client sent, so the client can only ever forge entries on the LEFT.
- * The trustworthy entry is therefore counted from the RIGHT, never the first one. With one trusted hop
- * (CloudFront) it is the last entry. If the Lambda Function URL in front of the server function also
- * appends the edge address, set CLIENT_IP_TRUSTED_HOPS=2. Check this after the first real deploy:
- * send a request with a fake `x-forwarded-for` and see which entry the limiter keys on.
- *
- * Outside production (local dev, tests) there is no proxy, so the leftmost entry or `x-real-ip` is
- * used if present (handy for trying the limits by hand) and everything else shares the key "local".
- * In production a request with no usable header shares the key "unknown" (fails closed, not open).
+ * Otherwise (local dev, tests, CI) there is no CloudFront: `x-forwarded-for`. The leftmost entry or
+ * `x-real-ip` is used if present (handy for trying the limits by hand) and everything else shares
+ * the key "local". The production branch below, which counts trusted hops from the right of
+ * `x-forwarded-for`, is only a fallback for a production build run without the secret.
  */
 const DEFAULT_TRUSTED_HOPS = 1;
 
@@ -34,8 +32,9 @@ function cleanIp(raw: string | null | undefined): string | undefined {
 
 export function parseClientIp(
   reader: HeaderReader,
-  options: { production: boolean; hops?: number },
+  options: { production: boolean; hops?: number; originLocked?: boolean },
 ): string {
+  if (options.originLocked) return cleanIp(reader.get(CLIENT_IP_HEADER)) ?? "unknown";
   const entries = (reader.get("x-forwarded-for") ?? "").split(",");
   if (options.production) {
     const hops = options.hops ?? DEFAULT_TRUSTED_HOPS;
@@ -49,5 +48,6 @@ export async function getClientIp(): Promise<string> {
   return parseClientIp(await headers(), {
     production: process.env.NODE_ENV === "production",
     hops: trustedHops(),
+    originLocked: Boolean(process.env.ORIGIN_VERIFY_SECRET),
   });
 }

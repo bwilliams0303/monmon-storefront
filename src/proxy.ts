@@ -1,7 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { devSession } from "@/lib/auth/dev";
+import { ORIGIN_VERIFY_HEADER, originVerified } from "@/lib/origin-lock";
 import { siteUrl } from "@/lib/site";
+
+/**
+ * Origin lock. The server's Lambda function URL is public, so a request that skipped CloudFront
+ * (and with it the staging password and the trusted client IP) is refused: CloudFront adds a secret
+ * header to every request (infra/edge.ts) and this checks it. No ORIGIN_VERIFY_SECRET (next dev,
+ * CI, e2e) means no check. A deployed stage (APP_STAGE staging or production) without the secret
+ * refuses everything rather than silently running unlocked.
+ */
+const DEPLOYED_STAGES = new Set(["staging", "production"]);
+
+function originLock(request: NextRequest): NextResponse | undefined {
+  const secret = process.env.ORIGIN_VERIFY_SECRET;
+  if (!secret && !DEPLOYED_STAGES.has(process.env.APP_STAGE ?? "")) return undefined;
+  if (secret && originVerified(request.headers.get(ORIGIN_VERIFY_HEADER), secret)) return undefined;
+  return new NextResponse(null, { status: 403, headers: { "Cache-Control": "no-store" } });
+}
 
 /**
  * OPTIMISTIC check only: it looks for a cookie, it does not verify anything.
@@ -13,11 +30,15 @@ import { siteUrl } from "@/lib/site";
  * - only a refresh token (the ID token cookie expired): refresh, then come back
  */
 export function proxy(request: NextRequest) {
-  if (devSession()) return NextResponse.next();
+  const locked = originLock(request);
+  if (locked) return locked;
 
   const { pathname, search } = request.nextUrl;
-  const returnTo = `${pathname}${search}`;
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const needsSession = isAdmin || pathname === "/account" || pathname.startsWith("/account/");
+  if (!needsSession || devSession()) return NextResponse.next();
+
+  const returnTo = `${pathname}${search}`;
 
   if (request.cookies.has(ID_TOKEN_COOKIE)) return NextResponse.next();
 
@@ -31,7 +52,9 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-// Only the pages that need a session. Not static assets, not the Stripe webhook, not /auth itself.
+// Every request that reaches the server, so the origin lock covers all of it. Only /account and
+// /admin then need a session (checked in the function). Static files never reach the server: they
+// are served from S3 by CloudFront.
 export const config = {
-  matcher: ["/account/:path*", "/admin/:path*"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

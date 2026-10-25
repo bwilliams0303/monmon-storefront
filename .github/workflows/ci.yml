@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Nothing here writes to the repository.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -23,7 +27,8 @@ jobs:
           --health-timeout 3s
           --health-retries 30
       wsproxy:
-        image: ghcr.io/neondatabase/wsproxy:latest
+        # Pinned to the digest of `latest` on 2026-10-25 (the image was last built 2024-11-04).
+        image: ghcr.io/neondatabase/wsproxy@sha256:7f2e2149aa6a57ba382a140102fba44f5053f3e44389ccc18adcecf896054efb
         env:
           APPEND_PORT: postgres:5432
           ALLOW_ADDR_REGEX: ".*"
@@ -31,14 +36,16 @@ jobs:
         ports:
           - 5433:80
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
 
       - run: npm ci
+      # Known vulnerabilities in what ships to production (dev tooling is not checked).
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run db:migrate
@@ -68,7 +75,8 @@ jobs:
           --health-timeout 3s
           --health-retries 30
       wsproxy:
-        image: ghcr.io/neondatabase/wsproxy:latest
+        # Pinned to the digest of `latest` on 2026-10-25 (the image was last built 2024-11-04).
+        image: ghcr.io/neondatabase/wsproxy@sha256:7f2e2149aa6a57ba382a140102fba44f5053f3e44389ccc18adcecf896054efb
         env:
           APPEND_PORT: postgres:5432
           ALLOW_ADDR_REGEX: ".*"
@@ -97,9 +105,9 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       E2E_SERVER: start
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -111,7 +119,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-report

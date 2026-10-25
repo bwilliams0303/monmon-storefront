@@ -71,6 +71,28 @@ describe("securityHeaders", () => {
     expect(header("X-Content-Type-Options")).toBe("nosniff");
   });
 
+  it("turns off browser features the site never uses, including payment", () => {
+    const policy = header("Permissions-Policy")?.split(", ");
+    for (const feature of [
+      "camera",
+      "microphone",
+      "geolocation",
+      "browsing-topics",
+      "payment",
+      "usb",
+      "serial",
+      "hid",
+      "bluetooth",
+      "interest-cohort",
+    ]) {
+      expect(policy, feature).toContain(`${feature}=()`);
+    }
+  });
+
+  it("isolates the browsing context from windows opened by other sites", () => {
+    expect(header("Cross-Origin-Opener-Policy")).toBe("same-origin");
+  });
+
   it("sends HSTS for a year, including subdomains, without preload", () => {
     expect(header("Strict-Transport-Security")).toBe("max-age=31536000; includeSubDomains");
   });
