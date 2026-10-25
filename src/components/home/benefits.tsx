@@ -1,7 +1,7 @@
 import { ExchangeIcon, FamilyIcon, LeafIcon, ShirtIcon } from "@/components/icons";
 
 const BENEFITS = [
-  { Icon: LeafIcon, label: "Soft bamboo fabric" },
+  { Icon: LeafIcon, label: "Silky-soft fabric" },
   { Icon: FamilyIcon, label: "Made to match, baby to adult" },
   { Icon: ShirtIcon, label: "Quiet prints, small batches" },
   { Icon: ExchangeIcon, label: "Easy exchanges for store credit" },

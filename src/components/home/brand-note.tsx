@@ -12,8 +12,7 @@ export function BrandNote() {
         Softer nights for the whole family.
       </h2>
       <p className="max-w-[560px] text-stone">
-        Silky-soft bamboo that breathes while you sleep. Little ones settle in easier, and everyone wakes up
-        comfortable.
+        Silky-soft pajamas, made to match from baby to adult, so the whole family can wind down together.
       </p>
       <Link href="/about" className="link-caps">
         Our story
