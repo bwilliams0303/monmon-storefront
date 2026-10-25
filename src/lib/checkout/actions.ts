@@ -10,9 +10,10 @@ import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { siteUrl } from "@/lib/site";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
-import { consumeRateLimit, waitText } from "@/lib/rate-limit";
+import { consumeRateLimit, hashRateLimitKey, waitText } from "@/lib/rate-limit";
 import { CHECKOUT_START_LIMIT } from "@/lib/rate-limit/limits";
 import { getStripe } from "@/lib/stripe";
+import { isAdminSession } from "@/lib/auth/session";
 import { checkoutAllowedFor } from "./access";
 import {
   clearPendingSessionId,
@@ -48,7 +49,8 @@ export async function checkoutAction(): Promise<CheckoutState> {
 
   // Each start holds stock for 15 minutes, so a per-IP cap stops fresh-cookie hold griefing.
   // Checked before anything is created: a limited request takes no holds at all.
-  const limit = await consumeRateLimit(db, `checkout:${await getClientIp()}`, CHECKOUT_START_LIMIT);
+  const ip = await getClientIp();
+  const limit = await consumeRateLimit(db, `checkout:${ip}`, CHECKOUT_START_LIMIT);
   if (!limit.allowed) {
     return {
       error: `Too many checkout attempts. Your cart is saved; please try again in ${waitText(limit.retryAfterSeconds)}.`,
@@ -73,6 +75,11 @@ export async function checkoutAction(): Promise<CheckoutState> {
     baseUrl: siteUrl(),
     stage: env().APP_STAGE,
     customer: customer ? { id: customer.id, email: customer.email } : undefined,
+    // Each hold records who made it, so one client can't hold the whole shop (reserveStock).
+    client: {
+      keyHash: hashRateLimitKey(`checkout-hold:${ip}`, env().PASSWORD_RESET_SECRET),
+      exempt: session !== null && isAdminSession(session, authConfig().adminEmails),
+    },
   });
 
   if (result.ok) {
@@ -81,6 +88,12 @@ export async function checkoutAction(): Promise<CheckoutState> {
   }
   if (result.reason === "stock") redirect("/cart?notice=stock");
   if (result.reason === "empty") redirect("/cart");
+  if (result.reason === "limit") {
+    return {
+      error:
+        "You already have a lot of items on hold. Your cart is saved; please try again in a few minutes, or remove some items and try again.",
+    };
+  }
   return {
     error:
       "We couldn't start checkout right now. Your cart is saved and nothing was charged. Please try again in a moment.",

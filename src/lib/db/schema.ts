@@ -547,12 +547,19 @@ export const stockHolds = pgTable(
     quantity: integer("quantity").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     status: stockHoldStatus("status").notNull().default("active"),
+    /**
+     * HMAC of the client IP that started the checkout (never the raw address). Nullable: holds made
+     * before this column existed, or by older code, have none. Used to cap how much one client can
+     * hold at once (see reserveStock).
+     */
+    clientKeyHash: text("client_key_hash"),
     createdAt: createdAt(),
   },
   (t) => [
     // Supports: available = stock - sum(quantity) where status = 'active' and expires_at > now()
     index("stock_holds_availability_idx").on(t.variantId, t.status, t.expiresAt),
     index("stock_holds_session_idx").on(t.stripeCheckoutSessionId),
+    index("stock_holds_client_idx").on(t.clientKeyHash, t.status, t.expiresAt),
     check("stock_holds_quantity_positive", sql`${t.quantity} > 0`),
   ],
 );

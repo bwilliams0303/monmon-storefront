@@ -18,7 +18,9 @@ vi.mock("@/lib/auth/customer", () => ({ upsertCustomer: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: () => getSession() }));
 vi.mock("@/lib/cart/store", () => ({ readCart: () => readCart(), writeCart: vi.fn() }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
-vi.mock("@/lib/env", () => ({ env: () => ({ APP_STAGE: "development" }) }));
+vi.mock("@/lib/env", () => ({
+  env: () => ({ APP_STAGE: "development", PASSWORD_RESET_SECRET: "x".repeat(40) }),
+}));
 vi.mock("@/lib/site", () => ({ siteUrl: () => "https://shop.example.com" }));
 vi.mock("@/lib/stripe", () => ({ getStripe: () => ({}) }));
 vi.mock("@/lib/rate-limit/client-ip", () => ({ getClientIp: async () => "203.0.113.9" }));
@@ -67,6 +69,28 @@ describe("checkoutAction rate limit", () => {
     expect(state.error).toMatch(/7 minutes/);
     expect(startCheckout).not.toHaveBeenCalled();
     expect(abandonCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it("passes a hashed client key (never the raw IP) to startCheckout, exempting only admins", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
+    await checkoutAction();
+    const guest = startCheckout.mock.calls[0][1].client;
+    expect(guest.exempt).toBe(false);
+    expect(guest.keyHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(guest.keyHash).not.toContain("203.0.113.9");
+
+    getSession.mockResolvedValue(admin);
+    await checkoutAction();
+    expect(startCheckout.mock.calls[1][1].client.exempt).toBe(true);
+    expect(startCheckout.mock.calls[1][1].client.keyHash).toBe(guest.keyHash);
+  });
+
+  it("shows a friendly message, not a redirect, when the client holds too much stock", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "limit" });
+    const state = await checkoutAction();
+    expect(state.error).toMatch(/lot of items on hold/i);
   });
 
   it("does not spend an attempt on an empty cart", async () => {

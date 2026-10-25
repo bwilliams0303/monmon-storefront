@@ -1,7 +1,20 @@
 import type { RateLimitRule } from "./index";
 
-/** Starting a checkout holds stock for 15 minutes, so cap how often one IP can do it. */
-export const CHECKOUT_START_LIMIT: RateLimitRule = { limit: 10, windowSeconds: 15 * 60 };
+/**
+ * Starting a checkout holds stock for 15 minutes and creates a Stripe session, so cap how often one
+ * IP can do it. 5 per 15 minutes: a real shopper starts once, maybe twice (back button, fixing the
+ * cart), and a start that finds a stock problem counts too. Each start also releases the shopper's
+ * previous hold, so honest retries never pile up. The unit cap below is the stronger defence.
+ */
+export const CHECKOUT_START_LIMIT: RateLimitRule = { limit: 5, windowSeconds: 15 * 60 };
+
+/**
+ * Most units one client (hashed IP) may have on active, unexpired stock holds at once, counting the
+ * checkout being started. Without it, an anonymous attacker who drops cookies and starts a checkout
+ * every 15 minutes could hold 30 lines x 10 units and keep every variant at 0 forever. 20 units is
+ * well above a normal order for a small clothing shop. Signed-in admins are exempt.
+ */
+export const MAX_HELD_UNITS_PER_CLIENT = 20;
 
 /** Each reset request can trigger a Cognito lookup and an email. Per IP, on top of the per-email caps. */
 export const PASSWORD_RESET_IP_LIMIT: RateLimitRule = { limit: 10, windowSeconds: 60 * 60 };
