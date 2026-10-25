@@ -15,6 +15,7 @@ import {
   type PresetOption,
 } from "./helpers";
 import { Modal, focusRing, primaryButton, secondaryButton } from "./modal";
+import { NewTabNote } from "@/components/new-tab-note";
 
 export type RunBulk = (call: () => Promise<BulkActionResult>) => void;
 
@@ -371,6 +372,7 @@ export function BuyLabelsDialog({
                       className={`${primaryButton} inline-block`}
                     >
                       Print {bought.length} {bought.length === 1 ? "label" : "labels"}
+                      <NewTabNote />
                     </a>
                     <a
                       href={printUrl("packing-slips", bought.map((row) => row.id))}
@@ -379,6 +381,7 @@ export function BuyLabelsDialog({
                       className={`${secondaryButton} inline-block`}
                     >
                       Print packing slips
+                      <NewTabNote />
                     </a>
                   </>
                 ) : null}

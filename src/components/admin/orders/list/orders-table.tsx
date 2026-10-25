@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NewTabNote } from "@/components/new-tab-note";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { bulkResolveAttentionAction, type BulkActionResult } from "@/lib/admin/orders/actions";
 import { BuyLabelsDialog, SetPackageDialog, StatusDialog, type RunBulk } from "./dialogs";
@@ -18,7 +19,7 @@ import { FulfillmentPill, PaymentPill } from "./pills";
 type Dialog = "package" | "status" | "buy" | null;
 
 const link = `rounded underline hover:text-ink-900 ${focusRing}`;
-const menuItem = `block w-full px-4 py-2 text-left text-sm text-ink-900 hover:bg-cream-300 focus-visible:bg-cream-300 focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-ink-600 aria-disabled:hover:bg-transparent`;
+const menuItem = `block w-full px-4 py-2 text-left text-sm text-ink-900 hover:bg-cream-300 focus-visible:bg-cream-300 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sage-700 aria-disabled:cursor-not-allowed aria-disabled:text-ink-600 aria-disabled:hover:bg-transparent`;
 
 /**
  * The orders table with checkboxes, the "N selected" bar and its Actions menu.
@@ -139,7 +140,7 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
                   onChange={() =>
                     setSelected(allChosen ? new Set() : new Set(rows.map((row) => row.id)))
                   }
-                  className="size-4"
+                  className="size-6"
                 />
               </th>
               <th scope="col" className="py-2 pr-4 font-medium">Order</th>
@@ -162,7 +163,7 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
                     aria-label={`Select ${row.number}`}
                     checked={selected.has(row.id)}
                     onChange={() => toggle(row.id)}
-                    className="mt-0.5 size-4"
+                    className="size-6"
                   />
                 </td>
                 <td className="py-3 pr-4 align-top font-medium">
@@ -231,36 +232,88 @@ function ActionsMenu({
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  const items = () =>
+    Array.from(box.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []);
 
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
       if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
     };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
     document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
+    // Keyboard users land on the first item when the menu opens.
+    items()[0]?.focus();
+    return () => document.removeEventListener("pointerdown", onPointer);
   }, [open]);
 
-  const choose = (choice: MenuChoice) => {
+  // Escape closes the menu and hands focus back to the Actions button; arrows, Home and End move
+  // between items; Tab leaves the menu (it closes); Space activates a link like a button would.
+  const onMenuKeyDown = (event: React.KeyboardEvent) => {
+    const list = items();
+    const index = list.indexOf(document.activeElement as HTMLElement);
+    switch (event.key) {
+      case "Escape":
+        event.preventDefault();
+        setOpen(false);
+        trigger.current?.focus();
+        break;
+      case "ArrowDown":
+        event.preventDefault();
+        list[(index + 1) % list.length]?.focus();
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        list[(index - 1 + list.length) % list.length]?.focus();
+        break;
+      case "Home":
+        event.preventDefault();
+        list[0]?.focus();
+        break;
+      case "End":
+        event.preventDefault();
+        list[list.length - 1]?.focus();
+        break;
+      case "Tab":
+        setOpen(false);
+        break;
+      case " ":
+        if (document.activeElement instanceof HTMLAnchorElement) {
+          event.preventDefault();
+          document.activeElement.click();
+        }
+        break;
+    }
+  };
+
+  // Focus goes back to the Actions button first, so a dialog opened next returns focus there
+  // when it closes (the menu item that was focused is about to disappear).
+  const close = () => {
     setOpen(false);
+    trigger.current?.focus();
+  };
+
+  const choose = (choice: MenuChoice) => {
+    close();
     onChoose(choice);
   };
 
   return (
     <div ref={box} className="relative">
       <button
+        ref={trigger}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
         className={`rounded-md bg-sage-700 px-4 py-2 text-sm font-semibold text-cream-100 hover:bg-ink-900 disabled:bg-sage-700/40 ${focusRing}`}
       >
         Actions &#9662;
@@ -269,6 +322,7 @@ function ActionsMenu({
         <div
           role="menu"
           aria-label="Actions for the selected orders"
+          onKeyDown={onMenuKeyDown}
           className="absolute left-0 top-full z-30 mt-1 w-72 rounded-md border border-line bg-cream-100 py-1 shadow-lg"
         >
           <button type="button" role="menuitem" className={menuItem} onClick={() => choose("buy")}>
@@ -281,9 +335,10 @@ function ActionsMenu({
               target="_blank"
               rel="noopener"
               className={menuItem}
-              onClick={() => setOpen(false)}
+              onClick={close}
             >
               Print shipping labels ({hasLabelCount} with labels)
+              <NewTabNote />
             </a>
           ) : (
             <span role="menuitem" aria-disabled="true" className={menuItem}>
@@ -296,9 +351,10 @@ function ActionsMenu({
             target="_blank"
             rel="noopener"
             className={menuItem}
-            onClick={() => setOpen(false)}
+            onClick={close}
           >
             Print packing slips and pick list
+            <NewTabNote />
           </a>
           <hr className="my-1 border-line" />
           <button type="button" role="menuitem" className={menuItem} onClick={() => choose("package")}>
