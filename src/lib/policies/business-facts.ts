@@ -8,6 +8,11 @@ export function describeMinutes(minutes: number): string {
   return hours === 1 ? "1 hour" : `${hours} hours`;
 }
 
+/** True for a value still wrapped in [square brackets], i.e. one the owner hasn't filled in yet. */
+export function isPlaceholder(value: string): boolean {
+  return value.startsWith("[");
+}
+
 /**
  * Every business-specific fact used by the policy pages (src/app/policies/**).
  *

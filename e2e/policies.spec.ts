@@ -40,7 +40,7 @@ test("privacy policy covers deletion requests, Do Not Track and children", async
   await expect(page.getByRole("link", { name: "cookie policy" })).toHaveAttribute("href", "/policies/cookies");
 });
 
-test("footer links every policy and shows the legal name and contact email, but no address", async ({ page }) => {
+test("footer links every policy, shows no unfilled placeholder and no address", async ({ page }) => {
   await page.goto("/policies/privacy");
   const footer = page.getByRole("contentinfo");
   for (const [label, href] of [
@@ -53,7 +53,10 @@ test("footer links every policy and shows the legal name and contact email, but 
   ] as const) {
     await expect(footer.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
   }
-  await expect(footer.getByText(/Business legal name/)).toBeVisible();
-  await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(1);
+  // The legal name and contact email are still [placeholders], so the store name stands in and
+  // there's no mailto link until the owner fills them in (src/lib/policies/business-facts.ts).
+  await expect(footer.getByText(/© \d{4} Mon Mon/)).toBeVisible();
+  await expect(footer.getByText(/\[/)).toHaveCount(0);
+  await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
   await expect(footer.getByText(/Orem|Utah|mailing address/i)).toHaveCount(0);
 });
