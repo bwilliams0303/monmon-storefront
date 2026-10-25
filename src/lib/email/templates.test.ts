@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Order } from "@/lib/db/schema";
+import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { buildEmailPreviews } from "./preview";
 import {
   orderApologyEmail,
@@ -150,7 +151,7 @@ describe("order confirmation email", () => {
     expect(member.html).not.toContain("View your order below");
     expect(email.text.indexOf("Changed your mind?")).toBeLessThan(email.text.indexOf("View your order:"));
     for (const body of [email, member]) {
-      expect(body.html.match(/<a /g)).toHaveLength(4); // logo, View button, site footer, returns policy
+      expect(body.html.match(/<a /g)).toHaveLength(5); // logo, View button, site footer, returns policy, privacy policy
       expect(body.text).not.toMatch(/cancel[^\n]*https?:/i);
     }
   });
@@ -179,6 +180,26 @@ describe("order confirmation email", () => {
       thankYouCode: { code: "THANKSAAAAAAAA", percentOff: null, amountOffCents: 500, activatesAt: null, expiresAt: null },
     });
     expect(dollars.text).toContain("$5.00 off your next order");
+  });
+
+  it("keeps the email transactional: the thank-you code comes after the order details", () => {
+    const withCode = orderConfirmationEmail({
+      order: baseOrder,
+      items,
+      thankYouCode: { code: "THANKSAAAAAAAA", percentOff: 10, amountOffCents: null, activatesAt: null, expiresAt: null },
+    });
+    const code = withCode.text.indexOf("THANKSAAAAAAAA");
+    expect(code).toBeGreaterThan(withCode.text.indexOf("What happens next"));
+    expect(code).toBeGreaterThan(withCode.text.indexOf("View your order:"));
+    expect(code).toBeGreaterThan(withCode.text.indexOf("Total"));
+  });
+
+  it("names the business and links the privacy policy in the footer, with no unsubscribe link", () => {
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain(BUSINESS_FACTS.legalName);
+      expect(body).toContain("/policies/privacy");
+      expect(body.toLowerCase()).not.toContain("unsubscribe");
+    }
   });
 
   it("has no code block without a code", () => {
