@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { desc } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb, orders } from "@/lib/db";
 import { buildEmailPreviews } from "@/lib/email/preview";
 import { orderNumber } from "@/lib/email/templates";
 import { getOrderView } from "@/lib/orders/view";
+
+export const metadata: Metadata = { title: "Email previews" };
 
 export default async function AdminEmailsPage() {
   await requireAdmin("/admin/emails");
