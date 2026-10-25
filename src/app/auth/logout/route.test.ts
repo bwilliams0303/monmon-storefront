@@ -58,7 +58,12 @@ describe("POST /auth/logout", () => {
   });
 
   it("refuses requests with neither Origin nor a same-origin Sec-Fetch-Site", async () => {
-    for (const headers of [{}, { "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }]) {
+    const cases: Record<string, string>[] = [
+      {},
+      { "sec-fetch-site": "cross-site" },
+      { "sec-fetch-site": "same-site" },
+    ];
+    for (const headers of cases) {
       expect((await call(headers)).status, JSON.stringify(headers)).toBe(403);
     }
     expect(revokeRefreshToken).not.toHaveBeenCalled();
