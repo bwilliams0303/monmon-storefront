@@ -40,8 +40,14 @@ export const BUSINESS_FACTS = {
   processingTime: "[1 to 3 business days]",
   /** Rough carrier time after shipping (set when the carrier and service are final). */
   transitTime: "[2 to 7 business days]",
+  /** How long after we receive a return (or the item that was damaged or wrong) we send the store credit code or the card refund. */
+  returnProcessingTime: "[3 to 5 business days]",
   /** How long a refund to the card takes to show up after we send it (damaged or wrong items only; other returns get store credit). */
   refundProcessingDays: "[5 to 10 business days]",
+  /** Years order records are kept for tax law. Shown as "[7] years" on the Privacy policy. */
+  recordRetentionYears: "[7]",
+  /** How quickly we answer a request to see, fix or delete personal information (Privacy policy). */
+  privacyRequestTime: "[30 days]",
   /** Date the policies take effect. Update it whenever the text changes. */
   effectiveDate: "[Effective date]",
   /** State whose law governs the Terms. */
