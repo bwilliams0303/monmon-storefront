@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { reportError } from "@/lib/monitoring";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { addSignup } from "@/lib/newsletter/service";
@@ -55,7 +56,7 @@ export async function joinList(_prev: JoinListState, formData: FormData): Promis
     }
     await addSignup(db, { email: parsed.data, source: await signupSource() });
   } catch (error) {
-    console.error("[newsletter] sign-up failed", error);
+    reportError(error, { label: "[newsletter] sign-up failed" });
     return { status: "error", message: "We couldn't sign you up just now. Please try again in a minute." };
   }
   return { status: "joined" };

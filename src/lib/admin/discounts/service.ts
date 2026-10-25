@@ -1,4 +1,5 @@
 import "server-only";
+import { reportError } from "@/lib/monitoring";
 import { count, desc, eq, inArray } from "drizzle-orm";
 import { fail, ok, type ActionState } from "@/lib/admin/catalog/parse";
 import { discountCodes, orders, type Db, type DiscountCode } from "@/lib/db";
@@ -77,7 +78,7 @@ export async function createDiscount(
       maxRedemptions: input.maxRedemptions,
     });
   } catch (error) {
-    console.error("Discount saved in Stripe but not in the database; switching it off:", error);
+    reportError(error, { label: "Discount saved in Stripe but not in the database; switching it off" });
     await stripe.promotionCodes.update(promotionCodeId, { active: false }).catch(() => {});
     await stripe.coupons.del(couponId).catch(() => {});
     return fail("The code couldn't be saved. Nothing was changed. Please try again.");

@@ -1,4 +1,5 @@
 import "server-only";
+import { reportError } from "@/lib/monitoring";
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { formatPrice } from "@/lib/catalog/format";
 import { orderItems, orders, variants, type Db, type Order } from "@/lib/db";
@@ -201,7 +202,7 @@ export async function cancelOrder(orderId: number, deps: CancelDeps): Promise<Ca
     if ((error as { code?: string }).code === "charge_already_refunded") {
       refundId = "already_refunded";
     } else {
-      console.error(`Customer cancel: refund for order ${orderId} failed`, error);
+      reportError(error, { label: `Customer cancel: refund for order ${orderId} failed` });
       await releaseClaim(db, orderId);
       return fail(
         "We couldn't refund this order just now, so it has not been canceled. Please try again in a few minutes.",
@@ -212,7 +213,7 @@ export async function cancelOrder(orderId: number, deps: CancelDeps): Promise<Ca
   try {
     await completeCancel(orderId, deps, refundId);
   } catch (error) {
-    console.error(`Customer cancel: finishing order ${orderId} failed after the refund`, error);
+    reportError(error, { label: `Customer cancel: finishing order ${orderId} failed after the refund` });
   }
 
   return {
@@ -226,7 +227,7 @@ async function releaseClaim(db: Db, orderId: number) {
     .update(orders)
     .set({ cancelClaimedAt: null })
     .where(and(eq(orders.id, orderId), isNull(orders.canceledAt)))
-    .catch((error) => console.error(`Could not release the cancel claim on order ${orderId}`, error));
+    .catch((error) => reportError(error, { label: `Could not release the cancel claim on order ${orderId}` }));
 }
 
 /**
@@ -310,7 +311,9 @@ export async function completeCancel(
   }
 
   if (problems.length > 0) {
-    console.error(`Finishing the cancel of order ${orderId}: ${problems.length} step(s) failed`, problems);
+    for (const problem of problems) {
+      reportError(problem, { label: `Finishing the cancel of order ${orderId}: a step failed` });
+    }
     throw new Error(`Cancel of order ${orderId} is saved, but ${problems.length} follow-up step(s) failed`);
   }
 }

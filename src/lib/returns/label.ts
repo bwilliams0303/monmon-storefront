@@ -4,6 +4,7 @@ import { orders, packagePresets, returnLabels, type Db, type Order, type ReturnL
 import type { SendEmail } from "@/lib/email";
 import { returnLabelEmail } from "@/lib/email/returns";
 import { effectivePackage } from "@/lib/orders/package";
+import { reportError } from "@/lib/monitoring";
 import { pickRate } from "@/lib/shipping/rates";
 import { ShippoError, type ShippoAddress, type ShippoClient } from "@/lib/shipping/shippo";
 
@@ -137,7 +138,9 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
           })
           .where(eq(returnLabels.id, labelId));
       } catch (error) {
-        console.error(`RETURN LABEL BOUGHT BUT NOT SAVED: label ${labelId}, Shippo transaction ${purchase.transactionId}`, error);
+        reportError(error, {
+          label: `RETURN LABEL BOUGHT BUT NOT SAVED: label ${labelId}, Shippo transaction ${purchase.transactionId}`,
+        });
         keepClaim = true;
         return fail(
           `A label was bought (Shippo transaction ${purchase.transactionId}) but it could not be saved. Do not try again; ask the developer.`,
@@ -168,7 +171,7 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
   try {
     await sendReturnLabelEmailOnce(labelId, deps);
   } catch (error) {
-    console.error(`Return label email ${labelId} failed`, error);
+    reportError(error, { label: `Return label email ${labelId} failed` });
     return { ok: true, message: 'The label was bought, but the email could not be sent. Use "Resend email".' };
   }
   return { ok: true, message: "Return label bought and emailed to the customer." };
@@ -176,7 +179,7 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
 
 function friendly(error: unknown): string {
   if (error instanceof ShippoError) return `${error.message} Nothing was saved.`;
-  console.error("Buying a return label failed", error);
+  reportError(error, { label: "Buying a return label failed" });
   return "Something went wrong while buying the label. If a label was bought, clicking Try again will finish it without buying another.";
 }
 
@@ -220,7 +223,7 @@ export async function resendReturnLabelEmail(
     await deps.sendEmail(await loadEmail(label, deps.db));
     await deps.db.update(returnLabels).set({ emailSentAt: new Date() }).where(eq(returnLabels.id, labelId));
   } catch (error) {
-    console.error(`Resending return label email ${labelId} failed`, error);
+    reportError(error, { label: `Resending return label email ${labelId} failed` });
     return fail("The email could not be sent. Try again in a minute.");
   }
   return { ok: true, message: "Email sent." };

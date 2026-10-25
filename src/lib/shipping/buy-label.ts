@@ -8,6 +8,7 @@ import { SHIPPABLE_PAYMENT_STATUSES, canBuyLabel } from "@/lib/orders/status";
 import type { SendEmail } from "@/lib/email";
 import { orderNumber, orderShippedEmail } from "@/lib/email/templates";
 import { ShippoError, type ShippoAddress, type ShippoClient, type ShippoPurchase } from "./shippo";
+import { reportError } from "@/lib/monitoring";
 import { pickRate } from "./rates";
 
 export type LabelDeps = { db: Db; shippo: ShippoClient; sendEmail: SendEmail };
@@ -166,10 +167,9 @@ export async function buyLabel(
         })
         .where(eq(orders.id, orderId));
     } catch (error) {
-      console.error(
-        `LABEL BOUGHT BUT NOT SAVED: order ${orderId}, Shippo transaction ${purchase.transactionId}`,
-        error,
-      );
+      reportError(error, {
+        label: `LABEL BOUGHT BUT NOT SAVED: order ${orderId}, Shippo transaction ${purchase.transactionId}`,
+      });
       keepClaim = true;
       return fail(
         `A label was bought (Shippo transaction ${purchase.transactionId}) but it could not be saved. Do not click Buy label again; ask the developer to attach it to this order.`,
@@ -203,7 +203,7 @@ export async function buyLabel(
   try {
     await sendShippedEmailOnce(orderId, deps);
   } catch (error) {
-    console.error(`Shipped email for order ${orderId} failed`, error);
+    reportError(error, { label: `Shipped email for order ${orderId} failed` });
     return {
       ok: true,
       message:
@@ -221,7 +221,7 @@ function pendingMessage(purchase: ShippoPurchase): string {
 
 function friendly(error: unknown): string {
   if (error instanceof ShippoError) return `${error.message} Nothing was saved.`;
-  console.error("Buy label failed", error);
+  reportError(error, { label: "Buy label failed" });
   return "Something went wrong while buying the label. If a label was bought, clicking Buy label again will finish the order without buying another.";
 }
 
@@ -268,7 +268,7 @@ export async function resendShippedEmail(
     await deps.sendEmail(await loadShippedEmail(orderId, deps.db));
     await deps.db.update(orders).set({ shippedEmailSentAt: new Date() }).where(eq(orders.id, orderId));
   } catch (error) {
-    console.error(`Resending shipped email for order ${orderId} failed`, error);
+    reportError(error, { label: `Resending shipped email for order ${orderId} failed` });
     return fail("The email could not be sent. Try again in a minute.");
   }
   return { ok: true, message: `Shipped email sent to ${order.email}.` };

@@ -1,4 +1,5 @@
 import "server-only";
+import { reportError } from "@/lib/monitoring";
 import { and, eq, isNull } from "drizzle-orm";
 import type Stripe from "stripe";
 import { orders, type Db, type Order } from "@/lib/db";
@@ -110,7 +111,7 @@ async function issueCodeForEmail(
       { orderId: order.id, activatesAt: cancelDeadline(order.createdAt) },
     );
   } catch (error) {
-    console.error(`Could not issue the thank-you code for order ${order.id}; sending the email without it`, error);
+    reportError(error, { label: `Could not issue the thank-you code for order ${order.id}; sending the email without it` });
     return null;
   }
 }

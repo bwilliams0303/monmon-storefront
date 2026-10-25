@@ -27,6 +27,8 @@ const PATTERNS: Array<[RegExp, string]> = [
     new RegExp(`(\\b(?:${SECRET_KEYS})["']?\\s*[:=]\\s*)(?:"[^"]*"|'[^']*'|[^\\s,;&]+)`, "gi"),
     `$1${REDACTED}`,
   ],
+  // Stripe names the code in some errors: "An active promotion code with `code: SUMMER10` already exists".
+  [/(`code:\s*)[^`]+`/gi, `$1${REDACTED}\``],
   // Query-string values (one-time codes, OAuth state, emails in links).
   [/([?&][^=\s&#"']+=)[^&\s#"']+/g, `$1${REDACTED}`],
   // Email addresses: keep the first character and the domain only.

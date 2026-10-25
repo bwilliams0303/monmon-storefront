@@ -2,6 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { images, type Db } from "@/lib/db";
+import { reportError } from "@/lib/monitoring";
 import { safeHttpUrl } from "@/lib/orders/display";
 import { absoluteUrl } from "@/lib/site";
 import { parseEmailImageFile } from "./email-url";
@@ -49,10 +50,7 @@ export async function loadEmailJpeg(
     if (bytes.length === 0 || bytes.length > MAX_SOURCE_BYTES) return { status: 502 };
     return { status: 200, body: await toEmailJpeg(bytes) };
   } catch (error) {
-    console.error(
-      `Could not make the email JPEG for image ${id}:`,
-      error instanceof Error ? error.message : error,
-    );
+    reportError(error, { label: `Could not make the email JPEG for image ${id}` });
     return { status: 502 };
   }
 }
