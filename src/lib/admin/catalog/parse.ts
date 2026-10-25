@@ -131,8 +131,15 @@ export const variantSchema = z.object({
     .transform((v) => (v !== undefined && /^\d+$/.test(v.trim()) ? Number(v) : undefined)),
 });
 
+/** A photo's description for people who can't see it. Required, so no photo is left unnamed. */
+export const imageAltSchema = z
+  .string()
+  .trim()
+  .min(1, "Describe the photo for people who can't see it, for example: Sage kids' pajama set, front view.")
+  .max(300, "The description is too long.");
+
 export const imageDetailsSchema = z.object({
-  alt: z.string().trim().max(300, "The description is too long."),
+  alt: imageAltSchema,
   /** "" = all colors. */
   color: z.string().trim().max(40),
 });

@@ -7,7 +7,7 @@ import type { AdminVariant } from "@/lib/admin/catalog/products";
 import type { Image } from "@/lib/db";
 import { ActionForm, Field, SubmitButton } from "./action-form";
 import { ImageUploader } from "./image-uploader";
-import { cardClass, inputClass } from "./styles";
+import { ALT_HINT, cardClass, inputClass } from "./styles";
 
 type Props = {
   productId: number;
@@ -44,8 +44,8 @@ export function ImagesSection({ productId, images, variants }: Props) {
                 <div className="flex-1 space-y-3">
                   <ActionForm action={updateImageAction} className="space-y-3">
                     <input type="hidden" name="imageId" value={image.id} />
-                    <Field label="Description (for screen readers)" name="alt">
-                      <input name="alt" maxLength={300} defaultValue={image.alt} className={inputClass} />
+                    <Field label="Describe the photo (required)" name="alt" hint={ALT_HINT}>
+                      <input name="alt" required maxLength={300} defaultValue={image.alt} className={inputClass} />
                     </Field>
                     <Field label="Which color is it?" name="color">
                       <select name="color" defaultValue={color} className={inputClass}>
@@ -73,7 +73,7 @@ export function ImagesSection({ productId, images, variants }: Props) {
                         <SubmitButton
                           variant="secondary"
                           pendingLabel="..."
-                          ariaLabel={`Move photo ${index + 1} ${direction === "up" ? "earlier" : "later"}`}
+                          ariaLabel={`${direction === "up" ? "Move earlier" : "Move later"}, photo ${index + 1}`}
                         >
                           {direction === "up" ? "Move earlier" : "Move later"}
                         </SubmitButton>

@@ -22,3 +22,7 @@ export const statusStyles: Record<string, string> = {
   approved: "bg-green-100 text-green-900",
   rejected: "bg-cream-300 text-ink-900",
 };
+
+/** One-line help for the photo description field (alt text), shown wherever it is asked for. */
+export const ALT_HINT =
+  "Describe the photo for people who can't see it, e.g. \"Sage kids' pajama set, front view\".";
