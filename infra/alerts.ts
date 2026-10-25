@@ -1,11 +1,14 @@
 // Production error alerts by email. Production only: other stages create nothing here.
 //
-// Two kinds of failure are watched, on the web server function and the per-minute hold-expiry
+// Three kinds of failure are watched, on the web server function and the per-minute hold-expiry
 // cron function:
 //   1. Application error reports: src/lib/monitoring/report.ts writes one JSON line per server
 //      error to stderr (`{"level":"error",...}`). A metric filter counts them.
 //   2. The cron function crashing (the AWS/Lambda `Errors` metric). The cron handler throws when
 //      a step failed, so this also fires for a failed expiry or discount-code step.
+//   3. The web function crashing or being throttled (the AWS/Lambda `Errors` and `Throttles`
+//      metrics): an unhandled exception, a timeout or running out of memory writes no error report
+//      above, and a throttled request never starts the function at all.
 // Each alarm emails the address below through one SNS topic. Alarms send on ALARM only (not on
 // recovery) to keep the inbox quiet.
 import { expireHolds } from "./cron";
@@ -88,6 +91,28 @@ if (isProduction) {
 
   errorReportAlarm("Web", "web", webLogGroupName, appErrorPattern);
   errorReportAlarm("Cron", "cron", cronLogGroupName, cronErrorPattern);
+
+  // The web function itself failing: crashes, timeouts and out-of-memory kills never reach the
+  // app's error reporting, and throttled requests never start the function.
+  for (const [id, metricName, what] of [
+    ["WebCrashAlarm", "Errors", "failed (it threw, timed out or ran out of memory)"],
+    ["WebThrottleAlarm", "Throttles", "was throttled (Lambda refused requests: concurrency limit reached)"],
+  ] as const) {
+    new aws.cloudwatch.MetricAlarm(id, {
+      name: `monmonweb-production-web-${metricName.toLowerCase()}`,
+      alarmDescription: `The web server function ${what} in the last 5 minutes. Check its CloudWatch log group.`,
+      namespace: "AWS/Lambda",
+      metricName,
+      dimensions: { FunctionName: server.name },
+      statistic: "Sum",
+      period: 300,
+      evaluationPeriods: 1,
+      threshold: 1,
+      comparisonOperator: "GreaterThanOrEqualToThreshold",
+      treatMissingData: "notBreaching",
+      alarmActions: [topic.arn],
+    });
+  }
 
   new aws.cloudwatch.MetricAlarm("CronCrashAlarm", {
     name: "monmonweb-production-cron-crashed",
