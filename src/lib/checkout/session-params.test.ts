@@ -91,13 +91,39 @@ describe("buildSessionParams", () => {
     expect(params.allow_promotion_codes).toBe(true);
   });
 
-  it("tells the shopper about the cancel hour and returns above the Pay button", () => {
+  const submitMessage = () => {
     const submit = params.custom_text?.submit;
-    const message = submit && "message" in submit ? submit.message : "";
-    expect(message).toBe(
+    return submit && "message" in submit ? submit.message : "";
+  };
+
+  it("tells the shopper they agree to the Terms and Returns policy, with absolute links", () => {
+    const message = submitMessage();
+    expect(message).toContain(
+      "By paying, you agree to our [Terms](https://shop.example.com/policies/terms) and our [Returns & refunds policy](https://shop.example.com/policies/returns).",
+    );
+    // The agreement comes first, above the cancel and returns summary.
+    expect(message.indexOf("By paying")).toBeLessThan(message.indexOf("Changed your mind?"));
+  });
+
+  it("tells the shopper about the cancel hour and returns above the Pay button", () => {
+    const message = submitMessage();
+    expect(message).toContain(
       "Changed your mind? You can cancel within 1 hour of ordering for a full refund. After that, unworn items with tags can be returned within 30 days for store credit.",
     );
     expect(message.length).toBeLessThanOrEqual(1200); // Stripe's limit
+  });
+
+  it("collects no phone number, billing address or dashboard-only terms checkbox", () => {
+    expect(params).not.toHaveProperty("phone_number_collection");
+    expect(params).not.toHaveProperty("billing_address_collection");
+    expect(params).not.toHaveProperty("consent_collection");
+    expect(params).not.toHaveProperty("custom_fields");
+  });
+
+  it("adds nothing to the total beyond the items, one shipping option and automatic tax", () => {
+    expect(params.line_items?.every((line) => Object.keys(line).sort().join() === "price_data,quantity")).toBe(true);
+    expect(params.shipping_options).toHaveLength(1);
+    expect(params.automatic_tax).toEqual({ enabled: true });
   });
 
   it("words the cancel hour from the config value", () => {
