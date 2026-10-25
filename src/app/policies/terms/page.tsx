@@ -3,9 +3,22 @@ import Link from "next/link";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 
-// TODO (before launch): have this reviewed before launch; not legal advice.
-// Every business fact comes from src/lib/policies/business-facts.ts.
+// TODO (before launch): have this reviewed by a lawyer before launch; this is starter text, not
+// legal advice. Every business fact comes from src/lib/policies/business-facts.ts.
 // The liability, warranty and dispute sections especially need a lawyer's eye.
+//
+// LEFT FOR THE LAWYER TO DECIDE: there is deliberately NO arbitration clause and NO class-action
+// waiver in these terms. Whether to add either is a legal choice with trade-offs; do not add one
+// without advice.
+//
+// Checked against the code:
+// - Store credit never expires: codes are made without an end date (createOneTimeCode in
+//   src/lib/discounts/one-time.ts is called with no expiresAt for returns, cancels and leftovers).
+//   If an expiry is ever added, change this page, the Returns page and the account page.
+// - Only a signed-in customer with a paid, not-canceled order containing the product can review it
+//   (findQualifyingOrderId in src/lib/reviews/service.ts). New and edited reviews wait for approval.
+// - A customer can cancel within STORE_CONFIG.cancelWindowMinutes; the oversold case is refunded
+//   automatically and in full (src/lib/orders/create.ts, cancel.ts).
 
 export const metadata: Metadata = {
   title: "Terms of service",
@@ -14,53 +27,96 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
+  const email = BUSINESS_FACTS.contactEmail;
+
   return (
-    <PolicyPage title="Terms of service">
+    <PolicyPage
+      title="Terms of service"
+      lead="The ground rules for using this site and buying from us, in plain words."
+    >
       <PolicySection title="About these terms">
         <p>
           This website is run by {BUSINESS_FACTS.legalName} (&quot;{BUSINESS_FACTS.storeName}&quot;,
-          &quot;we&quot;), {BUSINESS_FACTS.mailingAddress}. By using the site or placing an order
-          you agree to these terms, our{" "}
-          <Link href="/policies/privacy" className="underline underline-offset-2">
-            privacy policy
-          </Link>
-          , our{" "}
-          <Link href="/policies/shipping" className="underline underline-offset-2">
-            shipping policy
-          </Link>{" "}
-          and our{" "}
-          <Link href="/policies/returns" className="underline underline-offset-2">
-            returns policy
-          </Link>
-          . If you don&apos;t agree, please don&apos;t use the site.
+          &quot;we&quot;). Our mailing address is {BUSINESS_FACTS.mailingAddress}. By using the site or
+          placing an order you agree to these terms, our{" "}
+          <Link href="/policies/privacy">privacy policy</Link>, our{" "}
+          <Link href="/policies/shipping">shipping policy</Link> and our{" "}
+          <Link href="/policies/returns">returns &amp; refunds policy</Link>. If you don&apos;t agree,
+          please don&apos;t use the site.
         </p>
+      </PolicySection>
+
+      <PolicySection title="Who can buy">
+        <PolicyList>
+          <li>
+            You must be 18 or older to place an order. If you are younger, a parent or guardian must place
+            the order with you or for you.
+          </li>
+          <li>
+            We ship to addresses in the United States only. Orders for shipping anywhere else are not
+            accepted.
+          </li>
+          <li>Give us accurate information, and only use payment methods that are yours to use.</li>
+        </PolicyList>
       </PolicySection>
 
       <PolicySection title="Orders and prices">
         <PolicyList>
-          <li>Prices are in US dollars. Sales tax and shipping are shown at checkout.</li>
           <li>
-            Your order is a request to buy. It is accepted when we ship it, and we may cancel or
-            limit an order, for example if an item is out of stock, a price is wrong, or we
-            suspect fraud. If we cancel after you paid, we refund you in full.
+            Prices are in US dollars. Sales tax is worked out at checkout from your shipping address, and
+            shipping is shown before you pay.
           </li>
           <li>
-            You can cancel your own order for a full refund within {BUSINESS_FACTS.cancelWindow} of placing it,
-            from your account or from the link in your order confirmation email. After that, items can be returned for store credit as described in our returns
-            policy; money is refunded to your card only when the mistake was ours (a damaged or wrong item).
+            We try hard to get prices, photos and descriptions right. If we make a mistake, for example a
+            wrong price, we may cancel the order. If you already paid, you get a full refund.
           </li>
           <li>
-            When you click Checkout we hold your items for a short time so they are available to
-            pay for. If you don&apos;t pay in time, the hold ends.
+            Your order is a request to buy. We accept it when we ship it. We may cancel or limit an
+            order, for example if an item is out of stock or we suspect fraud. If we cancel after you
+            paid, we refund you in full.
           </li>
           <li>
-            Payments are processed by Stripe. Discount codes are single use and can&apos;t be
-            combined unless we say so. Store credit codes never expire, work for one checkout (any
-            unused balance is issued as a new code), have no cash value, and are the holder&apos;s to
-            look after: we can&apos;t replace a lost or shared code.
+            You can cancel your own order for a full refund within {BUSINESS_FACTS.cancelWindow} of
+            placing it, from your account or from the link in your order confirmation email. After that,
+            items can be returned as described in our{" "}
+            <Link href="/policies/returns">returns &amp; refunds policy</Link>.
           </li>
           <li>
-            Product photos and colors are as accurate as we can make them, but screens differ.
+            When you click Checkout we hold your items for a short time so they are there when you pay. If
+            you don&apos;t pay in time, the hold ends.
+          </li>
+          <li>
+            Payments are processed by Stripe. Discount codes have their own conditions, such as an end
+            date, and only one code can be used per checkout.
+          </li>
+          <li>Product photos and colors are as accurate as we can make them, but screens differ.</li>
+        </PolicyList>
+      </PolicySection>
+
+      <PolicySection title="Shipping and delivery">
+        <p>
+          We ship within {BUSINESS_FACTS.processingTime}, as explained in our{" "}
+          <Link href="/policies/shipping">shipping policy</Link>. If we can&apos;t ship in that time,
+          we will email you with a new date. You can then agree to wait, or cancel the order for a full
+          refund. Delivery times after shipping are estimates, because carriers set them.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Store credit">
+        <p>
+          When you return an item for store credit, we give you a one-time code. These rules go with it:
+        </p>
+        <PolicyList>
+          <li>The code never expires.</li>
+          <li>It works for one checkout. If your order costs less than the code, we email you a new code for the rest.</li>
+          <li>It has no cash value and can&apos;t be exchanged for money, except where the law says otherwise.</li>
+          <li>
+            Treat it like cash. Anyone who has the code can spend it, and we can&apos;t replace a code
+            that is lost, shared or stolen.
+          </li>
+          <li>
+            If you paid for an order partly with a store credit code and that order is then canceled or
+            fully refunded, the credit comes back to you as a new code.
           </li>
         </PolicyList>
       </PolicySection>
@@ -68,59 +124,78 @@ export default function TermsPage() {
       <PolicySection title="Your account">
         <p>
           You are responsible for keeping your sign-in details safe and for what happens under your
-          account. Give us accurate information, and tell us at {BUSINESS_FACTS.contactEmail} if
-          you think someone else is using your account.
+          account. Tell us at {email} if you think someone else is using your account.
         </p>
       </PolicySection>
 
-      <PolicySection title="Reviews">
-        <p>
-          Only customers who bought a product can review it. By posting a review you let us display
-          it on the site. Reviews must be honest and about the product, and must not include
-          anything unlawful, abusive or private. We may edit for length or decline to publish any
-          review.
-        </p>
+      <PolicySection title="Reviews" id="reviews">
+        <PolicyList>
+          <li>Only customers who bought a product, and who are signed in, can review it.</li>
+          <li>
+            We want honest reviews, good or bad. We check each review before it shows, and we publish it
+            whether it is positive or negative.
+          </li>
+          <li>
+            We only remove or decline a review if it is spam, is offensive or abusive, shares private
+            information (such as a phone number or address), or isn&apos;t about the product. We don&apos;t
+            remove a review because it is critical.
+          </li>
+          <li>
+            We never pay for reviews, and we never reward anyone for a positive one. We don&apos;t ask
+            only happy customers to review.
+          </li>
+          <li>
+            When you post a review, you give us a free, non-exclusive permission to show it, with your
+            first name and the date, on this site and in our own marketing. You can ask us to take it down
+            at any time by emailing {email}.
+          </li>
+        </PolicyList>
       </PolicySection>
 
       <PolicySection title="Acceptable use">
         <p>
           Please don&apos;t misuse the site: no attempts to break or overload it, to access other
-          people&apos;s accounts or data, or to place orders with stolen payment details or
-          automated tools.
+          people&apos;s accounts or data, or to place orders with stolen payment details or automated
+          tools.
         </p>
       </PolicySection>
 
       <PolicySection title="Our content">
         <p>
-          The designs, photos, text and logos on this site belong to {BUSINESS_FACTS.legalName} or
-          are used with permission. You may not copy or reuse them without our written permission.
+          The designs, photos, text and logos on this site belong to {BUSINESS_FACTS.legalName} or are
+          used with permission. You may not copy or reuse them without our written permission. You may
+          share a link to a page or a product.
         </p>
       </PolicySection>
 
       <PolicySection title="Warranty and liability">
         <p>
-          We take care to sell good products, but the site and products are provided &quot;as
-          is&quot; to the fullest extent the law allows, without any promises beyond those the law
-          requires. To the fullest extent the law allows, our total liability for any claim
-          relating to an order is limited to the amount you paid for that order, and we are not
-          liable for indirect or consequential losses. Nothing here limits rights you have under
-          the law that can&apos;t be limited.
+          We take care to sell good products. To the fullest extent the law allows, the site is provided
+          &quot;as is&quot;, and we make no promises beyond those the law requires. Also to the fullest
+          extent the law allows, we are not liable for indirect or consequential losses, and our total
+          liability for any claim about an order is limited to the amount you paid for that order. Nothing
+          here limits rights you have under the law that can&apos;t be limited.
         </p>
       </PolicySection>
 
       <PolicySection title="Governing law">
         <p>
-          These terms are governed by the laws of the State of {BUSINESS_FACTS.governingState}.
-          Disputes will be handled in the courts of {BUSINESS_FACTS.disputeVenue}, unless the law
-          says otherwise. Please contact us first at {BUSINESS_FACTS.contactEmail}; most problems
-          can be fixed quickly.
+          These terms are governed by the laws of the State of {BUSINESS_FACTS.governingState}. Disputes
+          will be handled in the courts of {BUSINESS_FACTS.disputeVenue}, unless the law says otherwise.
+          Please contact us first at {email}. Most problems can be fixed quickly.
         </p>
       </PolicySection>
 
       <PolicySection title="Changes">
         <p>
-          We may update these terms. The date at the top shows the latest version. Orders are
-          covered by the terms in place when you placed them.
+          We may update these terms. The date at the top shows the latest version. Orders are covered by
+          the terms in place when you placed them.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Contact">
+        <p>
+          Email <a href={`mailto:${email}`}>{email}</a>, or write to us at {BUSINESS_FACTS.mailingAddress}.
         </p>
       </PolicySection>
     </PolicyPage>
