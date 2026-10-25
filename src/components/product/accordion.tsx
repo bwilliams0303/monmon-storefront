@@ -1,6 +1,11 @@
-import type { ReactNode } from "react";
+"use client";
 
-/** A quiet, hairline-separated disclosure. Stack several inside a `border-t border-line` wrapper. */
+import { useId, useState, type ReactNode } from "react";
+
+/**
+ * A quiet, hairline-separated disclosure: a real button (aria-expanded, aria-controls) that
+ * shows or hides its panel. Stack several inside a `border-t border-line` wrapper.
+ */
 export function Accordion({
   title,
   defaultOpen = false,
@@ -10,9 +15,18 @@ export function Accordion({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const panelId = useId();
+
   return (
-    <details open={defaultOpen} className="group border-b border-line">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 [&::-webkit-details-marker]:hidden">
+    <div className="border-b border-line">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left"
+      >
         <span className="nav-caps text-olive">{title}</span>
         <svg
           width="16"
@@ -27,10 +41,12 @@ export function Accordion({
           className="shrink-0 text-sage"
         >
           <path d="M4 12h16" />
-          <path d="M12 4v16" className="group-open:hidden" />
+          {open ? null : <path d="M12 4v16" />}
         </svg>
-      </summary>
-      <div className="pb-6 text-body text-moss">{children}</div>
-    </details>
+      </button>
+      <div id={panelId} hidden={!open} className="pb-6 text-body text-moss">
+        {children}
+      </div>
+    </div>
   );
 }

@@ -61,7 +61,7 @@ export function CatalogListing({
         </div>
 
         <div className="mt-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-line py-3.5">
-          <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Filter products" className="flex flex-wrap gap-2">
             {showPrints ? (
               <>
                 <Link
