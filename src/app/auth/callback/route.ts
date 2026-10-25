@@ -7,6 +7,7 @@ import { sameOriginRedirectUrl } from "@/lib/auth/return-to";
 import { signInRateLimitResponse } from "@/lib/auth/sign-in-limit";
 import { idTokenVerifier } from "@/lib/auth/verifier";
 import { getDb } from "@/lib/db";
+import { logSecurityEvent } from "@/lib/monitoring";
 import { siteUrl } from "@/lib/site";
 
 function redirectTo(path: string) {
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
 
   await clearAuthTx();
   if (result.kind === "error") {
-    console.warn(`Sign-in failed: ${result.reason}`);
+    logSecurityEvent({ event: "sign_in_failed", reason: result.reason });
     return redirectTo("/auth/error");
   }
 
