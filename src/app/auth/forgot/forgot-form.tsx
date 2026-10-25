@@ -28,7 +28,7 @@ export function ForgotForm() {
           className="input w-full"
         />
         {state.fieldErrors?.email ? (
-          <p id="email-error" className="border-l-2 border-moss pl-3 text-small text-moss">
+          <p id="email-error" role="alert" className="border-l-2 border-moss pl-3 text-small text-moss">
             {state.fieldErrors.email}
           </p>
         ) : null}
