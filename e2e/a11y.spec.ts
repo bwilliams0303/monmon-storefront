@@ -83,9 +83,31 @@ test("axe: cart with an item", async ({ page }) => {
   await scan(page);
 });
 
-test("axe: product page on a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+// The same pages in the phone layout (menu button, swipeable photos, stacked filters).
+for (const [name, path] of [
+  ["home", "/"],
+  ["shop all", "/collections/all"],
+  ["product page", "/products/classic-tee"],
+  ["product page, set", "/products/little-lounge-set"],
+  ["search", "/search?q=tee"],
+  ["about", "/about"],
+] as const) {
+  test(`axe: ${name} on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(path);
+    await scan(page);
+  });
+}
+
+test("axe: Sort menu open", async ({ page }) => {
+  await page.goto("/collections/all");
+  await page.getByRole("button", { name: /^Sort/ }).click();
+  await scan(page);
+});
+
+test("axe: product accordions open", async ({ page }) => {
   await page.goto("/products/classic-tee");
+  await page.getByRole("button", { name: "Shipping & returns" }).click();
   await scan(page);
 });
 
@@ -180,6 +202,9 @@ test.describe("signed in", { tag: "@dev-auth" }, () => {
       await page.getByRole("checkbox", { name: "Select all orders on this page" }).check();
       await page.getByRole("button", { name: /Actions/ }).click();
       await expect(page.getByRole("menu")).toBeVisible();
+      await scan(page);
+      await page.getByRole("menuitem", { name: "Set package..." }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
       await scan(page);
     } finally {
       await deleteTestOrder(order.id);
