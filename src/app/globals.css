@@ -4,8 +4,9 @@
  * Mon Mon brand tokens, from the owner's style guide v4 (docs/brand/USAGE.md).
  * Balance: about 80% Warm White and Cream, 15% green, 5% Lemon.
  *
- * Contrast on Warm White: Olive 6.4, Moss 7.9, Stone 5.3, Sage 3.9 (24px text and up only).
- * Lemon is never text. On Lemon Soft use Moss text (Stone is 4.47, just under AA).
+ * Contrast on Warm White: Olive 6.4, Moss 7.9, Stone 5.5, Sage 3.8 (24px text, icons and field
+ * borders only). Lemon is never text. Every pair is checked in src/lib/design/contrast.test.ts;
+ * the numbers are in docs/brand/USAGE.md.
  */
 :root {
   --background: #fbf8f1; /* warm white */
@@ -23,7 +24,7 @@
   --color-olive-deep: #3e4730; /* hover on olive */
   --color-moss: #49513f; /* darkest text, small print */
   --color-sage: #79816b; /* icons, dividers; text only at 24px and up */
-  --color-stone: #6e6852; /* muted text: captions, prices */
+  --color-stone: #6b6550; /* muted text: captions, prices (4.7:1 or better on every surface) */
   --color-lemon: #eed084; /* one small accent fill per layout. Never text. */
   --color-lemon-soft: #f4e5c0; /* pale wash for "New" / "Limited run" badges and notices */
   /* Hairlines. `line` so it doesn't clash with Tailwind's `border`. */
@@ -32,7 +33,7 @@
   /* Text and hairlines on the Olive join band. */
   --color-on-olive: #fbf8f1;
   --color-on-olive-muted: #e6dfd0;
-  --color-on-olive-line: #a7ae95;
+  --color-on-olive-line: #b4bba3;
 
   /*
    * Older token names from the first brand pass, kept so existing pages (and /admin) pick up the
@@ -299,7 +300,8 @@ body {
     min-height: 48px;
     padding: 10px 16px;
     background: var(--color-cream);
-    border: 1px solid var(--color-line-strong);
+    /* Sage, not a hairline: a field's edge must show at 3:1 (WCAG 1.4.11). */
+    border: 1px solid var(--color-sage);
     border-radius: 4px;
     color: var(--color-moss);
     font-family: var(--font-sans);
@@ -308,7 +310,6 @@ body {
   }
   .input::placeholder {
     color: var(--color-stone);
-    opacity: 0.8;
   }
   .input:focus-visible {
     outline: 2px solid var(--color-olive);
