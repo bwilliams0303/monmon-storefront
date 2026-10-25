@@ -6,7 +6,7 @@ import type { AudienceSlug } from "./shop";
  *
  * Only facts the owner has confirmed are filled in. A `null` row is not shown on the page.
  *
- * TODO (owner): provide the real fabric content (e.g. the % bamboo viscose and spandex), the
+ * TODO (owner): provide the real fabric content (e.g. the % viscose from bamboo and spandex), the
  * care instructions, and for kids and baby the sleepwear safety wording from your product label
  * (flame resistance). Replace each `null` below and the row appears on its own.
  */
@@ -15,7 +15,11 @@ export type AudienceContent = {
   familyPhoto: BrandPhotoName;
   /** How the pajamas fit, before the size range. */
   fitStyle: "Relaxed fit" | "Snug fit";
-  /** Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Unknown for now. */
+  /**
+   * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Unknown for now. Copy it from the
+   * garment's fiber-content label. Say "viscose (or rayon) made from bamboo", never just "bamboo
+   * fabric" (FTC rule), and add no eco, antibacterial or "natural" claims.
+   */
   fabricContent: string | null;
   /** Care instructions. Unknown for now. */
   care: string | null;
