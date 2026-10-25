@@ -24,8 +24,9 @@ export function ReviewForm({ productId, existing }: Props) {
 
       <fieldset>
         <legend className="label-caps">Your rating</legend>
-        {/* Reversed so each checked input lights every star after it in the DOM, i.e. up to its value. */}
-        <div className="mt-1 flex w-fit flex-row-reverse rounded [&>label:hover~label]:text-olive has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-olive">
+        {/* Reversed so each checked input fills every star after it in the DOM, i.e. up to its value.
+            Empty stars are Olive outlines, so they stay visible and filled vs empty is a shape change. */}
+        <div className="mt-1 flex w-fit flex-row-reverse rounded [&>label:hover~label>.star-empty]:hidden [&>label:hover~label>.star-full]:inline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-olive">
           {[5, 4, 3, 2, 1].map((value) => (
             <Fragment key={value}>
               <input
@@ -40,9 +41,14 @@ export function ReviewForm({ productId, existing }: Props) {
               />
               <label
                 htmlFor={`rating-${value}`}
-                className="cursor-pointer px-0.5 text-3xl leading-none text-line-strong peer-checked:text-olive hover:text-olive"
+                className="cursor-pointer px-0.5 text-3xl leading-none text-olive hover:[&>.star-empty]:hidden hover:[&>.star-full]:inline peer-checked:[&>.star-empty]:hidden peer-checked:[&>.star-full]:inline"
               >
-                <span aria-hidden="true">★</span>
+                <span aria-hidden="true" className="star-empty">
+                  ☆
+                </span>
+                <span aria-hidden="true" className="star-full hidden">
+                  ★
+                </span>
                 <span className="sr-only">
                   {value} {value === 1 ? "star" : "stars"}
                 </span>
