@@ -201,4 +201,23 @@ describe.skipIf(!databaseUrl)("leftover store credit (integration)", () => {
     expect(after.emailedAt).not.toBeNull();
     logged.mockRestore();
   });
+
+  it("issues no leftover credit for a second order that reuses a single-use code, and flags it", async () => {
+    const used = await makeUsedCode("store_credit", 1000);
+    const first = await setup(used);
+    const second = await setup(used);
+    const sendEmail = vi.fn(async (message: unknown) => void message);
+    const creditStripe = fakeCreditStripe();
+
+    const a = await run1(first.sessionId, { db, stripe: first.stripe.stripe, sendEmail, stage, creditStripe });
+    const b = await run1(second.sessionId, { db, stripe: second.stripe.stripe, sendEmail, stage, creditStripe });
+
+    expect(await newCodesFor(a)).toHaveLength(1); // the first order is credited its $7.00 leftover as before
+    expect(await newCodesFor(b)).toHaveLength(0);
+    const [orderB] = await testDb.select().from(orders).where(eq(orders.id, b));
+    expect(orderB).toMatchObject({ discountCodeId: null, discountCode: used.code, needsAttention: true });
+    expect(orderB.attentionReason).toMatch(/already used on an earlier order/i);
+    expect(await testDb.select().from(creditLeftovers).where(eq(creditLeftovers.orderId, b))).toHaveLength(0);
+    expect(creditStripe.coupons.create).toHaveBeenCalledTimes(1);
+  });
 });

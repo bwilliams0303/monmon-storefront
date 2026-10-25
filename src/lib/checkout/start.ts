@@ -5,6 +5,7 @@ import type { CartLine } from "@/lib/cart/cookie";
 import type { Db } from "@/lib/db";
 import type { AppStage } from "@/lib/stage";
 import {
+  type HoldClient,
   releaseHoldsByIds,
   releaseHoldsBySession,
   reserveStock,
@@ -24,6 +25,7 @@ export type StartCheckoutResult =
   | { ok: true; url: string; sessionId: string }
   | { ok: false; reason: "empty" }
   | { ok: false; reason: "stock"; problems: StockProblem[] }
+  | { ok: false; reason: "limit" }
   | { ok: false; reason: "payment" };
 
 /**
@@ -40,11 +42,14 @@ export async function startCheckout(
     stage: AppStage;
     /** Set when the shopper is signed in (guests check out without it). */
     customer?: { id: number; email: string };
+    /** Who is checking out, for the per-client cap on held stock. Omit for no cap. */
+    client?: HoldClient;
   },
 ): Promise<StartCheckoutResult> {
   if (cart.length === 0) return { ok: false, reason: "empty" };
 
-  const reserved = await reserveStock(cart, deps.db);
+  const reserved = await reserveStock(cart, deps.db, deps.client);
+  if (!reserved.ok && "limited" in reserved) return { ok: false, reason: "limit" };
   if (!reserved.ok) return { ok: false, reason: "stock", problems: reserved.problems };
 
   const holdIds = reserved.holds.map((hold) => hold.id);

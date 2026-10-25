@@ -39,15 +39,20 @@ export type IssuedCode = {
 
 /** No 0/O, 1/I or L, so a code read off an email can't be mistyped. Letters and digits only (Stripe allows a-z, A-Z, 0-9, -). */
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const CODE_SUFFIX_LENGTH = 8;
+/**
+ * Random characters after the prefix. A store-credit code is worth real money and anyone can try
+ * codes at checkout, so it gets 12 (31^12, about 59 bits). Thank-you codes are small and keep 8.
+ * Longest result is CREDIT + 12 = 18, inside the 3 to 20 characters the admin's code rules allow.
+ */
+const CODE_SUFFIX_LENGTH = { thank_you: 8, store_credit: 12 } as const;
 const MAX_CODE_ATTEMPTS = 5;
 
 const CODE_PREFIXES = { thank_you: "THANKS", store_credit: "CREDIT" } as const;
 
-/** e.g. THANKS7K2M9XQA: a readable prefix then 8 random characters (31^8 combinations). Always 3 to 20 letters and numbers, so the admin's code rules accept it. */
-export function generateCode(prefix: string): string {
+/** e.g. THANKS7K2M9XQA: a readable prefix then random characters (8 by default, 31^8 combinations). Always 3 to 20 letters and numbers, so the admin's code rules accept it. */
+export function generateCode(prefix: string, suffixLength: number = CODE_SUFFIX_LENGTH.thank_you): string {
   let suffix = "";
-  for (let i = 0; i < CODE_SUFFIX_LENGTH; i++) suffix += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  for (let i = 0; i < suffixLength; i++) suffix += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   return `${prefix}${suffix}`;
 }
 
@@ -178,7 +183,7 @@ export async function issueThankYouCode(
       const [claimed] = await db
         .insert(discountCodes)
         .values({
-          code: generateCode(CODE_PREFIXES.thank_you),
+          code: generateCode(CODE_PREFIXES.thank_you, CODE_SUFFIX_LENGTH.thank_you),
           kind: "thank_you",
           sourceOrderId: orderId,
           stripeCouponId: offer.stripeCouponId,
@@ -232,7 +237,7 @@ export async function createOneTimeCode(
       [row] = await db
         .insert(discountCodes)
         .values({
-          code: generateCode(CODE_PREFIXES[kind]),
+          code: generateCode(CODE_PREFIXES[kind], CODE_SUFFIX_LENGTH[kind]),
           kind,
           sourceOrderId: input.sourceOrderId ?? null,
           stripeCouponId: coupon.id,

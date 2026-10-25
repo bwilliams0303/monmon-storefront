@@ -6,6 +6,7 @@ import { ProductImage } from "@/components/product-image";
 import { getSession } from "@/lib/auth/dal";
 import { removeFromCartAction, setQuantityAction } from "@/lib/cart/actions";
 import { getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
+import { cartNotice } from "@/lib/cart/notices";
 import { readCart } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
 import { checkoutAllowedFor } from "@/lib/checkout/access";
@@ -15,12 +16,6 @@ import { STORE_CONFIG } from "@/lib/store-config";
 export const metadata: Metadata = {
   title: "Cart",
   robots: { index: false, follow: false },
-};
-
-const NOTICES: Record<string, string> = {
-  stock:
-    "Some items in your cart changed while we were checking stock. Nothing was charged. Review the notes below.",
-  canceled: "Checkout was canceled. Your cart is still here.",
 };
 
 function lineWarning(line: CartLineDetail): string | null {
@@ -37,8 +32,7 @@ function lineWarning(line: CartLineDetail): string | null {
 }
 
 export default async function CartPage(props: PageProps<"/cart">) {
-  const noticeKey = (await props.searchParams).notice;
-  const notice = typeof noticeKey === "string" ? NOTICES[noticeKey] : undefined;
+  const notice = cartNotice((await props.searchParams).notice);
 
   const cart = await readCart();
   const detail = await getCartDetail(cart);

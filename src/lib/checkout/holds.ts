@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql, sum } from "drizzle-orm";
 import type { CartLine } from "@/lib/cart/cookie";
 import { getVariantAvailability } from "@/lib/catalog/availability";
 import { products, stockHolds, variants, type Db } from "@/lib/db";
+import { MAX_HELD_UNITS_PER_CLIENT } from "@/lib/rate-limit/limits";
 import { STORE_CONFIG } from "@/lib/store-config";
 import type { CheckoutItem } from "./session-params";
 
@@ -20,7 +21,16 @@ export type ReserveResult =
       /** Names, prices and tax codes read inside the same transaction that took the holds. */
       items: CheckoutItem[];
     }
-  | { ok: false; problems: StockProblem[] };
+  | { ok: false; problems: StockProblem[] }
+  /** This client already holds too much stock (MAX_HELD_UNITS_PER_CLIENT). Nothing was held. */
+  | { ok: false; problems: []; limited: true };
+
+/** Who is asking, so one client cannot hold the whole shop. Only an HMAC of the IP is kept. */
+export type HoldClient = {
+  keyHash: string;
+  /** Admins can hold any amount (the owner testing a purchase). */
+  exempt?: boolean;
+};
 
 /**
  * Holds stock for every cart line, all or nothing, in ONE transaction.
@@ -30,15 +40,40 @@ export type ReserveResult =
  * the locks held, availability (on hand minus active unexpired holds) is
  * computed, and either one hold per line is inserted or nothing is.
  * On-hand stock is NOT changed here; payment does that (Phase 5).
+ *
+ * With `client`, each hold records the client's key hash, and the request is refused (`limited`) when
+ * the client's active unexpired holds plus this cart would exceed MAX_HELD_UNITS_PER_CLIENT. That
+ * check runs under a per-client advisory lock, so simultaneous requests from one client can't both
+ * pass it.
  */
 export async function reserveStock(
   cart: readonly CartLine[],
   db: Db,
+  client?: HoldClient,
 ): Promise<ReserveResult> {
   const ids = [...new Set(cart.map((line) => line.variantId))].sort((a, b) => a - b);
   if (ids.length === 0) return { ok: false, problems: [] };
 
   return db.transaction(async (tx) => {
+    if (client && !client.exempt) {
+      // Taken before the variant locks, in every call, so lock order is always client then variants.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`stock-hold:${client.keyHash}`}, 0))`);
+      const [row] = await tx
+        .select({ held: sum(stockHolds.quantity).mapWith(Number) })
+        .from(stockHolds)
+        .where(
+          and(
+            eq(stockHolds.clientKeyHash, client.keyHash),
+            eq(stockHolds.status, "active"),
+            gt(stockHolds.expiresAt, sql`now()`),
+          ),
+        );
+      const requested = cart.reduce((total, line) => total + line.quantity, 0);
+      if ((row?.held ?? 0) + requested > MAX_HELD_UNITS_PER_CLIENT) {
+        return { ok: false as const, problems: [] as [], limited: true as const };
+      }
+    }
+
     await tx
       .select({ id: variants.id })
       .from(variants)
@@ -100,6 +135,7 @@ export async function reserveStock(
           variantId: item.variantId,
           quantity: item.quantity,
           status: "active" as const,
+          clientKeyHash: client?.keyHash ?? null,
           expiresAt: sql`now() + make_interval(mins => ${STORE_CONFIG.holdMinutes})`,
         })),
       )
