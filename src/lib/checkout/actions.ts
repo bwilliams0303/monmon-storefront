@@ -15,6 +15,7 @@ import { CHECKOUT_START_LIMIT } from "@/lib/rate-limit/limits";
 import { getStripe } from "@/lib/stripe";
 import { isAdminSession } from "@/lib/auth/session";
 import { checkoutAllowedFor } from "./access";
+import { mayLookUpCheckoutSession } from "./known-session";
 import {
   clearPendingSessionId,
   parseSessionId,
@@ -108,6 +109,8 @@ export async function checkoutAction(): Promise<CheckoutState> {
 export async function finishCheckoutAction(rawSessionId: string): Promise<void> {
   const sessionId = parseSessionId(rawSessionId);
   if (!sessionId || sessionId !== (await readPendingSessionId())) return;
+  // The cookie is client-controlled, so only a session id we issued, and only a few times, reaches Stripe.
+  if (!(await mayLookUpCheckoutSession(sessionId))) return;
 
   try {
     const session = await getStripe().checkout.sessions.retrieve(sessionId);

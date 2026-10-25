@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CartFinish } from "@/components/cart-finish";
 import { formatPrice } from "@/lib/catalog/format";
-import { parseSessionId } from "@/lib/checkout/pending";
+import { mayLookUpCheckoutSession } from "@/lib/checkout/known-session";
+import { emailForDisplay } from "@/lib/checkout/mask-email";
+import { parseSessionId, readPendingSessionId } from "@/lib/checkout/pending";
 import { getStripe } from "@/lib/stripe";
 
 export const metadata: Metadata = {
@@ -23,12 +25,14 @@ async function loadSession(sessionId: string) {
 /**
  * Display only. Orders are created by the checkout.session.completed webhook,
  * never here, and stock is not touched. The query param is used only to look
- * the session up at Stripe.
+ * the session up at Stripe, and only if our database issued that id (and the
+ * caller is under the lookup rate limit); otherwise Stripe is never contacted.
  */
 export default async function CheckoutSuccessPage(props: PageProps<"/checkout/success">) {
   const raw = (await props.searchParams).session_id;
   const sessionId = parseSessionId(typeof raw === "string" ? raw : undefined);
-  const session = sessionId ? await loadSession(sessionId) : null;
+  const session =
+    sessionId && (await mayLookUpCheckoutSession(sessionId)) ? await loadSession(sessionId) : null;
 
   if (!sessionId || !session || session.status !== "complete") {
     return (
@@ -49,7 +53,11 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
     );
   }
 
-  const email = session.customer_details?.email;
+  const email = emailForDisplay(
+    session.customer_details?.email,
+    sessionId,
+    await readPendingSessionId(),
+  );
   const details = session.total_details;
   const lineItems = session.line_items?.data ?? [];
 

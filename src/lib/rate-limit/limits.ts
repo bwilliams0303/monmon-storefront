@@ -36,3 +36,10 @@ export const SIGN_IN_IP_LIMIT: RateLimitRule = { limit: 30, windowSeconds: 15 * 
 
 /** Per customer. A cancel makes a Stripe refund, so a stuck script must not hammer it. */
 export const CANCEL_ORDER_LIMIT: RateLimitRule = { limit: 10, windowSeconds: 60 * 60 };
+
+/**
+ * Per IP, shared by the checkout success page, finishing a checkout and the back-from-Stripe route.
+ * Each one calls Stripe (uncached) for a session id we issued. A real buyer needs a handful of
+ * lookups (page load, the cart clearing, a refresh or two), so 30 per 10 minutes is generous.
+ */
+export const CHECKOUT_LOOKUP_LIMIT: RateLimitRule = { limit: 30, windowSeconds: 10 * 60 };

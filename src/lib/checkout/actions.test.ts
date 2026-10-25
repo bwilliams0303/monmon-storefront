@@ -6,6 +6,10 @@ const startCheckout = vi.fn();
 const abandonCheckoutSession = vi.fn();
 const readPendingSessionId = vi.fn();
 const getSession = vi.fn();
+const mayLookUpCheckoutSession = vi.fn();
+const retrieveSession = vi.fn();
+const writeCart = vi.fn();
+const clearPendingSessionId = vi.fn();
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -16,21 +20,26 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/config", () => ({ authConfig: () => ({ adminEmails: ["owner@example.com"] }) }));
 vi.mock("@/lib/auth/customer", () => ({ upsertCustomer: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: () => getSession() }));
-vi.mock("@/lib/cart/store", () => ({ readCart: () => readCart(), writeCart: vi.fn() }));
+vi.mock("@/lib/cart/store", () => ({ readCart: () => readCart(), writeCart: (...args: unknown[]) => writeCart(...args) }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/env", () => ({
   env: () => ({ APP_STAGE: "development", PASSWORD_RESET_SECRET: "x".repeat(40) }),
 }));
 vi.mock("@/lib/site", () => ({ siteUrl: () => "https://shop.example.com" }));
-vi.mock("@/lib/stripe", () => ({ getStripe: () => ({}) }));
+vi.mock("@/lib/stripe", () => ({
+  getStripe: () => ({ checkout: { sessions: { retrieve: (...args: unknown[]) => retrieveSession(...args) } } }),
+}));
+vi.mock("./known-session", () => ({
+  mayLookUpCheckoutSession: (...args: unknown[]) => mayLookUpCheckoutSession(...args),
+}));
 vi.mock("@/lib/rate-limit/client-ip", () => ({ getClientIp: async () => "203.0.113.9" }));
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
   consumeRateLimit: (...args: unknown[]) => consumeRateLimit(...args),
 }));
 vi.mock("./pending", () => ({
-  clearPendingSessionId: vi.fn(),
-  parseSessionId: vi.fn(),
+  clearPendingSessionId: () => clearPendingSessionId(),
+  parseSessionId: (value: unknown) => (typeof value === "string" && value.startsWith("cs_test_") ? value : null),
   readPendingSessionId: () => readPendingSessionId(),
   writePendingSessionId: vi.fn(),
 }));
@@ -40,7 +49,7 @@ vi.mock("./start", () => ({
 }));
 
 import { CHECKOUT_START_LIMIT } from "@/lib/rate-limit/limits";
-import { checkoutAction } from "./actions";
+import { checkoutAction, finishCheckoutAction } from "./actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -197,5 +206,45 @@ describe("checkoutAction while the store is closed", () => {
     const state = await checkoutAction();
     expect(state.error).toMatch(/checkout isn't open yet/i);
     expectNothingStarted();
+  });
+});
+
+describe("finishCheckoutAction", () => {
+  const id = "cs_test_mine1234567";
+
+  beforeEach(() => {
+    readPendingSessionId.mockResolvedValue(id);
+    mayLookUpCheckoutSession.mockResolvedValue(true);
+    retrieveSession.mockResolvedValue({ status: "complete" });
+  });
+
+  it("clears the cart and the cookie for this browser's completed session", async () => {
+    await finishCheckoutAction(id);
+    expect(retrieveSession).toHaveBeenCalledWith(id);
+    expect(writeCart).toHaveBeenCalledWith([]);
+    expect(clearPendingSessionId).toHaveBeenCalledTimes(1);
+  });
+
+  it("never contacts Stripe when the id is not this browser's pending session", async () => {
+    await finishCheckoutAction("cs_test_someoneelse1");
+    await finishCheckoutAction("not-a-session-id");
+    expect(mayLookUpCheckoutSession).not.toHaveBeenCalled();
+    expect(retrieveSession).not.toHaveBeenCalled();
+    expect(writeCart).not.toHaveBeenCalled();
+  });
+
+  it("never contacts Stripe for an id we did not issue or when the lookup limit is hit", async () => {
+    mayLookUpCheckoutSession.mockResolvedValue(false);
+    await finishCheckoutAction(id);
+    expect(mayLookUpCheckoutSession).toHaveBeenCalledWith(id);
+    expect(retrieveSession).not.toHaveBeenCalled();
+    expect(writeCart).not.toHaveBeenCalled();
+    expect(clearPendingSessionId).not.toHaveBeenCalled();
+  });
+
+  it("leaves the cart alone while the session is not complete", async () => {
+    retrieveSession.mockResolvedValue({ status: "open" });
+    await finishCheckoutAction(id);
+    expect(writeCart).not.toHaveBeenCalled();
   });
 });
