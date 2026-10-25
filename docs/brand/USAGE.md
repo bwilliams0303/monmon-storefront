@@ -37,13 +37,13 @@ Use as `bg-*`, `text-*`, `border-*`.
 | `olive` | #556037 | Headings, buttons, links, announcement bar, join band |
 | `olive-deep` | #3e4730 | Hover on Olive |
 | `moss` | #49513f | Body text |
-| `sage` | #79816b | Icons, dividers; text only at 24px and up |
-| `stone` | #6e6852 | Muted text: captions, prices, eyebrows |
+| `sage` | #79816b | Icons, form-field borders, dividers; text only at 24px and up |
+| `stone` | #6b6550 | Muted text: captions, prices, eyebrows, placeholders |
 | `lemon` | #eed084 | One small accent fill per layout, never text |
 | `lemon-soft` | #f4e5c0 | Badges ("Limited run", "New"), notices; Moss text |
-| `line` | #e6dfd0 | Hairlines |
-| `line-strong` | #d9d1bf | Tag and chip outlines |
-| `on-olive`, `on-olive-muted`, `on-olive-line` | | Text, muted text and field borders on Olive |
+| `line` | #e6dfd0 | Hairlines (decoration only) |
+| `line-strong` | #d9d1bf | Tag and chip outlines (decoration only; never the only edge of a field) |
+| `on-olive`, `on-olive-muted`, `on-olive-line` | #fbf8f1, #e6dfd0, #b4bba3 | Text, muted text and field borders on Olive |
 
 Older names (`cream-100`, `ink-900`, `ink-600`, `sage-700`...) still work for /admin. Don't use
 them in storefront code.
@@ -114,3 +114,55 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 Keyboard focus is a 2px Olive outline everywhere (Warm White on the Olive band). Don't remove it.
 Motion only in answer to a person's action (hover colour, opening a menu); `prefers-reduced-motion`
 is respected globally.
+
+## Accessibility (WCAG 2.1 AA)
+
+The target is WCAG 2.1 level AA. Three automated checks guard it, so a change that breaks it fails CI:
+
+- `src/lib/design/contrast.test.ts` reads the tokens from `globals.css` and checks every
+  text/background pair below. Add a pair there when you use a new combination.
+- `e2e/a11y.spec.ts` runs axe-core (WCAG 2.0/2.1 A and AA, WCAG 2.2 target size, best practices) on the
+  storefront, account and admin pages.
+- `e2e/a11y-keyboard.spec.ts` checks the skip link, mobile menu, menus, focus rings, 320px reflow,
+  page titles and heading order using the keyboard only.
+
+### Contrast ratios (AA: 4.5 normal text, 3 large text, icons, field borders and focus rings)
+
+| Pair | Ratio | Use |
+|---|---|---|
+| Moss on Warm White / Cream / Linen / Oat / Photo | 7.8 / 7.5 / 7.2 / 6.9 / 6.7 | Body text |
+| Olive on Warm White / Linen / Photo | 6.4 / 5.8 / 5.4 | Headings, links, secondary buttons |
+| Stone on Warm White / Cream / Linen / Oat / Photo | 5.5 / 5.3 / 5.0 / 4.9 / 4.7 | Captions, prices, placeholders |
+| Stone on Lemon Soft | 4.7 | Badges (Moss is 6.6) |
+| Warm White on Olive / Olive Deep | 6.4 / 9.2 | Primary button, announcement bar, active chip |
+| On-olive-muted on Olive | 5.1 | Join band small print |
+| Sage on Warm White / Cream / Linen / Oat | 3.8 / 3.7 / 3.5 / 3.4 | Icons, field borders, 24px+ text only (never small text) |
+| On-olive-line on Olive | 3.4 | Field border on the join band |
+
+Colours changed in the 2026-10 accessibility pass:
+
+| Token / use | Before | After | Ratio before to after |
+|---|---|---|---|
+| `stone` (muted text) | #6e6852 | #6b6550 | 4.49 to 4.69 on Photo; 4.47 to 4.67 on Lemon Soft |
+| `on-olive-line` (field border on Olive) | #a7ae95 | #b4bba3 | 2.93 to 3.40 on Olive |
+| `.input` border (all form fields, admin too) | `line-strong` #d9d1bf | `sage` #79816b | 1.37 to 3.67 on Cream |
+| `.input::placeholder` | Stone at 80% opacity (#898470) | Stone, full strength | 3.39 to 5.26 on Cream |
+
+Don't fade text with opacity, and don't use Sage for small text. Disabled controls are exempt from
+the contrast rules but should still read as disabled.
+
+### Keyboard and screen readers
+
+- A "Skip to content" link is the first Tab stop and jumps to `<main>`.
+- The mobile menu, accordions and the Size and Sort menus are buttons with `aria-expanded` and
+  `aria-controls`. Escape closes a menu and returns focus to its button. While the mobile menu is
+  open the rest of the page is `inert`.
+- Product photos use the description saved in the admin; with none (or a filename) they fall back to
+  "Product name in Colour, photo 2 of 4" (`src/lib/catalog/alt.ts`). Photos beside text that
+  already names them (cards, cart) use `alt=""`. The admin requires a description for every photo.
+- Links that open a new tab end with `<NewTabNote />` (screen-reader text "opens in a new tab").
+- Status messages use `role="status"`; form errors use `role="alert"` and `aria-describedby`.
+- Touch targets are at least 24x24px (44px for buttons, chips and menu items).
+
+What automated checks can't prove (read with a screen reader before launch): the reading order of
+the product page, the wording of every link out of context, and the email layouts.
