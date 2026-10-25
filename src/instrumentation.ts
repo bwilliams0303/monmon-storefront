@@ -1,5 +1,5 @@
 import type { Instrumentation } from "next";
-import { reportError } from "@/lib/monitoring";
+import { reportError } from "@/lib/monitoring/report";
 
 /**
  * Called by Next for every server error (rendering, route handlers, server
