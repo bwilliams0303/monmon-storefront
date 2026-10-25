@@ -10,6 +10,7 @@ import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
 import { sesIdentitiesArn, sesSender, siteDomain, siteRedirectDomains, siteUrl } from "./domain";
 import { paymentsEnvironment } from "./payments";
+import { stagingAccessEdge } from "./staging-access";
 import { storeEnvironment } from "./store";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
@@ -17,6 +18,8 @@ export const site = new sst.aws.Nextjs("Web", {
   // SST creates the certificate and the DNS records in the wearmonmon.com Route 53 zone.
   // Production also redirects www.wearmonmon.com to the apex (none on other stages).
   domain: { name: siteDomain, redirects: siteRedirectDomains, dns: sst.aws.dns() },
+  // Staging asks for the team's username and password before anything loads (infra/staging-access.ts).
+  edge: stagingAccessEdge,
   permissions: [
     // Product photo uploads and deletes (src/lib/images/storage.ts). Deliberately not
     // `link: [imagesBucket]`, which would grant s3:* on the bucket, including changing its policy.
