@@ -83,7 +83,16 @@ export function securityHeaders(env: SecurityHeaderEnv): Header[] {
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+    // Nothing on the site uses these. Payment is off because Stripe Checkout and its Apple Pay /
+    // Google Pay run on stripe.com (a redirect), never on a page of this site.
+    {
+      key: "Permissions-Policy",
+      value:
+        "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), interest-cohort=()",
+    },
+    // Windows opened from other sites (Stripe and Cognito are full redirects, not popups) get no
+    // handle on this one. Links here that open a new tab already use rel="noopener".
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   ];
   // Browsers ignore HSTS over http, and sending it from localhost would only cause confusion.
   if (isHttpsSite(env)) {
