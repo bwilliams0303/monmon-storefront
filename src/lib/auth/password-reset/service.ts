@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { passwordResetCodes, type Db } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { passwordResetCodeEmail, passwordResetGoogleEmail } from "@/lib/email/templates";
@@ -6,6 +6,13 @@ import { codeMatches, generateCode, hashCode } from "./code";
 import { PasswordPolicyError, type ResetIdentityProvider, type ResetUser } from "./cognito";
 
 export const CODE_TTL_MINUTES = 15;
+/**
+ * Wrong guesses allowed per address across ALL of its live codes (not per code). A guess can
+ * match any live code, so it succeeds with probability at most (live codes) / 10^8. With at most
+ * MAX_CODES_PER_HOUR codes issued per hour, an hour allows roughly MAX_CODES_PER_HOUR *
+ * MAX_ATTEMPTS = 15 guesses against about one live code at a time (or 5 against three): at most
+ * ~1.5e-7 chance per address per hour, the same as the old 5 attempts on each of 3 codes.
+ */
 export const MAX_ATTEMPTS = 5;
 export const MAX_CODES_PER_HOUR = 3;
 export const COOLDOWN_SECONDS = 60;
@@ -66,11 +73,8 @@ export async function requestPasswordReset(deps: ResetDeps, input: { email: stri
     if (last) return false;
 
     if (code) {
-      // A new code replaces any older unused one.
-      await tx
-        .update(passwordResetCodes)
-        .set({ usedAt: now })
-        .where(and(eq(passwordResetCodes.email, email), isNull(passwordResetCodes.usedAt)));
+      // Older unexpired codes stay valid: otherwise anyone could kill the code the real owner
+      // just received by requesting another one. The hourly cap above bounds how many are live.
       await tx.insert(passwordResetCodes).values({
         email,
         codeHash: hashCode(deps.secret, email, code),
@@ -101,12 +105,45 @@ export type ResetResult =
   | { ok: false; reason: "password_policy" }
   | { ok: false; reason: "unavailable" };
 
-/** Puts back a claimed code (and the attempt it cost) when Cognito could not set the password. */
+/** Puts back a claimed code when Cognito could not set the password. */
 async function release(deps: ResetDeps, id: number) {
-  await deps.db
-    .update(passwordResetCodes)
-    .set({ usedAt: null, attempts: sql`greatest(${passwordResetCodes.attempts} - 1, 0)` })
-    .where(eq(passwordResetCodes.id, id));
+  await deps.db.update(passwordResetCodes).set({ usedAt: null }).where(eq(passwordResetCodes.id, id));
+}
+
+/**
+ * Checks the submitted code against every live code for the address and claims the one that
+ * matches (single use). A wrong guess is charged to the newest live code, and the address is
+ * locked while its live codes together hold MAX_ATTEMPTS wrong guesses, so the budget is per
+ * address, not per code. The lock lasts only as long as those codes live (15 minutes).
+ * Returns the claimed code's id, or null for every kind of failure.
+ */
+async function claimCode(deps: ResetDeps, email: string, submitted: string, now: Date) {
+  const table = passwordResetCodes;
+  return deps.db.transaction(async (tx) => {
+    // Same lock as issuing, so parallel guesses are counted one at a time and cannot overshoot.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`password-reset:${email}`}))`);
+
+    const live = await tx
+      .select({ id: table.id, codeHash: table.codeHash, attempts: table.attempts })
+      .from(table)
+      .where(and(eq(table.email, email), isNull(table.usedAt), gt(table.expiresAt, now), ne(table.codeHash, "")))
+      .orderBy(desc(table.createdAt), desc(table.id));
+    if (live.length === 0) return null;
+    if (live.reduce((total, row) => total + row.attempts, 0) >= MAX_ATTEMPTS) return null;
+
+    // Compare against every code (no early exit) so timing does not reveal which one matched.
+    const matches = live.map((row) => codeMatches(deps.secret, email, submitted, row.codeHash));
+    const hit = live.find((_, index) => matches[index]);
+    if (!hit) {
+      await tx
+        .update(table)
+        .set({ attempts: sql`${table.attempts} + 1` })
+        .where(eq(table.id, live[0].id));
+      return null;
+    }
+    await tx.update(table).set({ usedAt: now }).where(eq(table.id, hit.id));
+    return hit.id;
+  });
 }
 
 export async function resetPassword(
@@ -116,69 +153,40 @@ export async function resetPassword(
   const typedEmail = input.email.trim();
   const email = typedEmail.toLowerCase();
   const now = clock(deps);
-  const table = passwordResetCodes;
 
-  // One atomic statement spends an attempt on the newest live code, so parallel guesses
-  // cannot get past MAX_ATTEMPTS.
-  const [row] = await deps.db
-    .update(table)
-    .set({ attempts: sql`${table.attempts} + 1` })
-    .where(
-      and(
-        eq(
-          table.id,
-          deps.db
-            .select({ id: table.id })
-            .from(table)
-            .where(
-              and(
-                eq(table.email, email),
-                isNull(table.usedAt),
-                gt(table.expiresAt, now),
-                lt(table.attempts, MAX_ATTEMPTS),
-                ne(table.codeHash, ""),
-              ),
-            )
-            .orderBy(desc(table.createdAt), desc(table.id))
-            .limit(1),
-        ),
-        isNull(table.usedAt),
-        lt(table.attempts, MAX_ATTEMPTS),
-      ),
-    )
-    .returning({ id: table.id, codeHash: table.codeHash });
-  if (!row) return { ok: false, reason: "invalid_code" };
-  if (!codeMatches(deps.secret, email, input.code, row.codeHash)) return { ok: false, reason: "invalid_code" };
-
-  // Single use: claim the code before touching Cognito so two requests cannot both win.
-  const [claimed] = await deps.db
-    .update(table)
-    .set({ usedAt: now })
-    .where(and(eq(table.id, row.id), isNull(table.usedAt)))
-    .returning({ id: table.id });
-  if (!claimed) return { ok: false, reason: "invalid_code" };
+  const claimedId = await claimCode(deps, email, input.code, now);
+  if (claimedId === null) return { ok: false, reason: "invalid_code" };
 
   let username: string;
   try {
     const user = (await findUsers(deps, typedEmail)).find((candidate) => candidate.native);
     if (!user) {
-      await release(deps, row.id);
+      await release(deps, claimedId);
       return { ok: false, reason: "unavailable" };
     }
     username = user.username;
     await deps.cognito.setPassword(username, input.password);
   } catch (error) {
-    await release(deps, row.id);
+    await release(deps, claimedId);
     if (error instanceof PasswordPolicyError) return { ok: false, reason: "password_policy" };
     console.error("[password-reset] could not set the password", error);
     return { ok: false, reason: "unavailable" };
   }
 
-  // The password is already changed; failing to revoke old sessions must not undo that.
+  // The password is already changed; failing to revoke old sessions or other codes must not undo that.
   try {
     await deps.cognito.signOutEverywhere(username);
   } catch (error) {
     console.error("[password-reset] could not sign out existing sessions", error);
+  }
+  try {
+    // No other live code for this address may be used afterwards.
+    await deps.db
+      .update(passwordResetCodes)
+      .set({ usedAt: now })
+      .where(and(eq(passwordResetCodes.email, email), isNull(passwordResetCodes.usedAt)));
+  } catch (error) {
+    console.error("[password-reset] could not retire the other codes", error);
   }
   return { ok: true };
 }
