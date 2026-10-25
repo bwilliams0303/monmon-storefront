@@ -5,6 +5,7 @@ import type { SendEmail } from "@/lib/email";
 import { returnLabelEmail } from "@/lib/email/returns";
 import { effectivePackage } from "@/lib/orders/package";
 import { reportError } from "@/lib/monitoring";
+import { isTrustedLabelUrl, safeTrackingUrl } from "@/lib/shipping/links";
 import { pickRate } from "@/lib/shipping/rates";
 import { ShippoError, type ShippoAddress, type ShippoClient } from "@/lib/shipping/shippo";
 
@@ -124,6 +125,7 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
       if (purchase.status === "ERROR") {
         return fail(`Shippo could not create the label. ${purchase.messages.slice(0, 2).join(" ")} Nothing was charged.`.trim());
       }
+      const labelUrlTrusted = isTrustedLabelUrl(purchase.labelUrl);
       try {
         await db
           .update(returnLabels)
@@ -133,8 +135,8 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
             service: rate.service,
             costCents: rate.amountCents,
             trackingNumber: purchase.trackingNumber,
-            trackingUrl: purchase.trackingUrl,
-            labelUrl: purchase.labelUrl,
+            trackingUrl: safeTrackingUrl(purchase.trackingUrl),
+            labelUrl: labelUrlTrusted ? purchase.labelUrl : null,
           })
           .where(eq(returnLabels.id, labelId));
       } catch (error) {
@@ -146,14 +148,21 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
           `A label was bought (Shippo transaction ${purchase.transactionId}) but it could not be saved. Do not try again; ask the developer.`,
         );
       }
+      if (!labelUrlTrusted) return untrustedLabelLink(labelId, purchase.transactionId);
     } else if (!claimed.labelUrl) {
       // Bought earlier but still being created: look again.
       const purchase = await shippo.getTransaction(claimed.shippoTransactionId);
       if (purchase.status === "SUCCESS") {
+        const labelUrlTrusted = isTrustedLabelUrl(purchase.labelUrl);
         await db
           .update(returnLabels)
-          .set({ trackingNumber: purchase.trackingNumber, trackingUrl: purchase.trackingUrl, labelUrl: purchase.labelUrl })
+          .set({
+            trackingNumber: purchase.trackingNumber,
+            trackingUrl: safeTrackingUrl(purchase.trackingUrl),
+            labelUrl: labelUrlTrusted ? purchase.labelUrl : null,
+          })
           .where(eq(returnLabels.id, labelId));
+        if (!labelUrlTrusted) return untrustedLabelLink(labelId, purchase.transactionId);
       }
     }
   } catch (error) {
@@ -175,6 +184,16 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
     return { ok: true, message: 'The label was bought, but the email could not be sent. Use "Resend email".' };
   }
   return { ok: true, message: "Return label bought and emailed to the customer." };
+}
+
+/** Shippo gave a label link off its own hosts: it is not saved. The transaction id is, so no second label is bought. */
+function untrustedLabelLink(labelId: number, transactionId: string): ReturnLabelResult {
+  reportError(new Error("Shippo returned a label link on an unexpected host"), {
+    label: `RETURN LABEL BOUGHT BUT NOT SAVED: label ${labelId}, Shippo transaction ${transactionId}`,
+  });
+  return fail(
+    `A label was bought (Shippo transaction ${transactionId}) but its link was not on a Shippo address, so it was not saved. Do not try again; ask the developer.`,
+  );
 }
 
 function friendly(error: unknown): string {

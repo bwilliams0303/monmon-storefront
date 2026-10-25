@@ -9,6 +9,7 @@ import type { SendEmail } from "@/lib/email";
 import { orderNumber, orderShippedEmail } from "@/lib/email/templates";
 import { ShippoError, type ShippoAddress, type ShippoClient, type ShippoPurchase } from "./shippo";
 import { reportError } from "@/lib/monitoring";
+import { isTrustedLabelUrl, safeTrackingUrl } from "./links";
 import { pickRate } from "./rates";
 
 export type LabelDeps = { db: Db; shippo: ShippoClient; sendEmail: SendEmail };
@@ -151,6 +152,9 @@ export async function buyLabel(
       usedPresetId = preset.id;
     }
 
+    // A label link off Shippo's hosts is never saved (it is shown as a link and fetched for printing).
+    const labelUrlTrusted = isTrustedLabelUrl(purchase.labelUrl);
+
     // Persist the transaction id first (the order stays `unfulfilled`), even if the label is still pending.
     try {
       await db
@@ -161,8 +165,8 @@ export async function buyLabel(
           labelService: service,
           labelCostCents: costCents,
           trackingNumber: purchase.trackingNumber,
-          trackingUrl: purchase.trackingUrl,
-          labelUrl: purchase.labelUrl,
+          trackingUrl: safeTrackingUrl(purchase.trackingUrl),
+          labelUrl: labelUrlTrusted ? purchase.labelUrl : null,
           ...(usedPresetId !== null ? { packagePresetId: usedPresetId } : {}),
         })
         .where(eq(orders.id, orderId));
@@ -173,6 +177,15 @@ export async function buyLabel(
       keepClaim = true;
       return fail(
         `A label was bought (Shippo transaction ${purchase.transactionId}) but it could not be saved. Do not click Buy label again; ask the developer to attach it to this order.`,
+      );
+    }
+    if (!labelUrlTrusted) {
+      // The transaction id is saved above, so clicking Buy label again cannot buy a second label.
+      reportError(new Error("Shippo returned a label link on an unexpected host"), {
+        label: `LABEL BOUGHT BUT NOT SAVED: order ${orderId}, Shippo transaction ${purchase.transactionId}`,
+      });
+      return fail(
+        `A label was bought (Shippo transaction ${purchase.transactionId}) but its link was not on a Shippo address, so it was not saved. Do not click Buy label again; ask the developer.`,
       );
     }
     if (purchase.status !== "SUCCESS") return fail(pendingMessage(purchase));

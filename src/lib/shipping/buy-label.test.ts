@@ -237,6 +237,45 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect((await buyLabel(order.id, preset.id, working.deps)).ok).toBe(true);
   });
 
+  it("saves no tracking link that is off the carrier allow-list, but still ships", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { deps } = setup({ purchase: { trackingUrl: "https://evil.example/track?n=1" } });
+
+    expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
+
+    expect(await reload(order.id)).toMatchObject({
+      fulfillmentStatus: "shipped",
+      trackingUrl: null,
+      labelUrl: "https://deliver.goshippo.com/label.pdf",
+    });
+  });
+
+  it("fails and does not save a label link that is not on a Shippo host, without buying twice", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const bad = setup({ purchase: { labelUrl: "https://evil.example/label.pdf" } });
+
+    const result = await buyLabel(order.id, preset.id, bad.deps);
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? "" : result.error).toContain("Do not click Buy label again");
+    expect(bad.sendEmail).not.toHaveBeenCalled();
+    const saved = await reload(order.id);
+    expect(saved).toMatchObject({ fulfillmentStatus: "unfulfilled", labelUrl: null, labelClaimedAt: null });
+    expect(saved.shippoTransactionId).toMatch(/^tx_/);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(logged.mock.calls[0][0]))).toMatchObject({ level: "error" });
+
+    // A retry re-reads the saved transaction and never buys a second label.
+    const retry = setup();
+    expect((await buyLabel(order.id, preset.id, retry.deps)).ok).toBe(true);
+    expect(retry.shippo.buyLabel).not.toHaveBeenCalled();
+    expect((await reload(order.id)).labelUrl).toBe("https://deliver.goshippo.com/label.pdf");
+    logged.mockRestore();
+  });
+
   it("keeps the transaction id when the email fails, and never buys again", async () => {
     const preset = await makePreset();
     const order = await makeOrder();
