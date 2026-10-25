@@ -130,3 +130,62 @@ describe("every admin server action awaits requireAdmin() first", () => {
     expect(startsWithRequireAdmin(body)).toBe(true);
   });
 });
+
+// Coverage guard. The checks above only look at modules that are already under /admin or
+// already import requireAdmin, so a brand new server-action module or route handler elsewhere
+// in src/ that forgot the check would never be examined. This one lists EVERY "use server"
+// module and route.ts and fails unless the file calls requireAdmin() or is on the allow-list
+// below. The allow-list is the complete set of public or customer-facing entry points.
+// Adding to it is a deliberate act: state why the module is safe without an admin check
+// (and, if it is customer-only, that it checks the customer itself).
+const NOT_ADMIN_ONLY: Record<string, string> = {
+  "src/lib/cart/actions.ts": "public: cart cookie, prices are re-read from the database",
+  "src/lib/checkout/actions.ts": "public or signed-in customer: starts a Stripe Checkout session",
+  "src/lib/reviews/actions.ts": "signed-in customer: reviews their own purchases",
+  "src/lib/newsletter/actions.ts": "public: newsletter sign-up and unsubscribe",
+  "src/lib/orders/cancel-actions.ts": "signed-in customer: cancels their own order within the hour",
+  "src/lib/auth/password-reset/actions.ts": "public: emailed-code password reset, rate limited",
+  "src/app/auth/login/start/route.ts": "public: starts the Cognito sign-in",
+  "src/app/auth/callback/route.ts": "public: Cognito redirects back here, state and PKCE checked",
+  "src/app/auth/refresh/route.ts": "public: refreshes the caller's own session cookie",
+  "src/app/auth/logout/route.ts": "public: signs the caller out (same-origin POST only)",
+  "src/app/api/webhooks/stripe/route.ts": "public: authenticated by the Stripe signature",
+  "src/app/email-images/[file]/route.ts": "public: product images embedded in emails",
+  "src/app/checkout/cancel/route.ts": "public: customer abandons checkout and releases their hold",
+};
+
+function callsRequireAdmin(source: ts.SourceFile): boolean {
+  let found = false;
+  const visit = (node: ts.Node) => {
+    if (found) return;
+    if (ts.isCallExpression(node) && node.expression.getText(source) === "requireAdmin") found = true;
+    else ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+const entryModules = walk(SRC)
+  .map((path) => ({ file: rel(path), source: parse(path), path }))
+  .filter(({ path, source }) => isUseServerModule(source) || path.endsWith(`${sep}route.ts`));
+
+describe("every server action module and route handler is admin-guarded or deliberately public", () => {
+  it("finds the modules (guards against an empty list)", () => {
+    expect(entryModules.length).toBeGreaterThanOrEqual(24);
+  });
+
+  it.each(entryModules.map((m) => [m.file, m] as const))("%s", (file, { source }) => {
+    const allowed = file in NOT_ADMIN_ONLY;
+    // Either it calls requireAdmin, or someone listed it as public/customer on purpose.
+    // Add new public modules to NOT_ADMIN_ONLY above, with the reason.
+    expect(callsRequireAdmin(source) || allowed).toBe(true);
+  });
+
+  it("keeps the allow-list honest: every entry still exists and none of them is an admin module", () => {
+    const files = new Set(entryModules.map((m) => m.file));
+    for (const file of Object.keys(NOT_ADMIN_ONLY)) {
+      expect(files.has(file), `${file} is on the allow-list but is not a server-action module or route`).toBe(true);
+      expect(file, "admin modules must call requireAdmin, not be allow-listed").not.toMatch(/\/admin\//);
+    }
+  });
+});
