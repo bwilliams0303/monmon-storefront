@@ -2,9 +2,9 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config, proxy } from "./proxy";
 
-function request(path: string, cookie?: string) {
+function request(path: string, cookie?: string, extraHeaders: Record<string, string> = {}) {
   return new NextRequest(`https://shop.example.com${path}`, {
-    headers: cookie ? { cookie } : {},
+    headers: { ...(cookie ? { cookie } : {}), ...extraHeaders },
   });
 }
 
@@ -63,33 +63,78 @@ describe("proxy (optimistic redirect only)", () => {
   });
 });
 
-describe("proxy matcher", () => {
-  // Same matching Next uses: path-to-regexp style patterns.
-  const matches = (path: string) =>
-    config.matcher.some((pattern) => {
-      const prefix = pattern.replace("/:path*", "");
-      return path === prefix || path.startsWith(`${prefix}/`);
-    });
+describe("proxy (origin lock)", () => {
+  const secret = "a".repeat(64);
 
-  it("covers only account and admin pages", () => {
-    expect(config.matcher).toEqual(["/account/:path*", "/admin/:path*"]);
-    for (const path of ["/account", "/account/orders/1", "/admin", "/admin/products"]) {
+  beforeEach(() => vi.stubEnv("ORIGIN_VERIFY_SECRET", secret));
+
+  it("refuses a request without the header, with a bare 403 that is never cached", async () => {
+    for (const path of ["/", "/products/tee", "/api/webhooks/stripe", "/account", "/admin"]) {
+      const response = proxy(request(path));
+      expect(response.status, path).toBe(403);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.text()).toBe("");
+    }
+  });
+
+  it("refuses a wrong or empty header, even with a session cookie", () => {
+    for (const value of ["wrong", "", secret.slice(1), `${secret}x`]) {
+      const headers = { "x-monmon-origin-verify": value };
+      expect(proxy(request("/", undefined, headers)).status).toBe(403);
+      expect(proxy(request("/account", "mm_id=whatever", headers)).status).toBe(403);
+    }
+  });
+
+  it("lets a request with the right header through to public pages and the webhook", () => {
+    const headers = { "x-monmon-origin-verify": secret };
+    for (const path of ["/", "/products/tee", "/api/webhooks/stripe", "/auth/login"]) {
+      expect(proxy(request(path, undefined, headers)).headers.get("x-middleware-next"), path).toBe("1");
+    }
+  });
+
+  it("still redirects account and admin visitors without a session, once the header is right", () => {
+    const headers = { "x-monmon-origin-verify": secret };
+    expect(location(proxy(request("/account", undefined, headers))).pathname).toBe("/auth/login");
+    expect(location(proxy(request("/admin/orders", undefined, headers))).pathname).toBe("/auth/login");
+  });
+
+  it("does not check the header when no secret is set (next dev, CI, e2e)", () => {
+    vi.stubEnv("ORIGIN_VERIFY_SECRET", "");
+    expect(proxy(request("/")).headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("refuses everything on a deployed stage that lost its secret, rather than running unlocked", () => {
+    vi.stubEnv("ORIGIN_VERIFY_SECRET", "");
+    vi.stubEnv("APP_STAGE", "production");
+    expect(proxy(request("/")).status).toBe(403);
+  });
+});
+
+describe("proxy matcher", () => {
+  // Same matching Next uses: the pattern is a path-to-regexp style regular expression, anchored.
+  const pattern = new RegExp(`^${config.matcher[0]}$`);
+  const matches = (path: string) => pattern.test(path);
+
+  it("covers every page, route and server action", () => {
+    expect(config.matcher).toHaveLength(1);
+    for (const path of [
+      "/",
+      "/account",
+      "/account/orders/1",
+      "/admin",
+      "/admin/products",
+      "/api/webhooks/stripe",
+      "/auth/callback",
+      "/products/tee",
+      "/cart",
+      "/email-images/12.jpg",
+    ]) {
       expect(matches(path), path).toBe(true);
     }
   });
 
-  it("does not run on static assets, the Stripe webhook, auth routes or public pages", () => {
-    for (const path of [
-      "/_next/static/chunk.js",
-      "/_next/image",
-      "/api/webhooks/stripe",
-      "/auth/callback",
-      "/auth/login",
-      "/products/tee",
-      "/cart",
-      "/favicon.ico",
-      "/accounting",
-    ]) {
+  it("skips only the build's static files and the image optimizer", () => {
+    for (const path of ["/_next/static/chunk.js", "/_next/image", "/favicon.ico"]) {
       expect(matches(path), path).toBe(false);
     }
   });
