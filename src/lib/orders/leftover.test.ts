@@ -163,7 +163,7 @@ describe.skipIf(!databaseUrl)("leftover store credit (integration)", () => {
 
     const orderId = await run1(sessionId, deps);
 
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining("Could not issue the leftover store credit"), expect.any(Error));
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("Could not issue the leftover store credit"));
     const [order] = await testDb.select().from(orders).where(eq(orders.id, orderId));
     expect(order).toMatchObject({ paymentStatus: "paid", needsAttention: true });
     expect(order.confirmationEmailSentAt).not.toBeNull();

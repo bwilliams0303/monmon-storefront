@@ -4,6 +4,7 @@ import type Stripe from "stripe";
 import type { CartLine } from "@/lib/cart/cookie";
 import type { Db } from "@/lib/db";
 import type { AppStage } from "@/lib/stage";
+import { reportError } from "@/lib/monitoring";
 import {
   type HoldClient,
   releaseHoldsByIds,
@@ -74,10 +75,7 @@ export async function startCheckout(
     await stampHolds(holdIds, session.id, deps.db);
     return { ok: true, url: session.url, sessionId: session.id };
   } catch (error) {
-    console.error(
-      "Checkout session creation failed:",
-      error instanceof Error ? error.message : error,
-    );
+    reportError(error, { label: "Checkout session creation failed" });
     try {
       if (sessionId) await deps.stripe.checkout.sessions.expire(sessionId);
     } catch {
@@ -106,10 +104,7 @@ export async function abandonCheckoutSession(
     await releaseHoldsBySession(sessionId, deps.db);
     return "released";
   } catch (error) {
-    console.error(
-      "Could not abandon checkout session:",
-      error instanceof Error ? error.message : error,
-    );
+    reportError(error, { label: "Could not abandon checkout session" });
     return "unknown";
   }
 }

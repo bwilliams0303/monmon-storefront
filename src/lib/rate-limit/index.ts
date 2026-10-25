@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { and, count, gt, lt, min, sql } from "drizzle-orm";
 import { rateLimitHits, type Db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { reportError } from "@/lib/monitoring";
 
 export type RateLimitRule = {
   /** How many attempts are allowed inside the window. */
@@ -70,7 +71,7 @@ export async function consumeRateLimit(
     await db
       .delete(rateLimitHits)
       .where(lt(rateLimitHits.createdAt, cutoff))
-      .catch((error) => console.error("[rate-limit] cleanup failed", error));
+      .catch((error) => reportError(error, { label: "[rate-limit] cleanup failed" }));
   }
   return result;
 }

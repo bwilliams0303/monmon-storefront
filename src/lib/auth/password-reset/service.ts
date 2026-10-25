@@ -2,6 +2,7 @@ import { and, count, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { passwordResetCodes, type Db } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { passwordResetCodeEmail, passwordResetGoogleEmail } from "@/lib/email/templates";
+import { reportError } from "@/lib/monitoring";
 import { codeMatches, generateCode, hashCode } from "./code";
 import { PasswordPolicyError, type ResetIdentityProvider, type ResetUser } from "./cognito";
 
@@ -169,7 +170,7 @@ export async function resetPassword(
   } catch (error) {
     await release(deps, claimedId);
     if (error instanceof PasswordPolicyError) return { ok: false, reason: "password_policy" };
-    console.error("[password-reset] could not set the password", error);
+    reportError(error, { label: "[password-reset] could not set the password" });
     return { ok: false, reason: "unavailable" };
   }
 
@@ -177,7 +178,7 @@ export async function resetPassword(
   try {
     await deps.cognito.signOutEverywhere(username);
   } catch (error) {
-    console.error("[password-reset] could not sign out existing sessions", error);
+    reportError(error, { label: "[password-reset] could not sign out existing sessions" });
   }
   try {
     // No other live code for this address may be used afterwards.
@@ -186,7 +187,7 @@ export async function resetPassword(
       .set({ usedAt: now })
       .where(and(eq(passwordResetCodes.email, email), isNull(passwordResetCodes.usedAt)));
   } catch (error) {
-    console.error("[password-reset] could not retire the other codes", error);
+    reportError(error, { label: "[password-reset] could not retire the other codes" });
   }
   return { ok: true };
 }

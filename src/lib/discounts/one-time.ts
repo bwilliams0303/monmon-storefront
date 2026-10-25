@@ -8,6 +8,7 @@ import { randomInt } from "node:crypto";
 import { and, asc, eq, isNotNull, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import type { Db } from "../db"; // type only: erased, so "server-only" is never loaded
+import { reportError } from "../monitoring/report";
 import {
   discountCodes,
   orders,
@@ -360,7 +361,7 @@ export async function activateDueCodes(
         result.leftOff++;
       }
     } catch (error) {
-      console.error(`Could not switch on discount code ${code.id}:`, error);
+      reportError(error, { label: `Could not switch on discount code ${code.id}` });
       result.failed++;
     }
   }
@@ -413,7 +414,7 @@ export async function deactivateUnusedCodesForOrder(
       }
       result.deactivated++;
     } catch (error) {
-      console.error(`Could not switch off discount code ${row.id}:`, error);
+      reportError(error, { label: `Could not switch off discount code ${row.id}` });
       result.failed++;
     }
   }
