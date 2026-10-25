@@ -8,12 +8,14 @@ import { siteUrl } from "@/lib/site";
  * Origin lock. The server's Lambda function URL is public, so a request that skipped CloudFront
  * (and with it the staging password and the trusted client IP) is refused: CloudFront adds a secret
  * header to every request (infra/edge.ts) and this checks it. No ORIGIN_VERIFY_SECRET (next dev,
- * CI, e2e) means no check. A deployed stage (APP_STAGE is set) without the secret refuses
- * everything rather than silently running unlocked.
+ * CI, e2e) means no check. A deployed stage (APP_STAGE staging or production) without the secret
+ * refuses everything rather than silently running unlocked.
  */
+const DEPLOYED_STAGES = new Set(["staging", "production"]);
+
 function originLock(request: NextRequest): NextResponse | undefined {
   const secret = process.env.ORIGIN_VERIFY_SECRET;
-  if (!secret && !process.env.APP_STAGE) return undefined;
+  if (!secret && !DEPLOYED_STAGES.has(process.env.APP_STAGE ?? "")) return undefined;
   if (secret && originVerified(request.headers.get(ORIGIN_VERIFY_HEADER), secret)) return undefined;
   return new NextResponse(null, { status: 403, headers: { "Cache-Control": "no-store" } });
 }

@@ -108,6 +108,12 @@ describe("proxy (origin lock)", () => {
     vi.stubEnv("APP_STAGE", "production");
     expect(proxy(request("/")).status).toBe(403);
   });
+
+  it("does not lock a laptop that sets APP_STAGE=development", () => {
+    vi.stubEnv("ORIGIN_VERIFY_SECRET", "");
+    vi.stubEnv("APP_STAGE", "development");
+    expect(proxy(request("/")).headers.get("x-middleware-next")).toBe("1");
+  });
 });
 
 describe("proxy matcher", () => {
