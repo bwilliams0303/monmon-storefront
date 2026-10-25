@@ -62,8 +62,14 @@ export default function ShippingPolicyPage() {
           </li>
         </PolicyList>
         <p>
-          These are estimates, not guarantees. Busy seasons, weather and carrier delays can add
-          time.
+          Delivery times are estimates, because the carrier sets them. Busy seasons, weather and carrier
+          delays can add time.
+        </p>
+        <p>
+          <strong className="font-medium">If we can&apos;t ship on time:</strong> we ship every order within{" "}
+          {BUSINESS_FACTS.processingTime}. If we can&apos;t, we will email you with a new shipping date.
+          You can then agree to wait, or cancel the
+          order for a full refund by emailing {BUSINESS_FACTS.contactEmail}.
         </p>
       </PolicySection>
 
