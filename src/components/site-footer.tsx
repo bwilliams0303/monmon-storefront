@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { FullLogo } from "@/components/brand/logo";
 import { FOOTER_COLUMNS } from "@/lib/nav";
-import { SITE_NAME } from "@/lib/site";
+import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 
 /**
  * Linen footer: the full logo and the tagline on the left, three short link columns, and a
- * hairline over the copyright. No location, per the style guide's privacy rule.
+ * hairline over the copyright line (legal name and contact email, from BUSINESS_FACTS). No street
+ * address or location here, per the owner's rule; the mailing address lives on the Terms page only.
  */
 export function SiteFooter() {
   return (
@@ -37,7 +38,13 @@ export function SiteFooter() {
       </div>
       <div className="container-page">
         <p className="border-t border-line pb-8 pt-5 text-label text-stone">
-          &copy; {new Date().getFullYear()} {SITE_NAME}
+          &copy; {new Date().getFullYear()} {BUSINESS_FACTS.legalName} &middot;{" "}
+          <a
+            href={`mailto:${BUSINESS_FACTS.contactEmail}`}
+            className="underline underline-offset-4 hover:text-olive"
+          >
+            {BUSINESS_FACTS.contactEmail}
+          </a>
         </p>
       </div>
     </footer>
