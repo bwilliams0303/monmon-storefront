@@ -106,6 +106,8 @@ export function ProductPurchase({
         // Start from the first photo again when the color (and so the photo set) changes.
         key={color ?? "all"}
         images={galleryImages}
+        productName={name}
+        variants={variants}
       />
 
       <div className="lg:sticky lg:top-6 lg:max-h-[calc(100svh-3rem)] lg:self-start lg:overflow-y-auto lg:p-1">
