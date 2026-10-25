@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth/config";
 import { clearSessionCookies, readTokenCookies, writeSessionCookies } from "@/lib/auth/cookies";
-import { safeReturnTo } from "@/lib/auth/return-to";
+import { safeReturnTo, sameOriginRedirectUrl } from "@/lib/auth/return-to";
 import { resolveSession } from "@/lib/auth/tokens";
 import { idTokenVerifier } from "@/lib/auth/verifier";
 import { siteUrl } from "@/lib/site";
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     if (resolved.clear) await clearSessionCookies();
     target = `/auth/login?${new URLSearchParams({ returnTo })}`;
   }
-  const response = NextResponse.redirect(new URL(target, siteUrl()));
+  const response = NextResponse.redirect(sameOriginRedirectUrl(target, siteUrl()));
   response.headers.set("Cache-Control", "no-store");
   return response;
 }

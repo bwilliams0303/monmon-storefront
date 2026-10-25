@@ -3,13 +3,14 @@ import { authConfig } from "@/lib/auth/config";
 import { clearAuthTx, readAuthTx, writeAuthTx, writeSessionCookies } from "@/lib/auth/cookies";
 import { syncCustomerOnLogin } from "@/lib/auth/customer";
 import { buildAuthorizeUrl, completeLogin } from "@/lib/auth/login";
+import { sameOriginRedirectUrl } from "@/lib/auth/return-to";
 import { signInRateLimitResponse } from "@/lib/auth/sign-in-limit";
 import { idTokenVerifier } from "@/lib/auth/verifier";
 import { getDb } from "@/lib/db";
 import { siteUrl } from "@/lib/site";
 
 function redirectTo(path: string) {
-  const response = NextResponse.redirect(new URL(path, siteUrl()));
+  const response = NextResponse.redirect(sameOriginRedirectUrl(path, siteUrl()));
   response.headers.set("Cache-Control", "no-store");
   return response;
 }
