@@ -30,7 +30,7 @@ import { MAX_UPLOAD_FILE_BYTES, tooLargeMessage } from "./upload-limits";
 function upload(file: File | undefined, extra: Record<string, string> = {}) {
   const form = new FormData();
   form.set("productId", "7");
-  form.set("alt", "");
+  form.set("alt", "Soft Tee, front view");
   form.set("color", "");
   for (const [key, value] of Object.entries(extra)) form.set(key, value);
   if (file) form.set("file", file);
@@ -77,13 +77,20 @@ describe("uploadImageAction", () => {
     expect(result.message).toMatch(/JPEG, PNG, WebP or AVIF/);
   });
 
-  it("uploads a good photo, using the product name as the default description", async () => {
+  it("uploads a good photo with the description it was given", async () => {
     uploadProductImage.mockResolvedValue({ id: 1 });
     const result = await upload(new File(["x"], "front.jpg", { type: "image/jpeg" }));
     expect(result.status).toBe("success");
     expect(uploadProductImage).toHaveBeenCalledWith(
-      expect.objectContaining({ productId: 7, alt: "Soft Tee", variantId: undefined }),
+      expect.objectContaining({ productId: 7, alt: "Soft Tee, front view", variantId: undefined }),
     );
+  });
+
+  it("requires a description of the photo", async () => {
+    const result = await upload(new File(["x"], "front.jpg", { type: "image/jpeg" }), { alt: "   " });
+    expect(result.status).toBe("error");
+    expect(result.fieldErrors?.alt).toMatch(/Describe the photo/);
+    expect(uploadProductImage).not.toHaveBeenCalled();
   });
 
   it("rejects a bad product id", async () => {

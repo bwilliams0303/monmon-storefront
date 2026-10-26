@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { asc } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm, Field, SubmitButton } from "@/components/admin/catalog/action-form";
@@ -6,6 +7,8 @@ import { cardClass, inputClass, linkClass } from "@/components/admin/catalog/sty
 import { createProductAction } from "@/lib/admin/catalog/product-actions";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb, collections, DEFAULT_STRIPE_TAX_CODE } from "@/lib/db";
+
+export const metadata: Metadata = { title: "New product" };
 
 export default async function NewProductPage() {
   await requireAdmin("/admin/products/new");

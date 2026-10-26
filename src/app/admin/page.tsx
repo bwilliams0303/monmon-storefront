@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/dal";
 import { dashboardCounts } from "@/lib/admin/orders/queries";
 import { getDb } from "@/lib/db";
+
+export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function AdminPage() {
   await requireAdmin();

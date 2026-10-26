@@ -18,9 +18,9 @@ export function PolicyPage({ title, lead, children }: { title: string; lead?: st
 }
 
 /** An h2 with body text. Pass `children` as paragraphs or a list. */
-export function PolicySection({ title, children }: { title: string; children: ReactNode }) {
+export function PolicySection({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="space-y-4">
+    <section id={id} className="scroll-mt-24 space-y-4">
       <h2 className="heading-serif text-h3">{title}</h2>
       {children}
     </section>

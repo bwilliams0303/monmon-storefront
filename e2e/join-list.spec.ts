@@ -24,6 +24,16 @@ test.describe("join the list", () => {
     await deleteSignup(email);
   });
 
+  test("says what the emails are, that you can unsubscribe, and links the privacy policy", async ({ page }) => {
+    await page.goto("/");
+    const join = page.locator("#join");
+    await expect(join.getByText(/Occasional emails about new prints and restocks\. Unsubscribe any time\./)).toBeVisible();
+    await expect(join.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/policies/privacy");
+    // Nothing is pre-ticked: the form has no checkboxes at all.
+    await expect(join.locator('input[type="checkbox"]')).toHaveCount(0);
+    await expect(join.getByLabel("Email address")).toHaveAccessibleDescription(/Unsubscribe any time/);
+  });
+
   test("an invalid address shows an error", async ({ page }) => {
     await page.goto("/");
     const join = page.locator("#join");

@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { secondaryButtonClass } from "@/components/admin/catalog/styles";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
 import { listSignups } from "@/lib/newsletter/service";
+
+export const metadata: Metadata = { title: "Subscribers" };
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",

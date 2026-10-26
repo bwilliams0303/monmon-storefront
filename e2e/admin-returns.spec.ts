@@ -78,7 +78,7 @@ test.describe("admin returns", { tag: "@dev-auth" }, () => {
 test.describe("returns policy page", () => {
   test("describes cancelling, store credit and our mistakes", async ({ page }) => {
     await page.goto("/policies/returns");
-    await expect(page.getByRole("heading", { level: 1, name: "Returns policy" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Returns & refunds" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Cancel within 1 hour for a full refund" })).toBeVisible();
     await expect(page.getByText(/sign in, open the order in your account and select Cancel order/)).toBeVisible();
     await expect(page.getByText(/select View your order in your order confirmation email, then select Cancel order/)).toBeVisible();

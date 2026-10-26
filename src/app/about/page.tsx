@@ -17,9 +17,9 @@ const PILLARS = [
     body: "Every print comes in sizes from baby to adult, so the whole family can wear it together.",
   },
   {
-    title: "Soft on skin",
+    title: "Soft to the touch",
     Icon: LeafIcon,
-    body: "Silky, breathable bamboo fabric for comfortable sleep, night after night.",
+    body: "Silky-soft sleepwear, made for comfortable nights.",
   },
   {
     title: "Small batches",
@@ -46,7 +46,7 @@ export default function AboutPage() {
           </p>
           <p className="text-body text-stone">
             {SITE_NAME} makes matching sleepwear and baby basics with a calm, softly Asian-inspired feel.
-            Silky-soft bamboo, quiet prints, and a little collar that makes the kids look like tiny grown-ups.
+            Silky-soft fabric, quiet prints, and a little collar that makes the kids look like tiny grown-ups.
           </p>
         </div>
       </section>

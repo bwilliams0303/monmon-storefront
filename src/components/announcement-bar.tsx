@@ -25,7 +25,7 @@ export function AnnouncementBar({ storeClosed, message }: { storeClosed: boolean
             href="#join"
             className="ml-1 underline underline-offset-[3px] hover:text-on-olive-muted"
           >
-            Join the list for early access
+            Join the list to hear when we open
           </a>
         </>
       ) : (

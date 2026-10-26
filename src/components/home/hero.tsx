@@ -14,7 +14,7 @@ export function Hero() {
             Matching pajamas for slow mornings
           </h1>
           <p className="mt-4 text-[17px] text-stone">
-            Silky-soft bamboo, made to match, baby to adult.
+            Silky-soft pajamas, made to match, baby to adult.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link href="/collections/all" className="btn-primary">

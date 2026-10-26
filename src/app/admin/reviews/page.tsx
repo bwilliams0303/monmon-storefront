@@ -36,6 +36,17 @@ export default async function AdminReviewsPage(props: PageProps<"/admin/reviews"
         product page.
       </p>
 
+      <aside aria-labelledby="review-rules-heading" className={`${cardClass} mt-6`}>
+        <h2 id="review-rules-heading" className="font-medium text-ink-900">
+          Which reviews to approve
+        </h2>
+        <p className="mt-1 text-sm text-ink-900">
+          Approve every honest review, good or bad. A 1-star review from a real customer should be
+          approved just like a 5-star one. Only reject a review if it is spam, rude or offensive,
+          shares someone&apos;s private information, or is not about the product.
+        </p>
+      </aside>
+
       <nav aria-label="Review status" className="mt-6 flex flex-wrap gap-2">
         {REVIEW_STATUSES.map((s) => (
           <Link

@@ -6,6 +6,7 @@ import type { ReviewTarget } from "@/lib/reviews/service";
 import type { Order } from "@/lib/db/schema";
 import type { ThankYouView } from "@/lib/orders/thank-you";
 import type { OrderViewItem } from "@/lib/orders/view";
+import { NewTabNote } from "@/components/new-tab-note";
 
 const reviewLinkLabel = {
   pending: "Edit your review (pending approval)",
@@ -73,6 +74,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
               {trackingUrl ? (
                 <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className="btn-primary mt-4">
                   Track your package
+                  <NewTabNote />
                 </a>
               ) : null}
             </div>

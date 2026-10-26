@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { listProducts, type ProductListRow } from "@/lib/admin/catalog/products";
 import { requireAdmin } from "@/lib/auth/dal";
@@ -9,6 +10,8 @@ import {
   secondaryButtonClass,
   statusStyles,
 } from "@/components/admin/catalog/styles";
+
+export const metadata: Metadata = { title: "Products" };
 
 const STATUSES = ["draft", "active", "archived"] as const;
 

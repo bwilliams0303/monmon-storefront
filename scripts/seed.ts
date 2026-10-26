@@ -21,6 +21,23 @@ if (!url) {
   process.exit(1);
 }
 
+// This data is made up: placeholder photos, invented fabrics and a fake discount code. It must
+// never land in a database customers can see (staging or production), so only a local database
+// is allowed. Set SEED_ALLOW_REMOTE=1 to override, e.g. for a throwaway remote database.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "postgres"]);
+let host = "";
+try {
+  host = new URL(url).hostname;
+} catch {
+  // An unparseable URL is treated as not local.
+}
+if (!LOCAL_HOSTS.has(host) && process.env.SEED_ALLOW_REMOTE !== "1") {
+  console.error(
+    `Refusing to seed "${host || "an unreadable database URL"}": the seed data is made up and only for local databases.`,
+  );
+  process.exit(1);
+}
+
 const SIZES = ["S", "M", "L", "XL"] as const;
 
 type SeedProduct = {
@@ -47,18 +64,17 @@ const seedCollections = [
     slug: "women",
     name: "Women",
     description:
-      "Silky-soft bamboo sets with our scalloped round collar. Every print matches the rest of the family.",
+      "Silky-soft sets with our scalloped round collar. Every print matches the rest of the family.",
   },
   {
     slug: "men",
     name: "Men",
-    description: "Silky-soft bamboo sets with a classic notch collar. Made to match the whole family.",
+    description: "Silky-soft sets with a classic notch collar. Made to match the whole family.",
   },
   {
     slug: "kids",
     name: "Kids",
-    description:
-      "A little collar, just like mom and dad. Soft bamboo that helps little ones settle in for the night.",
+    description: "A little collar, just like mom and dad. Soft sets made to match the whole family.",
   },
   {
     slug: "baby",

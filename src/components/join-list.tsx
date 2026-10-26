@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState } from "react";
 import { joinList, type JoinListState } from "@/lib/newsletter/actions";
@@ -25,7 +26,7 @@ export function JoinList() {
           <h2 id="join-heading" className="font-display text-h2 font-medium text-on-olive">
             Join the list
           </h2>
-          <p className="mt-2 text-on-olive-muted">Early access to new prints, before they sell out.</p>
+          <p className="mt-2 text-on-olive-muted">Be the first to hear about new prints.</p>
         </div>
         <div className="flex-[1_1_420px]">
           {state.status === "joined" ? (
@@ -45,7 +46,7 @@ export function JoinList() {
                 required
                 placeholder="Email address"
                 aria-invalid={state.status === "error" ? true : undefined}
-                aria-describedby={state.status === "error" ? "join-error" : undefined}
+                aria-describedby={state.status === "error" ? "join-note join-error" : "join-note"}
                 className="min-h-12 flex-[1_1_240px] rounded border border-on-olive-line bg-transparent px-4 text-[15px] text-on-olive placeholder:text-on-olive-muted focus-visible:border-on-olive focus-visible:outline-on-olive"
               />
               {/* Honeypot: invisible to people and screen readers; bots fill it in and are ignored. */}
@@ -56,6 +57,14 @@ export function JoinList() {
               <button type="submit" disabled={pending} className="btn-light focus-visible:outline-on-olive">
                 {pending ? "Signing up…" : "Sign up"}
               </button>
+              {/* Consent line: what they get, how to stop it, where the details are. No pre-ticked boxes. */}
+              <p id="join-note" className="w-full text-small text-on-olive-muted">
+                Occasional emails about new prints and restocks. Unsubscribe any time. See our{" "}
+                <Link href="/policies/privacy" className="underline underline-offset-2 hover:text-on-olive">
+                  Privacy policy
+                </Link>
+                .
+              </p>
               {state.status === "error" ? (
                 <p id="join-error" role="alert" className="w-full text-small text-on-olive">
                   {state.message}

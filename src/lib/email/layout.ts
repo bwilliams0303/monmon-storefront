@@ -1,9 +1,17 @@
 import { safeHttpUrl } from "@/lib/orders/display";
+import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { SITE_NAME, siteUrl } from "@/lib/site";
 
 // The shared look of every email: a branded shell plus small section helpers.
 // Email clients are picky: table layout, inline styles only, no external CSS, no scripts.
 // Colours are the brand tokens from src/app/globals.css.
+//
+// Legal note (CAN-SPAM): every email built here is TRANSACTIONAL (order confirmation, shipping,
+// cancellation, returns, password codes), so it carries no unsubscribe link: its main purpose is
+// the order itself. Keep it that way: order details first, and anything promotional (such as the
+// thank-you code) after them and visibly secondary. Any MARKETING email (the "Join the list"
+// newsletter, announcements) must NOT use this shell or SES. It must go through a separate
+// service, with a working unsubscribe link and our postal address in every message.
 
 export const COLORS = {
   page: "#efeadf", // oat
@@ -123,6 +131,7 @@ export function emailShell({ title, preheader, sections }: ShellInput): {
 } {
   const origin = siteUrl();
   const returnsUrl = `${origin}/policies/returns`;
+  const privacyUrl = `${origin}/policies/privacy`;
   // Gmail does not draw SVG, so the logo is the PNG, at an absolute URL.
   const logo = `${origin}/brand/mon-mon-logo.png`;
   const parts = sections.filter((section) => section.html || section.text);
@@ -146,8 +155,9 @@ export function emailShell({ title, preheader, sections }: ShellInput): {
 <tr><td bgcolor="${COLORS.card}" style="background:${COLORS.card};border:1px solid ${COLORS.line};padding:32px 28px 4px 28px;">
 ${parts.map((section) => section.html).join("\n")}
 </td></tr>
-<tr><td align="center" style="padding:20px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(SITE_NAME)}<br>Orem, Utah<br><a href="${escapeHtml(origin)}" style="color:${COLORS.muted};">${escapeHtml(origin.replace(/^https?:\/\//, ""))}</a></td></tr>
+<tr><td align="center" style="padding:20px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(SITE_NAME)}<br>${escapeHtml(BUSINESS_FACTS.legalName)}<br>Orem, Utah<br><a href="${escapeHtml(origin)}" style="color:${COLORS.muted};">${escapeHtml(origin.replace(/^https?:\/\//, ""))}</a></td></tr>
 <tr><td align="center" style="padding:12px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(NO_REPLY_NOTE)} <a href="${escapeHtml(returnsUrl)}" style="color:${COLORS.muted};">${escapeHtml(returnsUrl)}</a></td></tr>
+<tr><td align="center" style="padding:8px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};"><a href="${escapeHtml(privacyUrl)}" style="color:${COLORS.muted};">Privacy policy</a></td></tr>
 </table>
 </td></tr>
 </table>
@@ -156,7 +166,7 @@ ${parts.map((section) => section.html).join("\n")}
 
   const text = [
     ...parts.map((section) => section.text).filter(Boolean),
-    `--\n${SITE_NAME}, Orem, Utah\n${origin}\n\n${NO_REPLY_NOTE} ${returnsUrl}`,
+    `--\n${SITE_NAME}\n${BUSINESS_FACTS.legalName}, Orem, Utah\n${origin}\n\n${NO_REPLY_NOTE} ${returnsUrl}\n\nPrivacy policy: ${privacyUrl}`,
   ].join("\n\n");
 
   return { html, text: `${text}\n` };

@@ -173,23 +173,34 @@ export default async function CartPage(props: PageProps<"/cart">) {
           <h2 id="summary-heading" className="heading-serif text-h4">
             Order summary
           </h2>
-          <dl className="mt-5 flex justify-between text-moss">
-            <dt>Subtotal</dt>
-            <dd>{formatPrice(detail.subtotalCents)}</dd>
+          {/* Every charge Stripe will add is listed here: items, shipping (below), then tax at checkout. */}
+          <dl className="mt-5 space-y-2 text-moss">
+            <div className="flex justify-between">
+              <dt>Subtotal</dt>
+              <dd>{formatPrice(detail.subtotalCents)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Shipping</dt>
+              <dd>{freeShippingGap <= 0 ? "Free" : formatPrice(STORE_CONFIG.shippingFlatRateCents)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Sales tax</dt>
+              <dd>Calculated at checkout</dd>
+            </div>
           </dl>
 
           <div className="mt-5 border-t border-line pt-5">
             <p className="text-small text-moss">
               {freeShippingGap <= 0
                 ? "Your order ships free."
-                : `${formatPrice(freeShippingGap)} away from free shipping`}
+                : `Add ${formatPrice(freeShippingGap)} more for free shipping.`}
             </p>
             <div aria-hidden="true" className="mt-3 h-1 w-full bg-line-strong">
               <div className="h-full bg-olive" style={{ width: `${progress}%` }} />
             </div>
             <p className="mt-3 text-small text-stone">
-              Shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free on orders over{" "}
-              {formatPrice(threshold)}. Tax is calculated at checkout. US shipping only.
+              Shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your subtotal is{" "}
+              {formatPrice(threshold)} or more. US shipping only.
             </p>
           </div>
 
@@ -197,6 +208,9 @@ export default async function CartPage(props: PageProps<"/cart">) {
             {canStartCheckout ? (
               <>
                 <CartCheckoutButton disabled={!detail.canCheckout} />
+                <p className="mt-3 text-small text-stone">
+                  Clicking Checkout holds your items for {STORE_CONFIG.holdMinutes} minutes while you pay.
+                </p>
                 {storeClosed ? (
                   <p id="checkout-admin-note" className="mt-3 text-small text-moss">
                     Store is closed to the public. You&apos;re checking out as an admin; this is a
@@ -214,6 +228,17 @@ export default async function CartPage(props: PageProps<"/cart">) {
                 </p>
               </>
             )}
+            <p className="mt-4 text-small text-stone">
+              Before you pay, see our{" "}
+              <Link href="/policies/shipping" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+                Shipping
+              </Link>{" "}
+              and{" "}
+              <Link href="/policies/returns" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+                Returns &amp; refunds
+              </Link>{" "}
+              policies.
+            </p>
           </div>
         </aside>
       </div>
