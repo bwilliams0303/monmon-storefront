@@ -34,6 +34,9 @@ export function viewerRequestCode(options: { originVerify: string; stagingAuthor
           "www-authenticate": { value: 'Basic realm="Mon Mon staging", charset="UTF-8"' },
           "cache-control": { value: "no-store" },
           "x-robots-tag": { value: "noindex, nofollow" },
+          // A response made here skips the viewer-response function, so add these two directly.
+          "x-content-type-options": { value: "nosniff" },
+          "strict-transport-security": { value: ${JSON.stringify(HSTS_VALUE)} },
         },
       };
     }
