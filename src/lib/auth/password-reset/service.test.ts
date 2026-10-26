@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { emailHash } from "@/lib/monitoring";
 import { eq, like } from "drizzle-orm";
 import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { passwordResetCodes, type Db } from "@/lib/db";
@@ -204,6 +205,29 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect(await reset(email, code)).toEqual({ ok: true });
       expect(await reset(email, code)).toEqual({ ok: false, reason: "invalid_code" });
       expect(setPassword).toHaveBeenCalledTimes(1);
+    });
+
+    it("logs password_reset_failed with a hashed email for a wrong code, and nothing for a good one", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const { email, code } = await issue();
+        expect(await reset(email, code)).toEqual({ ok: true });
+        expect(warn).not.toHaveBeenCalled();
+
+        expect(await reset(email, wrongCode(code))).toEqual({ ok: false, reason: "invalid_code" });
+        expect(warn).toHaveBeenCalledTimes(1);
+        const line = String(warn.mock.calls[0][0]);
+        expect(line).not.toContain(email);
+        expect(line).not.toContain(code);
+        expect(JSON.parse(line)).toEqual({
+          level: "warn",
+          event: "password_reset_failed",
+          reason: "invalid_code",
+          emailHash: emailHash(email),
+        });
+      } finally {
+        warn.mockRestore();
+      }
     });
 
     it("does not let parallel submissions both succeed", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {

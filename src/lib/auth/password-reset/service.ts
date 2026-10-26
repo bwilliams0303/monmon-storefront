@@ -2,7 +2,7 @@ import { and, count, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { passwordResetCodes, type Db } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { passwordResetCodeEmail, passwordResetGoogleEmail } from "@/lib/email/templates";
-import { reportError } from "@/lib/monitoring";
+import { logSecurityEvent, reportError } from "@/lib/monitoring";
 import { codeMatches, generateCode, hashCode } from "./code";
 import { PasswordPolicyError, type ResetIdentityProvider, type ResetUser } from "./cognito";
 
@@ -156,7 +156,11 @@ export async function resetPassword(
   const now = clock(deps);
 
   const claimedId = await claimCode(deps, email, input.code, now);
-  if (claimedId === null) return { ok: false, reason: "invalid_code" };
+  if (claimedId === null) {
+    // Covers wrong, expired, used and locked-out codes alike; the email is logged only as a hash.
+    logSecurityEvent({ event: "password_reset_failed", reason: "invalid_code", email });
+    return { ok: false, reason: "invalid_code" };
+  }
 
   let username: string;
   try {
