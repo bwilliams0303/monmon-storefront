@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useActionState } from "react";
 import { IDLE } from "@/lib/admin/catalog/parse";
 import { submitReviewAction } from "@/lib/reviews/actions";
@@ -100,9 +101,18 @@ export function ReviewForm({ productId, existing }: Props) {
         ) : null}
       </div>
 
+      <p id="review-public-note" className="text-small text-stone">
+        Your review and your first name will be shown publicly on this page. See our{" "}
+        <Link href="/policies/terms#reviews" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+          review guidelines
+        </Link>
+        .
+      </p>
+
       <button
         type="submit"
         disabled={pending}
+        aria-describedby="review-public-note"
         className="btn-primary"
       >
         {pending ? "Saving..." : existing ? "Save changes" : "Submit review"}

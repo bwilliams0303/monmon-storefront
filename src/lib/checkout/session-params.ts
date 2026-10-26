@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import type { AppStage } from "@/lib/stage";
+import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
 import { STORE_CONFIG, STRIPE_MIN_SESSION_MINUTES } from "@/lib/store-config";
 
@@ -65,11 +66,17 @@ export function buildLineItems(
 }
 
 /**
- * Shown above the Pay button (Stripe allows up to 1200 characters). The cancel hour comes from the
- * config. The 30 days for returns is the returns policy's number (src/lib/policies).
+ * Shown above the Pay button (Stripe allows up to 1200 characters, and renders Markdown links).
+ * The first line is the agreement: we use `custom_text.submit` rather than Stripe's own
+ * terms-of-service checkbox, which needs a Terms URL set in the Stripe dashboard. The links are
+ * absolute because they open from Stripe's domain. The cancel hour comes from the config and the
+ * return window from the policy facts, so this text matches the policy pages.
  */
-export function checkoutSubmitMessage(): string {
-  return `Changed your mind? You can cancel within ${cancelWindowText()} of ordering for a full refund. After that, unworn items with tags can be returned within 30 days for store credit.`;
+export function checkoutSubmitMessage(baseUrl: string): string {
+  return [
+    `By paying, you agree to our [Terms](${baseUrl}/policies/terms) and our [Returns & refunds policy](${baseUrl}/policies/returns).`,
+    `Changed your mind? You can cancel within ${cancelWindowText()} of ordering for a full refund. After that, unworn items with tags can be returned within ${BUSINESS_FACTS.returnWindowDays} days for store credit.`,
+  ].join("\n\n");
 }
 
 export function buildSessionParams(input: {
@@ -102,7 +109,7 @@ export function buildSessionParams(input: {
     shipping_address_collection: { allowed_countries: ["US"] },
     shipping_options: buildShippingOptions(subtotalCents(input.items)),
     allow_promotion_codes: true,
-    custom_text: { submit: { message: checkoutSubmitMessage() } },
+    custom_text: { submit: { message: checkoutSubmitMessage(input.baseUrl) } },
     expires_at: now + STRIPE_MIN_SESSION_MINUTES * 60,
     success_url: `${input.baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${input.baseUrl}/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,

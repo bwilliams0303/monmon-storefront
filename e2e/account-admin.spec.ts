@@ -14,6 +14,22 @@ test.describe("dev sign-in override", { tag: "@dev-auth" }, () => {
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   });
 
+  test("account page has data controls: a deletion request link and the privacy policy", async ({ page }) => {
+    test.skip(!devAuthEnabled, "Needs DEV_AUTH_USER under `next dev`.");
+    await page.goto("/account");
+    await expect(page.getByRole("heading", { level: 2, name: "Your information" })).toBeVisible();
+    const request = page.getByRole("link", { name: "Request to delete your account and data" });
+    await expect(request).toHaveAttribute("href", /^mailto:.*\?subject=Request%20to%20delete%20my%20account%20and%20data$/);
+    await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/policies/privacy");
+  });
+
+  test("admin reviews page tells the owner to approve honest reviews, good or bad", async ({ page }) => {
+    test.skip(!devAuthIsAdmin, "Needs DEV_AUTH_ADMIN=true (and the email in ADMIN_EMAILS) under `next dev`.");
+    await page.goto("/admin/reviews");
+    await expect(page.getByRole("heading", { level: 2, name: "Which reviews to approve" })).toBeVisible();
+    await expect(page.getByText(/Approve every honest review, good or bad/)).toBeVisible();
+  });
+
   test("admin dashboard renders for the dev admin", async ({ page }) => {
     test.skip(!devAuthIsAdmin, "Needs DEV_AUTH_ADMIN=true (and the email in ADMIN_EMAILS) under `next dev`.");
     await page.goto("/admin");
