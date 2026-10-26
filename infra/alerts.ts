@@ -1,13 +1,19 @@
 // Production error alerts by email. Production only: other stages create nothing here.
 //
-// Two kinds of failure are watched, on the web server function and the per-minute hold-expiry
+// Three kinds of failure are watched, on the web server function and the per-minute hold-expiry
 // cron function:
 //   1. Application error reports: src/lib/monitoring/report.ts writes one JSON line per server
 //      error to stderr (`{"level":"error",...}`). A metric filter counts them.
 //   2. The cron function crashing (the AWS/Lambda `Errors` metric). The cron handler throws when
 //      a step failed, so this also fires for a failed expiry or discount-code step.
+//   3. The web function crashing or being throttled (the AWS/Lambda `Errors` and `Throttles`
+//      metrics): an unhandled exception, a timeout or running out of memory writes no error report
+//      above, and a throttled request never starts the function at all.
+// A fourth, separate signal is watched on the web function: a spike of security events (refused
+// sign-ins, rate-limit hits, admin denials), one JSON line each from src/lib/monitoring/security-log.ts.
 // Each alarm emails the address below through one SNS topic. Alarms send on ALARM only (not on
 // recovery) to keep the inbox quiet.
+import { securityEventPattern } from "./alert-patterns";
 import { expireHolds } from "./cron";
 import { site } from "./web";
 
@@ -29,6 +35,10 @@ const appErrorPattern = `"\\"level\\":\\"error\\""`;
 // JSON reports, so Lambda's text format tags them with a bare `ERROR` level. Match those too.
 // (Filter terms are case sensitive; the cron's JSON result lines use lowercase `error`.)
 const cronErrorPattern = `?${appErrorPattern} ?ERROR`;
+
+// Security events (see securityEventPattern) are normal in small numbers: a mistyped link, a
+// shopper pressing Checkout a few times. 20 or more in 5 minutes is not.
+const securityEventThreshold = 20;
 
 const namespace = "MonMonWeb/Production";
 
@@ -88,6 +98,59 @@ if (isProduction) {
 
   errorReportAlarm("Web", "web", webLogGroupName, appErrorPattern);
   errorReportAlarm("Cron", "cron", cronLogGroupName, cronErrorPattern);
+
+  // One alarm for all security events, to keep the inbox quiet. To see which events fired, run this
+  // in CloudWatch Logs Insights on the web function's log group for the alarm's time range:
+  //   fields @timestamp, @message
+  //   | filter @message like /"event":"/
+  //   | parse @message /"event":"(?<event>[a-z_]+)"/
+  //   | stats count(*) by event
+  const securityFilter = new aws.cloudwatch.LogMetricFilter("WebSecurityEventFilter", {
+    name: "monmonweb-production-web-security-events",
+    logGroupName: webLogGroupName,
+    pattern: securityEventPattern,
+    metricTransformation: {
+      name: "WebSecurityEvents",
+      namespace,
+      value: "1",
+      defaultValue: "0",
+    },
+  });
+  new aws.cloudwatch.MetricAlarm("WebSecurityEventAlarm", {
+    name: "monmonweb-production-web-security-events",
+    alarmDescription: `${securityEventThreshold} or more security events (refused sign-ins, rate-limit hits, admin denials, failed password resets) in 5 minutes. Find them in CloudWatch Logs Insights on the web function's log group: filter @message like /"event":"/ and group by the event name.`,
+    namespace,
+    metricName: securityFilter.metricTransformation.name,
+    statistic: "Sum",
+    period: 300,
+    evaluationPeriods: 1,
+    threshold: securityEventThreshold,
+    comparisonOperator: "GreaterThanOrEqualToThreshold",
+    treatMissingData: "notBreaching",
+    alarmActions: [topic.arn],
+  });
+
+  // The web function itself failing: crashes, timeouts and out-of-memory kills never reach the
+  // app's error reporting, and throttled requests never start the function.
+  for (const [id, metricName, what] of [
+    ["WebCrashAlarm", "Errors", "failed (it threw, timed out or ran out of memory)"],
+    ["WebThrottleAlarm", "Throttles", "was throttled (Lambda refused requests: concurrency limit reached)"],
+  ] as const) {
+    new aws.cloudwatch.MetricAlarm(id, {
+      name: `monmonweb-production-web-${metricName.toLowerCase()}`,
+      alarmDescription: `The web server function ${what} in the last 5 minutes. Check its CloudWatch log group.`,
+      namespace: "AWS/Lambda",
+      metricName,
+      dimensions: { FunctionName: server.name },
+      statistic: "Sum",
+      period: 300,
+      evaluationPeriods: 1,
+      threshold: 1,
+      comparisonOperator: "GreaterThanOrEqualToThreshold",
+      treatMissingData: "notBreaching",
+      alarmActions: [topic.arn],
+    });
+  }
 
   new aws.cloudwatch.MetricAlarm("CronCrashAlarm", {
     name: "monmonweb-production-cron-crashed",

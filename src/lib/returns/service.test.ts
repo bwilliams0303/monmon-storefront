@@ -241,7 +241,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
       adminEmail: "admin@example.com",
     });
     expect(row.completedAt).not.toBeNull();
-    expect(row.code).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+    expect(row.code).toMatch(/^CREDIT[A-Z2-9]{12}$/);
     expect(row.items).toEqual([expect.objectContaining({ orderItemId: b.id, quantity: 1, productName: "Tee B" })]);
     expect(await stockOf(vb.id)).toBe(11);
 

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { rateLimitHits, type Db } from "@/lib/db";
@@ -99,5 +99,44 @@ describe.skipIf(!databaseUrl)("consumeRateLimit (integration)", () => {
       .where(eq(rateLimitHits.key, hashRateLimitKey(key, secret)));
     expect(rows).toHaveLength(1);
     expect(rows[0].key).not.toContain(run);
+  });
+
+  describe("refusal logging", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    function useKey(key: string) {
+      used.push(hashRateLimitKey(key, secret));
+      return key;
+    }
+
+    it("logs one rate_limited line per blocked attempt: the limit's name and a hash, never the key", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const key = useKey(`password-reset:203.0.113.77:jane+${run}@example.com`);
+      for (let i = 0; i < 3; i++) await consumeRateLimit(db, key, rule, { secret });
+      expect(warn).not.toHaveBeenCalled();
+
+      await consumeRateLimit(db, key, rule, { secret });
+      await consumeRateLimit(db, key, rule, { secret });
+      expect(warn).toHaveBeenCalledTimes(2);
+      for (const [line] of warn.mock.calls) {
+        expect(String(line)).not.toMatch(/203\.0\.113|jane|example\.com/);
+        expect(JSON.parse(String(line))).toEqual({
+          level: "warn",
+          event: "rate_limited",
+          reason: "password-reset",
+          clientHash: hashRateLimitKey(key, secret).slice(0, 12),
+        });
+      }
+    });
+
+    it("never logs an odd-looking key as the name", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const key = useKey(`203.0.113.78 ${run}`);
+      for (let i = 0; i < 4; i++) await consumeRateLimit(db, key, rule, { secret });
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0][0]);
+      expect(line).not.toContain("203.0.113");
+      expect(JSON.parse(line)).toMatchObject({ event: "rate_limited", reason: "unknown" });
+    });
   });
 });

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
+import { logSecurityEvent } from "@/lib/monitoring";
 import { authConfig } from "./config";
 import { clearSessionCookies, readTokenCookies, writeSessionCookies } from "./cookies";
 import { ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "./constants";
@@ -81,6 +82,9 @@ export async function requireCustomer(returnTo = "/account") {
 export async function requireAdmin(returnTo = "/admin"): Promise<Session> {
   const session = await getSession();
   if (!session) redirect(loginUrl(returnTo, "google"));
-  if (!isAdminSession(session, authConfig().adminEmails)) notFound();
+  if (!isAdminSession(session, authConfig().adminEmails)) {
+    logSecurityEvent({ event: "admin_denied", path: returnTo, email: session.email });
+    notFound();
+  }
   return session;
 }

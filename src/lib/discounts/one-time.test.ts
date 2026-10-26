@@ -42,6 +42,14 @@ describe("generateCode", () => {
     expect(seen.size).toBe(2000);
     expect(generateCode("CREDIT")).toMatch(/^CREDIT[A-Z2-9]{8}$/);
   });
+
+  it("can make longer codes that still fit the admin's code rules", () => {
+    for (let i = 0; i < 500; i++) {
+      const code = generateCode("CREDIT", 12);
+      expect(code).toMatch(/^CREDIT[A-HJKMNP-Z2-9]{12}$/);
+      expect(code).toMatch(/^[A-Z0-9]{3,20}$/);
+    }
+  });
 });
 
 /** A fake Stripe that numbers what it creates and can be told to fail. */
@@ -337,7 +345,8 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
       const issued = await createOneTimeCode({ db, stripe }, { amountOffCents: 2500, sourceOrderId: orderId });
 
       expect(issued).toMatchObject({ amountOffCents: 2500, percentOff: null, expiresAt: null, activatesAt: null });
-      expect(issued.code).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+      // Store credit is worth real money, so its codes are longer (12 characters) than thank-you codes (8).
+      expect(issued.code).toMatch(/^CREDIT[A-HJKMNP-Z2-9]{12}$/);
       expect(mocks.coupons.create).toHaveBeenCalledWith(
         expect.objectContaining({ amount_off: 2500, currency: "usd", duration: "once" }),
       );

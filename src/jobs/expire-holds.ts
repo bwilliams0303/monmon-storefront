@@ -11,6 +11,7 @@ import { createPool } from "../lib/db/connect";
 import { activateDueCodes, type ActivateResult, type OneTimeStripe } from "../lib/discounts/one-time";
 import * as schema from "../lib/db/schema";
 import { stockHolds } from "../lib/db/schema";
+import { redactText, reportError } from "../lib/monitoring";
 import { appStageSchema, checkKeyForStage, paymentsTestModeSchema } from "../lib/stage";
 
 /** The slice of the Stripe client the job uses (easy to fake in tests). */
@@ -82,10 +83,7 @@ export async function expireLapsedHolds(deps: {
         );
       result.released.push(sessionId);
     } catch (error) {
-      console.error(
-        `Could not expire checkout session ${sessionId}:`,
-        error instanceof Error ? error.message : error,
-      );
+      reportError(error, { label: `Could not expire checkout session ${sessionId}` });
       result.failed.push(sessionId);
     }
   }
@@ -116,7 +114,7 @@ export type MinuteJobResult = {
   activateCodes: ActivateResult | { error: string };
 };
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const errorText = (error: unknown) => redactText(error instanceof Error ? error.message : String(error));
 
 /**
  * Everything the per-minute job does, in order: expire lapsed checkout holds, then switch on
@@ -135,13 +133,13 @@ export async function runMinuteJob(deps: {
   try {
     result.expireHolds = await expireLapsedHolds(deps);
   } catch (error) {
-    console.error("Expiring lapsed holds failed:", errorText(error));
+    reportError(error, { label: "Expiring lapsed holds failed" });
     result.expireHolds = { error: errorText(error) };
   }
   try {
     result.activateCodes = await activateDueCodes(deps);
   } catch (error) {
-    console.error("Switching on due discount codes failed:", errorText(error));
+    reportError(error, { label: "Switching on due discount codes failed" });
     result.activateCodes = { error: errorText(error) };
   }
   return result;

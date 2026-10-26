@@ -621,7 +621,7 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
       const codes = await returnedCodes(order.id);
       expect(codes).toHaveLength(1);
       expect(codes[0]).toMatchObject({ kind: "store_credit", amountOffCents: 1500, maxRedemptions: 1, expiresAt: null });
-      expect(codes[0].code).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+      expect(codes[0].code).toMatch(/^CREDIT[A-Z2-9]{12}$/);
       expect(couponCreate).toHaveBeenCalledTimes(1);
       expect((await reload(order.id)).storeCreditReturnCodeId).toBe(codes[0].id);
 

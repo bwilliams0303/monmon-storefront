@@ -130,7 +130,7 @@ src/app/            routes: storefront, /cart, /checkout, /account, /admin, /aut
 src/components/     shared UI (storefront, admin, reviews)
 src/lib/            server logic by domain: catalog, cart, checkout, orders, auth, admin, images,
                     reviews, shipping, email, db (schema + client), env, stripe
-src/proxy.ts        optimistic redirect for /account and /admin (real checks are in src/lib/auth/dal.ts)
+src/proxy.ts        origin lock (403 unless the request came through CloudFront) and optimistic redirect for /account and /admin (real checks are in src/lib/auth/dal.ts)
 drizzle/            generated SQL migrations
 scripts/            migrate and seed scripts
 infra/, sst.config.ts   SST (AWS) infrastructure

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetEnvCache } from "@/lib/env";
 import { ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "./constants";
@@ -91,6 +92,30 @@ describe("requireAdmin: Google AND allow-list AND admin group", () => {
   it("denies (404) a Google admin-group user who is not on the allow-list", async () => {
     signInAs({ ...GOOGLE_CLAIMS, email: "stranger@example.com", "cognito:groups": ["admin"] });
     await expect(requireAdmin()).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("logs one structured line with a hash of the email when a signed-in non-admin is refused", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    signInAs({ ...GOOGLE_CLAIMS, email: "Stranger@Example.com", "cognito:groups": ["admin"] });
+    await expect(requireAdmin("/admin/orders")).rejects.toThrow("NOT_FOUND");
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const line = String(warn.mock.calls[0][0]);
+    expect(line).not.toMatch(/stranger|example\.com/i);
+    expect(JSON.parse(line)).toEqual({
+      level: "warn",
+      event: "admin_denied",
+      path: "/admin/orders",
+      emailHash: createHash("sha256").update("stranger@example.com").digest("hex").slice(0, 12),
+    });
+    warn.mockRestore();
+  });
+
+  it("does not log when the visitor is simply signed out", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(requireAdmin()).rejects.toThrow("REDIRECT /auth/login");
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("denies (404) an allow-listed Google user who is not in the admin group", async () => {

@@ -10,6 +10,7 @@ import {
   variants,
 } from "@/lib/catalog/test-db";
 import type { Db } from "@/lib/db";
+import { MAX_HELD_UNITS_PER_CLIENT } from "@/lib/rate-limit/limits";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { reserveStock } from "./holds";
 import { abandonCheckoutSession, startCheckout, type CheckoutStripe } from "./start";
@@ -198,6 +199,94 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     expect(second).toMatchObject({
       ok: false,
       problems: [{ kind: "sold_out", available: 0 }],
+    });
+  });
+
+  describe("per-client cap on held units", () => {
+    const clientHash = (name: string) => `${run}-${name}`.padEnd(64, "0");
+
+    it("records the client key on each hold", async () => {
+      const v = await makeVariant({ stock: 50 });
+      const result = await reserveStock([{ variantId: v.id, quantity: 2 }], db, { keyHash: clientHash("a") });
+      expect(result.ok).toBe(true);
+      expect((await holdsFor([v.id]))[0].clientKeyHash).toBe(clientHash("a"));
+    });
+
+    it("refuses once the client's active holds plus the new cart exceed the cap, and holds nothing", async () => {
+      const v = await makeVariant({ stock: 100 });
+      const client = { keyHash: clientHash("cap") };
+      const first = await reserveStock([{ variantId: v.id, quantity: MAX_HELD_UNITS_PER_CLIENT - 1 }], db, client);
+      expect(first.ok).toBe(true);
+
+      const second = await reserveStock([{ variantId: v.id, quantity: 2 }], db, client);
+      expect(second).toEqual({ ok: false, problems: [], limited: true });
+      expect(await holdsFor([v.id])).toHaveLength(1);
+
+      // Exactly reaching the cap is fine.
+      const third = await reserveStock([{ variantId: v.id, quantity: 1 }], db, client);
+      expect(third.ok).toBe(true);
+    });
+
+    it("refuses a single cart over the cap", async () => {
+      const v = await makeVariant({ stock: 100 });
+      const result = await reserveStock([{ variantId: v.id, quantity: MAX_HELD_UNITS_PER_CLIENT + 1 }], db, {
+        keyHash: clientHash("big"),
+      });
+      expect(result).toMatchObject({ ok: false, limited: true });
+    });
+
+    it("does not count other clients, released holds or expired holds", async () => {
+      const v = await makeVariant({ stock: 200 });
+      const mine = clientHash("mine");
+      await testDb.insert(stockHolds).values([
+        { variantId: v.id, quantity: 15, expiresAt: new Date(Date.now() + 60_000), clientKeyHash: clientHash("other") },
+        { variantId: v.id, quantity: 15, expiresAt: new Date(Date.now() + 60_000), clientKeyHash: mine, status: "released" },
+        { variantId: v.id, quantity: 15, expiresAt: new Date(Date.now() - 60_000), clientKeyHash: mine },
+        // Holds from before the column existed have no client and never count against anyone.
+        { variantId: v.id, quantity: 15, expiresAt: new Date(Date.now() + 60_000) },
+      ]);
+      const result = await reserveStock([{ variantId: v.id, quantity: MAX_HELD_UNITS_PER_CLIENT }], db, { keyHash: mine });
+      expect(result.ok).toBe(true);
+    });
+
+    it("exempts admins from the cap but still records their key", async () => {
+      const v = await makeVariant({ stock: 100 });
+      const client = { keyHash: clientHash("admin"), exempt: true };
+      const result = await reserveStock([{ variantId: v.id, quantity: MAX_HELD_UNITS_PER_CLIENT + 5 }], db, client);
+      expect(result.ok).toBe(true);
+    });
+
+    it("applies no cap when no client is given", async () => {
+      const v = await makeVariant({ stock: 100 });
+      const result = await reserveStock([{ variantId: v.id, quantity: MAX_HELD_UNITS_PER_CLIENT + 5 }], db);
+      expect(result.ok).toBe(true);
+    });
+
+    it("lets a released checkout's units be held again", async () => {
+      const v = await makeVariant({ stock: 100 });
+      const { stripe } = fakeStripe();
+      const client = { keyHash: clientHash("again") };
+      const deps = { db, stripe, baseUrl, stage: "development" as const, client };
+      const cart = [{ variantId: v.id, quantity: MAX_HELD_UNITS_PER_CLIENT }];
+      const started = await startCheckout(cart, deps);
+      if (!started.ok) throw new Error("expected checkout to start");
+      expect(await startCheckout(cart, deps)).toEqual({ ok: false, reason: "limit" });
+
+      await abandonCheckoutSession(started.sessionId, { db, stripe });
+      expect((await startCheckout(cart, deps)).ok).toBe(true);
+    });
+
+    it("lets only one of many simultaneous starts from one client through", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
+      const v = await makeVariant({ stock: 200 });
+      const client = { keyHash: clientHash("race") };
+      const results = await Promise.all(
+        Array.from({ length: 6 }, () =>
+          reserveStock([{ variantId: v.id, quantity: MAX_HELD_UNITS_PER_CLIENT }], db, client),
+        ),
+      );
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      const held = (await holdsFor([v.id])).reduce((total, h) => total + h.quantity, 0);
+      expect(held).toBe(MAX_HELD_UNITS_PER_CLIENT);
     });
   });
 

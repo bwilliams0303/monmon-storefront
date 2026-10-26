@@ -9,6 +9,7 @@ import { env } from "@/lib/env";
 import { consumeRateLimit, waitText } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
 import { PASSWORD_RESET_IP_LIMIT, PASSWORD_RESET_SUBMIT_IP_LIMIT } from "@/lib/rate-limit/limits";
+import { reportError } from "@/lib/monitoring";
 import { createCognitoResetAdapter } from "./cognito";
 import { forgotSchema, PASSWORD_RULES, resetSchema } from "./schemas";
 import { requestPasswordReset, resetPassword, type ResetDeps } from "./service";
@@ -64,7 +65,7 @@ export async function requestPasswordResetAction(_prev: FormState, formData: For
     if (limit.allowed) await requestPasswordReset(deps(), { email: parsed.data.email });
   } catch (error) {
     // Swallowed on purpose: an error message would reveal that the account exists.
-    console.error("[password-reset] request failed", error);
+    reportError(error, { label: "[password-reset] request failed" });
   }
 
   const wait = MIN_REQUEST_MS - (Date.now() - started);
@@ -102,7 +103,7 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
     }
     result = await resetPassword(deps(), parsed.data);
   } catch (error) {
-    console.error("[password-reset] reset failed", error);
+    reportError(error, { label: "[password-reset] reset failed" });
     return { status: "error", message: UNAVAILABLE_MESSAGE, email: parsed.data.email };
   }
 

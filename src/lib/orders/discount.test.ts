@@ -1,9 +1,11 @@
-import { eq, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
 import { discountCodes, orders, type Db } from "@/lib/db";
+import { createOrder } from "./create";
+import { recordOrderDiscount } from "./discount";
 import { processCheckoutSession } from "./process";
-import { sessionPromotionCode } from "./session";
+import { buildOrderDraft, sessionPromotionCode } from "./session";
 import { fakeCheckoutSession, fakeOrdersStripe } from "./test-utils";
 
 // The thank-you offer is one row shared by every test database user, so these tests never issue
@@ -32,6 +34,8 @@ describe("sessionPromotionCode", () => {
     },
   );
 });
+
+const REUSED = /already used on an earlier order/i;
 
 describe.skipIf(!databaseUrl)("recording the discount code on an order (integration)", () => {
   const { pool, db: testDb } = createTestDb();
@@ -62,7 +66,7 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
     return variant;
   }
 
-  async function makeCode() {
+  async function makeCode(kind: "promo" | "thank_you" | "store_credit" = "promo") {
     const n = ++counter;
     const [row] = await testDb
       .insert(discountCodes)
@@ -71,6 +75,7 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
         stripePromotionCodeId: `promo_${run}_${n}`,
         stripeCouponId: `coupon_${run}_${n}`,
         percentOff: 10,
+        kind,
       })
       .returning();
     return row;
@@ -137,7 +142,11 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
 
     const { order, result, sendEmail } = await pay([{ promotion_code: code.stripePromotionCodeId }], failing);
 
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining("Could not record the discount code"), expect.any(Error));
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(logged.mock.calls[0][0]))).toMatchObject({
+      level: "error",
+      message: expect.stringContaining("Could not record the discount code"),
+    });
     expect(result.outcome).toBe("created");
     expect(order).toMatchObject({ discountCodeId: null, discountCode: null, paymentStatus: "paid" });
     expect(sendEmail).toHaveBeenCalledTimes(1);
@@ -158,5 +167,79 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
     const rows = await testDb.select().from(orders).where(eq(orders.stripeCheckoutSessionId, sessionId));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ discountCodeId: code.id, discountCode: code.code });
+  });
+
+  describe.each(["store_credit", "thank_you"] as const)("a single-use %s code", (kind) => {
+    it("is linked to the first order and not to a second one, which is flagged", async () => {
+      const code = await makeCode(kind);
+      const first = await pay([{ promotion_code: code.stripePromotionCodeId }]);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const second = await pay([{ promotion_code: code.stripePromotionCodeId }]);
+      logged.mockRestore();
+
+      expect(first.order).toMatchObject({ discountCodeId: code.id, discountCode: code.code, });
+      expect(first.order.attentionReason ?? "").not.toMatch(REUSED);
+      expect(second.order).toMatchObject({ discountCodeId: null, discountCode: code.code });
+      expect(second.order).toMatchObject({ needsAttention: true });
+      expect(second.order.attentionReason).toMatch(REUSED);
+      expect(second.sendEmail).toHaveBeenCalledTimes(1); // the customer still gets their confirmation
+    });
+
+    it("is idempotent for the same order, even after another order used it", async () => {
+      const code = await makeCode(kind);
+      const first = await pay([{ promotion_code: code.stripePromotionCodeId }]);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      await pay([{ promotion_code: code.stripePromotionCodeId }]);
+      logged.mockRestore();
+
+      const session = { id: "x", discounts: [{ promotion_code: code.stripePromotionCodeId }] };
+      await recordOrderDiscount(db, first.order.id, session);
+      const [again] = await testDb.select().from(orders).where(eq(orders.id, first.order.id));
+      expect(again.discountCodeId).toBe(code.id);
+      expect(again.attentionReason ?? "").not.toMatch(REUSED);
+    });
+
+    it("lets exactly one of two orders recorded at the same moment claim it", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
+      const code = await makeCode(kind);
+      const orderIds: number[] = [];
+      for (let i = 0; i < 2; i++) {
+        const variant = await makeVariant();
+        const sessionId = `${sessionPrefix}${++counter}`;
+        const fake = fakeCheckoutSession({ id: sessionId, lines: [{ variantId: variant.id, quantity: 1 }] });
+        orderIds.push((await createOrder(buildOrderDraft(fake.session, fake.lines), db)).orderId);
+      }
+      const session = { discounts: [{ promotion_code: code.stripePromotionCodeId }] };
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      await Promise.all(orderIds.map((id) => recordOrderDiscount(db, id, session)));
+      logged.mockRestore();
+
+      const rows = await testDb.select().from(orders).where(inArray(orders.id, orderIds));
+      expect(rows.filter((r) => r.discountCodeId === code.id)).toHaveLength(1);
+      expect(rows.filter((r) => REUSED.test(r.attentionReason ?? ""))).toHaveLength(1);
+      expect(rows.every((r) => r.discountCode === code.code)).toBe(true);
+    });
+
+    it("appends to an existing attention reason instead of replacing it", async () => {
+      const code = await makeCode(kind);
+      await pay([{ promotion_code: code.stripePromotionCodeId }]);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const second = await pay([{ promotion_code: code.stripePromotionCodeId }]);
+      logged.mockRestore();
+      await testDb.update(orders).set({ discountCode: null, discountCodeId: null, attentionReason: "Earlier problem." }).where(eq(orders.id, second.order.id));
+
+      logged.mockImplementation(() => {});
+      await recordOrderDiscount(db, second.order.id, { discounts: [{ promotion_code: code.stripePromotionCodeId }] });
+      const [row] = await testDb.select().from(orders).where(eq(orders.id, second.order.id));
+      expect(row.attentionReason).toMatch(/^Earlier problem\. .*already used on an earlier order/i);
+    });
+  });
+
+  it("still lets a promo code be used on many orders", async () => {
+    const code = await makeCode("promo");
+    const a = await pay([{ promotion_code: code.stripePromotionCodeId }]);
+    const b = await pay([{ promotion_code: code.stripePromotionCodeId }]);
+    expect(a.order.discountCodeId).toBe(code.id);
+    expect(b.order.discountCodeId).toBe(code.id);
+    expect(b.order.attentionReason ?? "").not.toMatch(REUSED);
   });
 });

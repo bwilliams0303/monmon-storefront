@@ -4,7 +4,9 @@ import type Stripe from "stripe";
 import type { CartLine } from "@/lib/cart/cookie";
 import type { Db } from "@/lib/db";
 import type { AppStage } from "@/lib/stage";
+import { reportError } from "@/lib/monitoring";
 import {
+  type HoldClient,
   releaseHoldsByIds,
   releaseHoldsBySession,
   reserveStock,
@@ -24,6 +26,7 @@ export type StartCheckoutResult =
   | { ok: true; url: string; sessionId: string }
   | { ok: false; reason: "empty" }
   | { ok: false; reason: "stock"; problems: StockProblem[] }
+  | { ok: false; reason: "limit" }
   | { ok: false; reason: "payment" };
 
 /**
@@ -40,11 +43,14 @@ export async function startCheckout(
     stage: AppStage;
     /** Set when the shopper is signed in (guests check out without it). */
     customer?: { id: number; email: string };
+    /** Who is checking out, for the per-client cap on held stock. Omit for no cap. */
+    client?: HoldClient;
   },
 ): Promise<StartCheckoutResult> {
   if (cart.length === 0) return { ok: false, reason: "empty" };
 
-  const reserved = await reserveStock(cart, deps.db);
+  const reserved = await reserveStock(cart, deps.db, deps.client);
+  if (!reserved.ok && "limited" in reserved) return { ok: false, reason: "limit" };
   if (!reserved.ok) return { ok: false, reason: "stock", problems: reserved.problems };
 
   const holdIds = reserved.holds.map((hold) => hold.id);
@@ -69,10 +75,7 @@ export async function startCheckout(
     await stampHolds(holdIds, session.id, deps.db);
     return { ok: true, url: session.url, sessionId: session.id };
   } catch (error) {
-    console.error(
-      "Checkout session creation failed:",
-      error instanceof Error ? error.message : error,
-    );
+    reportError(error, { label: "Checkout session creation failed" });
     try {
       if (sessionId) await deps.stripe.checkout.sessions.expire(sessionId);
     } catch {
@@ -101,10 +104,7 @@ export async function abandonCheckoutSession(
     await releaseHoldsBySession(sessionId, deps.db);
     return "released";
   } catch (error) {
-    console.error(
-      "Could not abandon checkout session:",
-      error instanceof Error ? error.message : error,
-    );
+    reportError(error, { label: "Could not abandon checkout session" });
     return "unknown";
   }
 }
