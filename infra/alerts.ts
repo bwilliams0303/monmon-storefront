@@ -9,8 +9,11 @@
 //   3. The web function crashing or being throttled (the AWS/Lambda `Errors` and `Throttles`
 //      metrics): an unhandled exception, a timeout or running out of memory writes no error report
 //      above, and a throttled request never starts the function at all.
+// A fourth, separate signal is watched on the web function: a spike of security events (refused
+// sign-ins, rate-limit hits, admin denials), one JSON line each from src/lib/monitoring/security-log.ts.
 // Each alarm emails the address below through one SNS topic. Alarms send on ALARM only (not on
 // recovery) to keep the inbox quiet.
+import { securityEventPattern } from "./alert-patterns";
 import { expireHolds } from "./cron";
 import { site } from "./web";
 
@@ -32,6 +35,10 @@ const appErrorPattern = `"\\"level\\":\\"error\\""`;
 // JSON reports, so Lambda's text format tags them with a bare `ERROR` level. Match those too.
 // (Filter terms are case sensitive; the cron's JSON result lines use lowercase `error`.)
 const cronErrorPattern = `?${appErrorPattern} ?ERROR`;
+
+// Security events (see securityEventPattern) are normal in small numbers: a mistyped link, a
+// shopper pressing Checkout a few times. 20 or more in 5 minutes is not.
+const securityEventThreshold = 20;
 
 const namespace = "MonMonWeb/Production";
 
@@ -91,6 +98,37 @@ if (isProduction) {
 
   errorReportAlarm("Web", "web", webLogGroupName, appErrorPattern);
   errorReportAlarm("Cron", "cron", cronLogGroupName, cronErrorPattern);
+
+  // One alarm for all security events, to keep the inbox quiet. To see which events fired, run this
+  // in CloudWatch Logs Insights on the web function's log group for the alarm's time range:
+  //   fields @timestamp, @message
+  //   | filter @message like /"event":"/
+  //   | parse @message /"event":"(?<event>[a-z_]+)"/
+  //   | stats count(*) by event
+  const securityFilter = new aws.cloudwatch.LogMetricFilter("WebSecurityEventFilter", {
+    name: "monmonweb-production-web-security-events",
+    logGroupName: webLogGroupName,
+    pattern: securityEventPattern,
+    metricTransformation: {
+      name: "WebSecurityEvents",
+      namespace,
+      value: "1",
+      defaultValue: "0",
+    },
+  });
+  new aws.cloudwatch.MetricAlarm("WebSecurityEventAlarm", {
+    name: "monmonweb-production-web-security-events",
+    alarmDescription: `${securityEventThreshold} or more security events (refused sign-ins, rate-limit hits, admin denials, failed password resets) in 5 minutes. Find them in CloudWatch Logs Insights on the web function's log group: filter @message like /"event":"/ and group by the event name.`,
+    namespace,
+    metricName: securityFilter.metricTransformation.name,
+    statistic: "Sum",
+    period: 300,
+    evaluationPeriods: 1,
+    threshold: securityEventThreshold,
+    comparisonOperator: "GreaterThanOrEqualToThreshold",
+    treatMissingData: "notBreaching",
+    alarmActions: [topic.arn],
+  });
 
   // The web function itself failing: crashes, timeouts and out-of-memory kills never reach the
   // app's error reporting, and throttled requests never start the function.

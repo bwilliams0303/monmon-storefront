@@ -102,6 +102,31 @@ describe("checkoutAction rate limit", () => {
     expect(state.error).toMatch(/lot of items on hold/i);
   });
 
+  it("logs checkout_hold_limited with a client hash only, once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "limit" });
+    await checkoutAction();
+    expect(warn).toHaveBeenCalledTimes(1);
+    const line = String(warn.mock.calls[0][0]);
+    expect(line).not.toContain("203.0.113.9");
+    expect(JSON.parse(line)).toEqual({
+      level: "warn",
+      event: "checkout_hold_limited",
+      clientHash: expect.stringMatching(/^[0-9a-f]{12}$/),
+    });
+    warn.mockRestore();
+  });
+
+  it("logs nothing for the other checkout failures", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
+    await checkoutAction();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("does not spend an attempt on an empty cart", async () => {
     readCart.mockResolvedValue([]);
     await expect(checkoutAction()).rejects.toThrow("REDIRECT /cart");
