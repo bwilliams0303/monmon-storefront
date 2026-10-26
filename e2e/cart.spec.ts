@@ -18,7 +18,7 @@ test("add to cart updates the header count, quantity, and removal", async ({ pag
 
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("link", { name: "View cart" })).toBeVisible();
-  await expect(headerCart(page)).toContainText("1 items");
+  await expect(headerCart(page)).toContainText("1 item");
 
   await page.getByRole("link", { name: "View cart" }).click();
   await expect(page).toHaveURL(/\/cart$/);
@@ -37,6 +37,28 @@ test("add to cart updates the header count, quantity, and removal", async ({ pag
   await expect(page.getByRole("heading", { level: 1, name: "Your cart is empty" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Keep shopping" })).toBeVisible();
   await expect(headerCart(page)).toHaveText("Cart");
+});
+
+test("the cart shows subtotal, shipping and tax up front, with policy links by Checkout", async ({ page }) => {
+  // One $32 Pocket Tee is under the free-shipping threshold.
+  await addToCart(page, "/products/pocket-tee?color=Navy&size=M");
+  await page.goto("/cart");
+  const summary = page.getByRole("complementary", { name: "Order summary" });
+  await expect(summary.locator("dt", { hasText: "Subtotal" })).toBeVisible();
+  await expect(summary.getByText("$32.00").first()).toBeVisible();
+  await expect(summary.locator("dt", { hasText: "Shipping" })).toBeVisible();
+  await expect(summary.getByText("$8.00").first()).toBeVisible();
+  await expect(summary.getByText(/Add \$43\.00 more for free shipping/)).toBeVisible();
+  await expect(summary.locator("dt", { hasText: "Sales tax" })).toBeVisible();
+  await expect(summary.getByText("Calculated at checkout")).toBeVisible();
+  await expect(summary.getByRole("link", { name: "Shipping", exact: true })).toHaveAttribute("href", "/policies/shipping");
+  await expect(summary.getByRole("link", { name: "Returns & refunds" })).toHaveAttribute("href", "/policies/returns");
+
+  // Past the threshold shipping reads Free.
+  await page.getByLabel("Quantity").selectOption("3");
+  await page.getByRole("button", { name: "Update" }).click();
+  await expect(summary.getByText("Your order ships free.")).toBeVisible();
+  await expect(summary.locator("dd", { hasText: /^Free$/ })).toBeVisible();
 });
 
 test("a new browser starts with an empty cart", async ({ page }) => {

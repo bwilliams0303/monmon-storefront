@@ -15,14 +15,14 @@ export function Logo({ className = "" }: { className?: string }) {
   );
 }
 
-/** The full stacked logo (lemon over the MON MON wordmark) from public/brand/mon-mon-logo.png. Cream only. */
+/** The full stacked logo (lemon over the MON MON wordmark) from public/brand/mon-mon-logo.png, transparent. Footer and big spaces only; the header keeps <Logo />. */
 export function FullLogo({ className = "", preload = false }: { className?: string; preload?: boolean }) {
   return (
     <Image
       src="/brand/mon-mon-logo.png"
       alt="Mon Mon"
-      width={720}
-      height={682}
+      width={600}
+      height={546}
       preload={preload}
       // Served as-is: the deployed image optimizer (OpenNext 3.9.14 with Next 16.3) fails on local
       // files ("s is not a function"), and this PNG is already small.

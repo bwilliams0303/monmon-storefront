@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-const linkClass = "text-sage-700 underline underline-offset-2 hover:text-ink-900";
+const linkClass = "text-olive underline underline-offset-2 hover:text-olive-deep";
 
 export default async function OrderLinkPage(props: PageProps<"/orders/[token]">) {
   const { token } = await props.params;
@@ -37,10 +37,7 @@ export default async function OrderLinkPage(props: PageProps<"/orders/[token]">)
     redirect(session ? "/account" : `/auth/login?returnTo=${encodeURIComponent("/account")}`);
   }
 
-  const [cancel, thankYou] = await Promise.all([
-    getCancelState(db, order),
-    getThankYouView(db, order.id),
-  ]);
+  const [cancel, thankYou] = await Promise.all([getCancelState(db, order), getThankYouView(db, order.id)]);
   return (
     <OrderDetail order={order} items={items} thankYou={thankYou}>
       {/* A guest's emailed link is their only way in, so the link itself lets them cancel. */}
@@ -52,9 +49,9 @@ export default async function OrderLinkPage(props: PageProps<"/orders/[token]">)
           totalText={formatPrice(order.totalCents)}
         />
       ) : cancel.note ? (
-        <p className="mt-6 border border-line bg-cream-200 p-4 text-sm text-ink-900">{cancel.note}</p>
+        <p className="card mt-6 text-small text-moss">{cancel.note}</p>
       ) : null}
-      <p className="mt-6 border border-line bg-cream-200 p-4 text-sm text-ink-900">
+      <p className="card mt-6 text-small text-moss">
         You don&apos;t need an account for this order.{" "}
         <Link href={`/auth/login?returnTo=${encodeURIComponent("/account")}`} className={linkClass}>
           Sign in or create an account

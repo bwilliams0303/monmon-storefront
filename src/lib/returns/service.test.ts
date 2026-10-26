@@ -1,6 +1,6 @@
 import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
 import { discountCodes, orderItems, orders, returnItems, returns, type Db } from "@/lib/db";
 import { parseReturnForm } from "./schemas";
 import {
@@ -241,7 +241,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
       adminEmail: "admin@example.com",
     });
     expect(row.completedAt).not.toBeNull();
-    expect(row.code).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+    expect(row.code).toMatch(/^CREDIT[A-Z2-9]{12}$/);
     expect(row.items).toEqual([expect.objectContaining({ orderItemId: b.id, quantity: 1, productName: "Tee B" })]);
     expect(await stockOf(vb.id)).toBe(11);
 
@@ -272,7 +272,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     await trackCodes(order.id);
   });
 
-  it("makes one return, one code and one email when the same form is submitted twice at once", async () => {
+  it("makes one return, one code and one email when the same form is submitted twice at once", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const { order, b, vb } = await makeOrder();
     const { stripe, state } = fakeStripe();
     const { deps, sendEmail } = makeDeps(stripe);
@@ -298,7 +298,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     expect(state.couponsCreated).toBe(1);
   });
 
-  it("never returns more than was bought, even with 5 submits at the same time", async () => {
+  it("never returns more than was bought, even with 5 submits at the same time", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const { order, b, vb } = await makeOrder(); // B was bought twice
     const { stripe } = fakeStripe();
     const { deps } = makeDeps(stripe);
@@ -430,7 +430,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     expect((await listReturns(db, order.id))[0].stripeRefundId).toBe(`re_${run}_lost`);
   });
 
-  it("only lets two requests finish one return one at a time", async () => {
+  it("only lets two requests finish one return one at a time", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const { order, b } = await makeOrder();
     const { stripe, state } = fakeStripe();
     const { deps } = makeDeps(stripe);

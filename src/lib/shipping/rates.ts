@@ -1,4 +1,4 @@
-import { LABEL_RATE_PREFERENCE } from "./config";
+import { LABEL_CARRIERS } from "./config";
 
 export type ShippoRate = {
   id: string;
@@ -18,10 +18,11 @@ function cheapest(rates: readonly ShippoRate[]): ShippoRate | undefined {
   )[0];
 }
 
-/** Applies LABEL_RATE_PREFERENCE: cheapest preferred-carrier rate, else cheapest overall. */
+/** Cheapest rate from the first of LABEL_CARRIERS that has one; never any other carrier. */
 export function pickRate(rates: readonly ShippoRate[]): ShippoRate | undefined {
-  const preferred = rates.filter(
-    (rate) => rate.provider.toUpperCase() === LABEL_RATE_PREFERENCE.preferredCarrier,
-  );
-  return cheapest(preferred) ?? cheapest(rates);
+  for (const carrier of LABEL_CARRIERS) {
+    const picked = cheapest(rates.filter((rate) => rate.provider.toUpperCase() === carrier));
+    if (picked) return picked;
+  }
+  return undefined;
 }

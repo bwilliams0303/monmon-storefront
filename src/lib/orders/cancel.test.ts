@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 import { eq, inArray, like } from "drizzle-orm";
 import {
+  CONCURRENT_TEST_TIMEOUT_MS,
   createTestDb,
   databaseUrl,
   products,
@@ -295,7 +296,7 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
       expect(saved.cancelEmailSentAt).not.toBeNull();
     });
 
-    it("makes one refund, one restock and one email when clicked five times at once", async () => {
+    it("makes one refund, one restock and one email when clicked five times at once", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { order, variant } = await makeOrder();
       const { deps, refundCreate, sendEmail } = setup({ refundDelayMs: 30 });
 
@@ -454,7 +455,7 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
       expect(buy).not.toHaveBeenCalled();
     });
 
-    it("lets exactly one win when the window closes while both are in flight", async () => {
+    it("lets exactly one win when the window closes while both are in flight", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const preset = await makePreset();
       vi.spyOn(console, "error").mockImplementation(() => {});
       const outcomes: string[] = [];
@@ -608,7 +609,7 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
     const returnedCodes = (orderId: number) =>
       testDb.select().from(discountCodes).where(eq(discountCodes.sourceOrderId, orderId));
 
-    it("issues one replacement code, however many requests cancel at once, and names it in the email", async () => {
+    it("issues one replacement code, however many requests cancel at once, and names it in the email", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { order } = await makeCreditOrder();
       const { deps, couponCreate, sendEmail } = setup({ refundDelayMs: 20 });
 
@@ -620,7 +621,7 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
       const codes = await returnedCodes(order.id);
       expect(codes).toHaveLength(1);
       expect(codes[0]).toMatchObject({ kind: "store_credit", amountOffCents: 1500, maxRedemptions: 1, expiresAt: null });
-      expect(codes[0].code).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+      expect(codes[0].code).toMatch(/^CREDIT[A-Z2-9]{12}$/);
       expect(couponCreate).toHaveBeenCalledTimes(1);
       expect((await reload(order.id)).storeCreditReturnCodeId).toBe(codes[0].id);
 
@@ -684,7 +685,7 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
       vi.restoreAllMocks();
     });
 
-    it("an oversold order gets exactly one replacement code too, named in the apology email", async () => {
+    it("an oversold order gets exactly one replacement code too, named in the apology email", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { order } = await makeCreditOrder({
         paymentStatus: "refunded",
         fulfillmentStatus: "canceled",

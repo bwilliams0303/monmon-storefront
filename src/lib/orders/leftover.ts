@@ -5,6 +5,7 @@ import { creditLeftovers, discountCodes, orders, type Db } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { storeCreditEmail } from "@/lib/email/returns";
 import { formatPrice } from "@/lib/catalog/format";
+import { reportError } from "@/lib/monitoring";
 
 export type LeftoverDeps = { db: Db; stripe: OneTimeStripe; sendEmail: SendEmail };
 
@@ -24,7 +25,7 @@ export async function issueLeftoverCredit(deps: LeftoverDeps, orderId: number): 
   try {
     await issue(deps, orderId);
   } catch (error) {
-    console.error(`Could not issue the leftover store credit for order ${orderId}:`, error);
+    reportError(error, { label: `Could not issue the leftover store credit for order ${orderId}` });
     try {
       await deps.db
         .update(orders)
@@ -35,7 +36,7 @@ export async function issueLeftoverCredit(deps: LeftoverDeps, orderId: number): 
         })
         .where(and(eq(orders.id, orderId), isNull(orders.attentionReason)));
     } catch (flagError) {
-      console.error(`Could not flag order ${orderId} for its leftover store credit:`, flagError);
+      reportError(flagError, { label: `Could not flag order ${orderId} for its leftover store credit` });
     }
   }
 }

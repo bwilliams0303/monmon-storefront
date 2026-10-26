@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { reportError } from "@/lib/monitoring";
 import { z } from "zod";
 import { fail, formStrings, idSchema, type ActionState } from "@/lib/admin/catalog/parse";
 import { requireAdmin } from "@/lib/auth/dal";
@@ -29,7 +30,7 @@ export async function moderateReviewAction(
     }
     return { status: result.status, message: result.message };
   } catch (error) {
-    console.error("Moderating a review failed:", error);
+    reportError(error, { label: "Moderating a review failed" });
     return fail("Something went wrong on our side. Please try again.");
   }
 }

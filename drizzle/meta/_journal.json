@@ -71,6 +71,20 @@
       "when": 1791938465724,
       "tag": "0009_cancel_window",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792121755809,
+      "tag": "0010_newsletter_signups",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792963125556,
+      "tag": "0011_wide_gambit",
+      "breakpoints": true
     }
   ]
 }

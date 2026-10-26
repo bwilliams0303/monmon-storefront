@@ -4,7 +4,7 @@ import { z } from "zod";
 
 /** Holds the id of the Checkout Session this browser started (httpOnly). */
 export const PENDING_CHECKOUT_COOKIE = "pending_checkout";
-const PENDING_MAX_AGE_SECONDS = 2 * 60 * 60;
+export const PENDING_MAX_AGE_SECONDS = 2 * 60 * 60;
 
 /** Checkout Session ids are `cs_test_...` / `cs_live_...`. Validate before using one anywhere. */
 const sessionIdSchema = z.string().regex(/^cs_(test|live)_[A-Za-z0-9]{10,200}$/);

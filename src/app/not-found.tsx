@@ -1,15 +1,18 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { LemonMark } from "@/components/brand/lemon-mark";
 
+export const metadata: Metadata = { title: "Page not found" };
+
 export default function NotFound() {
   return (
-    <div className="flex flex-col items-center py-16 text-center">
+    <div className="container-page flex flex-col items-center py-20 text-center sm:py-28">
       <LemonMark size={56} />
-      <h1 className="heading-serif mt-6 text-4xl">Page not found</h1>
-      <p className="mt-3 text-ink-600">
+      <h1 className="heading-serif mt-8 text-[40px] sm:text-[52px]">Page not found</h1>
+      <p className="mt-4 max-w-md text-lead text-stone">
         We couldn&apos;t find what you were looking for. Let&apos;s get you back on track.
       </p>
-      <Link href="/collections/all" className="btn-primary mt-8">
+      <Link href="/collections/all" className="btn-primary mt-10">
         Keep shopping
       </Link>
     </div>

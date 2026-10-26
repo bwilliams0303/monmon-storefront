@@ -1,5 +1,29 @@
-/** The header's shop links, in this order. Each is a collection managed at /admin/collections. */
+import { AUDIENCES } from "@/lib/catalog/shop";
+
+/** The header's shop links, in this order. Each audience is a collection managed at /admin/collections. */
 export const SHOP_LINKS = [
-  { href: "/collections/women", label: "Women" },
-  { href: "/collections/baby", label: "Baby" },
+  { href: "/collections/all", label: "Shop all" },
+  ...AUDIENCES.map((a) => ({ href: `/collections/${a.slug}`, label: a.label })),
+] as const;
+
+/** The footer's link columns. */
+export const FOOTER_COLUMNS = [
+  { title: "Shop", links: SHOP_LINKS },
+  {
+    title: "Help",
+    links: [
+      { href: "/policies/shipping", label: "Shipping" },
+      { href: "/policies/returns", label: "Returns & refunds" },
+    ],
+  },
+  {
+    title: "Mon Mon",
+    links: [
+      { href: "/about", label: "Our story" },
+      { href: "/policies/privacy", label: "Privacy" },
+      { href: "/policies/cookies", label: "Cookies" },
+      { href: "/policies/terms", label: "Terms" },
+      { href: "/policies/accessibility", label: "Accessibility" },
+    ],
+  },
 ] as const;

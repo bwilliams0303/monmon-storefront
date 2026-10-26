@@ -10,12 +10,17 @@ import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
 import { sesIdentitiesArn, sesSender, siteDomain, siteRedirectDomains, siteUrl } from "./domain";
 import { paymentsEnvironment } from "./payments";
+import { originVerifySecret, siteEdge } from "./edge";
+import { storeEnvironment } from "./store";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {
   // SST creates the certificate and the DNS records in the wearmonmon.com Route 53 zone.
   // Production also redirects www.wearmonmon.com to the apex (none on other stages).
   domain: { name: siteDomain, redirects: siteRedirectDomains, dns: sst.aws.dns() },
+  // CloudFront Functions at the edge: the origin lock, the trusted client IP, nosniff/HSTS on static
+  // files, and on staging the team's username and password (infra/edge.ts).
+  edge: siteEdge,
   permissions: [
     // Product photo uploads and deletes (src/lib/images/storage.ts). Deliberately not
     // `link: [imagesBucket]`, which would grant s3:* on the bucket, including changing its policy.
@@ -41,12 +46,16 @@ export const site = new sst.aws.Nextjs("Web", {
     // (unless production is on test keys: PAYMENTS_TEST_MODE, infra/payments.ts).
     APP_STAGE: $app.stage,
     ...paymentsEnvironment,
+    // STORE_CLOSED=true while production checkout is closed to the public (infra/store.ts).
+    ...storeEnvironment,
     DATABASE_URL: databaseUrl.value,
     STRIPE_SECRET_KEY: stripeSecretKey.value,
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret.value,
     SHIPPO_API_TOKEN: shippoApiToken.value,
     ADMIN_EMAILS: adminEmails.value,
     PASSWORD_RESET_SECRET: passwordResetSecret.value,
+    // Requests must carry this in x-monmon-origin-verify, which only CloudFront adds (src/proxy.ts).
+    ORIGIN_VERIFY_SECRET: originVerifySecret,
     IMAGES_BUCKET: imagesBucket.name,
     IMAGES_CDN_URL: imagesCdnUrl,
     COGNITO_USER_POOL_ID: userPool.id,

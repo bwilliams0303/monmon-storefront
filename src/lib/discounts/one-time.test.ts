@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { updateThankYouOffer } from "@/lib/admin/discounts/one-time";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { discountCodes, orders, thankYouOffer, type Db } from "@/lib/db";
 import {
   activateDueCodes,
@@ -41,6 +41,14 @@ describe("generateCode", () => {
     }
     expect(seen.size).toBe(2000);
     expect(generateCode("CREDIT")).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+  });
+
+  it("can make longer codes that still fit the admin's code rules", () => {
+    for (let i = 0; i < 500; i++) {
+      const code = generateCode("CREDIT", 12);
+      expect(code).toMatch(/^CREDIT[A-HJKMNP-Z2-9]{12}$/);
+      expect(code).toMatch(/^[A-Z0-9]{3,20}$/);
+    }
   });
 });
 
@@ -243,7 +251,7 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
       expect(await rowsForOrder(orderId)).toHaveLength(1);
     });
 
-    it("makes exactly one row and one Stripe promotion code when called at the same time", async () => {
+    it("makes exactly one row and one Stripe promotion code when called at the same time", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { stripe, mocks, state } = fakeStripe();
       const orderId = await makeOrder();
       const activatesAt = new Date(Date.now() + HOUR);
@@ -337,7 +345,8 @@ describe.skipIf(!databaseUrl)("one-time codes (integration)", () => {
       const issued = await createOneTimeCode({ db, stripe }, { amountOffCents: 2500, sourceOrderId: orderId });
 
       expect(issued).toMatchObject({ amountOffCents: 2500, percentOff: null, expiresAt: null, activatesAt: null });
-      expect(issued.code).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+      // Store credit is worth real money, so its codes are longer (12 characters) than thank-you codes (8).
+      expect(issued.code).toMatch(/^CREDIT[A-HJKMNP-Z2-9]{12}$/);
       expect(mocks.coupons.create).toHaveBeenCalledWith(
         expect.objectContaining({ amount_off: 2500, currency: "usd", duration: "once" }),
       );

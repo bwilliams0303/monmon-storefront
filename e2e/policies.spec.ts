@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+
+const pages = [
+  ["privacy", "/policies/privacy", "Privacy policy"],
+  ["cookies", "/policies/cookies", "Cookie policy"],
+  ["terms", "/policies/terms", "Terms of service"],
+  ["returns", "/policies/returns", "Returns & refunds"],
+  ["shipping", "/policies/shipping", "Shipping policy"],
+  ["accessibility", "/policies/accessibility", "Accessibility statement"],
+] as const;
+
+for (const [name, path, title] of pages) {
+  test(`${name} policy loads with its heading`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(page).toHaveTitle(new RegExp(title));
+  });
+}
+
+test("cookie policy lists the cookies the site sets", async ({ page }) => {
+  await page.goto("/policies/cookies");
+  const table = page.getByRole("table", { name: "Cookies set by this site" });
+  for (const name of ["cart", "pending_checkout", "mm_id", "mm_refresh", "mm_auth_tx"]) {
+    await expect(table.getByRole("rowheader", { name, exact: true })).toBeVisible();
+  }
+});
+
+test("terms has a reviews section to link to", async ({ page }) => {
+  await page.goto("/policies/terms#reviews");
+  await expect(page.locator("section#reviews").getByRole("heading", { level: 2, name: "Reviews" })).toBeVisible();
+});
+
+test("privacy policy covers deletion requests, Do Not Track and children", async ({ page }) => {
+  await page.goto("/policies/privacy");
+  for (const heading of ["Do Not Track", "Seeing, fixing and deleting your information", "Children", "Cookies"]) {
+    await expect(page.getByRole("heading", { level: 2, name: heading })).toBeVisible();
+  }
+  await expect(page.getByRole("link", { name: "cookie policy" })).toHaveAttribute("href", "/policies/cookies");
+});
+
+test("footer links every policy, shows no unfilled placeholder and no address", async ({ page }) => {
+  await page.goto("/policies/privacy");
+  const footer = page.getByRole("contentinfo");
+  for (const [label, href] of [
+    ["Shipping", "/policies/shipping"],
+    ["Returns & refunds", "/policies/returns"],
+    ["Privacy", "/policies/privacy"],
+    ["Cookies", "/policies/cookies"],
+    ["Terms", "/policies/terms"],
+    ["Accessibility", "/policies/accessibility"],
+  ] as const) {
+    await expect(footer.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
+  }
+  // The legal name and contact email are still [placeholders], so the store name stands in and
+  // there's no mailto link until the owner fills them in (src/lib/policies/business-facts.ts).
+  await expect(footer.getByText(/© \d{4} Mon Mon/)).toBeVisible();
+  await expect(footer.getByText(/\[/)).toHaveCount(0);
+  await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await expect(footer.getByText(/Orem|Utah|mailing address/i)).toHaveCount(0);
+});

@@ -31,12 +31,12 @@ function Field(props: {
         {...input}
       />
       {hint && !error ? (
-        <p id={`${id}-hint`} className="text-xs text-ink-600">
+        <p id={`${id}-hint`} className="text-small text-stone">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="border-l-2 border-berry-700 pl-3 text-sm text-ink-900">
+        <p id={`${id}-error`} role="alert" className="border-l-2 border-moss pl-3 text-small text-moss">
           {error}
         </p>
       ) : null}
@@ -49,8 +49,15 @@ export function ResetForm() {
   const errors = state.fieldErrors ?? {};
 
   return (
-    <form action={formAction} className="mt-6 space-y-4" noValidate>
-      <Field id="email" label="Email" type="email" autoComplete="email" error={errors.email} defaultValue={state.email} />
+    <form action={formAction} className="mt-8 space-y-5" noValidate>
+      <Field
+        id="email"
+        label="Email"
+        type="email"
+        autoComplete="email"
+        error={errors.email}
+        defaultValue={state.email}
+      />
       <Field
         id="code"
         label="Code from the email"
@@ -67,13 +74,17 @@ export function ResetForm() {
         error={errors.password}
         hint="At least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol."
       />
-      <Field id="confirm" label="Confirm new password" type="password" autoComplete="new-password" error={errors.confirm} />
+      <Field
+        id="confirm"
+        label="Confirm new password"
+        type="password"
+        autoComplete="new-password"
+        error={errors.confirm}
+      />
 
       <div aria-live="polite">
         {state.message ? (
-          <p className="border border-line border-l-berry-700 bg-cream-200 p-4 text-sm text-ink-900">
-            {state.message}
-          </p>
+          <p className="border-l-2 border-moss bg-oat p-4 text-small text-moss">{state.message}</p>
         ) : null}
       </div>
 
@@ -81,8 +92,11 @@ export function ResetForm() {
         {pending ? "Saving..." : "Set new password"}
       </button>
 
-      <p className="text-sm text-ink-600">
-        <Link href="/auth/forgot" className="text-sage-700 underline underline-offset-2 hover:text-ink-900">
+      <p className="text-small text-stone">
+        <Link
+          href="/auth/forgot"
+          className="inline-flex min-h-[44px] items-center text-olive underline underline-offset-2 hover:text-olive-deep"
+        >
           Send a new code
         </Link>
       </p>

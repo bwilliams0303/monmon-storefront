@@ -3,11 +3,18 @@ import { hasSessionCookie } from "@/lib/auth/dal";
 import { cartItemCount } from "@/lib/cart/cookie";
 import { readCart } from "@/lib/cart/store";
 import { Logo } from "@/components/brand/logo";
+import { AccountIcon, BagIcon, SearchIcon } from "@/components/icons";
 import { MobileMenu } from "@/components/mobile-menu";
 import { SHOP_LINKS } from "@/lib/nav";
 
-const linkClass = "py-2 text-[15px] text-moss hover:text-olive hover:underline underline-offset-4";
+const navLink = "nav-caps py-2 text-moss underline-offset-[6px] hover:text-olive hover:underline";
+const iconLink =
+  "relative inline-flex h-11 w-11 items-center justify-center text-moss hover:text-olive";
 
+/**
+ * Linen bar under the announcement: shop links on the left, the MON MON wordmark centred, and
+ * search, account and cart icons on the right. Phones get a menu button in place of the links.
+ */
 export async function SiteHeader() {
   const [cart, signedIn] = await Promise.all([readCart(), hasSessionCookie()]);
   const cartCount = cartItemCount(cart);
@@ -19,15 +26,15 @@ export async function SiteHeader() {
     : { href: "/auth/login", label: "Sign in", plain: true };
 
   return (
-    <header className="relative bg-cream">
-      <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:h-[88px] sm:px-6">
+    <header className="relative border-b border-line bg-linen">
+      <div className="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center sm:h-[84px]">
         <div className="justify-self-start">
           <MobileMenu account={account} />
-          <nav aria-label="Shop" className="hidden md:block">
-            <ul className="flex items-center gap-8">
+          <nav aria-label="Shop" className="hidden lg:block">
+            <ul className="flex items-center gap-7">
               {SHOP_LINKS.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className={linkClass}>
+                  <Link href={link.href} className={navLink}>
                     {link.label}
                   </Link>
                 </li>
@@ -41,33 +48,39 @@ export async function SiteHeader() {
         </Link>
 
         <nav aria-label="Account and cart" className="justify-self-end">
-          <ul className="flex items-center gap-8">
-            <li className="hidden md:block">
-              <Link href="/about" className={linkClass}>
-                About
+          <ul className="-mr-2.5 flex items-center gap-0.5 sm:gap-1.5">
+            <li>
+              <Link href="/search" className={iconLink}>
+                <SearchIcon />
+                <span className="sr-only">Search</span>
               </Link>
             </li>
-            <li className="hidden md:block">
+            <li className="hidden sm:block">
               {account.plain ? (
-                <a href={account.href} className={linkClass}>
-                  {account.label}
+                <a href={account.href} className={iconLink}>
+                  <AccountIcon />
+                  <span className="sr-only">{account.label}</span>
                 </a>
               ) : (
-                <Link href={account.href} className={linkClass}>
-                  {account.label}
+                <Link href={account.href} className={iconLink}>
+                  <AccountIcon />
+                  <span className="sr-only">{account.label}</span>
                 </Link>
               )}
             </li>
             <li>
-              <Link href="/cart" className={linkClass}>
-                Cart
+              <Link href="/cart" className={iconLink}>
+                <BagIcon />
+                <span className="sr-only">
+                  Cart{cartCount > 0 ? `, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : ""}
+                </span>
                 {cartCount > 0 ? (
-                  <>
-                    <span aria-hidden="true" className="ml-1.5 text-stone">
-                      {cartCount}
-                    </span>
-                    <span className="sr-only">, {cartCount} items</span>
-                  </>
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0.5 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-olive px-1 text-[11px] leading-none text-warm-white"
+                  >
+                    {cartCount}
+                  </span>
                 ) : null}
               </Link>
             </li>

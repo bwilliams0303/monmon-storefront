@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { FullLogo } from "@/components/brand/logo";
-import { ProductGrid } from "@/components/product-grid";
-import { getActiveProducts } from "@/lib/catalog/queries";
+import { Benefits } from "@/components/home/benefits";
+import { BrandNote } from "@/components/home/brand-note";
+import { Details } from "@/components/home/details";
+import { Hero } from "@/components/home/hero";
+import { MadeToMatch } from "@/components/home/made-to-match";
+import { Prints } from "@/components/home/prints";
+import { getActiveProducts, getPrintSummaries } from "@/lib/catalog/queries";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -12,33 +15,21 @@ export const metadata: Metadata = {
   openGraph: { title: SITE_NAME, description: SITE_DESCRIPTION, url: "/" },
 };
 
-const FEATURED_COUNT = 4;
+const FAVORITES_COUNT = 3;
 
 export default async function HomePage() {
-  const featured = await getActiveProducts({ limit: FEATURED_COUNT });
+  const prints = await getPrintSummaries();
+  // Only needed when no prints are set up, so the section is never empty.
+  const favorites = prints.length === 0 ? await getActiveProducts({ limit: FAVORITES_COUNT }) : [];
 
   return (
     <>
-      <section className="flex flex-col items-center px-4 py-12 text-center sm:py-24">
-        <FullLogo preload className="h-auto w-40 sm:w-52" />
-        <h1 className="heading-serif mt-10 max-w-3xl text-4xl sm:text-6xl">
-          Matching pajamas for the whole family
-        </h1>
-        <p className="mt-6 max-w-xl text-lg text-ink-600">
-          Made for slow mornings and soft nights.
-        </p>
-        <Link href="/collections/all" className="btn-primary mt-12 inline-block">
-          Shop the collection
-        </Link>
-      </section>
-
-      <section aria-labelledby="featured-heading" className="mt-12 border-t border-line pt-12">
-        <p className="label-caps">Featured</p>
-        <h2 id="featured-heading" className="heading-serif mb-12 mt-2 text-3xl">
-          Soft favorites
-        </h2>
-        <ProductGrid products={featured} headingLevel="h3" />
-      </section>
+      <Hero />
+      <Benefits />
+      <Prints prints={prints} favorites={favorites} />
+      <Details />
+      <MadeToMatch prints={prints} />
+      <BrandNote />
     </>
   );
 }

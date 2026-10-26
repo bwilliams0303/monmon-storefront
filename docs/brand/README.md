@@ -1,3 +1,5 @@
+> **Superseded in part by style guide v3 (2026-10-15).** For colours, type, components and layout, follow `USAGE.md`, which is current.
+
 # Mon Mon
 
 Made for slow mornings and soft nights. Mon Mon is a small family business selling family sleepwear and baby basics, online at wearmonmon.com and in local boutiques.

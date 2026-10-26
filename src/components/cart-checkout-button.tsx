@@ -22,7 +22,7 @@ export function CartCheckoutButton({ disabled }: { disabled: boolean }) {
       >
         {pending ? "Starting checkout..." : "Checkout"}
       </button>
-      <p role="alert" className="mt-2 min-h-5 text-sm text-ink-900">
+      <p role="alert" className="mt-3 min-h-5 text-small text-moss">
         {state.error}
       </p>
     </form>

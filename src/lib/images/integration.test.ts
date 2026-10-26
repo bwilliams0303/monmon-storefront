@@ -86,8 +86,20 @@ describe.skipIf(!s3Endpoint)("image storage (S3 emulator)", () => {
   });
 });
 
+// The S3 emulator is shared by every suite on this machine, including suites run against other copies
+// of the database (which hand out the same product ids). So these tests only look at, and only delete,
+// the objects their own uploads made: each upload's keys share a random id.
 describe.skipIf(!s3Endpoint || !hasDb)("uploadProductImage (S3 + Postgres)", () => {
   let productId: number;
+  const uploadIds: string[] = [];
+  const keysOf = async (id: number) => {
+    const keys = await listKeys(`products/${id}/`);
+    return keys.filter((key) => uploadIds.some((uploadId) => key?.includes(uploadId)));
+  };
+  /** The random id in an uploaded image's URLs (`products/<product>/<id>-<width>.webp`). */
+  const remember = (url: string) => {
+    uploadIds.push(url.split("/").pop()!.replace(/-\d+\.webp$/, ""));
+  };
 
   beforeAll(async () => {
     for (const [key, value] of Object.entries(defaults)) {
@@ -104,7 +116,7 @@ describe.skipIf(!s3Endpoint || !hasDb)("uploadProductImage (S3 + Postgres)", () 
   afterAll(async () => {
     // Cascades to the product's images rows.
     await getDb().delete(products).where(eq(products.id, productId));
-    for (const key of await listKeys(`products/${productId}/`)) {
+    for (const key of await keysOf(productId)) {
       await deleteImageObjects([`${env().IMAGES_CDN_URL}/${key}`]);
     }
   });
@@ -120,6 +132,8 @@ describe.skipIf(!s3Endpoint || !hasDb)("uploadProductImage (S3 + Postgres)", () 
       alt: "second",
       data: await photo(300, 300),
     });
+    remember(first.url400);
+    remember(second.url400);
 
     expect([first.position, second.position]).toEqual([0, 1]);
     expect(first).toMatchObject({ width: 1600, height: 1067, alt: "first" });
@@ -133,11 +147,12 @@ describe.skipIf(!s3Endpoint || !hasDb)("uploadProductImage (S3 + Postgres)", () 
     expect((await fetch(first.url1600)).status).toBe(404);
     expect(await deleteProductImage(first.id)).toBe(false);
     await deleteProductImage(second.id);
-    expect(await listKeys(`products/${productId}/`)).toEqual([]);
+    expect(await keysOf(productId)).toEqual([]);
   });
 
   it("removes uploaded objects when the insert fails", async () => {
-    const missingProductId = 2_147_483_000;
+    // A product id no database here has, picked at random so suites sharing the emulator use different ones.
+    const missingProductId = 2_000_000_000 + Math.floor(Math.random() * 100_000_000);
     await expect(
       uploadProductImage({
         productId: missingProductId,

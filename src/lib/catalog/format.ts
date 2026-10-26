@@ -5,17 +5,25 @@ export function formatPrice(cents: number): string {
   return usd.format(cents / 100);
 }
 
+/** Browsing price, plain per the style guide: 6800 -> "$68", 2850 -> "$28.50". Cart and checkout keep cents. */
+export function formatPriceShort(cents: number): string {
+  return formatPrice(cents).replace(/\.00$/, "");
+}
+
 /** 2800 -> "28.00" (schema.org offer price) */
 export function centsToDecimal(cents: number): string {
   return (cents / 100).toFixed(2);
 }
 
 /** "$28.00", or "From $28.00" when prices differ. Null when there are no prices. */
-export function priceLabel(prices: readonly number[]): string | null {
+export function priceLabel(
+  prices: readonly number[],
+  format: (cents: number) => string = formatPrice,
+): string | null {
   if (prices.length === 0) return null;
   const min = Math.min(...prices);
   const max = Math.max(...prices);
-  return min === max ? formatPrice(min) : `From ${formatPrice(min)}`;
+  return min === max ? format(min) : `From ${format(min)}`;
 }
 
 /** Collapses whitespace and truncates to `max` characters on a word boundary. */

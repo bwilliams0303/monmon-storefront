@@ -1,6 +1,6 @@
 // Shared Tailwind class strings for the admin screens.
 export const inputClass =
-  "w-full rounded-md border border-line bg-cream-100 px-3 py-2 text-sm text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sage-700 disabled:bg-cream-300";
+  "w-full rounded-md border border-sage bg-cream-100 px-3 py-2 text-sm text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sage-700 disabled:bg-cream-300";
 
 const buttonBase =
   "inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 disabled:cursor-not-allowed disabled:opacity-60";
@@ -22,3 +22,7 @@ export const statusStyles: Record<string, string> = {
   approved: "bg-green-100 text-green-900",
   rejected: "bg-cream-300 text-ink-900",
 };
+
+/** One-line help for the photo description field (alt text), shown wherever it is asked for. */
+export const ALT_HINT =
+  "Describe the photo for people who can't see it, e.g. \"Sage kids' pajama set, front view\".";

@@ -52,6 +52,12 @@ describe("redactText", () => {
     expect(out).toBe("GET /auth/callback?code=[REDACTED]&state=[REDACTED] failed");
   });
 
+  it("removes the discount code Stripe names in an error", () => {
+    const out = redactText("An active promotion code with `code: SUMMER10` already exists.");
+    expect(out).not.toContain("SUMMER10");
+    expect(out).toContain("already exists");
+  });
+
   it("leaves ordinary text and Node error codes alone", () => {
     const text = "connect ECONNREFUSED 127.0.0.1:5432 (code: 'ECONNREFUSED')";
     expect(redactText(text)).toBe(text);
@@ -122,6 +128,14 @@ describe("buildErrorReport", () => {
     expect(report.message).toContain("j***@example.com");
   });
 
+  it("puts the label in front of the redacted message", () => {
+    const report = buildErrorReport(new Error("No such customer for jane@example.com"), {
+      label: "Return 12: refund not saved",
+    });
+    expect(report.message).toBe("Return 12: refund not saved: No such customer for j***@example.com");
+    expect(report.level).toBe("error");
+  });
+
   it("handles thrown non-errors", () => {
     expect(buildErrorReport("plain string").message).toBe("plain string");
     expect(buildErrorReport({ digest: "abc" }).digest).toBe("abc");
@@ -142,6 +156,8 @@ describe("reportError", () => {
     expect(spy).toHaveBeenCalledTimes(1);
     const line = String(spy.mock.calls[0]?.[0]);
     expect(line).not.toContain("\n");
+    // The production alert's metric filter (infra/alerts.ts) matches this exact phrase.
+    expect(line).toContain('"level":"error"');
     const parsed = JSON.parse(line);
     expect(parsed).toMatchObject({
       level: "error",

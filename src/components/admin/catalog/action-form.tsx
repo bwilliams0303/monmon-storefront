@@ -1,12 +1,16 @@
 "use client";
 
 import {
+  cloneElement,
   createContext,
+  isValidElement,
   startTransition,
   useActionState,
   useContext,
   useEffect,
+  useId,
   useRef,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import { IDLE, type ActionState } from "@/lib/admin/catalog/parse";
@@ -81,18 +85,38 @@ type FieldProps = {
   className?: string;
 };
 
-/** Label + input (passed as children) + the error the server returned for this field. */
+/**
+ * Label + input (passed as children) + the hint and the error the server returned for this field.
+ * The input is marked invalid and points at the hint and error (aria-describedby) so a screen
+ * reader reads them with the field.
+ */
 export function Field({ label, name, hint, children, className }: FieldProps) {
   const error = useContext(Ctx).state.fieldErrors?.[name];
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ");
+
+  const control = isValidElement(children)
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+        ...(describedBy ? { "aria-describedby": describedBy } : {}),
+        ...(error ? { "aria-invalid": true } : {}),
+      })
+    : children;
+
   return (
     <div className={className}>
       <label className={labelClass}>
         {label}
-        <span className="mt-1 block font-normal">{children}</span>
+        <span className="mt-1 block font-normal">{control}</span>
       </label>
-      {hint ? <p className={hintClass}>{hint}</p> : null}
+      {hint ? (
+        <p id={hintId} className={hintClass}>
+          {hint}
+        </p>
+      ) : null}
       {error ? (
-        <p className="mt-1 text-sm font-medium text-red-700" role="alert">
+        <p id={errorId} className="mt-1 text-sm font-medium text-red-700" role="alert">
           {error}
         </p>
       ) : null}

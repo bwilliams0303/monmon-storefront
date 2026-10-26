@@ -15,6 +15,7 @@ import {
 import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from "@/lib/returns/reasons";
 import { summarizeReturns, type ReturnRow } from "@/lib/returns/service";
 import { stripeDashboardUrl } from "@/lib/stripe-dashboard";
+import { NewTabNote } from "@/components/new-tab-note";
 
 const link =
   "rounded underline hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700";
@@ -123,10 +124,12 @@ export function ReturnsSection({
                   <p className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
                     <a href={labelUrl} target="_blank" rel="noopener noreferrer" className={link}>
                       Open label
+                      <NewTabNote />
                     </a>
                     {trackingUrl ? (
                       <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className={link}>
                         Tracking {label.trackingNumber}
+                        <NewTabNote />
                       </a>
                     ) : label.trackingNumber ? (
                       <span>Tracking {label.trackingNumber}</span>
@@ -209,6 +212,7 @@ export function ReturnsSection({
                     className={link}
                   >
                     Refund {row.stripeRefundId} in Stripe
+                    <NewTabNote />
                   </a>
                 </p>
               ) : null}

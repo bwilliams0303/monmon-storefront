@@ -27,6 +27,7 @@ import {
 import { listReturnLabels } from "@/lib/returns/label";
 import { listReturns, returnedQuantities } from "@/lib/returns/service";
 import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
+import { NewTabNote } from "@/components/new-tab-note";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -162,7 +163,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             ) : (
               <p className="mt-2 text-sm text-ink-900">
                 Customer chose: {order.shippingRateName ?? "standard shipping"}. The cheapest USPS
-                label is bought automatically.
+                label is bought automatically (UPS only if USPS has no rate).
               </p>
             )}
             {labelAlreadyBought ? null : (
@@ -236,11 +237,13 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
               {labelUrl ? (
                 <a href={labelUrl} target="_blank" rel="noopener noreferrer" className={`font-semibold text-ink-900 ${link}`}>
                   Print label
+                  <NewTabNote />
                 </a>
               ) : null}
               {trackingUrl ? (
                 <a href={trackingUrl} target="_blank" rel="noopener noreferrer" className={link}>
                   Tracking {order.trackingNumber}
+                  <NewTabNote />
                 </a>
               ) : order.trackingNumber ? (
                 <span>Tracking {order.trackingNumber}</span>
@@ -372,6 +375,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 className={link}
               >
                 {isStripeTestMode() ? "View in Stripe (test mode)" : "View in Stripe"}
+                <NewTabNote />
               </a>
             </p>
           ) : (

@@ -8,12 +8,15 @@ import { getSession } from "@/lib/auth/dal";
 import { writeCart, readCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
+import { logSecurityEvent } from "@/lib/monitoring";
 import { siteUrl } from "@/lib/site";
-import { isBrowseOnly } from "@/lib/stage";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
-import { consumeRateLimit, waitText } from "@/lib/rate-limit";
+import { consumeRateLimit, hashRateLimitKey, waitText } from "@/lib/rate-limit";
 import { CHECKOUT_START_LIMIT } from "@/lib/rate-limit/limits";
 import { getStripe } from "@/lib/stripe";
+import { isAdminSession } from "@/lib/auth/session";
+import { checkoutAllowedFor } from "./access";
+import { mayLookUpCheckoutSession } from "./known-session";
 import {
   clearPendingSessionId,
   parseSessionId,
@@ -29,9 +32,12 @@ export type CheckoutState = { error: string | null };
  * quantities) is read on the server and everything else comes from the database.
  */
 export async function checkoutAction(): Promise<CheckoutState> {
-  // The real guard for browse-only mode (production on test keys). It runs before the cart is
-  // read, the rate limit is spent, or any stock hold or Stripe session is created.
-  if (isBrowseOnly()) {
+  // The real guard while the store is closed (see isStoreClosed). Only admins get through, so the
+  // owner can make a test purchase. It runs before the cart is read, the rate limit is spent, or
+  // any stock hold or Stripe session is created. getSession is cached, so reading it here is the
+  // same read the signed-in prefill below uses.
+  const session = await getSession();
+  if (!checkoutAllowedFor(session)) {
     return {
       error:
         "Checkout isn't open yet. We're opening soon and can't take orders right now. Nothing was charged.",
@@ -45,7 +51,8 @@ export async function checkoutAction(): Promise<CheckoutState> {
 
   // Each start holds stock for 15 minutes, so a per-IP cap stops fresh-cookie hold griefing.
   // Checked before anything is created: a limited request takes no holds at all.
-  const limit = await consumeRateLimit(db, `checkout:${await getClientIp()}`, CHECKOUT_START_LIMIT);
+  const ip = await getClientIp();
+  const limit = await consumeRateLimit(db, `checkout:${ip}`, CHECKOUT_START_LIMIT);
   if (!limit.allowed) {
     return {
       error: `Too many checkout attempts. Your cart is saved; please try again in ${waitText(limit.retryAfterSeconds)}.`,
@@ -60,17 +67,22 @@ export async function checkoutAction(): Promise<CheckoutState> {
   if (previous) await abandonCheckoutSession(previous, { db, stripe });
 
   // Signed in: prefill the email and tie the order to the account. Guests are fine too.
-  const session = await getSession();
   const customer = session
     ? await upsertCustomer(db, session, authConfig().adminEmails)
     : undefined;
 
+  const holdKeyHash = hashRateLimitKey(`checkout-hold:${ip}`, env().PASSWORD_RESET_SECRET);
   const result = await startCheckout(cart, {
     db,
     stripe,
     baseUrl: siteUrl(),
     stage: env().APP_STAGE,
     customer: customer ? { id: customer.id, email: customer.email } : undefined,
+    // Each hold records who made it, so one client can't hold the whole shop (reserveStock).
+    client: {
+      keyHash: holdKeyHash,
+      exempt: session !== null && isAdminSession(session, authConfig().adminEmails),
+    },
   });
 
   if (result.ok) {
@@ -79,6 +91,13 @@ export async function checkoutAction(): Promise<CheckoutState> {
   }
   if (result.reason === "stock") redirect("/cart?notice=stock");
   if (result.reason === "empty") redirect("/cart");
+  if (result.reason === "limit") {
+    logSecurityEvent({ event: "checkout_hold_limited", clientHash: holdKeyHash });
+    return {
+      error:
+        "You already have a lot of items on hold. Your cart is saved; please try again in a few minutes, or remove some items and try again.",
+    };
+  }
   return {
     error:
       "We couldn't start checkout right now. Your cart is saved and nothing was charged. Please try again in a moment.",
@@ -93,6 +112,8 @@ export async function checkoutAction(): Promise<CheckoutState> {
 export async function finishCheckoutAction(rawSessionId: string): Promise<void> {
   const sessionId = parseSessionId(rawSessionId);
   if (!sessionId || sessionId !== (await readPendingSessionId())) return;
+  // The cookie is client-controlled, so only a session id we issued, and only a few times, reaches Stripe.
+  if (!(await mayLookUpCheckoutSession(sessionId))) return;
 
   try {
     const session = await getStripe().checkout.sessions.retrieve(sessionId);

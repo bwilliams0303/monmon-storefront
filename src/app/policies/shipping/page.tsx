@@ -20,7 +20,10 @@ export default function ShippingPolicyPage() {
   const threshold = formatPrice(STORE_CONFIG.freeShippingThresholdCents);
 
   return (
-    <PolicyPage title="Shipping policy">
+    <PolicyPage
+      title="Shipping policy"
+      lead="Every order is packed by us and shipped within the US."
+    >
       <PolicySection title="Where we ship">
         <p>
           We ship within the United States only. We can&apos;t ship to other countries yet. We
@@ -59,8 +62,14 @@ export default function ShippingPolicyPage() {
           </li>
         </PolicyList>
         <p>
-          These are estimates, not guarantees. Busy seasons, weather and carrier delays can add
-          time.
+          Delivery times are estimates, because the carrier sets them. Busy seasons, weather and carrier
+          delays can add time.
+        </p>
+        <p>
+          <strong className="font-medium">If we can&apos;t ship on time:</strong> we ship every order within{" "}
+          {BUSINESS_FACTS.processingTime}. If we can&apos;t, we will email you with a new shipping date.
+          You can then agree to wait, or cancel the
+          order for a full refund by emailing {BUSINESS_FACTS.contactEmail}.
         </p>
       </PolicySection>
 

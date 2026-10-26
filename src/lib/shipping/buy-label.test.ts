@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/orders/status";
 import { buyLabel, resendShippedEmail } from "./buy-label";
@@ -80,6 +80,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
   type FakeOptions = {
     ratesError?: Error;
+    rates?: ShippoRate[];
     purchase?: Partial<ShippoPurchase>;
     delayMs?: number;
   };
@@ -99,7 +100,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
       getRates: vi.fn(async (input: Parameters<ShippoClient["getRates"]>[0]) => {
         void input;
         if (options.ratesError) throw options.ratesError;
-        return RATES;
+        return options.rates ?? RATES;
       }),
       getRate: vi.fn(async () => RATES[2]),
       buyLabel: vi.fn(async () => {
@@ -150,7 +151,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(email.text).toContain("2 x Test Tee (Black / M)");
   });
 
-  it("buys exactly one label when clicked several times at once", async () => {
+  it("buys exactly one label when clicked several times at once", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const preset = await makePreset();
     const order = await makeOrder();
     const { shippo, sendEmail, deps } = setup({ delayMs: 80 });
@@ -176,6 +177,21 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     expect(result).toMatchObject({ ok: false });
     expect(shippo.getRates).not.toHaveBeenCalled();
+    expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
+  });
+
+  it("never buys from a carrier other than USPS or UPS", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, deps } = setup({
+      rates: [{ id: "rate_fedex", provider: "FedEx", service: "Ground", amountCents: 300, estimatedDays: 3 }],
+    });
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toContain("no USPS or UPS rates");
+    expect(shippo.buyLabel).not.toHaveBeenCalled();
     expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
   });
 
@@ -219,6 +235,45 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     const working = setup();
     expect((await buyLabel(order.id, preset.id, working.deps)).ok).toBe(true);
+  });
+
+  it("saves no tracking link that is off the carrier allow-list, but still ships", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { deps } = setup({ purchase: { trackingUrl: "https://evil.example/track?n=1" } });
+
+    expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
+
+    expect(await reload(order.id)).toMatchObject({
+      fulfillmentStatus: "shipped",
+      trackingUrl: null,
+      labelUrl: "https://deliver.goshippo.com/label.pdf",
+    });
+  });
+
+  it("fails and does not save a label link that is not on a Shippo host, without buying twice", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const bad = setup({ purchase: { labelUrl: "https://evil.example/label.pdf" } });
+
+    const result = await buyLabel(order.id, preset.id, bad.deps);
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? "" : result.error).toContain("Do not click Buy label again");
+    expect(bad.sendEmail).not.toHaveBeenCalled();
+    const saved = await reload(order.id);
+    expect(saved).toMatchObject({ fulfillmentStatus: "unfulfilled", labelUrl: null, labelClaimedAt: null });
+    expect(saved.shippoTransactionId).toMatch(/^tx_/);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(logged.mock.calls[0][0]))).toMatchObject({ level: "error" });
+
+    // A retry re-reads the saved transaction and never buys a second label.
+    const retry = setup();
+    expect((await buyLabel(order.id, preset.id, retry.deps)).ok).toBe(true);
+    expect(retry.shippo.buyLabel).not.toHaveBeenCalled();
+    expect((await reload(order.id)).labelUrl).toBe("https://deliver.goshippo.com/label.pdf");
+    logged.mockRestore();
   });
 
   it("keeps the transaction id when the email fails, and never buys again", async () => {

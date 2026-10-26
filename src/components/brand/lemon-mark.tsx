@@ -10,8 +10,8 @@ export function LemonMark({ className, size = 32 }: { className?: string; size?:
     <Image
       src="/brand/lemon-mark.png"
       alt=""
-      width={241}
-      height={256}
+      width={320}
+      height={342}
       // Served as-is: the deployed image optimizer (OpenNext 3.9.14 with Next 16.3) fails on local
       // files ("s is not a function"), and this PNG is already small.
       unoptimized

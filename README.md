@@ -14,7 +14,7 @@ This Next.js version has breaking changes from older ones. Read the guides in `n
 
 ## Prerequisites
 
-- Node 24
+- Node 24 (pinned in `.nvmrc`: run `nvm use` in the repo folder). On an Apple-silicon Mac, use an arm64 build; Intel builds need Rosetta.
 - Docker (for local Postgres, the Neon WebSocket proxy and the S3 emulator)
 - Optional: the [Stripe CLI](https://docs.stripe.com/stripe-cli), only to test webhooks
 
@@ -130,7 +130,7 @@ src/app/            routes: storefront, /cart, /checkout, /account, /admin, /aut
 src/components/     shared UI (storefront, admin, reviews)
 src/lib/            server logic by domain: catalog, cart, checkout, orders, auth, admin, images,
                     reviews, shipping, email, db (schema + client), env, stripe
-src/proxy.ts        optimistic redirect for /account and /admin (real checks are in src/lib/auth/dal.ts)
+src/proxy.ts        origin lock (403 unless the request came through CloudFront) and optimistic redirect for /account and /admin (real checks are in src/lib/auth/dal.ts)
 drizzle/            generated SQL migrations
 scripts/            migrate and seed scripts
 infra/, sst.config.ts   SST (AWS) infrastructure

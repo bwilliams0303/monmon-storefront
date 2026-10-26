@@ -36,10 +36,7 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
 
   return (
     <OrderDetail order={order} items={items} reviewTargets={reviewTargets} thankYou={thankYou}>
-      <Link
-        href="/account"
-        className="mt-4 inline-block text-sm text-ink-600 underline hover:text-ink-900"
-      >
+      <Link href="/account" className="link-caps mt-6 inline-flex min-h-[44px] items-center">
         All orders
       </Link>
       {/* The only place an order can be canceled: email, then account, then this order. */}
@@ -51,7 +48,7 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
           totalText={formatPrice(order.totalCents)}
         />
       ) : cancel.note ? (
-        <p className="mt-6 border border-line bg-cream-200 p-4 text-sm text-ink-900">{cancel.note}</p>
+        <p className="card mt-6 text-small text-moss">{cancel.note}</p>
       ) : null}
     </OrderDetail>
   );

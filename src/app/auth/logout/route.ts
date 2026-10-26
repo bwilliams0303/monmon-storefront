@@ -9,12 +9,17 @@ import { siteUrl } from "@/lib/site";
  * Sign out. POST only (a GET could be triggered by link prefetching or an
  * image tag). Clears our cookies, revokes the refresh token, then ends the
  * Cognito session through its logout endpoint, which returns to the site.
+ *
+ * Browsers send Origin on every form POST. It must be our own origin; if it is
+ * missing, the browser must at least say the request is `same-origin`.
  */
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(siteUrl()).origin) {
-    return new NextResponse("Forbidden", { status: 403 });
-  }
+  const sameOrigin =
+    origin !== null
+      ? origin === new URL(siteUrl()).origin
+      : request.headers.get("sec-fetch-site") === "same-origin";
+  if (!sameOrigin) return new NextResponse("Forbidden", { status: 403 });
 
   const config = authConfig();
   const { refreshToken } = await readTokenCookies();

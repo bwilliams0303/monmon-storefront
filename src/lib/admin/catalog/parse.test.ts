@@ -144,5 +144,6 @@ describe("productSchema, collectionSchema, imageDetailsSchema", () => {
     expect(collectionSchema.safeParse({ name: "", slug: "", description: "" }).success).toBe(false);
     expect(imageDetailsSchema.safeParse({ alt: "a".repeat(301), color: "" }).success).toBe(false);
     expect(imageDetailsSchema.parse({ alt: " Front ", color: "" }).alt).toBe("Front");
+    expect(imageDetailsSchema.safeParse({ alt: "  ", color: "" }).success).toBe(false);
   });
 });

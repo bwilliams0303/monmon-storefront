@@ -5,7 +5,7 @@ import type { ActionState } from "@/lib/admin/catalog/parse";
 import { uploadImageAction } from "@/lib/admin/catalog/image-actions";
 import { MAX_UPLOAD_FILE_BYTES, tooLargeMessage } from "@/lib/admin/catalog/upload-limits";
 import { resizeForUpload } from "./resize-image";
-import { inputClass, labelClass, primaryButtonClass } from "./styles";
+import { ALT_HINT, inputClass, labelClass, primaryButtonClass } from "./styles";
 
 type Props = {
   productId: number;
@@ -72,10 +72,11 @@ export function ImageUploader({ productId, colors }: Props) {
           name="files"
           type="file"
           multiple
+          aria-describedby="photo-files-hint"
           accept="image/jpeg,image/png,image/webp,image/avif"
           className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-cream-100 file:px-3 file:py-2 file:text-sm file:font-medium"
         />
-        <p className="mt-1 text-xs text-ink-600">
+        <p id="photo-files-hint" className="mt-1 text-xs text-ink-600">
           JPEG, PNG, WebP or AVIF. Big photos are shrunk automatically before they upload. You can pick
           several at once.
         </p>
@@ -96,21 +97,25 @@ export function ImageUploader({ productId, colors }: Props) {
         </div>
         <div>
           <label htmlFor="photo-alt" className={labelClass}>
-            Description (for screen readers)
+            Describe the photo (required)
           </label>
           <input
             id="photo-alt"
             name="alt"
+            required
             maxLength={300}
-            placeholder="Leave blank to use the product name"
+            aria-describedby="photo-alt-hint"
             className={`${inputClass} mt-1`}
           />
+          <p id="photo-alt-hint" className="mt-1 text-xs text-ink-600">
+            {ALT_HINT} The same description is used for every photo you pick at once.
+          </p>
         </div>
       </div>
       <button type="submit" disabled={busy} aria-busy={busy} className={primaryButtonClass}>
         {busy ? "Uploading..." : "Upload photos"}
       </button>
-      <ul aria-live="polite" className="space-y-1 text-sm">
+      <ul aria-live="polite" aria-label="Upload results" className="space-y-1 text-sm">
         {results.map((result, index) => (
           <li
             key={index}

@@ -1,23 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
 import { ProductImage } from "@/components/product-image";
+import { getSession } from "@/lib/auth/dal";
 import { removeFromCartAction, setQuantityAction } from "@/lib/cart/actions";
 import { getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
+import { cartNotice } from "@/lib/cart/notices";
 import { readCart } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
-import { isBrowseOnly } from "@/lib/stage";
+import { checkoutAllowedFor } from "@/lib/checkout/access";
+import { isStoreClosed } from "@/lib/stage";
 import { STORE_CONFIG } from "@/lib/store-config";
 
 export const metadata: Metadata = {
   title: "Cart",
   robots: { index: false, follow: false },
-};
-
-const NOTICES: Record<string, string> = {
-  stock:
-    "Some items in your cart changed while we were checking stock. Nothing was charged. Review the notes below.",
-  canceled: "Checkout was canceled. Your cart is still here.",
 };
 
 function lineWarning(line: CartLineDetail): string | null {
@@ -34,37 +32,41 @@ function lineWarning(line: CartLineDetail): string | null {
 }
 
 export default async function CartPage(props: PageProps<"/cart">) {
-  const noticeKey = (await props.searchParams).notice;
-  const notice = typeof noticeKey === "string" ? NOTICES[noticeKey] : undefined;
+  const notice = cartNotice((await props.searchParams).notice);
 
   const cart = await readCart();
   const detail = await getCartDetail(cart);
 
   if (detail.lines.length === 0) {
     return (
-      <div className="mx-auto max-w-md py-12 text-center">
-        {notice ? <p className="mb-6 text-sm text-ink-600">{notice}</p> : null}
-        <h1 className="heading-serif text-3xl">Your cart is empty</h1>
-        <p className="mt-4 text-ink-600">Add something you love and it will show up here.</p>
-        <Link href="/collections/all" className="btn-secondary mt-6 inline-block">
-          Keep shopping
-        </Link>
+      <div className="container-page py-10 sm:py-16">
+        <div className="mx-auto max-w-md py-8 text-center sm:py-16">
+          {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
+          <h1 className="heading-serif text-[40px] sm:text-[52px]">Your cart is empty</h1>
+          <p className="mt-4 text-stone">Add something you love and it will show up here.</p>
+          <Link href="/collections/all" className="btn-primary mt-8">
+            Keep shopping
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const freeShippingGap = STORE_CONFIG.freeShippingThresholdCents - detail.subtotalCents;
+  // While the store is closed only admins may check out; everyone else sees a disabled button.
+  // The session is only read when closed, so an open store pays nothing extra here.
+  const storeClosed = isStoreClosed();
+  const canStartCheckout = !storeClosed || checkoutAllowedFor(await getSession());
+
+  const threshold = STORE_CONFIG.freeShippingThresholdCents;
+  const freeShippingGap = threshold - detail.subtotalCents;
+  const progress = Math.max(0, Math.min(100, Math.round((detail.subtotalCents / threshold) * 100)));
 
   return (
-    <div>
-      <h1 className="heading-serif text-3xl">Cart</h1>
-      {notice ? (
-        <p role="status" className="mt-4 border border-line bg-cream-200 p-4 text-sm text-ink-900">
-          {notice}
-        </p>
-      ) : null}
+    <div className="container-page py-10 sm:py-16">
+      <h1 className="heading-serif text-[40px] sm:text-[52px]">Cart</h1>
+      {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_20rem] lg:gap-12">
+      <div className="mt-8 grid gap-10 sm:mt-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
         <ul className="divide-y divide-line border-y border-line">
           {detail.lines.map((line) => {
             const warning = lineWarning(line);
@@ -72,21 +74,21 @@ export default async function CartPage(props: PageProps<"/cart">) {
             // Screen-reader name that tells variants of one product apart.
             const itemName = [line.productName ?? "item", line.variantLabel].filter(Boolean).join(", ");
             return (
-              <li key={line.variantId} className="flex gap-4 py-6">
-                <div className="aspect-square w-24 shrink-0 overflow-hidden bg-cream-300">
+              <li key={line.variantId} className="flex gap-4 py-6 sm:gap-6">
+                <div className="aspect-4/5 w-24 shrink-0 overflow-hidden bg-photo sm:w-32">
                   {line.image ? (
                     <ProductImage
                       image={line.image}
-                      sizes="96px"
+                      sizes="128px"
                       alt="" // the product name beside it names the item
                       className="h-full w-full object-cover"
                     />
                   ) : null}
                 </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <div className="flex justify-between gap-4">
                     <div>
-                      <p className="text-ink-900">
+                      <p className="heading-serif text-[22px] sm:text-[26px]">
                         {line.productSlug ? (
                           <Link href={`/products/${line.productSlug}`} className="hover:underline">
                             {line.productName}
@@ -96,26 +98,26 @@ export default async function CartPage(props: PageProps<"/cart">) {
                         )}
                       </p>
                       {line.variantLabel ? (
-                        <p className="text-sm text-ink-600">{line.variantLabel}</p>
+                        <p className="mt-1 text-small text-stone">{line.variantLabel}</p>
                       ) : null}
                       {unavailable ? null : (
-                        <p className="text-sm text-ink-600">
+                        <p className="text-small text-stone">
                           {formatPrice(line.unitPriceCents)} each
                         </p>
                       )}
                     </div>
                     {unavailable ? null : (
-                      <p className="text-ink-900">{formatPrice(line.lineTotalCents)}</p>
+                      <p className="text-moss">{formatPrice(line.lineTotalCents)}</p>
                     )}
                   </div>
 
                   {warning ? (
-                    <p role="alert" className="border-l-2 border-berry-700 pl-3 text-sm text-ink-900">
+                    <p role="alert" className="bg-lemon-soft px-3 py-2 text-small text-moss">
                       {warning}
                     </p>
                   ) : null}
 
-                  <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                     {unavailable ? null : (
                       <form
                         // Remount when the quantity changes so the select shows the saved value
@@ -125,10 +127,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                         className="flex items-center gap-2"
                       >
                         <input type="hidden" name="variantId" value={line.variantId} />
-                        <label
-                          htmlFor={`qty-${line.variantId}`}
-                          className="text-sm text-ink-600"
-                        >
+                        <label htmlFor={`qty-${line.variantId}`} className="label-caps">
                           Quantity
                           <span className="sr-only"> for {itemName}</span>
                         </label>
@@ -136,7 +135,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           id={`qty-${line.variantId}`}
                           name="quantity"
                           defaultValue={line.quantity}
-                          className="input w-auto px-2 py-1 text-sm"
+                          className="input min-h-11 w-20 py-1"
                         >
                           {Array.from(
                             { length: STORE_CONFIG.maxQuantityPerLine },
@@ -147,10 +146,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                             </option>
                           ))}
                         </select>
-                        <button
-                          type="submit"
-                          className="text-sm text-sage-700 underline hover:text-ink-900"
-                        >
+                        <button type="submit" className="link-caps inline-flex min-h-11 items-center px-1">
                           Update
                           <span className="sr-only"> quantity for {itemName}</span>
                         </button>
@@ -160,7 +156,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                       <input type="hidden" name="variantId" value={line.variantId} />
                       <button
                         type="submit"
-                        className="text-sm text-ink-600 underline hover:text-ink-900"
+                        className="link-caps inline-flex min-h-11 items-center px-1 text-stone"
                       >
                         Remove
                         <span className="sr-only"> {itemName}</span>
@@ -173,36 +169,87 @@ export default async function CartPage(props: PageProps<"/cart">) {
           })}
         </ul>
 
-        <aside aria-labelledby="summary-heading" className="card h-fit">
-          <h2 id="summary-heading" className="label-caps">
+        <aside aria-labelledby="summary-heading" className="card h-fit lg:sticky lg:top-6">
+          <h2 id="summary-heading" className="heading-serif text-h4">
             Order summary
           </h2>
-          <dl className="mt-4 flex justify-between text-ink-900">
-            <dt>Subtotal</dt>
-            <dd>{formatPrice(detail.subtotalCents)}</dd>
+          {/* Every charge Stripe will add is listed here: items, shipping (below), then tax at checkout. */}
+          <dl className="mt-5 space-y-2 text-moss">
+            <div className="flex justify-between">
+              <dt>Subtotal</dt>
+              <dd>{formatPrice(detail.subtotalCents)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Shipping</dt>
+              <dd>{freeShippingGap <= 0 ? "Free" : formatPrice(STORE_CONFIG.shippingFlatRateCents)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt>Sales tax</dt>
+              <dd>Calculated at checkout</dd>
+            </div>
           </dl>
-          <p className="mt-3 text-sm text-ink-600">
-            {freeShippingGap <= 0
-              ? "Your order ships free."
-              : `Shipping is ${formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents)} (${formatPrice(freeShippingGap)} to go).`}{" "}
-            Tax is calculated at checkout. US shipping only.
-          </p>
+
+          <div className="mt-5 border-t border-line pt-5">
+            <p className="text-small text-moss">
+              {freeShippingGap <= 0
+                ? "Your order ships free."
+                : `Add ${formatPrice(freeShippingGap)} more for free shipping.`}
+            </p>
+            <div aria-hidden="true" className="mt-3 h-1 w-full bg-line-strong">
+              <div className="h-full bg-olive" style={{ width: `${progress}%` }} />
+            </div>
+            <p className="mt-3 text-small text-stone">
+              Shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your subtotal is{" "}
+              {formatPrice(threshold)} or more. US shipping only.
+            </p>
+          </div>
+
           <div className="mt-6">
-            {isBrowseOnly() ? (
+            {canStartCheckout ? (
+              <>
+                <CartCheckoutButton disabled={!detail.canCheckout} />
+                <p className="mt-3 text-small text-stone">
+                  Clicking Checkout holds your items for {STORE_CONFIG.holdMinutes} minutes while you pay.
+                </p>
+                {storeClosed ? (
+                  <p id="checkout-admin-note" className="mt-3 text-small text-moss">
+                    Store is closed to the public. You&apos;re checking out as an admin; this is a
+                    real charge in live mode.
+                  </p>
+                ) : null}
+              </>
+            ) : (
               <>
                 <button type="button" disabled aria-describedby="checkout-closed" className="btn-primary w-full">
                   Checkout
                 </button>
-                <p id="checkout-closed" className="mt-2 text-sm text-ink-900">
+                <p id="checkout-closed" className="mt-3 text-small text-moss">
                   Checkout opens soon. Your cart is saved here until then.
                 </p>
               </>
-            ) : (
-              <CartCheckoutButton disabled={!detail.canCheckout} />
             )}
+            <p className="mt-4 text-small text-stone">
+              Before you pay, see our{" "}
+              <Link href="/policies/shipping" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+                Shipping
+              </Link>{" "}
+              and{" "}
+              <Link href="/policies/returns" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+                Returns &amp; refunds
+              </Link>{" "}
+              policies.
+            </p>
           </div>
         </aside>
       </div>
     </div>
+  );
+}
+
+function NoticeBanner({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="my-6 bg-lemon-soft p-4 text-left text-small text-moss">
+      {children}
+    </p>
   );
 }

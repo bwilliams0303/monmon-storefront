@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { reportError } from "@/lib/monitoring";
 import { fail, formStrings, idSchema, zodFailure, type ActionState } from "@/lib/admin/catalog/parse";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
@@ -25,7 +26,7 @@ export async function createDiscountAction(
     if (state.status === "success") revalidatePath("/admin/discounts");
     return state;
   } catch (error) {
-    console.error("Creating a discount failed:", error);
+    reportError(error, { label: "Creating a discount failed" });
     return unexpected;
   }
 }
@@ -44,7 +45,7 @@ export async function deactivateDiscountAction(
     if (state.status === "success") revalidatePath("/admin/discounts");
     return state;
   } catch (error) {
-    console.error("Deactivating a discount failed:", error);
+    reportError(error, { label: "Deactivating a discount failed" });
     return unexpected;
   }
 }
@@ -63,7 +64,7 @@ export async function reactivateDiscountAction(
     if (state.status === "success") revalidatePath("/admin/discounts");
     return state;
   } catch (error) {
-    console.error("Switching a discount back on failed:", error);
+    reportError(error, { label: "Switching a discount back on failed" });
     return unexpected;
   }
 }
@@ -82,7 +83,7 @@ export async function turnOffOneTimeCodeAction(
     if (state.status === "success") revalidatePath("/admin/discounts");
     return state;
   } catch (error) {
-    console.error("Turning off a one-time code failed:", error);
+    reportError(error, { label: "Turning off a one-time code failed" });
     return unexpected;
   }
 }
@@ -101,7 +102,7 @@ export async function updateThankYouOfferAction(
     revalidatePath("/admin/discounts");
     return state;
   } catch (error) {
-    console.error("Saving the thank-you offer failed:", error);
+    reportError(error, { label: "Saving the thank-you offer failed" });
     return unexpected;
   }
 }

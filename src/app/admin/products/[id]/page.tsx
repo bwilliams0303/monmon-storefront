@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, SubmitButton } from "@/components/admin/catalog/action-form";
@@ -10,6 +11,8 @@ import { deleteProductAction } from "@/lib/admin/catalog/product-actions";
 import { getProductForAdmin } from "@/lib/admin/catalog/products";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
+
+export const metadata: Metadata = { title: "Edit product" };
 
 export default async function EditProductPage(props: PageProps<"/admin/products/[id]">) {
   const { id: rawId } = await props.params;

@@ -21,6 +21,26 @@ if (!url) {
   process.exit(1);
 }
 
+// This data is made up: placeholder photos, invented fabrics and a fake discount code. It must
+// never land in a database customers can see (staging or production), so only a local database
+// is allowed. Set SEED_ALLOW_REMOTE=1 to override, e.g. for a throwaway remote database.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "postgres"]);
+let host = "";
+try {
+  const parsed = new URL(url);
+  // libpq-style `?host=` / `?hostaddr=` overrides the hostname, so a URL that names localhost could
+  // still connect elsewhere. Treat any such URL as not local.
+  if (!parsed.searchParams.has("host") && !parsed.searchParams.has("hostaddr")) host = parsed.hostname;
+} catch {
+  // An unparseable URL is treated as not local.
+}
+if (!LOCAL_HOSTS.has(host) && process.env.SEED_ALLOW_REMOTE !== "1") {
+  console.error(
+    `Refusing to seed "${host || "an unreadable database URL"}": the seed data is made up and only for local databases.`,
+  );
+  process.exit(1);
+}
+
 const SIZES = ["S", "M", "L", "XL"] as const;
 
 type SeedProduct = {
@@ -42,9 +62,33 @@ const DEFAULT_STOCK = 20;
 const seedCollections = [
   { slug: "essentials", name: "Essentials", description: "Everyday basics." },
   { slug: "new-arrivals", name: "New Arrivals", description: "Just dropped." },
-  // The header's shop links (src/lib/nav.ts).
-  { slug: "women", name: "Women", description: "Soft sets for slow mornings." },
-  { slug: "baby", name: "Baby", description: "Soft basics for the littlest ones." },
+  // Audiences: the header's shop links (AUDIENCES in src/lib/catalog/shop.ts).
+  {
+    slug: "women",
+    name: "Women",
+    description:
+      "Silky-soft sets with our scalloped round collar. Every print matches the rest of the family.",
+  },
+  {
+    slug: "men",
+    name: "Men",
+    description: "Silky-soft sets with a classic notch collar. Made to match the whole family.",
+  },
+  {
+    slug: "kids",
+    name: "Kids",
+    description: "A little collar, just like mom and dad. Soft sets made to match the whole family.",
+  },
+  {
+    slug: "baby",
+    name: "Baby",
+    description:
+      "Zip rompers for the littlest ones, in every family print. Easy on, easy changes, soft all night.",
+  },
+  // This season's prints (PRINT_SLUGS in src/lib/catalog/shop.ts).
+  { slug: "blossom", name: "Blossom", description: "Soft florals for her, the girls and the baby." },
+  { slug: "alpine-deer", name: "Alpine Deer", description: "Quiet deer and pines for the whole family." },
+  { slug: "pine-and-ornament", name: "Pine & Ornament", description: "Evergreen sprigs and small ornaments." },
 ];
 
 const seedProducts: SeedProduct[] = [
@@ -56,7 +100,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "CT",
     priceCents: 2800,
     colors: { Black: "black", White: "white" },
-    collections: ["essentials", "baby"],
+    collections: ["essentials", "baby", "pine-and-ornament"],
     stock: { "Black/XL": 0, "White/S": 1 }, // sold out; last one
   },
   {
@@ -67,7 +111,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "PT",
     priceCents: 3200,
     colors: { Navy: "navy", Sage: "sage" },
-    collections: ["essentials", "new-arrivals", "women"],
+    collections: ["essentials", "new-arrivals", "women", "blossom"],
   },
   {
     slug: "everyday-hoodie",
@@ -77,7 +121,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "EH",
     priceCents: 6400,
     colors: { "Heather Gray": "heather", Black: "black" },
-    collections: ["essentials"],
+    collections: ["essentials", "men", "alpine-deer"],
   },
   {
     slug: "crewneck-sweatshirt",
@@ -87,7 +131,27 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "CS",
     priceCents: 5400,
     colors: { Sage: "sage", Navy: "navy" },
-    collections: ["new-arrivals", "women"],
+    collections: ["new-arrivals", "women", "alpine-deer"],
+  },
+  {
+    slug: "little-lounge-set",
+    name: "Little Lounge Set",
+    description: "A soft two-piece set for kids, with a little collar like mom and dad's.",
+    status: "active",
+    skuPrefix: "LL",
+    priceCents: 3800,
+    colors: { White: "white", Sage: "sage" },
+    collections: ["kids", "blossom"],
+  },
+  {
+    slug: "notch-collar-set",
+    name: "Notch Collar Set",
+    description: "A relaxed long sleeve set with a classic notch collar.",
+    status: "active",
+    skuPrefix: "NC",
+    priceCents: 6800,
+    colors: { Navy: "navy", "Heather Gray": "heather" },
+    collections: ["men", "pine-and-ornament"],
   },
   {
     slug: "limited-drop-jacket",
