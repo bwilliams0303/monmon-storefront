@@ -29,8 +29,8 @@ export const BRAND_PHOTOS = {
   },
   detailFabric: {
     src: null,
-    alt: "Close-up of the bamboo fabric",
-    note: "Close-up: bamboo fabric texture",
+    alt: "Close-up of the fabric",
+    note: "Close-up: fabric texture",
   },
   detailRomper: {
     src: null,

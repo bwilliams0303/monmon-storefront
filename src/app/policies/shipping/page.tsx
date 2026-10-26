@@ -22,7 +22,7 @@ export default function ShippingPolicyPage() {
   return (
     <PolicyPage
       title="Shipping policy"
-      lead="Every order is packed by hand, wrapped in tissue and sent in a gift-ready box."
+      lead="Every order is packed by us and shipped within the US."
     >
       <PolicySection title="Where we ship">
         <p>

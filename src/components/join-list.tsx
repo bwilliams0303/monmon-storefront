@@ -26,7 +26,7 @@ export function JoinList() {
           <h2 id="join-heading" className="font-display text-h2 font-medium text-on-olive">
             Join the list
           </h2>
-          <p className="mt-2 text-on-olive-muted">Early access to new prints, before they sell out.</p>
+          <p className="mt-2 text-on-olive-muted">Be the first to hear about new prints.</p>
         </div>
         <div className="flex-[1_1_420px]">
           {state.status === "joined" ? (
