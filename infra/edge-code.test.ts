@@ -103,6 +103,8 @@ describe("staging password", () => {
     expect(result.headers["www-authenticate"].value).toMatch(/^Basic realm=/);
     expect(result.headers["cache-control"].value).toBe("no-store");
     expect(result.headers["x-robots-tag"].value).toBe("noindex, nofollow");
+    expect(result.headers["x-content-type-options"].value).toBe("nosniff");
+    expect(result.headers["strict-transport-security"].value).toBe(HSTS_VALUE);
   });
 
   it("skips the password only for the Stripe webhook and the email images", () => {

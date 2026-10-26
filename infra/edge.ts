@@ -5,7 +5,8 @@
 //   POST server actions, the Stripe webhook and the 4 MB admin uploads, so they are not used. Instead
 //   CloudFront adds a secret header to every request and src/proxy.ts rejects any request without it.
 //   Someone who finds the Lambda URL and calls it directly gets a 403. (The CloudFront distribution's
-//   own *.cloudfront.net address is already blocked by SST, which answers 403 for it.)
+//   own *.cloudfront.net address is blocked by SST with a 403; on staging the password check runs
+//   first, so most paths there answer 401 instead. Either way nothing is served.)
 //   The secret is an HMAC of PasswordResetSecret, so there is nothing new to set: rotating
 //   PasswordResetSecret rotates it too. It is passed to the server function as ORIGIN_VERIFY_SECRET.
 //   The image optimizer function and the cron function are not behind this: they serve no pages,
