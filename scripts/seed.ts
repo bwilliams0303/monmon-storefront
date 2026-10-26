@@ -27,7 +27,10 @@ if (!url) {
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "postgres"]);
 let host = "";
 try {
-  host = new URL(url).hostname;
+  const parsed = new URL(url);
+  // libpq-style `?host=` / `?hostaddr=` overrides the hostname, so a URL that names localhost could
+  // still connect elsewhere. Treat any such URL as not local.
+  if (!parsed.searchParams.has("host") && !parsed.searchParams.has("hostaddr")) host = parsed.hostname;
 } catch {
   // An unparseable URL is treated as not local.
 }
