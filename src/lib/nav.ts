@@ -13,7 +13,7 @@ export const FOOTER_COLUMNS = [
     title: "Help",
     links: [
       { href: "/policies/shipping", label: "Shipping" },
-      { href: "/policies/returns", label: "Returns & exchanges" },
+      { href: "/policies/returns", label: "Returns & refunds" },
     ],
   },
   {
@@ -21,7 +21,9 @@ export const FOOTER_COLUMNS = [
     links: [
       { href: "/about", label: "Our story" },
       { href: "/policies/privacy", label: "Privacy" },
+      { href: "/policies/cookies", label: "Cookies" },
       { href: "/policies/terms", label: "Terms" },
+      { href: "/policies/accessibility", label: "Accessibility" },
     ],
   },
 ] as const;

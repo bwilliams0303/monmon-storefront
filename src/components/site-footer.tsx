@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { FullLogo } from "@/components/brand/logo";
 import { FOOTER_COLUMNS } from "@/lib/nav";
-import { SITE_NAME } from "@/lib/site";
+import { BUSINESS_FACTS, isPlaceholder } from "@/lib/policies/business-facts";
 
 /**
  * Linen footer: the full logo and the tagline on the left, three short link columns, and a
- * hairline over the copyright. No location, per the style guide's privacy rule.
+ * hairline over the copyright line (legal name and contact email, from BUSINESS_FACTS). No street
+ * address or location here, per the owner's rule; the mailing address lives on the Terms page only.
+ * The footer is on every page, so a fact still in [brackets] is left out (the store name stands in
+ * for the legal name) rather than shown; the policy pages show the brackets on purpose.
  */
 export function SiteFooter() {
+  const ownerName = isPlaceholder(BUSINESS_FACTS.legalName) ? BUSINESS_FACTS.storeName : BUSINESS_FACTS.legalName;
+  const contactEmail = isPlaceholder(BUSINESS_FACTS.contactEmail) ? null : BUSINESS_FACTS.contactEmail;
   return (
     <footer className="bg-linen">
       <div className="container-page flex flex-wrap gap-x-10 gap-y-12 pb-10 pt-16">
@@ -37,7 +42,16 @@ export function SiteFooter() {
       </div>
       <div className="container-page">
         <p className="border-t border-line pb-8 pt-5 text-label text-stone">
-          &copy; {new Date().getFullYear()} {SITE_NAME}
+          &copy; {new Date().getFullYear()} {ownerName}
+          {contactEmail && (
+            <>
+              {" "}
+              &middot;{" "}
+              <a href={`mailto:${contactEmail}`} className="underline underline-offset-4 hover:text-olive">
+                {contactEmail}
+              </a>
+            </>
+          )}
         </p>
       </div>
     </footer>
