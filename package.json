@@ -16,7 +16,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate.ts",
     "db:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/seed.ts",
-    "job:run": "tsx --env-file-if-exists=.env.local src/jobs/run-once.ts"
+    "job:run": "tsx --env-file-if-exists=.env.local src/jobs/run-once.ts",
+    "clean:worktrees": "bash scripts/clean-worktrees.sh"
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1152.0",
