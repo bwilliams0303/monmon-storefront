@@ -8,6 +8,7 @@ import { getSession } from "@/lib/auth/dal";
 import { writeCart, readCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
+import { logSecurityEvent } from "@/lib/monitoring";
 import { siteUrl } from "@/lib/site";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
 import { consumeRateLimit, hashRateLimitKey, waitText } from "@/lib/rate-limit";
@@ -70,6 +71,7 @@ export async function checkoutAction(): Promise<CheckoutState> {
     ? await upsertCustomer(db, session, authConfig().adminEmails)
     : undefined;
 
+  const holdKeyHash = hashRateLimitKey(`checkout-hold:${ip}`, env().PASSWORD_RESET_SECRET);
   const result = await startCheckout(cart, {
     db,
     stripe,
@@ -78,7 +80,7 @@ export async function checkoutAction(): Promise<CheckoutState> {
     customer: customer ? { id: customer.id, email: customer.email } : undefined,
     // Each hold records who made it, so one client can't hold the whole shop (reserveStock).
     client: {
-      keyHash: hashRateLimitKey(`checkout-hold:${ip}`, env().PASSWORD_RESET_SECRET),
+      keyHash: holdKeyHash,
       exempt: session !== null && isAdminSession(session, authConfig().adminEmails),
     },
   });
@@ -90,6 +92,7 @@ export async function checkoutAction(): Promise<CheckoutState> {
   if (result.reason === "stock") redirect("/cart?notice=stock");
   if (result.reason === "empty") redirect("/cart");
   if (result.reason === "limit") {
+    logSecurityEvent({ event: "checkout_hold_limited", clientHash: holdKeyHash });
     return {
       error:
         "You already have a lot of items on hold. Your cart is saved; please try again in a few minutes, or remove some items and try again.",
