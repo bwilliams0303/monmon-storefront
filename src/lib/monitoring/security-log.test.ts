@@ -40,6 +40,12 @@ describe("logSecurityEvent", () => {
     expect(out.last()).toEqual({ level: "warn", event: "sign_in_failed", reason: "state_mismatch" });
   });
 
+  it("logs only the first 12 characters of a client hash", () => {
+    const out = logged();
+    logSecurityEvent({ event: "rate_limited", reason: "checkout", clientHash: "0123456789abcdef".repeat(4) });
+    expect(out.last()).toEqual({ level: "warn", event: "rate_limited", reason: "checkout", clientHash: "0123456789ab" });
+  });
+
   it("scrubs secrets that slip into a reason", () => {
     const out = logged();
     logSecurityEvent({ event: "sign_in_failed", reason: "bad code=123456 for jane@example.com" });

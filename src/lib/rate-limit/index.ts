@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { and, count, gt, lt, min, sql } from "drizzle-orm";
 import { rateLimitHits, type Db } from "@/lib/db";
 import { env } from "@/lib/env";
-import { reportError } from "@/lib/monitoring";
+import { logSecurityEvent, reportError } from "@/lib/monitoring";
 
 export type RateLimitRule = {
   /** How many attempts are allowed inside the window. */
@@ -29,6 +29,12 @@ const CLEANUP_PROBABILITY = 0.02;
 /** What is stored: an HMAC of the key, so raw IPs and emails never reach the table. */
 export function hashRateLimitKey(key: string, secret: string): string {
   return createHmac("sha256", secret).update(`rate-limit:${key}`).digest("hex");
+}
+
+/** The limit's name: the key up to its first ":" ("checkout:203.0.113.9" is "checkout"). Never the rest of the key. */
+function limitName(key: string): string {
+  const name = key.split(":")[0];
+  return /^[a-z][a-z0-9-]{0,39}$/.test(name) ? name : "unknown";
 }
 
 /**
@@ -65,6 +71,11 @@ export async function consumeRateLimit(
     await tx.insert(rateLimitHits).values({ key: hashed, createdAt: now });
     return { allowed: true } as const;
   });
+
+  if (!result.allowed) {
+    // The limit's name and a short hash of the key (so repeats from one client line up), never the key itself.
+    logSecurityEvent({ event: "rate_limited", reason: limitName(key), clientHash: hashed });
+  }
 
   if (Math.random() < CLEANUP_PROBABILITY) {
     const cutoff = new Date(now.getTime() - RETENTION_SECONDS * 1000);

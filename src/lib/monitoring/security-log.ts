@@ -15,14 +15,16 @@ export type SecurityEvent = {
   reason?: string;
   /** A signed-in person's email; only its hash is logged. */
   email?: string;
+  /** A hex hash that stands for the client (e.g. the rate limiter's HMAC of the IP); only its first 12 characters are logged. */
+  clientHash?: string;
 };
 
 /**
  * One structured JSON warning line on stderr for a refused or failed security-relevant action.
  * Never pass tokens, codes or cookies: only the fields above exist, they are scrubbed with
- * the same redactor as error reports, and emails appear only as a hash. Never throws.
+ * the same redactor as error reports, and emails and clients appear only as short hashes. Never throws.
  */
-export function logSecurityEvent({ event, path, reason, email }: SecurityEvent): void {
+export function logSecurityEvent({ event, path, reason, email, clientHash }: SecurityEvent): void {
   try {
     console.warn(
       JSON.stringify({
@@ -31,6 +33,7 @@ export function logSecurityEvent({ event, path, reason, email }: SecurityEvent):
         ...(path ? { path: redactPath(path) } : {}),
         ...(reason ? { reason: redactText(reason) } : {}),
         ...(email ? { emailHash: emailHash(email) } : {}),
+        ...(clientHash ? { clientHash: clientHash.slice(0, 12) } : {}),
       }),
     );
   } catch {
