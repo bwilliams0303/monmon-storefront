@@ -14,7 +14,7 @@
 #   (`aws sso login --profile monmon`, then AWS_PROFILE=monmon). Needs read access to the bucket.
 # - PG_DOCKER=1 runs psql and pg_restore inside the local `postgres` Docker container, so their
 #   version matches the server (17). Use it with the local Docker database. Without it, psql and
-#   pg_restore must be on your PATH, version 17 or newer.
+#   pg_restore must be on your PATH: version 18 or newer for a Neon dump (Neon runs 18).
 # - Connection strings come from the environment and are never printed. Prefix the command with a
 #   space to keep it out of shell history.
 set -euo pipefail

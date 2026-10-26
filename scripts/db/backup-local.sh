@@ -11,7 +11,7 @@
 #
 # PG_DOCKER=1 runs pg_dump inside the local `postgres` Docker container (docker-compose.yml) so
 # the pg_dump version matches the server (17). Use it for the local database. Without it, the
-# pg_dump on your PATH is used, which should be version 17 or newer.
+# pg_dump on your PATH is used: version 18 or newer for Neon (which runs 18).
 set -euo pipefail
 
 if [[ -z "${DATABASE_URL:-}" ]]; then
