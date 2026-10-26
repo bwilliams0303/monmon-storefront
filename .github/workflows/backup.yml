@@ -1,0 +1,113 @@
+name: Backup
+
+# Nightly offsite backup of the Neon databases: `pg_dump` -> a private S3 bucket per stage
+# (infra/backups.ts). Runs on the default branch (scheduled workflows always do), ~09:30 UTC,
+# which is early morning in Utah. Also runnable by hand: Actions > Backup > Run workflow, with
+# `main` selected.
+#
+# A stage is skipped (a notice, not a failure) until ALL of these exist, so the workflow is green
+# before the one-time setup in docs/RECOVERY.md:
+#   repository secret    STAGING_DATABASE_URL    / PRODUCTION_DATABASE_URL
+#   repository variable  AWS_BACKUP_ROLE_ARN_STAGING / _PRODUCTION  (the `backupRoleArn` deploy output)
+#   repository variable  BACKUP_BUCKET_STAGING       / _PRODUCTION   (the `backupBucket` deploy output)
+# Production currently shares staging's database, so leave PRODUCTION_DATABASE_URL unset until
+# production has its own Neon branch and the stage is skipped.
+#
+# The AWS role can only upload (s3:PutObject under <stage>/), and only for runs on `main`.
+# Restoring is done by a person: docs/RECOVERY.md.
+
+on:
+  schedule:
+    - cron: "30 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  id-token: write # request the OIDC token for AWS
+  contents: read
+
+jobs:
+  dump:
+    name: Back up ${{ matrix.stage }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [staging, production]
+        include:
+          - stage: staging
+            suffix: STAGING
+          - stage: production
+            suffix: PRODUCTION
+    concurrency:
+      group: backup-${{ matrix.stage }}
+      cancel-in-progress: false
+    env:
+      STAGE: ${{ matrix.stage }}
+    steps:
+      - name: Check this stage is set up
+        id: config
+        env:
+          DATABASE_URL: ${{ secrets[format('{0}_DATABASE_URL', matrix.suffix)] }}
+          ROLE_ARN: ${{ vars[format('AWS_BACKUP_ROLE_ARN_{0}', matrix.suffix)] }}
+          BUCKET: ${{ vars[format('BACKUP_BUCKET_{0}', matrix.suffix)] }}
+        run: |
+          missing=()
+          [ -n "$DATABASE_URL" ] || missing+=("secret ${STAGE^^}_DATABASE_URL")
+          [ -n "$ROLE_ARN" ] || missing+=("variable AWS_BACKUP_ROLE_ARN_${STAGE^^}")
+          [ -n "$BUCKET" ] || missing+=("variable BACKUP_BUCKET_${STAGE^^}")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::notice::Skipping $STAGE: not set up yet (missing: ${missing[*]}). See docs/RECOVERY.md."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Backups must be run from the main branch (this run is on ${GITHUB_REF_NAME}); the AWS role only trusts main."
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      # Neon runs Postgres 17, and pg_dump refuses to dump a server newer than itself, so a
+      # Neon upgrade fails this job loudly instead of producing a dump that can't be trusted.
+      # Ubuntu's own packages are older, so install 17 from the PostgreSQL (PGDG) repository.
+      - name: Install pg_dump 17
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump the database
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          DATABASE_URL: ${{ secrets[format('{0}_DATABASE_URL', matrix.suffix)] }}
+        run: |
+          set -euo pipefail
+          file="db-$(date -u +%Y%m%dT%H%M%SZ).dump"
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-privileges \
+            --dbname "$DATABASE_URL" --file "$file"
+          size="$(wc -c < "$file")"
+          echo "Dump is $size bytes."
+          # The schema alone dumps to about 75 KB with no rows at all; far less means it is broken.
+          if [ "$size" -lt 10240 ]; then
+            echo "::error::The $STAGE dump is only $size bytes (expected at least 10240). Not uploading."
+            exit 1
+          fi
+          echo "DUMP_FILE=$file" >> "$GITHUB_ENV"
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        if: steps.config.outputs.enabled == 'true'
+        with:
+          role-to-assume: ${{ vars[format('AWS_BACKUP_ROLE_ARN_{0}', matrix.suffix)] }}
+          aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
+
+      - name: Upload to S3
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          BUCKET: ${{ vars[format('BACKUP_BUCKET_{0}', matrix.suffix)] }}
+        run: |
+          set -euo pipefail
+          aws s3 cp "$DUMP_FILE" "s3://$BUCKET/$STAGE/$DUMP_FILE" --only-show-errors
+          echo "Uploaded $STAGE/$DUMP_FILE."
