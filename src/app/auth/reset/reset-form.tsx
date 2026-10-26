@@ -36,7 +36,7 @@ function Field(props: {
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="border-l-2 border-moss pl-3 text-small text-moss">
+        <p id={`${id}-error`} role="alert" className="border-l-2 border-moss pl-3 text-small text-moss">
           {error}
         </p>
       ) : null}

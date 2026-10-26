@@ -12,6 +12,7 @@ import {
   fail,
   formStrings,
   idSchema,
+  imageAltSchema,
   imageDetailsSchema,
   ok,
   zodFailure,
@@ -30,7 +31,7 @@ async function refreshProduct(productId: number) {
 
 const uploadSchema = z.object({
   productId: idSchema,
-  alt: z.string().trim().max(300, "The description is too long."),
+  alt: imageAltSchema,
   color: z.string().trim().max(40),
 });
 
@@ -75,7 +76,7 @@ export async function uploadImageAction(formData: FormData): Promise<ActionState
       await uploadProductImage({
         productId,
         variantId: variantId ?? undefined,
-        alt: parsed.data.alt || product.name,
+        alt: parsed.data.alt,
         data: Buffer.from(await file.arrayBuffer()),
       });
     } catch (error) {

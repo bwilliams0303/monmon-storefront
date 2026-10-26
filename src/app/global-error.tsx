@@ -3,7 +3,7 @@
 /**
  * Last resort: replaces the whole document when the root layout itself fails.
  * It cannot use the site's CSS or components, so styles are inline (brand hex
- * values: warm-white #fbf8f1, moss #49513f, stone #6e6852, olive #556037).
+ * values: warm-white #fbf8f1, moss #49513f, stone #6b6550, olive #556037).
  * The server has already logged the error (src/instrumentation.ts).
  */
 export default function GlobalError({
@@ -36,7 +36,7 @@ export default function GlobalError({
           >
             Something went wrong
           </h1>
-          <p style={{ color: "#6e6852" }}>
+          <p style={{ color: "#6b6550" }}>
             The site hit an unexpected problem. Nothing was changed. Please try again.
           </p>
           <button
@@ -57,7 +57,7 @@ export default function GlobalError({
             Try again
           </button>
           {error.digest ? (
-            <p style={{ marginTop: "1.5rem", fontSize: "0.75rem", color: "#6e6852" }}>
+            <p style={{ marginTop: "1.5rem", fontSize: "0.75rem", color: "#6b6550" }}>
               Reference: {error.digest}
             </p>
           ) : null}

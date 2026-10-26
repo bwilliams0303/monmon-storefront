@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, Field, SubmitButton } from "@/components/admin/catalog/action-form";
 import { NameSlugFields } from "@/components/admin/catalog/name-slug-fields";
@@ -6,6 +7,8 @@ import { createCollectionAction } from "@/lib/admin/catalog/collection-actions";
 import { listCollections } from "@/lib/admin/catalog/collections";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
+
+export const metadata: Metadata = { title: "Collections" };
 
 export default async function AdminCollectionsPage(props: PageProps<"/admin/collections">) {
   await requireAdmin("/admin/collections");

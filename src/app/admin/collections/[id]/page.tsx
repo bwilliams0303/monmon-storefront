@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm, Field, SubmitButton } from "@/components/admin/catalog/action-form";
@@ -12,6 +13,8 @@ import { getCollectionForAdmin } from "@/lib/admin/catalog/collections";
 import { idSchema } from "@/lib/admin/catalog/parse";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
+
+export const metadata: Metadata = { title: "Edit collection" };
 
 export default async function EditCollectionPage(props: PageProps<"/admin/collections/[id]">) {
   const { id: rawId } = await props.params;
