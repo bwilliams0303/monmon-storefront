@@ -26,7 +26,6 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPolicyPage() {
-  const email = BUSINESS_FACTS.contactEmail;
   const strong = "font-medium";
 
   return (
@@ -38,8 +37,8 @@ export default function PrivacyPolicyPage() {
         <p>
           This site is run by {BUSINESS_FACTS.legalName} (&quot;{BUSINESS_FACTS.storeName}&quot;,
           &quot;we&quot;), a small family clothing business. This policy explains what we do with
-          your personal information when you visit the site, shop, or sign in. Questions? Email{" "}
-          {email}.
+          your personal information when you visit the site, shop, or sign in. Questions? Use our{" "}
+          <Link href="/contact?topic=account">contact form</Link>.
         </p>
       </PolicySection>
 
@@ -74,7 +73,7 @@ export default function PrivacyPolicyPage() {
             and the page you joined from.
           </li>
           <li>
-            <strong className={strong}>Messages:</strong> anything you email us.
+            <strong className={strong}>Messages:</strong> anything you send us through our contact form or by email.
           </li>
           <li>
             <strong className={strong}>Technical information:</strong> when you use the site, your IP
@@ -171,15 +170,15 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong className={strong}>See it:</strong> sign in and open your{" "}
             <Link href="/account">account page</Link> to see your orders and store credit. For anything
-            else we hold about you, email {email} and we will send it to you.
+            else we hold about you, use our <Link href="/contact?topic=account">contact form</Link> and we will send it to you.
           </li>
           <li>
-            <strong className={strong}>Fix it:</strong> email {email} with what is wrong and what it
+            <strong className={strong}>Fix it:</strong> use our <Link href="/contact?topic=account">contact form</Link> to tell us what is wrong and what it
             should say, and we will correct it.
           </li>
           <li>
-            <strong className={strong}>Delete it:</strong> email {email} from the address you used with us
-            and ask us to delete your information. We will confirm it is you, then delete your account,
+            <strong className={strong}>Delete it:</strong> use our <Link href="/contact?topic=account">contact form</Link>, writing from the email address you used with us,
+            to ask us to delete your information. We will confirm it is you, then delete your account,
             your sign-in profile, your reviews, any password reset records and your email list sign-up, usually within{" "}
             {BUSINESS_FACTS.privacyRequestTime}.
           </li>
@@ -196,7 +195,7 @@ export default function PrivacyPolicyPage() {
       <PolicySection title="Marketing email">
         <p>
           We email you about promotions or new arrivals only if you joined our list. Every marketing email
-          will have an unsubscribe link, and you can also email {email} at any time and we will take you
+          will have an unsubscribe link, and you can also use our <Link href="/contact?topic=account">contact form</Link> at any time and we will take you
           off. Order and account emails (confirmations, shipping, sign-in codes) are not marketing, so you
           will still get those. We do not send text messages.
         </p>
@@ -206,7 +205,7 @@ export default function PrivacyPolicyPage() {
         <p>
           We sell clothes for kids and babies, but we sell them to adults. This site is not directed to
           children under 13, and we do not knowingly collect information from them. If you are a parent or
-          guardian and think a child has given us information, email {email} and we will delete it.
+          guardian and think a child has given us information, use our <Link href="/contact?topic=account">contact form</Link> and we will delete it.
         </p>
       </PolicySection>
 
@@ -235,7 +234,7 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Contact">
         <p>
-          Email <a href={`mailto:${email}`}>{email}</a>. Our mailing address is in the{" "}
+          Use our <Link href="/contact?topic=account">contact form</Link>. Our mailing address is in the{" "}
           <Link href="/policies/terms">terms of service</Link>.
         </p>
       </PolicySection>

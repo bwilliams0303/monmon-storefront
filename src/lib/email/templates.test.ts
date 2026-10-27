@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Order } from "@/lib/db/schema";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { buildEmailPreviews } from "./preview";
+import { refundEmail, returnLabelEmail, storeCreditEmail } from "./returns";
 import {
   orderApologyEmail,
   orderCanceledEmail,
@@ -151,7 +152,7 @@ describe("order confirmation email", () => {
     expect(member.html).not.toContain("View your order below");
     expect(email.text.indexOf("Changed your mind?")).toBeLessThan(email.text.indexOf("View your order:"));
     for (const body of [email, member]) {
-      expect(body.html.match(/<a /g)).toHaveLength(5); // logo, View button, site footer, returns policy, privacy policy
+      expect(body.html.match(/<a /g)).toHaveLength(6); // logo, View button, Contact Us button, site footer, footer contact form, privacy policy
       expect(body.text).not.toMatch(/cancel[^\n]*https?:/i);
     }
   });
@@ -339,13 +340,33 @@ describe("every email", () => {
     passwordResetCodeEmail({ to: "a@example.com", code: "01234567", expiresInMinutes: 15 }),
   ];
 
-  it("says replies are not read and links to the returns policy, in both formats", () => {
+  it("says replies are not read and links to the contact form, in both formats", () => {
     for (const email of all) {
-      expect(email.html).toContain("This address doesn&#39;t accept replies. Questions about an order or a return?");
+      expect(email.html).toContain("This address doesn&#39;t accept replies. Need help? Use our contact form:");
       expect(email.text).toContain(
-        "This address doesn't accept replies. Questions about an order or a return? See our returns policy: http://localhost:3000/policies/returns",
+        "This address doesn't accept replies. Need help? Use our contact form: http://localhost:3000/contact",
       );
-      expect(email.html).toContain('href="http://localhost:3000/policies/returns"');
+      expect(email.html).toContain('href="http://localhost:3000/contact"');
+    }
+  });
+
+  it("never contains a mailto link or a support address", () => {
+    const withReturns = [
+      ...all,
+      storeCreditEmail({ order: baseOrder, amountCents: 1000, code: "CREDIT1", source: "return" }),
+      refundEmail({ order: baseOrder, amountCents: 1000, includesShipping: false }),
+      returnLabelEmail({
+        order: baseOrder,
+        labelUrl: "https://example.com/label.pdf",
+        trackingNumber: "123",
+        trackingUrl: "https://example.com/t",
+        carrier: "USPS",
+      }),
+    ];
+    for (const email of withReturns) {
+      expect(email.html).not.toMatch(/mailto:/i);
+      expect(email.text).not.toMatch(/mailto:/i);
+      expect(`${email.html}\n${email.text}`).not.toMatch(/[\w.-]+@(?!example\.com)[\w-]+\.[a-z]{2,}/i);
     }
   });
 
@@ -353,3 +374,42 @@ describe("every email", () => {
     for (const email of all) expect(email.text).not.toMatch(/reply to this|just reply|simply reply/i);
   });
 });
+
+describe("Need help? Contact Us button", () => {
+  const url = "http://localhost:3000/contact?order=MM-42";
+  const orderEmails = [
+    ["confirmation", orderConfirmationEmail({ order: baseOrder, items })],
+    ["shipped", orderShippedEmail({ order: shippedOrder, items })],
+    ["canceled", orderCanceledEmail({ order: baseOrder, items })],
+    ["apology", orderApologyEmail({ order: baseOrder, items })],
+  ] as const;
+
+  it.each(orderEmails)("is in the %s email with the order number filled in", (_name, email) => {
+    expect(email.html).toContain("Need help?");
+    expect(email.html).toContain(`href="${url}"`);
+    expect(email.html).toContain(">Contact Us</a>");
+    expect(email.text).toContain(`Need help? Contact us: ${url}`);
+  });
+
+  it("is in the returns, refund and store credit emails, with the returns topic", () => {
+    const returnsUrl = "http://localhost:3000/contact?topic=returns&order=MM-42";
+    for (const email of [
+      storeCreditEmail({ order: baseOrder, amountCents: 1000, code: "CREDIT1", source: "return" }),
+      refundEmail({ order: baseOrder, amountCents: 1000, includesShipping: true }),
+      returnLabelEmail({ order: baseOrder, labelUrl: "https://example.com/l.pdf", trackingNumber: null, trackingUrl: null, carrier: null }),
+    ]) {
+      expect(email.html).toContain(`href="${escapeAmp(returnsUrl)}"`);
+      expect(email.html).toContain(">Contact Us</a>");
+      expect(email.text).toContain(`Need help? Contact us: ${returnsUrl}`);
+    }
+  });
+
+  it("is left out of the password reset email", () => {
+    const email = passwordResetCodeEmail({ to: "a@example.com", code: "01234567", expiresInMinutes: 15 });
+    expect(email.html).not.toContain(">Contact Us</a>");
+  });
+});
+
+function escapeAmp(value: string): string {
+  return value.replaceAll("&", "&amp;");
+}

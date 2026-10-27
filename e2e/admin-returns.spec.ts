@@ -92,7 +92,9 @@ test.describe("returns policy page", () => {
     await expect(page.getByRole("heading", { level: 2, name: "Damaged, defective or wrong items" })).toBeVisible();
     await expect(page.getByText(/photos of the item with the tag still attached/)).toBeVisible();
     await expect(page.getByText(/prepaid return label/)).toBeVisible();
-    // Still-unfinished facts stay visibly bracketed.
-    await expect(page.getByText(/\[contact email\]/).first()).toBeVisible();
+    // Help goes through the contact form (no email address anywhere on the page).
+    await expect(page.getByRole("main").locator('a[href="/contact?topic=returns"]').first()).toBeVisible();
+    await expect(page.getByRole("main").locator('a[href="/contact?topic=damaged"]').first()).toBeVisible();
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   });
 });

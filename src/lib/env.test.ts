@@ -21,7 +21,7 @@ const validEnv = {
 const original = { ...process.env };
 
 function setEnv(overrides: Record<string, string | undefined> = {}) {
-  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT", "APP_STAGE", "PAYMENTS_TEST_MODE"])
+  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT", "APP_STAGE", "PAYMENTS_TEST_MODE", "SUPPORT_INBOX_EMAIL", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "CONTACT_LIMIT_PER_IP"])
     delete process.env[key];
   for (const [key, value] of Object.entries({ ...validEnv, ...overrides })) {
     if (value !== undefined) process.env[key] = value;
@@ -194,5 +194,17 @@ describe("env()", () => {
       "owner@example.com",
       "second@example.com",
     ]);
+  });
+
+  it("treats the contact-form settings as optional, and a blank value as unset", () => {
+    setEnv({ SUPPORT_INBOX_EMAIL: "", TURNSTILE_SITE_KEY: "", TURNSTILE_SECRET_KEY: " " });
+    expect(env()).toMatchObject({ SUPPORT_INBOX_EMAIL: undefined, TURNSTILE_SITE_KEY: undefined, TURNSTILE_SECRET_KEY: undefined });
+  });
+
+  it("reads the contact-form settings and rejects a malformed inbox address", () => {
+    setEnv({ SUPPORT_INBOX_EMAIL: "support@example.com", CONTACT_LIMIT_PER_IP: "5/60" });
+    expect(env()).toMatchObject({ SUPPORT_INBOX_EMAIL: "support@example.com", CONTACT_LIMIT_PER_IP: "5/60" });
+    setEnv({ SUPPORT_INBOX_EMAIL: "not an email" });
+    expect(() => env()).toThrow(/SUPPORT_INBOX_EMAIL/);
   });
 });

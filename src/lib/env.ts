@@ -2,6 +2,10 @@ import "server-only";
 import { z } from "zod";
 import { appStageSchema, checkKeyForStage, paymentsTestModeSchema } from "./stage";
 
+/** `KEY=` in an env file arrives as "", which should mean "not set". */
+const blankToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
 const fields = z.object({
   /** Set by SST on deploy (`$app.stage`); unset means local development. */
   APP_STAGE: appStageSchema,
@@ -51,6 +55,17 @@ const fields = z.object({
 
   // Shipping (Shippo; shippo_live_ only in production without PAYMENTS_TEST_MODE, otherwise shippo_test_)
   SHIPPO_API_TOKEN: z.string().min(1),
+
+  // Contact form (src/lib/support). All optional: a blank value counts as unset.
+  /** Where contact-form messages are emailed (server-only, never shown on the site). Required in deployed stages. */
+  SUPPORT_INBOX_EMAIL: z.preprocess(blankToUndefined, z.email().optional()),
+  /** Cloudflare Turnstile. The CAPTCHA turns on only when both are set. The site key is read at runtime. */
+  TURNSTILE_SITE_KEY: z.preprocess(blankToUndefined, z.string().optional()),
+  TURNSTILE_SECRET_KEY: z.preprocess(blankToUndefined, z.string().optional()),
+  /** Rate-limit overrides as "count/minutes", e.g. "5/60". Invalid values fall back to the defaults. */
+  CONTACT_LIMIT_PER_IP: z.string().optional(),
+  CONTACT_LIMIT_PER_EMAIL: z.string().optional(),
+  CONTACT_LIMIT_GLOBAL: z.string().optional(),
 
   // Site
   NEXT_PUBLIC_SITE_URL: z.url(),

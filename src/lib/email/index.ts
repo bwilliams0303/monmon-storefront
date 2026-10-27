@@ -1,11 +1,20 @@
 import "server-only";
+import type { SendEmailCommandInput } from "@aws-sdk/client-sesv2";
 import { env } from "@/lib/env";
+
+export type EmailAttachment = { filename: string; contentType: string; content: Buffer };
 
 export type EmailMessage = {
   to: string;
   subject: string;
   html: string;
   text: string;
+  /**
+   * Overrides the default no-reply Reply-To. Used when a person should be able to answer, such as
+   * a contact-form message going to the owner's inbox.
+   */
+  replyTo?: string;
+  attachments?: EmailAttachment[];
 };
 
 export type SendEmail = (message: EmailMessage) => Promise<void>;
@@ -21,15 +30,76 @@ export function noReplyAddress(from: string): string | null {
   return match ? `no-reply@${match[1].toLowerCase()}` : null;
 }
 
+/** A value that goes into a header: no CR, LF or other control characters, so it can never start a new header. */
+export function cleanHeaderValue(value: string): string {
+  return value
+    .replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g, " ")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
+/** An attachment name: header-safe and without quotes or path separators. */
+function cleanFilename(value: string): string {
+  return cleanHeaderValue(value).replace(/["\\/]/g, "_") || "attachment";
+}
+
 /**
- * Sends one email. In production this goes through SES from `SES_FROM_EMAIL`;
- * everywhere else (local dev, tests) there is no SES, so the message is logged.
+ * The SES request for one message. SES's "simple" content builds the MIME message itself (it
+ * base64-encodes attachments and RFC 2047-encodes a non-ASCII subject), so the job here is to strip
+ * CR/LF and other control characters from every value that ends up in a header.
+ */
+export function buildSesInput(message: EmailMessage, from: string): SendEmailCommandInput {
+  const replyTo = message.replyTo ? cleanHeaderValue(message.replyTo) : noReplyAddress(from);
+  return {
+    FromEmailAddress: from,
+    ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
+    Destination: { ToAddresses: [cleanHeaderValue(message.to)] },
+    Content: {
+      Simple: {
+        Subject: { Data: cleanHeaderValue(message.subject), Charset: "UTF-8" },
+        Body: {
+          Html: { Data: message.html, Charset: "UTF-8" },
+          Text: { Data: message.text, Charset: "UTF-8" },
+        },
+        ...(message.attachments?.length
+          ? {
+              Attachments: message.attachments.map((attachment) => ({
+                FileName: cleanFilename(attachment.filename),
+                ContentType: cleanHeaderValue(attachment.contentType),
+                ContentDisposition: "ATTACHMENT" as const,
+                ContentTransferEncoding: "BASE64" as const,
+                RawContent: attachment.content,
+              })),
+            }
+          : {}),
+      },
+    },
+  };
+}
+
+/**
+ * Real SES sending happens in a production build of a deployed stage. A production build run
+ * locally (`next start`, CI's e2e job) has APP_STAGE unset, which means development, and only logs.
+ */
+function sendsForReal(): boolean {
+  const stage = process.env.APP_STAGE;
+  return process.env.NODE_ENV === "production" && Boolean(stage) && stage !== "development";
+}
+
+/**
+ * Sends one email. In a deployed stage this goes through SES from `SES_FROM_EMAIL`;
+ * everywhere else (local dev, tests) there is no SES, so the message is logged (attachments as
+ * a count and sizes only).
  * Throws when SES rejects it so callers can retry.
  */
 export const sendEmail: SendEmail = async (message) => {
-  if (process.env.NODE_ENV !== "production") {
+  if (!sendsForReal()) {
+    const files = message.attachments?.length
+      ? ` attachments=${message.attachments.length} (${message.attachments.map((a) => a.content.length).join(", ")} bytes)`
+      : "";
+    const reply = message.replyTo ? ` reply-to=${cleanHeaderValue(message.replyTo)}` : "";
     console.info(
-      `[email] (not sent outside production) to=${message.to} subject=${message.subject}\n${message.text}`,
+      `[email] (not sent outside deployed stages) to=${message.to}${reply} subject=${cleanHeaderValue(message.subject)}${files}\n${message.text}`,
     );
     return;
   }
@@ -37,22 +107,5 @@ export const sendEmail: SendEmail = async (message) => {
   // Loaded lazily so dev and tests never touch the AWS SDK.
   const { SESv2Client, SendEmailCommand } = await import("@aws-sdk/client-sesv2");
   const client = new SESv2Client({});
-  const from = env().SES_FROM_EMAIL;
-  const replyTo = noReplyAddress(from);
-  await client.send(
-    new SendEmailCommand({
-      FromEmailAddress: from,
-      ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
-      Destination: { ToAddresses: [message.to] },
-      Content: {
-        Simple: {
-          Subject: { Data: message.subject, Charset: "UTF-8" },
-          Body: {
-            Html: { Data: message.html, Charset: "UTF-8" },
-            Text: { Data: message.text, Charset: "UTF-8" },
-          },
-        },
-      },
-    }),
-  );
+  await client.send(new SendEmailCommand(buildSesInput(message, env().SES_FROM_EMAIL)));
 };

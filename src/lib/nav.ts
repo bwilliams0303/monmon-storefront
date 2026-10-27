@@ -1,4 +1,5 @@
 import { AUDIENCES } from "@/lib/catalog/shop";
+import { CONTACT_PATH } from "@/lib/site";
 
 /** The header's shop links, in this order. Each audience is a collection managed at /admin/collections. */
 export const SHOP_LINKS = [
@@ -12,6 +13,7 @@ export const FOOTER_COLUMNS = [
   {
     title: "Help",
     links: [
+      { href: CONTACT_PATH, label: "Contact us" },
       { href: "/policies/shipping", label: "Shipping" },
       { href: "/policies/returns", label: "Returns & refunds" },
     ],
