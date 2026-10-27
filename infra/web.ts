@@ -8,7 +8,14 @@ import {
 } from "./secrets";
 import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
-import { sesIdentitiesArn, sesSender, siteDomain, siteRedirectDomains, siteUrl } from "./domain";
+import {
+  sesConfigurationSetsArn,
+  sesIdentitiesArn,
+  sesSender,
+  siteDomain,
+  siteRedirectDomains,
+  siteUrl,
+} from "./domain";
 import { paymentsEnvironment } from "./payments";
 import { originVerifySecret, siteEdge } from "./edge";
 import { storeEnvironment } from "./store";
@@ -28,8 +35,9 @@ export const site = new sst.aws.Nextjs("Web", {
     { actions: ["s3:PutObject", "s3:DeleteObject"], resources: [imagesWritePath] },
     // Order confirmation and apology emails are sent from the server function.
     // While SES is in its sandbox it also checks the recipient's identity, so allow every
-    // identity in this account and region rather than only the sender's.
-    { actions: ["ses:SendEmail"], resources: [sesIdentitiesArn] },
+    // identity in this account and region rather than only the sender's. The identity's default
+    // configuration set is authorized too (infra/domain.ts), or every send is denied.
+    { actions: ["ses:SendEmail"], resources: [sesIdentitiesArn, sesConfigurationSetsArn] },
     // Custom password reset (src/lib/auth/password-reset): find the user by email, set the new
     // password and revoke sessions. Limited to this pool.
     {
