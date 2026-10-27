@@ -69,7 +69,7 @@ export default function ShippingPolicyPage() {
           <strong className="font-medium">If we can&apos;t ship on time:</strong> we ship every order within{" "}
           {BUSINESS_FACTS.processingTime}. If we can&apos;t, we will email you with a new shipping date.
           You can then agree to wait, or cancel the
-          order for a full refund by emailing {BUSINESS_FACTS.contactEmail}.
+          order for a full refund through our <Link href="/contact?topic=shipping" className="underline underline-offset-2">contact form</Link>.
         </p>
       </PolicySection>
 
@@ -82,10 +82,10 @@ export default function ShippingPolicyPage() {
 
       <PolicySection title="Lost, delayed or damaged packages">
         <p>
-          If your package hasn&apos;t arrived a week after the estimate, email us at{" "}
-          {BUSINESS_FACTS.contactEmail} with your order number and we will make it right. If an item
-          arrives damaged, or it is the wrong item, email us photos of it with the tag still attached
-          within {BUSINESS_FACTS.returnWindowDays} days of delivery; we send a prepaid return label,
+          If your package hasn&apos;t arrived a week after the estimate, contact us through our{" "}
+          <Link href="/contact?topic=shipping" className="underline underline-offset-2">contact form</Link> with your order number and we will make it right. If an item
+          arrives damaged, or it is the wrong item, send us photos of it with the tag still attached
+          through our <Link href="/contact?topic=damaged" className="underline underline-offset-2">contact form</Link> within {BUSINESS_FACTS.returnWindowDays} days of delivery; we send a prepaid return label,
           then a replacement or a refund to your card. See our{" "}
           <Link href="/policies/returns" className="underline underline-offset-2">
             returns policy

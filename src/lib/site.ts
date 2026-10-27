@@ -24,3 +24,22 @@ export function siteUrl(): string {
 export function absoluteUrl(pathOrUrl: string, base: string = siteUrl()): string {
   return new URL(pathOrUrl, base).toString();
 }
+
+/** The public contact form. Every customer message starts here; no support address is published. */
+export const CONTACT_PATH = "/contact";
+
+type ContactParams = { order?: string; topic?: string };
+
+/** In-site link to the contact form, e.g. `/contact?topic=returns&order=MM-12`. Values are URL-encoded. */
+export function contactPath(params: ContactParams = {}): string {
+  const query = new URLSearchParams();
+  if (params.topic) query.set("topic", params.topic);
+  if (params.order) query.set("order", params.order);
+  const qs = query.toString();
+  return qs ? `${CONTACT_PATH}?${qs}` : CONTACT_PATH;
+}
+
+/** Absolute link to the contact form, for emails. */
+export function contactUrl(params: ContactParams = {}): string {
+  return absoluteUrl(contactPath(params));
+}

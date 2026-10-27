@@ -90,7 +90,7 @@ export default function ReturnsPolicyPage() {
       <PolicySection title="How to start a return">
         <ol className="list-decimal space-y-2 pl-6 marker:text-stone">
           <li>
-            Email us at {BUSINESS_FACTS.contactEmail} within {BUSINESS_FACTS.returnWindowDays} days of delivery.
+            Use our <Link href="/contact?topic=returns" className="underline underline-offset-2">contact form</Link> within {BUSINESS_FACTS.returnWindowDays} days of delivery.
             Include your order number and the items you want to return.
           </li>
           <li>We will tell you the address to send the items to and any next steps.</li>
@@ -142,8 +142,8 @@ export default function ReturnsPolicyPage() {
         </p>
         <ol className="list-decimal space-y-2 pl-6 marker:text-stone">
           <li>
-            Within {BUSINESS_FACTS.returnWindowDays} days of delivery, email {BUSINESS_FACTS.contactEmail} your
-            order number and photos of the item with the tag still attached.
+            Within {BUSINESS_FACTS.returnWindowDays} days of delivery, send us your order number and photos of the item with the tag still attached
+            through our <Link href="/contact?topic=damaged" className="underline underline-offset-2">contact form</Link>.
           </li>
           <li>We email you a prepaid return label.</li>
           <li>
@@ -165,7 +165,7 @@ export default function ReturnsPolicyPage() {
 
       <PolicySection title="Questions">
         <p>
-          Email <a href={`mailto:${BUSINESS_FACTS.contactEmail}`}>{BUSINESS_FACTS.contactEmail}</a>. See also
+          Use our <Link href="/contact?topic=returns" className="underline underline-offset-2">contact form</Link>. See also
           our{" "}
           <Link href="/policies/shipping" className="underline underline-offset-2">
             shipping policy

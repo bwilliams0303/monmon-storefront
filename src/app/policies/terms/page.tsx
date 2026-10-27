@@ -27,8 +27,6 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
-  const email = BUSINESS_FACTS.contactEmail;
-
   return (
     <PolicyPage
       title="Terms of service"
@@ -124,7 +122,7 @@ export default function TermsPage() {
       <PolicySection title="Your account">
         <p>
           You are responsible for keeping your sign-in details safe and for what happens under your
-          account. Tell us at {email} if you think someone else is using your account.
+          account. Tell us through our <Link href="/contact?topic=account">contact form</Link> if you think someone else is using your account.
         </p>
       </PolicySection>
 
@@ -147,7 +145,7 @@ export default function TermsPage() {
           <li>
             When you post a review, you give us a free, non-exclusive permission to show it, with your
             first name and the date, on this site and in our own marketing. You can ask us to take it down
-            at any time by emailing {email}.
+            at any time through our <Link href="/contact?topic=other">contact form</Link>.
           </li>
         </PolicyList>
       </PolicySection>
@@ -182,7 +180,7 @@ export default function TermsPage() {
         <p>
           These terms are governed by the laws of the State of {BUSINESS_FACTS.governingState}. Disputes
           will be handled in the courts of {BUSINESS_FACTS.disputeVenue}, unless the law says otherwise.
-          Please contact us first at {email}. Most problems can be fixed quickly.
+          Please contact us first through our <Link href="/contact?topic=other">contact form</Link>. Most problems can be fixed quickly.
         </p>
       </PolicySection>
 
@@ -195,7 +193,7 @@ export default function TermsPage() {
 
       <PolicySection title="Contact">
         <p>
-          Email <a href={`mailto:${email}`}>{email}</a>, or write to us at {BUSINESS_FACTS.mailingAddress}.
+          Use our <Link href="/contact?topic=other">contact form</Link>, or write to us at {BUSINESS_FACTS.mailingAddress}.
         </p>
       </PolicySection>
     </PolicyPage>
