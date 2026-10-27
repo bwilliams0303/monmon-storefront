@@ -1,14 +1,13 @@
 import { formatPrice } from "@/lib/catalog/format";
 import type { Order, OrderItem } from "@/lib/db/schema";
 import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
-import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import {
   addressLines,
   formatOrderDate,
   safeHttpUrl,
   totalsRows,
 } from "@/lib/orders/display";
-import { SITE_NAME, absoluteUrl, siteUrl } from "@/lib/site";
+import { SITE_NAME, absoluteUrl, contactUrl, siteUrl } from "@/lib/site";
 import type { EmailMessage } from "./index";
 import {
   COLORS,
@@ -140,20 +139,15 @@ function addressSection(order: Order): Section {
   return lines.length > 0 ? labelled("Shipping address", lines) : EMPTY_SECTION;
 }
 
-function contactLine(): Section {
-  const email = BUSINESS_FACTS.contactEmail;
-  const text = `Questions about your order? Email us at ${email}.`;
-  // The placeholder in business-facts is not an address yet; only link a real one.
-  const link = /^[^\s@<>]+@[^\s@<>]+$/.test(email)
-    ? `<a href="mailto:${escapeHtml(email)}" style="color:${COLORS.heading};">${escapeHtml(email)}</a>`
-    : escapeHtml(email);
-  return {
-    html: block(
-      `<p style="margin:0;font-size:14px;line-height:22px;color:${COLORS.muted};">Questions about your order? Email us at ${link}.</p>`,
-      24,
-    ),
-    text,
-  };
+/**
+ * "Need help?" with a Contact Us button that opens the contact form with this order's number
+ * filled in. No email address appears anywhere: every customer message starts at the form.
+ */
+export function needHelpSection(order: Pick<Order, "id">, topic?: string): Section {
+  const url = contactUrl({ order: orderNumber(order), topic });
+  const intro = paragraph("Need help?");
+  const action = button("Contact Us", url, "secondary");
+  return { html: intro.html + action.html, text: `Need help? Contact us: ${url}` };
 }
 
 /**
@@ -235,7 +229,7 @@ export function orderConfirmationEmail(
       "You can check on your order any time with the button above.",
     ]),
     thankYouSection(order, input.thankYouCode),
-    contactLine(),
+    needHelpSection(order),
   ];
   const body = emailShell({
     title: subject,
@@ -263,7 +257,7 @@ export function orderCanceledEmail(
     viewOrderButton(order),
     itemsSection(items, "What was in the order"),
     totalsSection(order),
-    contactLine(),
+    needHelpSection(order),
   ];
   const body = emailShell({
     title: subject,
@@ -292,7 +286,7 @@ export function orderApologyEmail(
     viewOrderButton(order),
     itemsSection(items, "Here is what was in the order"),
     totalsSection(order),
-    contactLine(),
+    needHelpSection(order),
   ];
   const body = emailShell({
     title: subject,
@@ -319,7 +313,7 @@ export function orderShippedEmail(input: OrderEmailInput): EmailMessage {
     viewOrderButton(order, "secondary"),
     itemsSection(items, "In this shipment"),
     addressSection(order),
-    contactLine(),
+    needHelpSection(order),
   ];
   const body = emailShell({
     title: subject,
