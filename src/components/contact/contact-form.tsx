@@ -298,6 +298,8 @@ function ContactFormBody({
         <label htmlFor="photos" className="label-caps block">
           Photos (optional)
         </label>
+        {/* The native file input is hard to read as something to press, so it is visually hidden and the
+            Browse button opens it. It stays in the form (and keeps its label) so the photos are submitted. */}
         <input
           ref={fileInput}
           id="photos"
@@ -305,14 +307,31 @@ function ContactFormBody({
           type="file"
           accept={PHOTO_ACCEPT}
           multiple
+          tabIndex={-1}
           onChange={(event) => {
             const chosen = Array.from(event.currentTarget.files ?? []);
             if (chosen.length > 0) void addPhotos(chosen);
           }}
           aria-invalid={photosError ? true : undefined}
           aria-describedby={["photos-hint", photosError ? "photos-error" : ""].filter(Boolean).join(" ")}
-          className="input"
+          className="sr-only"
         />
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            disabled={preparing || photos.length >= MAX_PHOTOS}
+            aria-describedby={["photos-hint", photosError ? "photos-error" : ""].filter(Boolean).join(" ")}
+            className="btn-primary"
+          >
+            {photos.length > 0 ? "Add more photos" : "Browse photos"}
+          </button>
+          <span className="text-small text-moss">
+            {photos.length === 0
+              ? "No photos chosen"
+              : `${photos.length} of ${MAX_PHOTOS} photos added`}
+          </span>
+        </div>
         <p id="photos-hint" className={hintClass}>
           Up to {MAX_PHOTOS} photos (JPEG, PNG or WebP). Large photos are shrunk before sending.
         </p>
