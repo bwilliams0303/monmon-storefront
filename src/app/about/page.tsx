@@ -62,9 +62,14 @@ export default function AboutPage() {
             </li>
           ))}
         </ul>
-        <Link href="/collections/all" className="btn-secondary mt-14">
-          Shop all
-        </Link>
+        <div className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Link href="/collections/all" className="btn-secondary">
+            Shop all
+          </Link>
+          <p className="text-body text-stone">
+            Questions? <Link href="/contact" className="text-olive underline underline-offset-2 hover:text-olive-deep">Contact us</Link>.
+          </p>
+        </div>
       </section>
     </article>
   );

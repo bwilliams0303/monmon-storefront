@@ -5,7 +5,6 @@ import { listCustomerOrders } from "@/lib/auth/orders";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
-import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { listCustomerStoreCredit } from "@/lib/returns/credit";
 import { formatOrderDate, orderStatusLabel } from "./format";
 
@@ -96,10 +95,10 @@ export default async function AccountPage() {
         <h2 className="heading-serif mt-14 text-h3">Your information</h2>
         <p className="mt-4 text-body text-stone">
           We keep your email, your name, your order history and any reviews you write. To change your
-          name or fix an address, email us at{" "}
-          <a href={`mailto:${BUSINESS_FACTS.contactEmail}`} className={linkClass}>
-            {BUSINESS_FACTS.contactEmail}
-          </a>{" "}
+          name or fix an address, use our{" "}
+          <Link href="/contact?topic=account" className={linkClass}>
+            contact form
+          </Link>{" "}
           and we&apos;ll update it. You can also ask us to delete your account and data; we&apos;ll reply
           to confirm. We may keep order records we&apos;re required to keep for tax and accounting. Read
           more in our{" "}
@@ -109,12 +108,9 @@ export default async function AccountPage() {
           .
         </p>
         <p className="mt-4">
-          <a
-            href={`mailto:${BUSINESS_FACTS.contactEmail}?subject=${encodeURIComponent("Request to delete my account and data")}`}
-            className="btn-secondary"
-          >
+          <Link href="/contact?topic=account" className="btn-secondary">
             Request to delete your account and data
-          </a>
+          </Link>
         </p>
       </div>
     </div>

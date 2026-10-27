@@ -19,7 +19,7 @@ test.describe("dev sign-in override", { tag: "@dev-auth" }, () => {
     await page.goto("/account");
     await expect(page.getByRole("heading", { level: 2, name: "Your information" })).toBeVisible();
     const request = page.getByRole("link", { name: "Request to delete your account and data" });
-    await expect(request).toHaveAttribute("href", /^mailto:.*\?subject=Request%20to%20delete%20my%20account%20and%20data$/);
+    await expect(request).toHaveAttribute("href", "/contact?topic=account");
     await expect(page.getByRole("link", { name: "Privacy policy" })).toHaveAttribute("href", "/policies/privacy");
   });
 

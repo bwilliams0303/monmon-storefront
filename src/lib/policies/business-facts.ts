@@ -29,8 +29,6 @@ export const BUSINESS_FACTS = {
   storeName: SITE_NAME,
   /** The registered business name (the same one entered in Stripe Tax settings). */
   legalName: "[Business legal name]",
-  /** Where customers send questions, return requests and privacy requests. */
-  contactEmail: "[contact email]",
   /** Business mailing address (Orem, Utah). Shown on the Terms page only. */
   mailingAddress: "[Business mailing address, Orem, Utah]",
   /** How long after ordering a customer can cancel for a full refund (from STORE_CONFIG, so the policy and the code agree). */
