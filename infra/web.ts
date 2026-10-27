@@ -62,6 +62,11 @@ export const site = new sst.aws.Nextjs("Web", {
     COGNITO_CLIENT_ID: webClient.id,
     COGNITO_DOMAIN: hostedUiDomain,
     SES_FROM_EMAIL: sesSender,
+    // Where contact-form messages are emailed (src/lib/support). Server-only: it is never sent to
+    // the browser or shown on the site, so bots can't scrape it. support@ must exist on the domain.
+    // Optional: CONTACT_LIMIT_PER_IP / _PER_EMAIL / _GLOBAL ("5/60") tune the rate limits, and
+    // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY turn on the CAPTCHA (docs/CONTACT_FORM.md).
+    SUPPORT_INBOX_EMAIL: "support@example.com",
     NEXT_PUBLIC_SITE_URL: siteUrl,
   },
 });

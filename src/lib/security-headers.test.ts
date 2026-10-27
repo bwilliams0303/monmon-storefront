@@ -115,3 +115,25 @@ describe("securityHeaderRules", () => {
     expect(pattern.test("/products/classic-tee")).toBe(true);
   });
 });
+
+describe("contentSecurityPolicy and Turnstile", () => {
+  const origin = "https://challenges.cloudflare.com";
+  const keys = { TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
+
+  it("stays tight when Turnstile is off (nothing from Cloudflare, frames still none)", () => {
+    for (const env of [production, { ...production, TURNSTILE_SITE_KEY: "site" }, { ...production, TURNSTILE_SECRET_KEY: "secret" }]) {
+      const csp = contentSecurityPolicy(env);
+      expect(csp).not.toContain("cloudflare");
+      expect(directive(csp, "script-src")).toEqual(["'self'", "'unsafe-inline'"]);
+      expect(directive(csp, "frame-src")).toEqual(["'none'"]);
+    }
+  });
+
+  it("allows Turnstile's script and frame, and nothing else new, when both keys are set", () => {
+    const csp = contentSecurityPolicy({ ...production, ...keys });
+    expect(directive(csp, "script-src")).toEqual(["'self'", "'unsafe-inline'", origin]);
+    expect(directive(csp, "frame-src")).toEqual([origin]);
+    expect(directive(csp, "connect-src")).toEqual(["'self'"]);
+    expect(directive(csp, "default-src")).toEqual(["'self'"]);
+  });
+});

@@ -43,3 +43,61 @@ export const CANCEL_ORDER_LIMIT: RateLimitRule = { limit: 10, windowSeconds: 60 
  * lookups (page load, the cart clearing, a refresh or two), so 30 per 10 minutes is generous.
  */
 export const CHECKOUT_LOOKUP_LIMIT: RateLimitRule = { limit: 30, windowSeconds: 10 * 60 };
+
+/**
+ * The public contact form (src/lib/support) emails the owner's inbox and, usually, the sender, so
+ * three layers cap it. Each can be changed without a code change through an environment variable
+ * written "count/minutes" (CONTACT_LIMIT_PER_IP="5/60" means 5 per 60 minutes). A value that does
+ * not parse, or that asks for a window over 24 hours (the limiter keeps rows for 24 hours), is
+ * ignored with one log line and the default below is used. See docs/CONTACT_FORM.md.
+ *
+ * Per IP: 5 per hour. A family on one connection might send two or three, a script sends hundreds.
+ */
+export const CONTACT_IP_LIMIT: RateLimitRule = { limit: 5, windowSeconds: 60 * 60 };
+
+/**
+ * Per customer email (lowercased): 3 per 12 hours. Stops one address being mail-bombed with
+ * confirmations, and one customer from flooding the inbox from many IPs.
+ */
+export const CONTACT_EMAIL_LIMIT: RateLimitRule = { limit: 3, windowSeconds: 12 * 60 * 60 };
+
+/**
+ * Site-wide ceiling: 60 per hour. The last line of defence against a distributed flood: it keeps the
+ * inbox usable and SES's bounce/complaint reputation safe. Far above real traffic for a small shop.
+ */
+export const CONTACT_GLOBAL_LIMIT: RateLimitRule = { limit: 60, windowSeconds: 60 * 60 };
+
+/** The longest window the limiter can honour: it deletes rows older than this (RETENTION_SECONDS in index.ts). */
+const MAX_WINDOW_MINUTES = 24 * 60;
+
+const warned = new Set<string>();
+
+/**
+ * Reads a "count/minutes" override. Blank or unset returns the default silently; anything invalid
+ * returns the default and logs once per variable (never the value's contents beyond the name).
+ */
+export function parseLimitOverride(
+  name: string,
+  raw: string | undefined,
+  fallback: RateLimitRule,
+): RateLimitRule {
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const match = /^\s*(\d{1,6})\s*\/\s*(\d{1,5})\s*$/.exec(raw);
+  const limit = match ? Number(match[1]) : 0;
+  const minutes = match ? Number(match[2]) : 0;
+  if (limit >= 1 && minutes >= 1 && minutes <= MAX_WINDOW_MINUTES) {
+    return { limit, windowSeconds: minutes * 60 };
+  }
+  if (!warned.has(name)) {
+    warned.add(name);
+    console.warn(
+      `[rate-limit] ${name} is not "count/minutes" with a window of 1 to ${MAX_WINDOW_MINUTES} minutes; using the default.`,
+    );
+  }
+  return fallback;
+}
+
+/** Test helper: forget which variables have already been warned about. */
+export function resetLimitWarnings(): void {
+  warned.clear();
+}
