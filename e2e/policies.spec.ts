@@ -53,10 +53,25 @@ test("footer links every policy, shows no unfilled placeholder and no address", 
   ] as const) {
     await expect(footer.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", href);
   }
-  // The legal name and contact email are still [placeholders], so the store name stands in and
-  // there's no mailto link until the owner fills them in (src/lib/policies/business-facts.ts).
+  // The legal name is still a [placeholder], so the store name stands in until the owner fills it
+  // in (src/lib/policies/business-facts.ts). Help goes through the contact form, never an address.
+  await expect(footer.getByRole("link", { name: "Contact us", exact: true })).toHaveAttribute("href", "/contact");
   await expect(footer.getByText(/© \d{4} Mon Mon/)).toBeVisible();
   await expect(footer.getByText(/\[/)).toHaveCount(0);
   await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
   await expect(footer.getByText(/Orem|Utah|mailing address/i)).toHaveCount(0);
+});
+
+test("policies point to the contact form and never show an email address", async ({ page }) => {
+  for (const [path, topic] of [
+    ["/policies/returns", "returns"],
+    ["/policies/shipping", "shipping"],
+    ["/policies/privacy", "account"],
+    ["/policies/accessibility", "other"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("main").locator(`a[href="/contact?topic=${topic}"]`).first()).toBeVisible();
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+    await expect(page.getByText(/\[contact email\]|@wearmonmon\.com/)).toHaveCount(0);
+  }
 });

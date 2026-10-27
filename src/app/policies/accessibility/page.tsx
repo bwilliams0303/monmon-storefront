@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 
@@ -17,8 +18,6 @@ export const metadata: Metadata = {
 };
 
 export default function AccessibilityPage() {
-  const email = BUSINESS_FACTS.contactEmail;
-
   return (
     <PolicyPage
       title="Accessibility statement"
@@ -54,12 +53,12 @@ export default function AccessibilityPage() {
 
       <PolicySection title="Need help, or found a problem?">
         <p>
-          Email <a href={`mailto:${email}`}>{email}</a>. Tell us the page, what you were trying to do, and
+          Use our <Link href="/contact?topic=other">contact form</Link>. Tell us the page, what you were trying to do, and
           what got in the way. If it helps, tell us what device or assistive technology you use. We will
           reply and work on a fix.
         </p>
         <p>
-          If you can&apos;t use the site to order, email us what you would like and we will work out
+          If you can&apos;t use the site to order, tell us through the contact form what you would like and we will work out
           another way to place your order with you.
         </p>
       </PolicySection>

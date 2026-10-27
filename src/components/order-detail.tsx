@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatPrice } from "@/lib/catalog/format";
 import { orderNumber } from "@/lib/email/templates";
+import { contactPath } from "@/lib/site";
 import { addressLines, formatOrderDate, orderProgress, safeHttpUrl, totalsRows } from "@/lib/orders/display";
 import type { ReviewTarget } from "@/lib/reviews/service";
 import type { Order } from "@/lib/db/schema";
@@ -162,6 +163,17 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
             <p className="mt-4 text-body text-stone">Not available.</p>
           )}
         </section>
+
+        <p className="mt-12 text-body text-stone">
+          Need help with this order?{" "}
+          <Link
+            href={contactPath({ order: orderNumber(order) })}
+            className="text-olive underline underline-offset-2 hover:text-olive-deep"
+          >
+            Contact us
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );

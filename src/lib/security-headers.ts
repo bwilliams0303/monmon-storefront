@@ -20,7 +20,13 @@ export type SecurityHeaderEnv = {
   IMAGES_CDN_URL?: string;
   /** Cognito managed login; the sign-out form redirects there. */
   COGNITO_DOMAIN?: string;
+  /** The contact form's optional CAPTCHA: Cloudflare Turnstile is allowed only when BOTH keys are set. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
 };
+
+/** Cloudflare Turnstile loads its script from here and renders the challenge in a frame from here. */
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 /** Stripe hosted Checkout: the checkout form redirects there if it posts before JavaScript loads. */
 const STRIPE_CHECKOUT_ORIGIN = "https://checkout.stripe.com";
@@ -45,17 +51,19 @@ export function contentSecurityPolicy(env: SecurityHeaderEnv): string {
   const isDev = env.NODE_ENV === "development";
   const imagesCdn = originOf(env.IMAGES_CDN_URL);
   const cognito = originOf(env.COGNITO_DOMAIN);
+  // Same rule as captchaConfig() in src/lib/support/captcha.ts: both keys, otherwise nothing is allowed.
+  const turnstile = Boolean(env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim());
 
   const directives: [string, ...(string | undefined | false)[]][] = [
     ["default-src", "'self'"],
-    ["script-src", "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'"],
+    ["script-src", "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'", turnstile && TURNSTILE_ORIGIN],
     ["style-src", "'self'", "'unsafe-inline'"],
     // blob: and data: cover photo previews in the admin and inline SVGs.
     ["img-src", "'self'", "blob:", "data:", imagesCdn],
     // next/font serves the Google fonts from this site.
     ["font-src", "'self'"],
     ["connect-src", "'self'", isDev && "ws:"],
-    ["frame-src", "'none'"],
+    ["frame-src", turnstile ? TURNSTILE_ORIGIN : "'none'"],
     ["object-src", "'none'"],
     ["base-uri", "'self'"],
     ["form-action", "'self'", STRIPE_CHECKOUT_ORIGIN, cognito],

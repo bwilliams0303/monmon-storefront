@@ -94,8 +94,8 @@ export default function CookiePolicyPage() {
       <PolicySection title="More">
         <p>
           How we handle your information in general is in our{" "}
-          <Link href="/policies/privacy">privacy policy</Link>. Questions about cookies? Email{" "}
-          <a href={`mailto:${BUSINESS_FACTS.contactEmail}`}>{BUSINESS_FACTS.contactEmail}</a>.
+          <Link href="/policies/privacy">privacy policy</Link>. Questions about cookies? Use our{" "}
+          <Link href="/contact?topic=other">contact form</Link>.
         </p>
       </PolicySection>
     </PolicyPage>

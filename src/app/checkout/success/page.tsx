@@ -43,7 +43,11 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
           </h1>
           <p className="mt-4 text-stone">
             If you just paid, check your email for a confirmation. Otherwise your cart is
-            still waiting for you.
+            still waiting for you. Need help?{" "}
+            <Link href="/contact" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+              Contact us
+            </Link>
+            .
           </p>
           <Link href="/cart" className="btn-secondary mt-8">
             Back to cart
@@ -100,7 +104,15 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
           </dl>
         </section>
 
-        <Link href="/collections/all" className="btn-primary mt-10">
+        <p className="mt-8 text-small text-stone">
+          Need help with your order?{" "}
+          <Link href="/contact" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+            Contact us
+          </Link>
+          .
+        </p>
+
+        <Link href="/collections/all" className="btn-primary mt-6">
           Keep shopping
         </Link>
       </div>

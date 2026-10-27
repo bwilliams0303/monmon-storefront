@@ -143,6 +143,7 @@ const NOT_ADMIN_ONLY: Record<string, string> = {
   "src/lib/checkout/actions.ts": "public or signed-in customer: starts a Stripe Checkout session",
   "src/lib/reviews/actions.ts": "signed-in customer: reviews their own purchases",
   "src/lib/newsletter/actions.ts": "public: newsletter sign-up and unsubscribe",
+  "src/lib/support/actions.ts": "public: contact form; honeypot, signed time token, rate limits and optional CAPTCHA",
   "src/lib/orders/cancel-actions.ts": "signed-in customer: cancels their own order within the hour",
   "src/lib/auth/password-reset/actions.ts": "public: emailed-code password reset, rate limited",
   "src/app/auth/login/start/route.ts": "public: starts the Cognito sign-in",
