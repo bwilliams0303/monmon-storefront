@@ -31,8 +31,13 @@ export const siteRedirectDomains = $app.stage === "production" ? [`www.${rootDom
 // wearmonmon.com is created once per account and region outside SST (docs/DEPLOYMENT.md),
 // so removing one stage can never delete the identity another stage sends from.
 export const sesSender = `orders@${rootDomain}`;
-const sesIdentityPrefix = $interpolate`arn:aws:ses:${aws.getRegionOutput().region}:${
+const sesArnPrefix = $interpolate`arn:aws:ses:${aws.getRegionOutput().region}:${
   aws.getCallerIdentityOutput().accountId
-}:identity`;
+}`;
+const sesIdentityPrefix = $interpolate`${sesArnPrefix}:identity`;
 export const sesIdentityArn = $interpolate`${sesIdentityPrefix}/${rootDomain}`;
 export const sesIdentitiesArn = $interpolate`${sesIdentityPrefix}/*`;
+// The wearmonmon.com identity has a default configuration set (made by the SES console's setup
+// wizard; it turns on reputation metrics). SES then also authorizes ses:SendEmail against that
+// configuration set, so every send fails with AccessDenied unless the sender may use it too.
+export const sesConfigurationSetsArn = $interpolate`${sesArnPrefix}:configuration-set/*`;
