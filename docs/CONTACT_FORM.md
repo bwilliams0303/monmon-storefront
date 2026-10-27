@@ -22,7 +22,7 @@ Next.js server actions already refuse cross-site posts: they compare the `Origin
 |---|---|---|
 | 1 | Honeypot | Hidden field `website`. If filled: fake success, nothing sent, security event `contact_honeypot`. |
 | 2 | Time to submit | The page carries a signed token (an HMAC of the issue time, key derived from `PASSWORD_RESET_SECRET`). Younger than 3 s: "That was quick!" and a fresh token (event `contact_too_fast`). Missing, forged or older than 24 h: "Please try again" and a fresh token. Stateless, not single-use. |
-| 3 | Validation | Zod / allow-lists, per-field errors. Subject is stripped of CR/LF and control characters (it goes into an email header). Photos: max 3, each under 4 MB, 4.5 MB total, magic bytes checked (JPEG/PNG/WebP, declared type ignored), filename sanitised and its extension forced to the real type. |
+| 3 | Validation | Zod / allow-lists, per-field errors. Subject is stripped of CR/LF and control characters (it goes into an email header). Photos: max 3, 4 MB in total, magic bytes checked (JPEG/PNG/WebP, declared type ignored), filename sanitised and its extension forced to the real type. |
 | 4 | Rate limits | Per IP, then (after the CAPTCHA) per email and site-wide. See below. |
 | 5 | CAPTCHA | Off unless Turnstile is configured. A failed one does not use the email or site-wide budget. |
 | 6 | Spam heuristic | More than 3 links in the message, or any link in the subject or name: the staff email still goes out, prefixed `[Possible spam]`, but **no confirmation** is sent, so the form can't deliver links to third parties. |
@@ -54,7 +54,7 @@ Tests: `npm test` (`src/lib/support/*.test.ts`, `src/lib/email/*.test.ts`, `src/
 
 - SES production access exists, and `support@example.com` exists as a mailbox/alias. The staff email is sent *from* `orders@wearmonmon.com` *to* `support@`, with Reply-To the customer.
 - No migration: the existing `rate_limit_hits` table is used.
-- `next.config.ts` raises the server-action and proxy body limit to 5 MB (`CONTACT_BODY_LIMIT` in `src/lib/support/constants.ts`) so three photos fit. It is a global setting; Lambda itself rejects bodies near 6 MB (and base64 inflates them by a third), so the browser shrinks photos (longest side 2000 px, JPEG about 0.85, EXIF/GPS dropped) to about 4 MB in total.
+- The form uses the site's existing 4.5 MB server-action and proxy body limit (`UPLOAD_BODY_LIMIT`, `next.config.ts`). Lambda rejects bodies over 6 MB after base64 adds a third, so the server accepts at most 4 MB of photos and the browser shrinks them (longest side 2000 px, JPEG about 0.85, EXIF/GPS dropped) to about 3.5 MB in total. A 2000 px JPEG is usually under 1 MB, so three photos fit comfortably.
 - Manual test on staging: see `docs/LAUNCH_CHECKLIST.md`.
 
 ## Tuning the rate limits

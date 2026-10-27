@@ -36,22 +36,18 @@ export const LIMITS = {
 export const MAX_PHOTOS = 3;
 /** Server limit per photo. */
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
-/** Server limit for all photos together. */
-export const MAX_PHOTOS_TOTAL_BYTES = 4.5 * 1024 * 1024;
+/**
+ * Server limit for all photos together. The whole request must stay under the shared 4.5 MB body
+ * limit (UPLOAD_BODY_LIMIT in src/lib/admin/catalog/upload-limits.ts): Lambda base64-encodes the
+ * body, which adds a third, and rejects anything over 6 MB.
+ */
+export const MAX_PHOTOS_TOTAL_BYTES = 4 * 1024 * 1024;
 /** What the browser aims for after downscaling (leaves room for multipart overhead). */
-export const CLIENT_PHOTOS_TOTAL_BYTES = 4_000_000;
+export const CLIENT_PHOTOS_TOTAL_BYTES = 3_500_000;
 export const PHOTO_MAX_EDGE_PX = 2000;
 export const PHOTO_JPEG_QUALITY = 0.85;
 export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
-/**
- * Server action and proxy body limit (next.config.ts). Production sits on Lambda behind CloudFront,
- * which rejects request bodies over about 6 MB (and Lambda base64-encodes the body). 5 MB is just
- * above the 4.5 MB photo total plus the multipart boundaries and the text fields (about 20 KB),
- * and below that ceiling. The browser downscales photos to about 4 MB in total before sending.
- * Next.js rejects a larger body before any action code runs; the action also re-checks every size.
- */
-export const CONTACT_BODY_LIMIT = "5mb";
 
 /** A form token younger than this was filled in too quickly to be a person. */
 export const MIN_FILL_SECONDS = 3;
