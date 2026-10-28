@@ -158,7 +158,7 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
         <h2 id="promo-codes" className={h2Class}>
           Promo codes
         </h2>
-        <p className="mb-3 text-sm text-ink-600">Shared codes you hand out, like SUMMER20. Anyone can use them.</p>
+        <p className="mb-3 text-sm text-ink-600">Shared codes you hand out, like SUMMER20. Signed-in customers can use each one once.</p>
         {promos.length === 0 ? (
           <p className="text-ink-600">No promo codes yet.</p>
         ) : (

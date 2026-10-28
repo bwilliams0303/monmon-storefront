@@ -114,7 +114,7 @@ export async function checkoutAction(): Promise<CheckoutState> {
 }
 
 /**
- * Called by the success page. Clears the cart and the pending-session cookie,
+ * Called by the success page. Clears the cart, the applied discount code and the pending-session cookie,
  * but only when this browser started that session and Stripe says it is
  * complete. Never creates orders and never touches stock (the webhook does).
  */
@@ -131,6 +131,8 @@ export async function finishCheckoutAction(rawSessionId: string): Promise<void> 
     return;
   }
   await writeCart([]);
+  // The code was spent with the order; keeping it would only show an "already used" warning on the next cart.
+  await clearDiscountCode();
   await clearPendingSessionId();
   refresh();
 }

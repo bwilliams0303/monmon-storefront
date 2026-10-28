@@ -141,4 +141,33 @@ test.describe("signed in", () => {
     await apply(page, promo.code);
     await expect(summary(page).getByRole("alert").filter({ hasText: GENERIC })).toBeVisible();
   });
+
+  test("checkout refuses a code that became invalid, takes it off the cart and charges nothing", async ({ page }) => {
+    const promo = await seedCode("K", "promo", { percentOff: 20 });
+    await openCartWithItem(page);
+    await apply(page, promo.code);
+    await expect(summary(page).getByText(`${promo.code}: 20% off`)).toBeVisible();
+
+    // Meanwhile this account uses the code on another order.
+    const customerId = await customerIdByEmail(devAuthUser);
+    const order = await insertTestOrder({
+      sessionId: `cs_e2e_${randomUUID()}`,
+      customerId: customerId ?? undefined,
+      items: [{ name: "E2E Tee", variantLabel: "Black / M", unitPriceCents: 2500, quantity: 1 }],
+    });
+    orderIds.push(order.id);
+    await setOrderDiscountCode(order.id, promo.id);
+
+    // The cart page itself already warns once the code is no longer valid.
+    await page.reload();
+    await expect(summary(page).getByRole("alert").filter({ hasText: GENERIC })).toBeVisible();
+
+    await page.getByRole("button", { name: "Checkout" }).click();
+    const refusal = page.getByRole("alert").filter({ hasText: /took it off your cart/i });
+    await expect(refusal).toBeVisible();
+    await expect(refusal).toContainText("nothing was charged");
+    await expect(page).toHaveURL(/\/cart$/); // never sent on to Stripe
+    await expect(summary(page).getByLabel("Discount code")).toBeVisible();
+    await expect(summary(page).getByRole("button", { name: /^Remove discount code/ })).toHaveCount(0);
+  });
 });

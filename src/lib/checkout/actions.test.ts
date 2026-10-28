@@ -288,6 +288,7 @@ describe("finishCheckoutAction", () => {
     await finishCheckoutAction(id);
     expect(retrieveSession).toHaveBeenCalledWith(id);
     expect(writeCart).toHaveBeenCalledWith([]);
+    expect(clearDiscountCode).toHaveBeenCalledTimes(1); // the code was spent with the order
     expect(clearPendingSessionId).toHaveBeenCalledTimes(1);
   });
 
@@ -305,6 +306,7 @@ describe("finishCheckoutAction", () => {
     expect(mayLookUpCheckoutSession).toHaveBeenCalledWith(id);
     expect(retrieveSession).not.toHaveBeenCalled();
     expect(writeCart).not.toHaveBeenCalled();
+    expect(clearDiscountCode).not.toHaveBeenCalled();
     expect(clearPendingSessionId).not.toHaveBeenCalled();
   });
 
