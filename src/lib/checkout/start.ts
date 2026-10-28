@@ -4,6 +4,7 @@ import type Stripe from "stripe";
 import type { CartLine } from "@/lib/cart/cookie";
 import type { Db } from "@/lib/db";
 import type { AppStage } from "@/lib/stage";
+import { validateDiscountCode } from "@/lib/discounts/validate";
 import { reportError } from "@/lib/monitoring";
 import {
   type HoldClient,
@@ -27,6 +28,8 @@ export type StartCheckoutResult =
   | { ok: false; reason: "empty" }
   | { ok: false; reason: "stock"; problems: StockProblem[] }
   | { ok: false; reason: "limit" }
+  /** The discount code in the cart is no longer valid; nothing was held or created. */
+  | { ok: false; reason: "discount"; message: string }
   | { ok: false; reason: "payment" };
 
 /**
@@ -45,9 +48,24 @@ export async function startCheckout(
     customer?: { id: number; email: string };
     /** Who is checking out, for the per-client cap on held stock. Omit for no cap. */
     client?: HoldClient;
+    /**
+     * The code applied in the cart. It is checked again here, for this exact customer, before any
+     * stock is held: signing out, a used-up code or an expiry since the Apply click all stop
+     * checkout (rather than quietly charging full price).
+     */
+    discountCode?: string;
   },
 ): Promise<StartCheckoutResult> {
   if (cart.length === 0) return { ok: false, reason: "empty" };
+
+  let discount: { promotionCodeId: string } | undefined;
+  if (deps.discountCode) {
+    const check = await validateDiscountCode(deps.db, deps.discountCode, {
+      customerId: deps.customer?.id ?? null,
+    });
+    if (!check.ok) return { ok: false, reason: "discount", message: check.message };
+    discount = { promotionCodeId: check.discount.stripePromotionCodeId };
+  }
 
   const reserved = await reserveStock(cart, deps.db, deps.client);
   if (!reserved.ok && "limited" in reserved) return { ok: false, reason: "limit" };
@@ -67,6 +85,7 @@ export async function startCheckout(
         baseUrl: deps.baseUrl,
         stage: deps.stage,
         customer: deps.customer,
+        discount,
       }),
       { idempotencyKey: `checkout-${attemptId}-holds-${holdIds.join("-")}` },
     );

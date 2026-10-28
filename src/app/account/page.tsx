@@ -58,7 +58,7 @@ export default async function AccountPage() {
               ))}
             </ul>
             <p className="mt-3 text-small text-stone">
-              Type a code into the promotion code box at checkout. It never expires and works for one
+              Enter a code in the Discount code box in your cart, then check out. It never expires and works for one
               checkout; if your order costs less than the code, we email you a new code for the rest. Treat
               codes like cash.
             </p>

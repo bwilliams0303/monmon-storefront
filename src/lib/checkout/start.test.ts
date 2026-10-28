@@ -9,7 +9,8 @@ import {
   tag,
   variants,
 } from "@/lib/catalog/test-db";
-import type { Db } from "@/lib/db";
+import { customers, discountCodes, orders, type Db } from "@/lib/db";
+import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE } from "@/lib/discounts/code";
 import { MAX_HELD_UNITS_PER_CLIENT } from "@/lib/rate-limit/limits";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { reserveStock } from "./holds";
@@ -25,6 +26,9 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
   const baseUrl = "https://shop.example.com";
 
   afterAll(async () => {
+    await testDb.delete(orders).where(like(orders.stripeCheckoutSessionId, `cs_test_start_${run}_%`));
+    await testDb.delete(discountCodes).where(like(discountCodes.code, `START${run.toUpperCase()}%`));
+    await testDb.delete(customers).where(like(customers.cognitoSub, `start-${run}-%`));
     await testDb.delete(products).where(like(products.slug, `${slugPrefix}%`));
     await pool.end();
   });
@@ -129,6 +133,113 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     };
     expect(params.customer_email).toBe("pat@example.com");
     expect(params.metadata.customerId).toBe("77");
+  });
+
+  describe("a discount code from the cart", () => {
+    async function makeCode(kind: "promo" | "thank_you" | "store_credit", overrides: Partial<typeof discountCodes.$inferInsert> = {}) {
+      const n = ++counter;
+      const [row] = await testDb
+        .insert(discountCodes)
+        .values({
+          code: `START${run.toUpperCase()}${n}`,
+          kind,
+          stripePromotionCodeId: `promo_start_${run}_${n}`,
+          stripeCouponId: `coupon_start_${run}_${n}`,
+          percentOff: 10,
+          ...overrides,
+        })
+        .returning();
+      return row;
+    }
+    async function makeCustomer() {
+      const n = ++counter;
+      const [row] = await testDb
+        .insert(customers)
+        .values({ cognitoSub: `start-${run}-${n}`, email: `start-${run}-${n}@example.com` })
+        .returning();
+      return { id: row.id, email: row.email };
+    }
+
+    it("is checked again and passed to Stripe as a discount, with no code box on the Stripe page", async () => {
+      const v = await makeVariant({ stock: 4 });
+      const code = await makeCode("promo");
+      const customer = await makeCustomer();
+      const { stripe, create } = fakeStripe();
+
+      const result = await startCheckout([{ variantId: v.id, quantity: 1 }], {
+        db,
+        stripe,
+        baseUrl,
+        stage: "development",
+        customer,
+        discountCode: code.code.toLowerCase(),
+      });
+
+      expect(result.ok).toBe(true);
+      const params = create.mock.calls[0][0] as Record<string, unknown>;
+      expect(params.discounts).toEqual([{ promotion_code: code.stripePromotionCodeId }]);
+      expect(params).not.toHaveProperty("allow_promotion_codes");
+    });
+
+    it("sends neither discounts nor a code box when no code was applied", async () => {
+      const v = await makeVariant({ stock: 4 });
+      const { stripe, create } = fakeStripe();
+      await startCheckout([{ variantId: v.id, quantity: 1 }], { db, stripe, baseUrl, stage: "development" });
+      const params = create.mock.calls[0][0] as Record<string, unknown>;
+      expect(params).not.toHaveProperty("discounts");
+      expect(params).not.toHaveProperty("allow_promotion_codes");
+    });
+
+    it("lets a guest check out with a single-use code", async () => {
+      const v = await makeVariant({ stock: 4 });
+      const code = await makeCode("store_credit", { percentOff: null, amountOffCents: 1500, maxRedemptions: 1 });
+      const { stripe, create } = fakeStripe();
+      const result = await startCheckout([{ variantId: v.id, quantity: 1 }], {
+        db, stripe, baseUrl, stage: "development", discountCode: code.code,
+      });
+      expect(result.ok).toBe(true);
+      expect((create.mock.calls[0][0] as { discounts: unknown }).discounts).toEqual([
+        { promotion_code: code.stripePromotionCodeId },
+      ]);
+    });
+
+    it("refuses a guest's promo code before holding stock or calling Stripe", async () => {
+      const v = await makeVariant({ stock: 4 });
+      const code = await makeCode("promo");
+      const { stripe, create } = fakeStripe();
+      const result = await startCheckout([{ variantId: v.id, quantity: 1 }], {
+        db, stripe, baseUrl, stage: "development", discountCode: code.code,
+      });
+      expect(result).toEqual({ ok: false, reason: "discount", message: DISCOUNT_SIGN_IN_MESSAGE });
+      expect(create).not.toHaveBeenCalled();
+      expect(await holdsFor([v.id])).toHaveLength(0);
+    });
+
+    it("refuses a code that became invalid since it was applied (used, expired, switched off)", async () => {
+      const v = await makeVariant({ stock: 4 });
+      const customer = await makeCustomer();
+      const used = await makeCode("promo");
+      await testDb.insert(orders).values({
+        stripeCheckoutSessionId: `cs_test_start_${run}_${++counter}`,
+        email: customer.email,
+        customerId: customer.id,
+        discountCodeId: used.id,
+        subtotalCents: 2500,
+        totalCents: 2500,
+      });
+      const expired = await makeCode("promo", { expiresAt: new Date(Date.now() - 1000) });
+      const off = await makeCode("promo", { active: false });
+      const { stripe, create } = fakeStripe();
+
+      for (const code of [used, expired, off, { code: "NOSUCHCODE" }]) {
+        const result = await startCheckout([{ variantId: v.id, quantity: 1 }], {
+          db, stripe, baseUrl, stage: "development", customer, discountCode: code.code,
+        });
+        expect(result).toEqual({ ok: false, reason: "discount", message: DISCOUNT_INVALID_MESSAGE });
+      }
+      expect(create).not.toHaveBeenCalled();
+      expect(await holdsFor([v.id])).toHaveLength(0);
+    });
   });
 
   it("builds the Stripe line items from database prices and tax codes", async () => {

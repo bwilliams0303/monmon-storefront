@@ -45,6 +45,17 @@ export const CANCEL_ORDER_LIMIT: RateLimitRule = { limit: 10, windowSeconds: 60 
 export const CHECKOUT_LOOKUP_LIMIT: RateLimitRule = { limit: 30, windowSeconds: 10 * 60 };
 
 /**
+ * Trying a discount code in the cart (the Apply button). Codes are guessable by a script, so every
+ * attempt counts, valid or not: 10 per 10 minutes per IP. A shopper retyping a typo a few times is
+ * fine; a guessing script is stopped after ten tries. A blocked attempt is not recorded, so
+ * hammering the button does not extend the wait. The limiter logs a "rate_limited" security event.
+ */
+export const DISCOUNT_APPLY_IP_LIMIT: RateLimitRule = { limit: 10, windowSeconds: 10 * 60 };
+
+/** The same cap per signed-in customer, so changing IP does not reset the guessing. */
+export const DISCOUNT_APPLY_CUSTOMER_LIMIT: RateLimitRule = { limit: 10, windowSeconds: 10 * 60 };
+
+/**
  * The public contact form (src/lib/support) emails the owner's inbox and, usually, the sender, so
  * three layers cap it. Each can be changed without a code change through an environment variable
  * written "count/minutes" (CONTACT_LIMIT_PER_IP="5/60" means 5 per 60 minutes). A value that does

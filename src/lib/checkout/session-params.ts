@@ -38,7 +38,8 @@ function shippingOption(displayName: string, amountCents: number): ShippingOptio
 
 /**
  * Free shipping only when the subtotal reaches the threshold; otherwise the
- * flat rate. Exactly one option is offered.
+ * flat rate. Exactly one option is offered. The subtotal is BEFORE any discount code: a code
+ * never takes away free shipping, and the cart page shows the same rule.
  */
 export function buildShippingOptions(subtotal: number): ShippingOption[] {
   return subtotal >= STORE_CONFIG.freeShippingThresholdCents
@@ -94,6 +95,12 @@ export function buildSessionParams(input: {
    * customer id is stored in the session metadata so the webhook can link the order.
    */
   customer?: { id: number; email: string };
+  /**
+   * The discount code the shopper applied in the cart, already checked by validateDiscountCode.
+   * Passed as `discounts`, not `allow_promotion_codes` (Stripe allows only one of the two): the
+   * Stripe page has no code box, so every code goes through our checks first.
+   */
+  discount?: { promotionCodeId: string };
   /** Epoch seconds "now"; injectable for tests. */
   nowSeconds?: number;
 }): Stripe.Checkout.SessionCreateParams {
@@ -108,7 +115,7 @@ export function buildSessionParams(input: {
     automatic_tax: { enabled: true },
     shipping_address_collection: { allowed_countries: ["US"] },
     shipping_options: buildShippingOptions(subtotalCents(input.items)),
-    allow_promotion_codes: true,
+    ...(input.discount ? { discounts: [{ promotion_code: input.discount.promotionCodeId }] } : {}),
     custom_text: { submit: { message: checkoutSubmitMessage(input.baseUrl) } },
     expires_at: now + STRIPE_MIN_SESSION_MINUTES * 60,
     success_url: `${input.baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,

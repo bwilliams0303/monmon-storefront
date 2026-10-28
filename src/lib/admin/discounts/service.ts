@@ -83,7 +83,7 @@ export async function createDiscount(
     await stripe.coupons.del(couponId).catch(() => {});
     return fail("The code couldn't be saved. Nothing was changed. Please try again.");
   }
-  return ok(`Created ${input.code}. Customers can use it at checkout now.`);
+  return ok(`Created ${input.code}. Signed-in customers can use it in their cart now.`);
 }
 
 /** Switches a code off in Stripe first, then in our table. If Stripe fails the row is left as it was. */
@@ -128,7 +128,7 @@ export async function reactivateDiscount({ db, stripe }: Deps, id: number): Prom
     return fail(stripeFailureMessage(error).replace("Nothing was saved.", "The code is still off."));
   }
   await db.update(discountCodes).set({ active: true }).where(eq(discountCodes.id, id));
-  return ok(`${row.code} is on again. Customers can use it at checkout.`);
+  return ok(`${row.code} is on again. Signed-in customers can use it in their cart.`);
 }
 
 /** How many orders used each code (ids with no orders count 0). Counted here, not asked of Stripe, whose list stops at 100 codes. */

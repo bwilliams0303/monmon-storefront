@@ -2,14 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
+import { CartDiscount, type AppliedDiscount } from "@/components/cart-discount";
 import { ProductImage } from "@/components/product-image";
 import { getSession } from "@/lib/auth/dal";
 import { removeFromCartAction, setQuantityAction } from "@/lib/cart/actions";
 import { getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
 import { cartNotice } from "@/lib/cart/notices";
-import { readCart } from "@/lib/cart/store";
+import { readCart, readDiscountCode } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
 import { checkoutAllowedFor } from "@/lib/checkout/access";
+import { getDb } from "@/lib/db";
+import { discountDisplay } from "@/lib/discounts/display";
+import { validateDiscountCode } from "@/lib/discounts/validate";
+import { currentCustomerId } from "@/lib/discounts/viewer";
 import { isStoreClosed } from "@/lib/stage";
 import { STORE_CONFIG } from "@/lib/store-config";
 
@@ -29,6 +34,18 @@ function lineWarning(line: CartLineDetail): string | null {
     default:
       return null;
   }
+}
+
+/** The code in the cookie, checked again for whoever is looking at the cart right now. */
+async function appliedDiscount(subtotalCents: number): Promise<AppliedDiscount | null> {
+  const code = await readDiscountCode();
+  if (!code) return null;
+  const db = getDb();
+  const check = await validateDiscountCode(db, code, { customerId: await currentCustomerId(db) });
+  if (check.ok) {
+    return { code: check.discount.code, ...discountDisplay(check.discount, subtotalCents), problem: null };
+  }
+  return { code, worth: "", problem: check.message, signIn: check.reason === "sign_in" };
 }
 
 export default async function CartPage(props: PageProps<"/cart">) {
@@ -56,6 +73,8 @@ export default async function CartPage(props: PageProps<"/cart">) {
   // The session is only read when closed, so an open store pays nothing extra here.
   const storeClosed = isStoreClosed();
   const canStartCheckout = !storeClosed || checkoutAllowedFor(await getSession());
+
+  const discount = await appliedDiscount(detail.subtotalCents);
 
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
   const freeShippingGap = threshold - detail.subtotalCents;
@@ -190,6 +209,10 @@ export default async function CartPage(props: PageProps<"/cart">) {
           </dl>
 
           <div className="mt-5 border-t border-line pt-5">
+            <CartDiscount applied={discount} />
+          </div>
+
+          <div className="mt-5 border-t border-line pt-5">
             <p className="text-small text-moss">
               {freeShippingGap <= 0
                 ? "Your order ships free."
@@ -200,7 +223,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
             </div>
             <p className="mt-3 text-small text-stone">
               Shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your subtotal is{" "}
-              {formatPrice(threshold)} or more. US shipping only.
+              {formatPrice(threshold)} or more. A discount code doesn&apos;t change that. US shipping only.
             </p>
           </div>
 

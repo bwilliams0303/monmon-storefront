@@ -370,6 +370,14 @@ describe("every email", () => {
     }
   });
 
+  it("tells the customer to use the Discount code box in the cart, not a promotion code box", () => {
+    for (const source of ["return", "leftover"] as const) {
+      const email = storeCreditEmail({ order: baseOrder, amountCents: 1000, code: "CREDIT1", source });
+      expect(email.text).toContain("Enter it in the Discount code box in your cart, then check out.");
+      expect(email.text).not.toMatch(/promotion code/i);
+    }
+  });
+
   it("never asks the customer to reply", () => {
     for (const email of all) expect(email.text).not.toMatch(/reply to this|just reply|simply reply/i);
   });

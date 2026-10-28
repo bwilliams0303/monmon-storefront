@@ -84,11 +84,42 @@ describe("buildSessionParams", () => {
     nowSeconds: now,
   });
 
-  it("sets payment mode, automatic tax, US-only shipping and promo codes", () => {
+  it("sets payment mode, automatic tax and US-only shipping", () => {
     expect(params.mode).toBe("payment");
     expect(params.automatic_tax).toEqual({ enabled: true });
     expect(params.shipping_address_collection).toEqual({ allowed_countries: ["US"] });
-    expect(params.allow_promotion_codes).toBe(true);
+  });
+
+  it("has no code box on the Stripe page and no discount when none was applied", () => {
+    expect(params).not.toHaveProperty("allow_promotion_codes");
+    expect(params).not.toHaveProperty("discounts");
+  });
+
+  it("passes the applied code as a discount, still without the Stripe code box", () => {
+    const withCode = buildSessionParams({
+      items: [item()],
+      holdIds: [11],
+      baseUrl: "https://shop.example.com",
+      stage: "staging",
+      discount: { promotionCodeId: "promo_123" },
+      nowSeconds: now,
+    });
+    expect(withCode.discounts).toEqual([{ promotion_code: "promo_123" }]);
+    // Stripe rejects a session that sets both.
+    expect(withCode).not.toHaveProperty("allow_promotion_codes");
+  });
+
+  it("decides shipping from the subtotal before any discount", () => {
+    const threshold = STORE_CONFIG.freeShippingThresholdCents;
+    const withCode = buildSessionParams({
+      items: [item({ unitPriceCents: threshold, quantity: 1 })],
+      holdIds: [11],
+      baseUrl: "https://shop.example.com",
+      stage: "staging",
+      discount: { promotionCodeId: "promo_123" },
+      nowSeconds: now,
+    });
+    expect(withCode.shipping_options).toEqual(buildShippingOptions(threshold));
   });
 
   const submitMessage = () => {

@@ -14,6 +14,33 @@ describe("buildSesInput", () => {
     expect(input.ReplyToAddresses).toEqual(["customer@example.com"]);
   });
 
+  it("sends from the default sender unless a message overrides it", () => {
+    expect(buildSesInput(base, FROM).FromEmailAddress).toBe(FROM);
+    const input = buildSesInput({ ...base, from: { name: "Mon Mon Support", address: "no-reply@wearmonmon.com" } }, FROM);
+    expect(input.FromEmailAddress).toBe("Mon Mon Support <no-reply@wearmonmon.com>");
+    expect(input.ReplyToAddresses).toEqual(["no-reply@wearmonmon.com"]);
+  });
+
+  it("ignores a From override on another domain, or one that is not a plain address", () => {
+    for (const address of ["no-reply@evil.example", "no-reply@wearmonmon.com.evil.example", "x@wearmonmon.com>, y@evil.example", "wearmonmon.com"]) {
+      expect(buildSesInput({ ...base, from: { name: "Mon Mon Support", address } }, FROM).FromEmailAddress).toBe(FROM);
+    }
+  });
+
+  it("strips header-injection and address characters from the From name", () => {
+    const input = buildSesInput(
+      { ...base, from: { name: 'Mon "Mon"\r\nBcc: v@evil.example <x@evil.example>, \\a;b', address: "no-reply@wearmonmon.com" } },
+      FROM,
+    );
+    expect(input.FromEmailAddress).toBe("Mon Mon Bcc: v@evil.example x@evil.example ab <no-reply@wearmonmon.com>");
+    expect(input.FromEmailAddress).not.toMatch(/[\r\n\\;,"]/);
+  });
+
+  it("RFC 2047 encodes a non-ASCII From name", () => {
+    const input = buildSesInput({ ...base, from: { name: "Soporte Mon Mon \u00e9", address: "no-reply@wearmonmon.com" } }, FROM);
+    expect(input.FromEmailAddress).toMatch(/^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?= <no-reply@wearmonmon.com>$/);
+  });
+
   it("strips CR, LF and other control characters from every header value (header injection)", () => {
     const input = buildSesInput(
       {

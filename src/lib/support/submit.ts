@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "@/lib/db";
-import { sendEmail } from "@/lib/email";
+import { noReplyAddress, sendEmail } from "@/lib/email";
 import { supportConfirmationEmail, supportStaffEmail } from "@/lib/email/support";
 import { env } from "@/lib/env";
 import { emailHash, logSecurityEvent, reportError } from "@/lib/monitoring";
@@ -172,7 +172,11 @@ export async function submitContact(formData: FormData): Promise<ContactState> {
 
   if (!flagged) {
     try {
-      await sendEmail(supportConfirmationEmail({ to: data.email, topic: data.topic }));
+      await sendEmail(supportConfirmationEmail({
+          to: data.email,
+          topic: data.topic,
+          fromAddress: noReplyAddress(env().SES_FROM_EMAIL),
+        }));
     } catch (error) {
       // We have their message; a missing receipt is not worth an error page.
       reportError(error, { label: `[contact] confirmation email failed (sender ${emailHash(data.email)})` });

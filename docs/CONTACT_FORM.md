@@ -53,6 +53,7 @@ Tests: `npm test` (`src/lib/support/*.test.ts`, `src/lib/email/*.test.ts`, `src/
 ## Deployment notes
 
 - SES production access exists, and `support@example.com` exists as a mailbox/alias. The staff email is sent *from* `orders@wearmonmon.com` *to* `support@`, with Reply-To the customer.
+- **Who the receipt comes from:** the customer's confirmation is sent as "Mon Mon Support <no-reply@wearmonmon.com>" (the `from` override on `EmailMessage`, always on the same domain as `SES_FROM_EMAIL`), with Reply-To `no-reply@` too. `no-reply@` isn't a mailbox, so a reply bounces, and Google rejects unknown recipients during delivery, so nothing piles up. The owner answers customers from Gmail using a "Send mail as" alias (`help@example.com`, see `docs/LAUNCH_CHECKLIST.md`), so the intake address (`support@`) is never shown to anyone, including bots that submit the form to harvest it.
 - No migration: the existing `rate_limit_hits` table is used.
 - The form uses the site's existing 4.5 MB server-action and proxy body limit (`UPLOAD_BODY_LIMIT`, `next.config.ts`). Lambda rejects bodies over 6 MB after base64 adds a third, so the server accepts at most 4 MB of photos and the browser shrinks them (longest side 2000 px, JPEG about 0.85, EXIF/GPS dropped) to about 3.5 MB in total. A 2000 px JPEG is usually under 1 MB, so three photos fit comfortably.
 - Manual test on staging: see `docs/LAUNCH_CHECKLIST.md`.

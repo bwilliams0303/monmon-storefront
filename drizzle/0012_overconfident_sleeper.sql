@@ -1,0 +1,1 @@
+CREATE INDEX "orders_customer_discount_code_idx" ON "orders" USING btree ("customer_id","discount_code_id") WHERE "orders"."discount_code_id" IS NOT NULL;

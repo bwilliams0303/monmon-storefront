@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const revokeRefreshToken = vi.fn();
 const clearSessionCookies = vi.fn();
+const clearDiscountCode = vi.fn();
 const readTokenCookies = vi.fn();
 vi.mock("@/lib/auth/config", () => ({
   authConfig: () => ({ marker: "config" }),
@@ -10,6 +11,7 @@ vi.mock("@/lib/auth/cookies", () => ({
   clearSessionCookies: () => clearSessionCookies(),
   readTokenCookies: () => readTokenCookies(),
 }));
+vi.mock("@/lib/cart/store", () => ({ clearDiscountCode: () => clearDiscountCode() }));
 vi.mock("@/lib/auth/login", () => ({
   buildLogoutUrl: () => "https://cognito.example/logout",
 }));
@@ -32,6 +34,7 @@ const call = (headers: Record<string, string>) =>
 beforeEach(() => {
   revokeRefreshToken.mockReset();
   clearSessionCookies.mockReset();
+  clearDiscountCode.mockReset();
   readTokenCookies.mockReset().mockResolvedValue({ refreshToken: "refresh" });
 });
 
@@ -42,6 +45,16 @@ describe("POST /auth/logout", () => {
     expect(response.headers.get("location")).toBe("https://cognito.example/logout");
     expect(revokeRefreshToken).toHaveBeenCalled();
     expect(clearSessionCookies).toHaveBeenCalled();
+  });
+
+  it("drops a discount code applied in the cart (promo codes need a signed-in customer)", async () => {
+    await call({ origin: "https://shop.example" });
+    expect(clearDiscountCode).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears nothing for a refused request", async () => {
+    await call({ origin: "https://evil.example" });
+    expect(clearDiscountCode).not.toHaveBeenCalled();
   });
 
   it("signs out when Origin is absent but the browser says same-origin", async () => {
