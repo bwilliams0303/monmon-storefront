@@ -12,7 +12,8 @@ import { readCart, readDiscountCode } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
 import { checkoutAllowedFor } from "@/lib/checkout/access";
 import { getDb } from "@/lib/db";
-import { validateDiscountCode, type ValidDiscount } from "@/lib/discounts/validate";
+import { discountDisplay } from "@/lib/discounts/display";
+import { validateDiscountCode } from "@/lib/discounts/validate";
 import { currentCustomerId } from "@/lib/discounts/viewer";
 import { isStoreClosed } from "@/lib/stage";
 import { STORE_CONFIG } from "@/lib/store-config";
@@ -35,20 +36,14 @@ function lineWarning(line: CartLineDetail): string | null {
   }
 }
 
-function discountWorth(discount: Pick<ValidDiscount, "percentOff" | "amountOffCents">): string {
-  return discount.percentOff !== null
-    ? `${discount.percentOff}% off`
-    : `${formatPrice(discount.amountOffCents ?? 0)} off`;
-}
-
 /** The code in the cookie, checked again for whoever is looking at the cart right now. */
-async function appliedDiscount(): Promise<AppliedDiscount | null> {
+async function appliedDiscount(subtotalCents: number): Promise<AppliedDiscount | null> {
   const code = await readDiscountCode();
   if (!code) return null;
   const db = getDb();
   const check = await validateDiscountCode(db, code, { customerId: await currentCustomerId(db) });
   if (check.ok) {
-    return { code: check.discount.code, worth: discountWorth(check.discount), problem: null };
+    return { code: check.discount.code, ...discountDisplay(check.discount, subtotalCents), problem: null };
   }
   return { code, worth: "", problem: check.message, signIn: check.reason === "sign_in" };
 }
@@ -79,7 +74,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
   const storeClosed = isStoreClosed();
   const canStartCheckout = !storeClosed || checkoutAllowedFor(await getSession());
 
-  const discount = await appliedDiscount();
+  const discount = await appliedDiscount(detail.subtotalCents);
 
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
   const freeShippingGap = threshold - detail.subtotalCents;

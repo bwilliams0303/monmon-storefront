@@ -44,7 +44,7 @@ export function storeCreditEmail(input: {
     paragraph(intro),
     callout("Your store credit code", code, `Worth ${amount}. It never expires.`),
     labelled("How to use it", [
-      "At checkout, type the code into the promotion code box and choose Apply.",
+      "Enter it in the Discount code box in your cart, then check out.",
       "A code works for one checkout, and one code can be used per checkout.",
       "If your order costs less than the code is worth, we will email you a new code for the rest.",
     ]),

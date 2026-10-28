@@ -420,7 +420,9 @@ describe.skipIf(!databaseUrl)("customer cancel (integration)", () => {
       const { order } = await makeOrder({ ageMinutes: 20, packagePresetId: preset.id });
       const { shippo, buy } = shippoFake();
       const sendEmail = vi.fn(async () => {});
-      const message = /^The customer can cancel this order until \d{1,2}:\d{2} [AP]M [A-Z]{3,4}\. You can buy its label after that\.$/;
+      // A deadline past midnight (shop time) also names the day, e.g. "Oct 28, 12:18 AM MDT".
+      const message =
+        /^The customer can cancel this order until (?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}:\d{2} [AP]M [A-Z]{3,4}\. You can buy its label after that\.$/;
 
       const single = await buyLabel(order.id, preset.id, { db, shippo, sendEmail });
       expect(single.ok).toBe(false);

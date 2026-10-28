@@ -118,7 +118,7 @@ export default function ReturnsPolicyPage() {
             usually within {BUSINESS_FACTS.returnProcessingTime}. It never expires.
           </li>
           <li>
-            Enter the code in the promotion code box at checkout. One code can be used per checkout. If your
+            Enter it in the Discount code box in your cart, then check out. One code can be used per checkout. If your
             order costs less than the code is worth, we email you a new code for the rest.
           </li>
           <li>

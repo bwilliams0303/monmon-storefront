@@ -100,6 +100,16 @@ test.describe("as a guest", () => {
     await expect(summary(page).getByText(`${credit.code}: $10.00 off`)).toHaveCount(0);
   });
 
+  test("a store credit bigger than the items is shown capped at the subtotal, with a note", async ({ page }) => {
+    const credit = await seedCode("B", "store_credit", { amountOffCents: 999_900 });
+    await openCartWithItem(page);
+    await apply(page, credit.code);
+
+    await expect(summary(page).getByText(new RegExp(`${credit.code}: \\$\\d{1,3}\\.\\d{2} off`))).toBeVisible();
+    await expect(summary(page).getByText(`${credit.code}: $9,999.00 off`)).toHaveCount(0);
+    await expect(summary(page).getByText(/The rest stays as store credit; we'll email you a new code for it/)).toBeVisible();
+  });
+
   test("a code used by a guest order is refused for the next guest", async ({ page }) => {
     const credit = await seedCode("U", "thank_you", { percentOff: 10 });
     const order = await insertTestOrder({
