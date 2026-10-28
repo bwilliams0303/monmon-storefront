@@ -14,6 +14,12 @@ export type EmailMessage = {
    * a contact-form message going to the owner's inbox.
    */
   replyTo?: string;
+  /**
+   * Overrides the default sender's display name and address, for mail that should read as coming
+   * from somewhere other than orders@. The address must be on the same domain as SES_FROM_EMAIL,
+   * otherwise it is ignored and the default sender is used.
+   */
+  from?: { name: string; address: string };
   attachments?: EmailAttachment[];
 };
 
@@ -38,6 +44,27 @@ export function cleanHeaderValue(value: string): string {
     .trim();
 }
 
+/** The domain part of a sender such as "Mon Mon <orders@wearmonmon.com>", lowercased. */
+function senderDomain(from: string): string | null {
+  return noReplyAddress(from)?.slice("no-reply@".length) ?? null;
+}
+
+/**
+ * The From value for a message: the override as `"Name <address>"` when its address is a plain
+ * address on the default sender's domain, otherwise the default. The name loses quotes,
+ * backslashes, angle brackets, commas and semicolons; a non-ASCII name is RFC 2047 encoded.
+ */
+function resolveFrom(override: EmailMessage["from"], defaultFrom: string): string {
+  if (!override) return defaultFrom;
+  const address = cleanHeaderValue(override.address).toLowerCase();
+  const match = /^[a-z0-9._+-]+@([a-z0-9][a-z0-9.-]*\.[a-z]{2,})$/.exec(address);
+  if (!match || match[1] !== senderDomain(defaultFrom)) return defaultFrom;
+  const name = cleanHeaderValue(override.name.replace(/["\\<>,;]/g, ""));
+  if (!name) return address;
+  const shown = /^[\x20-\x7E]*$/.test(name) ? name : `=?UTF-8?B?${Buffer.from(name, "utf8").toString("base64")}?=`;
+  return `${shown} <${address}>`;
+}
+
 /** An attachment name: header-safe and without quotes or path separators. */
 function cleanFilename(value: string): string {
   return cleanHeaderValue(value).replace(/["\\/]/g, "_") || "attachment";
@@ -51,7 +78,7 @@ function cleanFilename(value: string): string {
 export function buildSesInput(message: EmailMessage, from: string): SendEmailCommandInput {
   const replyTo = message.replyTo ? cleanHeaderValue(message.replyTo) : noReplyAddress(from);
   return {
-    FromEmailAddress: from,
+    FromEmailAddress: resolveFrom(message.from, from),
     ...(replyTo ? { ReplyToAddresses: [replyTo] } : {}),
     Destination: { ToAddresses: [cleanHeaderValue(message.to)] },
     Content: {
@@ -97,9 +124,10 @@ export const sendEmail: SendEmail = async (message) => {
     const files = message.attachments?.length
       ? ` attachments=${message.attachments.length} (${message.attachments.map((a) => a.content.length).join(", ")} bytes)`
       : "";
+    const sender = message.from ? ` from=${resolveFrom(message.from, env().SES_FROM_EMAIL)}` : "";
     const reply = message.replyTo ? ` reply-to=${cleanHeaderValue(message.replyTo)}` : "";
     console.info(
-      `[email] (not sent outside deployed stages) to=${message.to}${reply} subject=${cleanHeaderValue(message.subject)}${files}\n${message.text}`,
+      `[email] (not sent outside deployed stages) to=${message.to}${sender}${reply} subject=${cleanHeaderValue(message.subject)}${files}\n${message.text}`,
     );
     return;
   }

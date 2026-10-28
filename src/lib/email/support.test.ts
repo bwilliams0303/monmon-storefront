@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildSesInput, noReplyAddress } from "./index";
 import { supportConfirmationEmail, supportStaffEmail, supportSubject, type SupportMessage } from "./support";
 
 const message: SupportMessage = {
@@ -76,6 +77,26 @@ describe("supportConfirmationEmail", () => {
     expect(email.text).toContain("3–5 business days");
     expect(email.text).toContain("/contact");
     expect(email.html).toContain("/contact");
+  });
+
+  it("comes from Mon Mon Support at the no-reply address, and shows neither the inbox nor orders@", () => {
+    const email = supportConfirmationEmail({
+      to: "mom@example.com",
+      topic: "other",
+      fromAddress: noReplyAddress("Mon Mon <orders@wearmonmon.com>"),
+    });
+    expect(email.from).toEqual({ name: "Mon Mon Support", address: "no-reply@wearmonmon.com" });
+    const input = buildSesInput(email, "Mon Mon <orders@wearmonmon.com>");
+    expect(input.FromEmailAddress).toBe("Mon Mon Support <no-reply@wearmonmon.com>");
+    expect(input.ReplyToAddresses).toEqual(["no-reply@wearmonmon.com"]);
+    const everything = JSON.stringify(input);
+    expect(everything).not.toMatch(/orders@/i);
+    expect(everything).not.toMatch(/support@/i);
+    expect(everything).not.toContain("inbox@example.test");
+  });
+
+  it("keeps the default sender when no no-reply address is known", () => {
+    expect(supportConfirmationEmail({ to: "mom@example.com", topic: "other", fromAddress: null }).from).toBeUndefined();
   });
 
   it("contains no support address", () => {
