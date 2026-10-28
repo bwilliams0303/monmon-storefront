@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SHIP_FROM } from "./shipping/config";
 import { CONTACT_PATH, contactPath, contactUrl } from "./site";
 
 // The owner's rule: no support email address is published anywhere. Every customer message starts
@@ -29,6 +30,30 @@ describe("no published contact address", () => {
 
   it("has no mailto: link in the pages, components or customer emails", () => {
     const offenders = files.filter((file) => /mailto:/i.test(readFileSync(file, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe("no business address on the site or in customer emails", () => {
+  // The street address is only for Shippo labels (SHIP_FROM). Built from SHIP_FROM so it follows changes.
+  const needles = [SHIP_FROM.street1, SHIP_FROM.zip];
+  const files = [
+    ...sourceFiles(join(process.cwd(), "src/app")),
+    ...sourceFiles(join(process.cwd(), "src/components")),
+    ...sourceFiles(join(process.cwd(), "src/lib/email")),
+    ...sourceFiles(join(process.cwd(), "src/lib/fulfillment")),
+  ];
+
+  it("never mentions the ship-from street or zip in pages, components, emails or packing slips", () => {
+    const offenders = files.filter((file) => {
+      const text = readFileSync(file, "utf8");
+      return needles.some((needle) => text.includes(needle));
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it("does not import SHIP_FROM outside the shipping code", () => {
+    const offenders = files.filter((file) => /\bSHIP_FROM\b/.test(readFileSync(file, "utf8")));
     expect(offenders).toEqual([]);
   });
 });

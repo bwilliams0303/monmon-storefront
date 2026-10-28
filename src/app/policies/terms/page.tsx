@@ -35,7 +35,7 @@ export default function TermsPage() {
       <PolicySection title="About these terms">
         <p>
           This website is run by {BUSINESS_FACTS.legalName} (&quot;{BUSINESS_FACTS.storeName}&quot;,
-          &quot;we&quot;). Our mailing address is {BUSINESS_FACTS.mailingAddress}. By using the site or
+          &quot;we&quot;). By using the site or
           placing an order you agree to these terms, our{" "}
           <Link href="/policies/privacy">privacy policy</Link>, our{" "}
           <Link href="/policies/shipping">shipping policy</Link> and our{" "}
@@ -193,7 +193,7 @@ export default function TermsPage() {
 
       <PolicySection title="Contact">
         <p>
-          Use our <Link href="/contact?topic=other">contact form</Link>, or write to us at {BUSINESS_FACTS.mailingAddress}.
+          Use our <Link href="/contact?topic=other">contact form</Link>.
         </p>
       </PolicySection>
     </PolicyPage>
