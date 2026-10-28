@@ -256,6 +256,11 @@ export const orders = pgTable(
     index("orders_fulfillment_status_idx").on(t.fulfillmentStatus),
     index("orders_created_at_idx").on(t.createdAt),
     index("orders_discount_code_id_idx").on(t.discountCodeId),
+    // "Has this customer already used this code?" (once-per-account promo codes). Not unique: a
+    // flagged duplicate order must still be stored.
+    index("orders_customer_discount_code_idx")
+      .on(t.customerId, t.discountCodeId)
+      .where(sql`${t.discountCodeId} IS NOT NULL`),
     index("orders_needs_attention_idx")
       .on(t.needsAttention)
       .where(sql`${t.needsAttention}`),
