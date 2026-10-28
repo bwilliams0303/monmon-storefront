@@ -98,8 +98,9 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
       <div>
         <h1 className="heading-serif text-3xl">Discount codes</h1>
         <p className="mt-2 text-ink-600">
-          Customers type a code at checkout. Codes are kept in Stripe, so switching one off here stops it
-          working right away.
+          Customers enter a code in their cart, and every code is checked again at checkout. Switching one
+          off here stops it working right away. A code made only in the Stripe Dashboard won&apos;t work:
+          create it here.
         </p>
       </div>
 
@@ -218,6 +219,9 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
           <h3 id="new-discount" className="mb-3 text-base font-semibold text-ink-900">
             Create a promo code
           </h3>
+          <p className="mb-3 text-sm text-ink-600">
+            Customers must be signed in to use a promo code, and each account can use it once.
+          </p>
           <ActionForm action={createDiscountAction} resetOnSuccess className="space-y-4">
             <Field label="Code" name="code" hint="Letters and numbers only, like SPRING10. Customers can type it in any case.">
               <input name="code" required maxLength={20} className={`${inputClass} uppercase`} />
