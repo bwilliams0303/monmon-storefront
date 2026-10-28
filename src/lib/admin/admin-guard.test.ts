@@ -140,6 +140,7 @@ describe("every admin server action awaits requireAdmin() first", () => {
 // (and, if it is customer-only, that it checks the customer itself).
 const NOT_ADMIN_ONLY: Record<string, string> = {
   "src/lib/cart/actions.ts": "public: cart cookie, prices are re-read from the database",
+  "src/lib/cart/discount-actions.ts": "public: applies a discount code in the cart; rate limited, re-checked server-side at checkout",
   "src/lib/checkout/actions.ts": "public or signed-in customer: starts a Stripe Checkout session",
   "src/lib/reviews/actions.ts": "signed-in customer: reviews their own purchases",
   "src/lib/newsletter/actions.ts": "public: newsletter sign-up and unsubscribe",
