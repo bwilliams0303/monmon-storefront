@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/env", () => ({ env: () => mocks.environment }));
-vi.mock("@/lib/email", () => ({ sendEmail: mocks.sendEmail }));
+vi.mock("@/lib/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email")>()),
+  sendEmail: mocks.sendEmail,
+}));
 vi.mock("@/lib/monitoring", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/monitoring")>()),
   reportError: mocks.reportError,
@@ -64,6 +67,7 @@ beforeEach(() => {
     APP_STAGE: "production",
     PASSWORD_RESET_SECRET: SECRET,
     SUPPORT_INBOX_EMAIL: "inbox@example.test",
+    SES_FROM_EMAIL: "Mon Mon <orders@wearmonmon.com>",
   });
   sendEmail.mockResolvedValue(undefined);
   consumeRateLimit.mockResolvedValue({ allowed: true });
@@ -84,6 +88,8 @@ describe("a successful message", () => {
     expect(staff.html).toContain("MM-1497");
     expect(confirmation.to).toBe("mom@example.com");
     expect(confirmation.replyTo).toBeUndefined();
+    expect(confirmation.from).toEqual({ name: "Mon Mon Support", address: "no-reply@wearmonmon.com" });
+    expect(staff.from).toBeUndefined();
     expect(confirmation.subject).toBe("We got your message: Mon Mon");
   });
 

@@ -5,6 +5,7 @@ import { REPLY_WINDOW, topicLabel, type ContactTopic } from "@/lib/support/const
 
 // The two emails the contact form sends (src/lib/support/submit.ts).
 
+const SUPPORT_SENDER_NAME = "Mon Mon Support";
 const SANS = "Jost,Helvetica,Arial,sans-serif";
 
 export type SupportMessage = {
@@ -100,9 +101,15 @@ ${input.flagged ? `<p style="margin:0 0 16px 0;padding:10px 12px;background:${CO
 /**
  * The receipt to the customer. It deliberately repeats nothing the sender typed (no subject, message
  * or name), so the form can't be used to make us email someone else's address with text of the
- * attacker's choosing. It has no support address either; Reply-To stays the default no-reply.
+ * attacker's choosing. It comes from "Mon Mon Support <no-reply@...>" and has no support address;
+ * Reply-To stays the default no-reply.
  */
-export function supportConfirmationEmail(input: { to: string; topic: ContactTopic }): EmailMessage {
+export function supportConfirmationEmail(input: {
+  to: string;
+  topic: ContactTopic;
+  /** The no-reply address on the sending domain (`noReplyAddress(SES_FROM_EMAIL)`). Null keeps the default sender. */
+  fromAddress?: string | null;
+}): EmailMessage {
   const label = topicLabel(input.topic) ?? "your question";
   const contactUrl = `${siteUrl()}/contact`;
   const sections: Section[] = [
@@ -119,5 +126,11 @@ export function supportConfirmationEmail(input: { to: string; topic: ContactTopi
     preheader: `We'll reply within ${REPLY_WINDOW}.`,
     sections,
   });
-  return { to: input.to, subject: "We got your message: Mon Mon", html, text };
+  return {
+    to: input.to,
+    ...(input.fromAddress ? { from: { name: SUPPORT_SENDER_NAME, address: input.fromAddress } } : {}),
+    subject: "We got your message: Mon Mon",
+    html,
+    text,
+  };
 }
