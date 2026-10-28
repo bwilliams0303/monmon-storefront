@@ -29,12 +29,6 @@ export const BUSINESS_FACTS = {
   storeName: SITE_NAME,
   /** The registered business name (the same one entered in Stripe Tax settings). */
   legalName: "[Business legal name]",
-  /**
-   * Business mailing address, shown on the Terms page only. The public private-mailbox address,
-   * the same one printed on shipping labels (SHIP_FROM in src/lib/shipping/config.ts). Never the
-   * owners' home address.
-   */
-  mailingAddress: "100 Example St #100, Orem, UT 84057",
   /** How long after ordering a customer can cancel for a full refund (from STORE_CONFIG, so the policy and the code agree). */
   cancelWindow: describeMinutes(STORE_CONFIG.cancelWindowMinutes),
   /** Days after delivery that a return can be started, and that photos of a damaged or wrong item must be sent. */

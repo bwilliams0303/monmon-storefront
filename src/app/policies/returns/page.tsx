@@ -93,7 +93,7 @@ export default function ReturnsPolicyPage() {
             Use our <Link href="/contact?topic=returns" className="underline underline-offset-2">contact form</Link> within {BUSINESS_FACTS.returnWindowDays} days of delivery.
             Include your order number and the items you want to return.
           </li>
-          <li>We will tell you the address to send the items to and any next steps.</li>
+          <li>We will email you a return label to print and stick on the package, and any next steps.</li>
           <li>Pack the items securely and ship them back.</li>
         </ol>
         <p>Please don&apos;t send items back before we confirm, so nothing gets lost.</p>
