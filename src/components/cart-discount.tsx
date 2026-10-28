@@ -15,6 +15,8 @@ export type AppliedDiscount = {
   code: string;
   /** "10% off" or "$5.00 off". */
   worth: string;
+  /** Extra line shown with the code, e.g. what happens to credit left over; null for none. */
+  note?: string | null;
   /** Why the code can't be used right now (signed out, used up, expired), or null when it is fine. */
   problem: string | null;
   /** The problem is "not signed in", so offer a Sign in link. */
@@ -63,6 +65,7 @@ export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
           </p>
         ) : (
           <p className="mt-1 text-small text-stone">
+            {applied.note ? <>{applied.note} </> : null}
             The final discount is confirmed at checkout, when we check the code again.
           </p>
         )}
