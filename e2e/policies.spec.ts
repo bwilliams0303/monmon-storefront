@@ -27,6 +27,16 @@ test("cookie policy lists the cookies the site sets", async ({ page }) => {
   }
 });
 
+test("no policy page shows the business street address", async ({ page }) => {
+  for (const path of ["/policies/terms", "/policies/returns", "/policies/shipping", "/policies/privacy", "/about", "/contact"]) {
+    await page.goto(path);
+    const html = await page.content();
+    expect(html, path).not.toMatch(/Center St|84057|#100/i);
+  }
+  await page.goto("/policies/terms");
+  await expect(page.getByText(/mailing address|write to us at/i)).toHaveCount(0);
+});
+
 test("terms has a reviews section to link to", async ({ page }) => {
   await page.goto("/policies/terms#reviews");
   await expect(page.locator("section#reviews").getByRole("heading", { level: 2, name: "Reviews" })).toBeVisible();
