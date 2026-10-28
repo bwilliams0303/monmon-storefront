@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { authConfig } from "@/lib/auth/config";
 import { upsertCustomer } from "@/lib/auth/customer";
 import { getSession } from "@/lib/auth/dal";
-import { writeCart, readCart } from "@/lib/cart/store";
+import { clearDiscountCode, readCart, readDiscountCode, writeCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
 import { logSecurityEvent } from "@/lib/monitoring";
@@ -78,6 +78,7 @@ export async function checkoutAction(): Promise<CheckoutState> {
     baseUrl: siteUrl(),
     stage: env().APP_STAGE,
     customer: customer ? { id: customer.id, email: customer.email } : undefined,
+    discountCode: await readDiscountCode(),
     // Each hold records who made it, so one client can't hold the whole shop (reserveStock).
     client: {
       keyHash: holdKeyHash,
@@ -91,6 +92,14 @@ export async function checkoutAction(): Promise<CheckoutState> {
   }
   if (result.reason === "stock") redirect("/cart?notice=stock");
   if (result.reason === "empty") redirect("/cart");
+  if (result.reason === "discount") {
+    // Take the code off the cart and say so, so nobody pays full price without knowing.
+    await clearDiscountCode();
+    refresh();
+    return {
+      error: `${result.message} We took it off your cart and nothing was charged. Check your cart, then press Checkout again to continue without it.`,
+    };
+  }
   if (result.reason === "limit") {
     logSecurityEvent({ event: "checkout_hold_limited", clientHash: holdKeyHash });
     return {

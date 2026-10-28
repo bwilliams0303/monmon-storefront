@@ -9,6 +9,8 @@ const getSession = vi.fn();
 const mayLookUpCheckoutSession = vi.fn();
 const retrieveSession = vi.fn();
 const writeCart = vi.fn();
+const readDiscountCode = vi.fn();
+const clearDiscountCode = vi.fn();
 const clearPendingSessionId = vi.fn();
 
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
@@ -20,7 +22,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/auth/config", () => ({ authConfig: () => ({ adminEmails: ["owner@example.com"] }) }));
 vi.mock("@/lib/auth/customer", () => ({ upsertCustomer: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: () => getSession() }));
-vi.mock("@/lib/cart/store", () => ({ readCart: () => readCart(), writeCart: (...args: unknown[]) => writeCart(...args) }));
+vi.mock("@/lib/cart/store", () => ({
+  readCart: () => readCart(),
+  writeCart: (...args: unknown[]) => writeCart(...args),
+  readDiscountCode: () => readDiscountCode(),
+  clearDiscountCode: () => clearDiscountCode(),
+}));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/env", () => ({
   env: () => ({ APP_STAGE: "development", PASSWORD_RESET_SECRET: "x".repeat(40) }),
@@ -56,6 +63,7 @@ beforeEach(() => {
   readCart.mockResolvedValue([{ variantId: 1, quantity: 1 }]);
   readPendingSessionId.mockResolvedValue("cs_test_previous");
   getSession.mockResolvedValue(null);
+  readDiscountCode.mockResolvedValue(undefined);
 });
 
 describe("checkoutAction rate limit", () => {
@@ -131,6 +139,39 @@ describe("checkoutAction rate limit", () => {
     readCart.mockResolvedValue([]);
     await expect(checkoutAction()).rejects.toThrow("REDIRECT /cart");
     expect(consumeRateLimit).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkoutAction with a discount code in the cart", () => {
+  it("hands the code from the cart cookie to startCheckout", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
+    readDiscountCode.mockResolvedValue("SPRING10");
+    await checkoutAction();
+    expect(startCheckout.mock.calls[0][1].discountCode).toBe("SPRING10");
+    expect(clearDiscountCode).not.toHaveBeenCalled();
+  });
+
+  it("passes no code when the cart has none", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
+    await checkoutAction();
+    expect(startCheckout.mock.calls[0][1].discountCode).toBeUndefined();
+  });
+
+  it("removes a code that is no longer valid and says so, instead of charging full price quietly", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    readDiscountCode.mockResolvedValue("SPRING10");
+    startCheckout.mockResolvedValue({
+      ok: false,
+      reason: "discount",
+      message: "That code isn't valid or has already been used.",
+    });
+    const state = await checkoutAction(); // no redirect to Stripe
+    expect(clearDiscountCode).toHaveBeenCalledTimes(1);
+    expect(state.error).toMatch(/isn't valid or has already been used/);
+    expect(state.error).toMatch(/took it off your cart/i);
+    expect(state.error).toMatch(/nothing was charged/i);
   });
 });
 

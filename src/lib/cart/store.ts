@@ -7,6 +7,11 @@ import {
   serializeCart,
   type CartLine,
 } from "./cookie";
+import {
+  DISCOUNT_COOKIE,
+  DISCOUNT_COOKIE_MAX_AGE_SECONDS,
+  parseDiscountCookie,
+} from "./discount-cookie";
 
 /** Reads the cart cookie. Works in Server Components and Server Actions. */
 export async function readCart(): Promise<CartLine[]> {
@@ -28,4 +33,28 @@ export async function writeCart(lines: readonly CartLine[]): Promise<void> {
     path: "/",
     maxAge: CART_COOKIE_MAX_AGE_SECONDS,
   });
+}
+
+/** The discount code applied in the cart (not yet checked: validate it before trusting it). */
+export async function readDiscountCode(): Promise<string | undefined> {
+  const store = await cookies();
+  return parseDiscountCookie(store.get(DISCOUNT_COOKIE)?.value);
+}
+
+/** Server Actions and Route Handlers only. */
+export async function writeDiscountCode(code: string): Promise<void> {
+  const store = await cookies();
+  store.set(DISCOUNT_COOKIE, code, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: DISCOUNT_COOKIE_MAX_AGE_SECONDS,
+  });
+}
+
+/** Server Actions and Route Handlers only. */
+export async function clearDiscountCode(): Promise<void> {
+  const store = await cookies();
+  store.delete(DISCOUNT_COOKIE);
 }
