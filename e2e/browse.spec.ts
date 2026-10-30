@@ -51,3 +51,14 @@ test("one left shows low-stock text", async ({ page }) => {
   await expect(page.getByText("Only 1 left")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to cart" })).toBeEnabled();
 });
+
+// Seed: Pocket Tee is in the women collection.
+test("the Size guide link opens the women's chart in a dialog", async ({ page }) => {
+  await page.goto("/products/pocket-tee");
+  await page.getByRole("button", { name: "Size guide" }).click();
+  const dialog = page.getByRole("dialog", { name: "Size guide: Women" });
+  await expect(dialog.getByRole("table")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "See the full size guide" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
