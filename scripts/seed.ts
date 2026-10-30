@@ -41,13 +41,17 @@ if (!LOCAL_HOSTS.has(host) && process.env.SEED_ALLOW_REMOTE !== "1") {
   process.exit(1);
 }
 
-const SIZES = ["S", "M", "L", "XL"] as const;
+const SIZES = ["S", "M", "L", "XL"];
+const KIDS_SIZES = ["2T", "3T", "4T", "5T"];
+const BABY_SIZES = ["Newborn", "3M", "6M", "9M", "12M", "18M", "24M"];
 
 type SeedProduct = {
   slug: string;
   name: string;
   description: string;
   status: "active" | "draft";
+  /** Defaults to adult S–XL. */
+  sizes?: readonly string[];
   skuPrefix: string;
   priceCents: number;
   /** color name -> placeholder image basename in public/seed */
@@ -67,7 +71,7 @@ const seedCollections = [
     slug: "women",
     name: "Women",
     description:
-      "Silky-soft sets with our scalloped round collar. Every print matches the rest of the family.",
+      "Smooth viscose from bamboo, finished with our signature scalloped collar. Cool against the skin, and polished enough to linger in all morning.",
   },
   {
     slug: "men",
@@ -83,7 +87,7 @@ const seedCollections = [
     slug: "baby",
     name: "Baby",
     description:
-      "Zip rompers for the littlest ones, in every family print. Easy on, easy changes, soft all night.",
+      "Made for skin-to-skin moments. Smooth viscose from bamboo, soft against brand-new skin, in zip rompers made for easy night changes.",
   },
   // This season's prints (PRINT_SLUGS in src/lib/catalog/shop.ts).
   { slug: "blossom", name: "Blossom", description: "Soft florals for her, the girls and the baby." },
@@ -100,7 +104,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "CT",
     priceCents: 2800,
     colors: { Black: "black", White: "white" },
-    collections: ["essentials", "baby", "pine-and-ornament"],
+    collections: ["essentials", "pine-and-ornament"],
     stock: { "Black/XL": 0, "White/S": 1 }, // sold out; last one
   },
   {
@@ -141,7 +145,19 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "LL",
     priceCents: 3800,
     colors: { White: "white", Sage: "sage" },
+    sizes: KIDS_SIZES,
     collections: ["kids", "blossom"],
+  },
+  {
+    slug: "zip-romper",
+    name: "Zip Romper",
+    description: "A snug zip romper in viscose from bamboo, for easy night changes.",
+    status: "active",
+    skuPrefix: "ZR",
+    priceCents: 3400,
+    colors: { White: "white", Sage: "sage" },
+    sizes: BABY_SIZES,
+    collections: ["baby", "pine-and-ornament"],
   },
   {
     slug: "notch-collar-set",
@@ -213,7 +229,7 @@ try {
       let position = 0;
       const firstVariantByColor = new Map<string, number>();
       for (const [color] of Object.entries(p.colors)) {
-        for (const size of SIZES) {
+        for (const size of p.sizes ?? SIZES) {
           const sku = `${p.skuPrefix}-${abbreviate(color)}-${size}`;
           const [variant] = await tx
             .insert(variants)

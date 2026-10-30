@@ -84,7 +84,7 @@ export function Prints({
           {headingFor(prints.length)}
         </h2>
         <p className="mx-auto mt-2.5 max-w-[520px] text-stone">
-          Pick a print, then every size you need, baby to adult.
+          Pick a print, then every size you need: baby through 5T, plus adult sizes.
         </p>
       </div>
       <div className="mt-11 grid grid-cols-1 gap-x-7 gap-y-12 md:grid-cols-3">

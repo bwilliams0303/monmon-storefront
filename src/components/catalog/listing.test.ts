@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitAndFabricRows, sizeRangeLabel } from "@/lib/catalog/audience-content";
+import { AUDIENCE_CONTENT, FABRIC_FEEL, fitAndFabricRows, sizeRangeLabel } from "@/lib/catalog/audience-content";
 import type { ShopTaxonomy } from "@/lib/catalog/types";
 import { buildListingView, buildMatches, listingHref, type ListingProduct } from "./listing";
 
@@ -104,9 +104,38 @@ describe("Fit & fabric rows", () => {
     expect(sizeRangeLabel([])).toBeNull();
   });
 
-  it("leaves out unknown rows", () => {
-    const rows = fitAndFabricRows("kids", ["2T", "8"]);
-    expect(rows.map((r) => r.label)).toEqual(["Fabric", "Fit", "Exchanges"]);
-    expect(rows[1].value).toBe("Snug fit. Sizes 2T–8.");
+  it("shows the kids' rows with no viscose feel note", () => {
+    const rows = fitAndFabricRows("kids", ["2T", "5T"]);
+    expect(rows.map((r) => r.label)).toEqual(["Fabric", "Fit", "Care", "Safety", "Exchanges"]);
+    expect(rows[0]).toEqual({ label: "Fabric", value: "Flame-resistant fabric" });
+    expect(rows[1].value).toBe("Relaxed through the body. Sizes 2T–5T.");
+    expect(rows[2].value).toBe(
+      "Machine wash cold, inside out, on a gentle cycle. Hang or lay flat to dry, or tumble dry on low.",
+    );
+    expect(rows[3].value).toBe("Flame resistant, as required for children's sleepwear.");
+  });
+
+  it("shows the viscose feel note and snug-fit safety wording for baby", () => {
+    const rows = fitAndFabricRows("baby", ["NB", "24M"]);
+    expect(rows[0]).toEqual({ label: "Fabric", value: "Viscose from bamboo", note: FABRIC_FEEL });
+    expect(rows[1].value).toBe("Snug fit. Sizes NB–24M.");
+    expect(rows.find((r) => r.label === "Safety")?.value).toContain("Not flame resistant.");
+  });
+
+  it("shows the feel alone in the Fabric row when the content is unknown", () => {
+    // Every audience has its fabric content filled in, so clear one for this test and restore it.
+    const saved = AUDIENCE_CONTENT.kids.fabricContent;
+    AUDIENCE_CONTENT.kids.fabricContent = null;
+    try {
+      const rows = fitAndFabricRows("kids", ["2T", "8"]);
+      expect(rows[0]).toEqual({ label: "Fabric", value: FABRIC_FEEL });
+    } finally {
+      AUDIENCE_CONTENT.kids.fabricContent = saved;
+    }
+  });
+
+  it("uses the women's fit wording", () => {
+    const rows = fitAndFabricRows("women", ["S", "XL"]);
+    expect(rows[1].value).toBe("Relaxed through the body. Sizes S–XL.");
   });
 });
