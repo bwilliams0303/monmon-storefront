@@ -3,7 +3,7 @@ import type { BrandPhotoName } from "@/lib/brand-photos";
 
 const DETAILS: { name: BrandPhotoName; caption: string }[] = [
   { name: "detailCollar", caption: "A scalloped collar for her and the girls." },
-  { name: "detailFabric", caption: "Silky-soft to the touch." },
+  { name: "detailFabric", caption: "Smooth, with a fluid drape." },
   { name: "detailRomper", caption: "Zip rompers for the littlest ones." },
 ];
 

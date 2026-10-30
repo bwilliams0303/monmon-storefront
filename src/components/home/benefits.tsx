@@ -1,10 +1,10 @@
-import { ExchangeIcon, FamilyIcon, LeafIcon, ShirtIcon } from "@/components/icons";
+import { FamilyIcon, LeafIcon, MoonIcon, ShirtIcon } from "@/components/icons";
 
 const BENEFITS = [
-  { Icon: LeafIcon, label: "Silky-soft fabric" },
-  { Icon: FamilyIcon, label: "Made to match, baby to adult" },
+  { Icon: LeafIcon, label: "Cool, smooth texture" },
+  { Icon: FamilyIcon, label: "Sized for little ones and grown-ups" },
   { Icon: ShirtIcon, label: "Quiet prints, small batches" },
-  { Icon: ExchangeIcon, label: "Easy exchanges for store credit" },
+  { Icon: MoonIcon, label: "Breathable for all-night comfort" },
 ] as const;
 
 export function Benefits() {

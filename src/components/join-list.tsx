@@ -8,25 +8,50 @@ import { joinList, type JoinListState } from "@/lib/newsletter/actions";
 /** Pages that are about an order or an account, where a sign-up band would be in the way. */
 const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders"];
 
+/** The About page renders its own inline copy, so the band steps aside there (the ids must stay unique). */
+const BAND_HIDDEN_ON = ["/about"];
+
+function isUnder(pathname: string, prefixes: string[]) {
+  return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 /**
  * The Olive "Join the list" band above the footer, on every shopping page. `#join` is its
- * anchor (the announcement bar links to it).
+ * anchor (the announcement bar links to it). The `inline` placement is the same form inside a
+ * page's container, for pages that render their own copy.
  */
-export function JoinList() {
+export function JoinList({
+  heading = "Join the list",
+  intro = "Be the first to hear about new prints.",
+  placement = "band",
+}: {
+  heading?: string;
+  intro?: string;
+  placement?: "band" | "inline";
+}) {
   const pathname = usePathname();
   const [state, action, pending] = useActionState<JoinListState, FormData>(joinList, {
     status: "idle",
   });
-  if (HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  const inline = placement === "inline";
+  if (!inline && (isUnder(pathname, HIDDEN_ON) || isUnder(pathname, BAND_HIDDEN_ON))) return null;
 
   return (
-    <section id="join" aria-labelledby="join-heading" className="scroll-mt-4 bg-olive text-on-olive">
-      <div className="container-page flex flex-wrap items-center justify-between gap-x-10 gap-y-7 py-16 sm:py-[72px]">
+    <section
+      id="join"
+      aria-labelledby="join-heading"
+      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded-lg sm:mt-[104px]" : ""}`}
+    >
+      <div
+        className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-7 ${
+          inline ? "px-6 py-12 sm:px-12 sm:py-14" : "container-page py-16 sm:py-[72px]"
+        }`}
+      >
         <div className="flex-[1_1_360px]">
           <h2 id="join-heading" className="font-display text-h2 font-medium text-on-olive">
-            Join the list
+            {heading}
           </h2>
-          <p className="mt-2 text-on-olive-muted">Be the first to hear about new prints.</p>
+          <p className="mt-2 text-on-olive-muted">{intro}</p>
         </div>
         <div className="flex-[1_1_420px]">
           {state.status === "joined" ? (
@@ -59,7 +84,7 @@ export function JoinList() {
               </button>
               {/* Consent line: what they get, how to stop it, where the details are. No pre-ticked boxes. */}
               <p id="join-note" className="w-full text-small text-on-olive-muted">
-                Occasional emails about new prints and restocks. Unsubscribe any time. See our{" "}
+                Occasional emails about new prints, restocks and market events. Unsubscribe any time. See our{" "}
                 <Link href="/policies/privacy" className="underline underline-offset-2 hover:text-on-olive">
                   Privacy policy
                 </Link>

@@ -6,64 +6,76 @@ import type { AudienceSlug } from "./shop";
  *
  * Only facts the owner has confirmed are filled in. A `null` row is not shown on the page.
  *
- * TODO (owner): provide the real fabric content (e.g. the % viscose from bamboo and spandex), the
- * care instructions, and for kids and baby the sleepwear safety wording from your product label
- * (flame resistance). Replace each `null` below and the row appears on its own.
+ * Fabric, fit, safety and care wording follows the Fabric & care page (/help/fabric-care). Adult and
+ * baby sets are viscose from bamboo; kids' sets are flame-resistant fabric, so they carry no
+ * viscose "feel" note. Baby rompers fit snugly and are not flame resistant.
+ *
+ * TODO (owner): provide the exact fiber content (e.g. the % viscose from bamboo and spandex) from
+ * the garment label. Replace the fabric text below with it.
  */
 export type AudienceContent = {
   fitPhoto: BrandPhotoName;
   familyPhoto: BrandPhotoName;
   /** How the pajamas fit, before the size range. */
-  fitStyle: "Relaxed fit" | "Snug fit";
+  fitStyle: "Relaxed through the body" | "Snug fit";
   /**
    * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Unknown for now. Copy it from the
    * garment's fiber-content label. Say "viscose (or rayon) made from bamboo", never just "bamboo
    * fabric" (FTC rule), and add no eco, antibacterial or "natural" claims.
    */
   fabricContent: string | null;
-  /** Care instructions. Unknown for now. */
+  /** The line under the fabric content describing how it feels; null when it doesn't apply (kids' flame-resistant fabric). */
+  fabricNote: string | null;
+  /** Care instructions. */
   care: string | null;
-  /** Children's and baby sleepwear safety note (flame resistance). Unknown for now. */
+  /** Children's and baby sleepwear safety note (flame resistance, snug fit). */
   safety: string | null;
 };
+
+export const FABRIC_FEEL = "Cool, smooth and breathable: you'll feel the difference the moment you slip it on.";
+const CARE = "Machine wash cold, inside out, on a gentle cycle. Hang or lay flat to dry, or tumble dry on low.";
 
 export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
   women: {
     fitPhoto: "fitWomen",
     familyPhoto: "familyWomen",
-    fitStyle: "Relaxed fit",
-    fabricContent: null,
-    care: null,
+    fitStyle: "Relaxed through the body",
+    fabricContent: "Viscose from bamboo",
+    fabricNote: FABRIC_FEEL,
+    care: CARE,
     safety: null,
   },
   men: {
     fitPhoto: "fitMen",
     familyPhoto: "familyMen",
-    fitStyle: "Relaxed fit",
-    fabricContent: null,
-    care: null,
+    fitStyle: "Relaxed through the body",
+    fabricContent: "Viscose from bamboo",
+    fabricNote: FABRIC_FEEL,
+    care: CARE,
     safety: null,
   },
   kids: {
     fitPhoto: "fitKids",
     familyPhoto: "familyKids",
-    fitStyle: "Snug fit",
-    fabricContent: null,
-    care: null,
-    safety: null,
+    fitStyle: "Relaxed through the body",
+    fabricContent: "Flame-resistant fabric",
+    fabricNote: null,
+    care: CARE,
+    safety: "Flame resistant, as required for children's sleepwear.",
   },
   baby: {
     fitPhoto: "fitBaby",
     familyPhoto: "familyBaby",
     fitStyle: "Snug fit",
-    fabricContent: null,
-    care: null,
-    safety: null,
+    fabricContent: "Viscose from bamboo",
+    fabricNote: FABRIC_FEEL,
+    care: CARE,
+    safety:
+      "Fits snugly for safety. Choose your baby's true size and don't size up. Not flame resistant. Loose-fitting garments are more likely to catch fire.",
   },
 };
 
-export const FABRIC_FEEL = "Silky-soft and breathable, so you sleep comfortably.";
-export const EXCHANGES = "Not the right size? Exchange for store credit.";
+export const EXCHANGES = "If the size isn't quite right, exchange it for store credit.";
 
 export function isAudienceSlug(slug: string): slug is AudienceSlug {
   return slug in AUDIENCE_CONTENT;
@@ -84,7 +96,7 @@ export function fitAndFabricRows(slug: AudienceSlug, sizes: readonly string[]): 
   const range = sizeRangeLabel(sizes);
   const rows: FitRow[] = [
     content.fabricContent
-      ? { label: "Fabric", value: content.fabricContent, note: FABRIC_FEEL }
+      ? { label: "Fabric", value: content.fabricContent, ...(content.fabricNote ? { note: content.fabricNote } : {}) }
       : { label: "Fabric", value: FABRIC_FEEL },
     { label: "Fit", value: range ? `${content.fitStyle}. ${range}.` : `${content.fitStyle}.` },
   ];

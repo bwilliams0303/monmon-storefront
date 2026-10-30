@@ -55,7 +55,9 @@ test("footer links every policy, shows no unfilled placeholder and no address", 
   const footer = page.getByRole("contentinfo");
   for (const [label, href] of [
     ["Shipping", "/policies/shipping"],
-    ["Returns & refunds", "/policies/returns"],
+    ["Exchanges", "/policies/returns"],
+    ["Fabric & Care", "/help/fabric-care"],
+    ["Size Guide", "/help/size-guide"],
     ["Privacy", "/policies/privacy"],
     ["Cookies", "/policies/cookies"],
     ["Terms", "/policies/terms"],
@@ -65,7 +67,7 @@ test("footer links every policy, shows no unfilled placeholder and no address", 
   }
   // The legal name is still a [placeholder], so the store name stands in until the owner fills it
   // in (src/lib/policies/business-facts.ts). Help goes through the contact form, never an address.
-  await expect(footer.getByRole("link", { name: "Contact us", exact: true })).toHaveAttribute("href", "/contact");
+  await expect(footer.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", "/contact");
   await expect(footer.getByText(/© \d{4} Mon Mon/)).toBeVisible();
   await expect(footer.getByText(/\[/)).toHaveCount(0);
   await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
@@ -84,4 +86,19 @@ test("policies point to the contact form and never show an email address", async
     await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
     await expect(page.getByText(/\[contact email\]|@wearmonmon\.com/)).toHaveCount(0);
   }
+});
+
+test("the header Help menu opens, lists the help pages and closes on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const button = page.getByRole("banner").getByRole("button", { name: "Help" });
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const menu = page.locator("#help-menu");
+  await expect(menu.getByRole("link", { name: "Size Guide" })).toHaveAttribute("href", "/help/size-guide");
+  await expect(menu.getByRole("link", { name: "Fabric & Care" })).toHaveAttribute("href", "/help/fabric-care");
+  await page.keyboard.press("Escape");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(button).toBeFocused();
 });

@@ -4,10 +4,11 @@ import { cartItemCount } from "@/lib/cart/cookie";
 import { readCart } from "@/lib/cart/store";
 import { Logo } from "@/components/brand/logo";
 import { AccountIcon, BagIcon, SearchIcon } from "@/components/icons";
+import { HelpMenu } from "@/components/help-menu";
 import { MobileMenu } from "@/components/mobile-menu";
 import { SHOP_LINKS } from "@/lib/nav";
 
-const navLink = "nav-caps py-2 text-moss underline-offset-[6px] hover:text-olive hover:underline";
+const navLink = "nav-caps whitespace-nowrap py-2 text-moss underline-offset-[6px] hover:text-olive hover:underline";
 const iconLink =
   "relative inline-flex h-11 w-11 items-center justify-center text-moss hover:text-olive";
 
@@ -31,7 +32,7 @@ export async function SiteHeader() {
         <div className="justify-self-start">
           <MobileMenu account={account} />
           <nav aria-label="Shop" className="hidden lg:block">
-            <ul className="flex items-center gap-7">
+            <ul className="flex items-center gap-5 xl:gap-7">
               {SHOP_LINKS.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className={navLink}>
@@ -39,6 +40,9 @@ export async function SiteHeader() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <HelpMenu className={navLink} />
+              </li>
             </ul>
           </nav>
         </div>

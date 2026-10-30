@@ -10,10 +10,16 @@ import { RatingSummary } from "@/components/reviews/rating-summary";
 import { ReviewsSection, type ReviewViewer } from "@/components/reviews/reviews-section";
 import { metaDescription, priceLabel } from "@/lib/catalog/format";
 import { buildProductJsonLd, serializeJsonLd } from "@/lib/catalog/jsonld";
-import { getProductBySlug, getProductsInCollection, getShopTaxonomy } from "@/lib/catalog/queries";
+import {
+  getProductBySlug,
+  getProductCollectionSlugs,
+  getProductsInCollection,
+  getShopTaxonomy,
+} from "@/lib/catalog/queries";
 import { parseProductSearchParams, parseSlug } from "@/lib/catalog/schemas";
 import { resolveSelection } from "@/lib/catalog/selection";
 import { AUDIENCES } from "@/lib/catalog/shop";
+import { sizeChartFor } from "@/lib/catalog/size-charts";
 import { authConfig } from "@/lib/auth/config";
 import { upsertCustomer } from "@/lib/auth/customer";
 import { getSession } from "@/lib/auth/dal";
@@ -105,8 +111,9 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
   const db = getDb();
   const reviewsPage = parseReviewsPage((await props.searchParams).reviews);
   const session = await getSession();
-  const [placement, summary, listed, newest, viewer] = await Promise.all([
+  const [placement, collectionSlugs, summary, listed, newest, viewer] = await Promise.all([
     loadPlacement(product.id),
+    getProductCollectionSlugs(product.id),
     getReviewSummary(db, product.id),
     listApprovedReviews(db, product.id, { page: reviewsPage }),
     // The JSON-LD always describes the newest reviews, whatever page is shown.
@@ -133,6 +140,7 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
   });
 
   const { audience, print, others } = placement;
+  const sizeChart = sizeChartFor(collectionSlugs, collectionSlugs, product.slug);
 
   return (
     <div className="container-page py-10 sm:py-16">
@@ -155,6 +163,7 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
           initialColor={selection.color}
           initialSize={selection.size}
           eyebrow={print?.name}
+          sizeChart={sizeChart}
           afterPrice={<RatingSummary summary={summary} />}
         >
           <Assurances />

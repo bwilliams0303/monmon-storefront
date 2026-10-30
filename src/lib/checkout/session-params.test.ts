@@ -77,7 +77,7 @@ describe("buildShippingOptions", () => {
 describe("buildSessionParams", () => {
   const now = 1_700_000_000;
   const params = buildSessionParams({
-    items: [item(), item({ variantId: 8, unitPriceCents: 4500, quantity: 1 })],
+    items: [item(), item({ variantId: 8, unitPriceCents: 9900, quantity: 1 })],
     holdIds: [11, 12],
     baseUrl: "https://shop.example.com",
     stage: "staging",
@@ -182,8 +182,8 @@ describe("buildSessionParams", () => {
 
   it("records the hold ids and stage, and picks shipping from the subtotal", () => {
     expect(params.metadata).toEqual({ holdIds: "11,12", stage: "staging" });
-    // 2 x 2800 + 4500 = 10100, over the placeholder threshold
-    expect(subtotalCents([item(), item({ unitPriceCents: 4500, quantity: 1 })])).toBe(10100);
+    // 2 x 2800 + 9900 = 15500, over the $150 threshold
+    expect(subtotalCents([item(), item({ unitPriceCents: 9900, quantity: 1 })])).toBe(15500);
     expect(shippingAmount(params.shipping_options ?? [])).toEqual([0]);
   });
 });

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloseIcon, MenuIcon } from "@/components/icons";
+import { HELP_LINKS } from "@/lib/help";
 import { SHOP_LINKS } from "@/lib/nav";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
@@ -120,7 +121,19 @@ export function MobileMenu({
             </li>
           ))}
         </ul>
-        <ul className="mt-10 space-y-2 border-t border-line pt-6">
+        <div className="mt-10 border-t border-line pt-6">
+          <p className="label-caps">Help</p>
+          <ul className="mt-2 space-y-2">
+            {HELP_LINKS.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} onClick={link} className="nav-caps block py-2 text-moss">
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <ul className="mt-4 space-y-2 border-t border-line pt-6">
           <li>
             <Link href="/about" onClick={link} className="nav-caps block py-2 text-moss">
               Our story
