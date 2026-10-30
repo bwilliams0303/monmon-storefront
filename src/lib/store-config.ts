@@ -8,8 +8,8 @@
 export const STORE_CONFIG = {
   /** Flat shipping rate in cents (US only). PLACEHOLDER. */
   shippingFlatRateCents: 800,
-  /** Subtotal (cents, before discounts and tax) at or above which shipping is free. PLACEHOLDER. */
-  freeShippingThresholdCents: 7500,
+  /** Subtotal (cents, before discounts and tax) at or above which shipping is free. Owner set $150 (2026-10-29). */
+  freeShippingThresholdCents: 15000,
   /** Most units of one variant in a cart. PLACEHOLDER. */
   maxQuantityPerLine: 10,
   /** Most distinct variants in a cart. PLACEHOLDER. */
