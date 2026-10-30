@@ -48,7 +48,7 @@ test("the cart shows subtotal, shipping and tax up front, with policy links by C
   await expect(summary.getByText("$32.00").first()).toBeVisible();
   await expect(summary.locator("dt", { hasText: "Shipping" })).toBeVisible();
   await expect(summary.getByText("$8.00").first()).toBeVisible();
-  await expect(summary.getByText(/Add \$43\.00 more for free shipping/)).toBeVisible();
+  await expect(summary.getByText(/Add \$118\.00 more for free shipping/)).toBeVisible();
   await expect(summary.locator("dt", { hasText: "Sales tax" })).toBeVisible();
   await expect(summary.getByText("Calculated at checkout")).toBeVisible();
   await expect(summary.getByRole("link", { name: "Shipping", exact: true })).toHaveAttribute("href", "/policies/shipping");
