@@ -27,7 +27,7 @@ test("add to cart updates the header count, quantity, and removal", async ({ pag
   await expect(page.getByText("Navy / M", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Checkout" })).toBeEnabled();
 
-  await page.getByLabel("Quantity").selectOption("3");
+  await page.getByLabel("Quantity").selectOption("5");
   await page.getByRole("button", { name: "Update" }).click();
   await expect(page.getByLabel("Quantity")).toHaveValue("3");
   await expect(headerCart(page)).toContainText("3 items");
@@ -54,8 +54,8 @@ test("the cart shows subtotal, shipping and tax up front, with policy links by C
   await expect(summary.getByRole("link", { name: "Shipping", exact: true })).toHaveAttribute("href", "/policies/shipping");
   await expect(summary.getByRole("link", { name: "Returns & refunds" })).toHaveAttribute("href", "/policies/returns");
 
-  // Past the threshold shipping reads Free.
-  await page.getByLabel("Quantity").selectOption("3");
+  // Five tees ($160) pass the $150 threshold, so shipping reads Free.
+  await page.getByLabel("Quantity").selectOption("5");
   await page.getByRole("button", { name: "Update" }).click();
   await expect(summary.getByText("Your order ships free.")).toBeVisible();
   await expect(summary.locator("dd", { hasText: /^Free$/ })).toBeVisible();
