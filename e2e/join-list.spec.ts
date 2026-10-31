@@ -1,29 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { createPool } from "../src/lib/db/connect";
 import { devAuthIsAdmin } from "./env";
 
-// The join-the-list band (every shopping page) stores the address, and /admin/subscribers lists it.
-// Needs DATABASE_URL (the e2e suite always has it). The admin part also needs the dev sign-in
-// override, so it skips itself under `next start` / CI without one.
+// The join-the-list band (every shopping page) sends the address to Klaviyo. The e2e server runs with a
+// blank Klaviyo key (playwright.config.ts), so the sign-up is only logged and always succeeds.
+// The admin part needs the dev sign-in override, so it skips itself under `next start` / CI without one.
 
 const email = `e2e-join-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.invalid`;
 
-async function deleteSignup(address: string) {
-  const url = process.env.DATABASE_URL;
-  if (!url) return;
-  const pool = createPool(url);
-  try {
-    await pool.query("delete from newsletter_signups where email = $1", [address]);
-  } finally {
-    await pool.end();
-  }
-}
-
 test.describe("join the list", () => {
-  test.afterAll(async () => {
-    await deleteSignup(email);
-  });
-
   test("says what the emails are, that you can unsubscribe, and links the privacy policy", async ({ page }) => {
     await page.goto("/");
     const join = page.locator("#join");
@@ -42,7 +26,7 @@ test.describe("join the list", () => {
     await expect(join.getByRole("alert")).toHaveText("Enter an email address like name@example.com.");
   });
 
-  test("a valid address is accepted, a repeat looks the same, and the admin list shows it once", async ({
+  test("a valid address is accepted, a repeat looks the same, and the admin page explains Klaviyo", async ({
     page,
   }) => {
     await page.goto("/");
@@ -60,35 +44,25 @@ test.describe("join the list", () => {
     test.skip(!devAuthIsAdmin, "Needs DEV_AUTH_ADMIN=true (and the email in ADMIN_EMAILS) under `next dev`.");
     await page.goto("/admin/subscribers");
     await expect(page.getByRole("heading", { level: 1, name: "Subscribers" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Download CSV" })).toBeVisible();
-    await expect(page.getByRole("cell", { name: email, exact: true })).toHaveCount(1);
+    await expect(page.getByRole("link", { name: "open your lists in Klaviyo" })).toHaveAttribute("href", "https://www.klaviyo.com/lists");
+    await expect(page.getByRole("heading", { level: 2, name: "Remove someone from the newsletter" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Download CSV" })).toHaveCount(0);
 
-    const csv = await page.request.get("/admin/subscribers/export");
-    expect(csv.status()).toBe(200);
-    expect(csv.headers()["content-type"]).toContain("text/csv");
-    expect(csv.headers()["content-disposition"]).toContain("attachment");
-    expect(await csv.text()).toContain(email);
+    // Removing an address with no Klaviyo key only logs, and says so.
+    await page.getByLabel("Their email address").fill(email);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Remove from newsletter" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "isn't connected" })).toBeVisible();
   });
 
-  test("a filled honeypot looks like success but stores nothing", async ({ page }) => {
-    const botEmail = `e2e-bot-${Date.now()}@example.invalid`;
+  test("a filled honeypot looks like success", async ({ page }) => {
     await page.goto("/");
     const join = page.locator("#join");
-    await join.getByLabel("Email address").fill(botEmail);
+    await join.getByLabel("Email address").fill(`e2e-bot-${Date.now()}@example.invalid`);
     await join.locator('input[name="company"]').evaluate((el: HTMLInputElement) => {
       el.value = "Acme";
     });
     await join.getByRole("button", { name: "Sign up" }).click();
     await expect(join.getByText("You're on the list")).toBeVisible();
-
-    const url = process.env.DATABASE_URL;
-    if (!url) return;
-    const pool = createPool(url);
-    try {
-      const result = await pool.query("select 1 from newsletter_signups where email = $1", [botEmail]);
-      expect(result.rows).toHaveLength(0);
-    } finally {
-      await pool.end();
-    }
   });
 });

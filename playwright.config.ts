@@ -38,6 +38,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // Checkout success/cancel URLs and the dev sign-in override both key off the site URL.
-    env: { NEXT_PUBLIC_SITE_URL: baseURL },
+    // Blank Klaviyo key: the tests must never create real subscribers (sign-ups are only logged).
+    env: { NEXT_PUBLIC_SITE_URL: baseURL, KLAVIYO_PRIVATE_KEY: "" },
   },
 });
