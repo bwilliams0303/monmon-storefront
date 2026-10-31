@@ -7,7 +7,7 @@ import { logSecurityEvent } from "@/lib/monitoring";
 import { authConfig } from "./config";
 import { clearSessionCookies, readTokenCookies, writeSessionCookies } from "./cookies";
 import { ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "./constants";
-import { upsertCustomer } from "./customer";
+import { upsertRequestCustomer } from "./request-customer";
 import { devSession } from "./dev";
 import { isAdminSession, type Session } from "./session";
 import { resolveSession } from "./tokens";
@@ -69,7 +69,7 @@ export async function requireUser(returnTo = "/account"): Promise<Session> {
 /** The signed-in user and their customers row (created on demand). */
 export async function requireCustomer(returnTo = "/account") {
   const session = await requireUser(returnTo);
-  const customer = await upsertCustomer(getDb(), session, authConfig().adminEmails);
+  const customer = await upsertRequestCustomer(getDb(), session, authConfig().adminEmails);
   return { session, customer };
 }
 

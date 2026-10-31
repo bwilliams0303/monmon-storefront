@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { WELCOME_POPUP_STORAGE_KEY as STORAGE_KEY } from "@/lib/welcome/popup-storage";
 
 /** Pages where an offer would be in the way: account, order and checkout steps, sign-in, contact, admin. */
 const HIDDEN_ON = ["/admin", "/auth", "/checkout", "/account", "/cart", "/contact"];
 
 const SHOW_AFTER_MS = 4000;
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
-const STORAGE_KEY = "monmon:welcome-offer-dismissed-at";
 
 function isHidden(pathname: string) {
   return HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`));

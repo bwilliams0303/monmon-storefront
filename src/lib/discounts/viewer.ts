@@ -1,6 +1,6 @@
 import "server-only";
 import { authConfig } from "@/lib/auth/config";
-import { upsertCustomer } from "@/lib/auth/customer";
+import { upsertRequestCustomer } from "@/lib/auth/request-customer";
 import { getSession } from "@/lib/auth/dal";
 import type { Db } from "@/lib/db";
 
@@ -11,6 +11,6 @@ import type { Db } from "@/lib/db";
 export async function currentCustomerId(db: Db): Promise<number | null> {
   const session = await getSession();
   if (!session) return null;
-  const customer = await upsertCustomer(db, session, authConfig().adminEmails);
+  const customer = await upsertRequestCustomer(db, session, authConfig().adminEmails);
   return customer.id;
 }

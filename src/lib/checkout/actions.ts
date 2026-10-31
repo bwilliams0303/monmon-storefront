@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { authConfig } from "@/lib/auth/config";
-import { upsertCustomer } from "@/lib/auth/customer";
+import { upsertRequestCustomer } from "@/lib/auth/request-customer";
 import { getSession } from "@/lib/auth/dal";
 import { clearDiscountCode, readCart, readDiscountCode, writeCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
@@ -68,7 +68,7 @@ export async function checkoutAction(): Promise<CheckoutState> {
 
   // Signed in: prefill the email and tie the order to the account. Guests are fine too.
   const customer = session
-    ? await upsertCustomer(db, session, authConfig().adminEmails)
+    ? await upsertRequestCustomer(db, session, authConfig().adminEmails)
     : undefined;
 
   const holdKeyHash = hashRateLimitKey(`checkout-hold:${ip}`, env().PASSWORD_RESET_SECRET);
