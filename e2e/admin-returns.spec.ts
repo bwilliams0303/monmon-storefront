@@ -24,6 +24,9 @@ test.describe("admin returns", { tag: "@dev-auth" }, () => {
     await expect(section).toBeVisible();
     await expect(section.getByText("No returns on this order.")).toBeVisible();
     await expect(section.getByRole("button", { name: "Email a prepaid return label" })).toBeVisible();
+    // The label is for any approved return, not only our mistakes.
+    await expect(section.getByText(/Send this only after you've approved the return\. The shop pays for the label/)).toBeVisible();
+    await expect(section.getByText(/our mistakes only/i)).toHaveCount(0);
 
     // Nothing chosen yet.
     await expect(section.getByText("Choose the items to see the amount.")).toBeVisible();

@@ -55,9 +55,9 @@ export function ReturnsSection({
         Returns
       </h2>
       <p className="mt-2 text-sm text-ink-600">
-        Changed their mind (unworn, unwashed, tags on, within 30 days of delivery): store credit, and they pay
-        the return postage. Our mistake (damaged or wrong item): they email photos showing the tag, we send a
-        prepaid label, then a replacement or a refund to their card.
+        Customers ask for a return through the contact form and you approve each one. Then email them a prepaid
+        label below; the shop always pays for it. Wrong size or changed their mind (unworn, unwashed, tags on):
+        store credit. Damaged, defective or wrong item (our mistake): a refund to their card.
       </p>
 
       {blocked ? (
@@ -88,11 +88,11 @@ export function ReturnsSection({
         />
       )}
 
-      <h3 className="mt-6 text-sm font-semibold text-ink-900">Prepaid return label (our mistakes only)</h3>
+      <h3 className="mt-6 text-sm font-semibold text-ink-900">Prepaid return label</h3>
       <p className="mt-1 text-sm text-ink-600">
-        For a damaged or wrong item, after the customer has emailed photos showing the tag. This buys a return
-        label in the order&apos;s package and emails it to {order.email}. Postage is only charged if the label is
-        used. Then record the return above when the item arrives.
+        Send this only after you&apos;ve approved the return. The shop pays for the label, and it&apos;s only charged
+        if the customer mails it. This buys a return label in the order&apos;s package and emails it to{" "}
+        {order.email}. Then record the return above when the items arrive.
       </p>
       {order.fulfillmentStatus === "shipped" ? (
         <ActionForm
