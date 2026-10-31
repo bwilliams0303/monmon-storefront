@@ -46,6 +46,14 @@ describe("runMinuteJob", () => {
     expect(result.activateCodes).toEqual({ activated: 0, leftOff: 0, failed: 0 });
   });
 
+  it("retries newsletter requests only when a Klaviyo client is given", async () => {
+    const without = await runMinuteJob({ db: fakeDb({}), stripe: noStripe });
+    expect(without.retryNewsletter).toBe("skipped");
+    const client = { subscribe: vi.fn(), unsubscribe: vi.fn() };
+    const withClient = await runMinuteJob({ db: fakeDb({}), stripe: noStripe, newsletter: client });
+    expect(withClient.retryNewsletter).toEqual({ sent: 0, retryLater: 0, gaveUp: 0 });
+  });
+
   it("still switches codes on when expiring holds throws", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await runMinuteJob({ db: fakeDb({ expireFails: true }), stripe: noStripe });

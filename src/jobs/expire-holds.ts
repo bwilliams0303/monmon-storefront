@@ -12,6 +12,8 @@ import { activateDueCodes, type ActivateResult, type OneTimeStripe } from "../li
 import * as schema from "../lib/db/schema";
 import { stockHolds } from "../lib/db/schema";
 import { redactText, reportError } from "../lib/monitoring";
+import { createKlaviyoClient, type NewsletterClient } from "../lib/newsletter/klaviyo";
+import { processOutbox, type OutboxResult } from "../lib/newsletter/outbox";
 import { appStageSchema, checkKeyForStage, paymentsTestModeSchema } from "../lib/stage";
 
 /** The slice of the Stripe client the job uses (easy to fake in tests). */
@@ -97,6 +99,9 @@ export const jobEnv = z
     PAYMENTS_TEST_MODE: paymentsTestModeSchema,
     DATABASE_URL: z.string().min(1),
     STRIPE_SECRET_KEY: z.string().min(1),
+    // Newsletter retries (src/lib/newsletter/outbox.ts). Blank or missing: that step is skipped.
+    KLAVIYO_PRIVATE_KEY: z.string().optional(),
+    KLAVIYO_LIST_ID: z.string().optional(),
   })
   .superRefine((value, ctx) => {
     checkKeyForStage(
@@ -112,23 +117,28 @@ export const jobEnv = z
 export type MinuteJobResult = {
   expireHolds: ExpireHoldsResult | { error: string };
   activateCodes: ActivateResult | { error: string };
+  /** Newsletter requests Klaviyo had not accepted yet. "skipped" when no Klaviyo key is configured. */
+  retryNewsletter: OutboxResult | { error: string } | "skipped";
 };
 
 const errorText = (error: unknown) => redactText(error instanceof Error ? error.message : String(error));
 
 /**
- * Everything the per-minute job does, in order: expire lapsed checkout holds, then switch on
+ * Everything the per-minute job does, in order: expire lapsed checkout holds, switch on
  * discount codes whose start time has passed (thank-you codes start when the customer's cancel
- * window ends). Each step runs even if the other threw, so a Stripe problem in one never stops
+ * window ends), then retry newsletter requests Klaviyo had not accepted. Each step runs even if the other threw, so a Stripe problem in one never stops
  * the other. Returns what each step did; a step that threw reports its error instead.
  */
 export async function runMinuteJob(deps: {
   db: Db;
   stripe: ExpireStripe & OneTimeStripe;
+  /** Null or missing when there is no Klaviyo key (local development). */
+  newsletter?: NewsletterClient | null;
 }): Promise<MinuteJobResult> {
   const result: MinuteJobResult = {
     expireHolds: { error: "not run" },
     activateCodes: { error: "not run" },
+    retryNewsletter: "skipped",
   };
   try {
     result.expireHolds = await expireLapsedHolds(deps);
@@ -141,6 +151,14 @@ export async function runMinuteJob(deps: {
   } catch (error) {
     reportError(error, { label: "Switching on due discount codes failed" });
     result.activateCodes = { error: errorText(error) };
+  }
+  if (deps.newsletter) {
+    try {
+      result.retryNewsletter = await processOutbox(deps.db, deps.newsletter);
+    } catch (error) {
+      reportError(error, { label: "Retrying newsletter requests failed" });
+      result.retryNewsletter = { error: errorText(error) };
+    }
   }
   return result;
 }
@@ -155,9 +173,17 @@ export async function handler(): Promise<MinuteJobResult> {
   try {
     const db = drizzle({ client: pool, schema });
     const stripe = new Stripe(config.STRIPE_SECRET_KEY, { maxNetworkRetries: 2 });
-    const result = await runMinuteJob({ db, stripe });
+    const newsletter =
+      config.KLAVIYO_PRIVATE_KEY && config.KLAVIYO_LIST_ID
+        ? createKlaviyoClient({ apiKey: config.KLAVIYO_PRIVATE_KEY, listId: config.KLAVIYO_LIST_ID })
+        : null;
+    const result = await runMinuteJob({ db, stripe, newsletter });
     console.info(JSON.stringify({ job: "minute", ...result }));
-    if ("error" in result.expireHolds || "error" in result.activateCodes) {
+    if (
+      "error" in result.expireHolds ||
+      "error" in result.activateCodes ||
+      (typeof result.retryNewsletter === "object" && "error" in result.retryNewsletter)
+    ) {
       throw new Error("A step of the per-minute job failed (see the log above)");
     }
     return result;

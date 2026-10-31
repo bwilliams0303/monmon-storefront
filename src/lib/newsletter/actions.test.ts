@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  addSignup: vi.fn(),
+  subscribe: vi.fn(),
   consumeRateLimit: vi.fn(),
   headerValues: {} as Record<string, string>,
 }));
 
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
-vi.mock("@/lib/newsletter/service", () => ({ addSignup: mocks.addSignup }));
+vi.mock("@/lib/newsletter/service", () => ({ subscribe: mocks.subscribe }));
 vi.mock("@/lib/rate-limit", () => ({
   consumeRateLimit: mocks.consumeRateLimit,
   waitText: (seconds: number) => `${Math.ceil(seconds / 60)} minutes`,
@@ -19,7 +19,7 @@ vi.mock("next/headers", () => ({
 
 import { joinList } from "./actions";
 
-const { addSignup, consumeRateLimit, headerValues } = mocks;
+const { subscribe, consumeRateLimit, headerValues } = mocks;
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -29,48 +29,54 @@ function form(fields: Record<string, string>) {
 const idle = { status: "idle" } as const;
 
 beforeEach(() => {
-  addSignup.mockReset();
+  subscribe.mockReset();
   consumeRateLimit.mockReset().mockResolvedValue({ allowed: true });
   for (const k of Object.keys(headerValues)) delete headerValues[k];
 });
 
 describe("joinList", () => {
-  it("stores a normalised address with the page path from the referer", async () => {
+  it("sends a normalised address to Klaviyo with the source Website footer", async () => {
     headerValues.referer = "https://example.test/shop/pajamas?utm=x#join";
     const result = await joinList(idle, form({ email: "  Mom@Example.COM " }));
     expect(result).toEqual({ status: "joined" });
-    expect(addSignup).toHaveBeenCalledWith(expect.anything(), { email: "mom@example.com", source: "/shop/pajamas" });
+    expect(subscribe).toHaveBeenCalledWith(expect.anything(), "mom@example.com", "Website footer");
   });
 
-  it("stores a null source when there is no usable referer", async () => {
+  it("uses the source About page when the form was on /about", async () => {
+    headerValues.referer = "https://example.test/about";
+    await joinList(idle, form({ email: "a@example.com" }));
+    expect(subscribe).toHaveBeenCalledWith(expect.anything(), "a@example.com", "About page");
+  });
+
+  it("falls back to Website footer when there is no usable referer", async () => {
     headerValues.referer = "not a url";
     await joinList(idle, form({ email: "a@example.com" }));
-    expect(addSignup).toHaveBeenCalledWith(expect.anything(), { email: "a@example.com", source: null });
+    expect(subscribe).toHaveBeenCalledWith(expect.anything(), "a@example.com", "Website footer");
   });
 
   it("rejects an invalid address without touching the limiter or database", async () => {
     const result = await joinList(idle, form({ email: "nope" }));
     expect(result).toEqual({ status: "error", message: "Enter an email address like name@example.com." });
     expect(consumeRateLimit).not.toHaveBeenCalled();
-    expect(addSignup).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
   });
 
-  it("pretends success but stores nothing when the honeypot is filled", async () => {
+  it("pretends success but sends nothing when the honeypot is filled", async () => {
     const result = await joinList(idle, form({ email: "bot@example.com", company: "Acme" }));
     expect(result).toEqual({ status: "joined" });
     expect(consumeRateLimit).not.toHaveBeenCalled();
-    expect(addSignup).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
   });
 
   it("shows a plain wait message when rate limited", async () => {
     consumeRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 400 });
     const result = await joinList(idle, form({ email: "a@example.com" }));
     expect(result).toEqual({ status: "error", message: "Too many tries. Wait 7 minutes and try again." });
-    expect(addSignup).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
   });
 
   it("shows a plain error, never the details or the address, when the database fails", async () => {
-    addSignup.mockRejectedValue(new Error("boom"));
+    subscribe.mockRejectedValue(new Error("boom"));
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await joinList(idle, form({ email: "a@example.com" }));
     expect(result.status).toBe("error");
