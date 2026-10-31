@@ -2,11 +2,15 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as authConstants from "@/lib/auth/constants";
+import { DEV_SIGNED_OUT_COOKIE } from "@/lib/auth/dev";
 import * as cartCookie from "@/lib/cart/cookie";
 import * as pending from "@/lib/checkout/pending";
 import { SITE_COOKIES } from "./cookies";
 
 const listedNames = SITE_COOKIES.map((c) => c.name);
+
+/** Set only by `next dev` with the local sign-in override (src/lib/auth/dev.ts); a visitor never gets it. */
+const DEV_ONLY_COOKIES = new Set([DEV_SIGNED_OUT_COOKIE]);
 
 /** Every exported string constant whose name ends in _COOKIE, from the modules known to set cookies. */
 function exportedCookieNames(): string[] {
@@ -37,7 +41,7 @@ describe("cookie policy list", () => {
       for (const match of text.matchAll(/export const [A-Z_]+_COOKIE = "([^"]+)"/g)) found.push(match[1]);
     }
     expect(found.length).toBeGreaterThanOrEqual(5);
-    for (const name of found) expect(listedNames).toContain(name);
+    for (const name of found.filter((n) => !DEV_ONLY_COOKIES.has(n))) expect(listedNames).toContain(name);
   });
 
   it("has a purpose and a lifetime for each cookie, and no duplicates", () => {

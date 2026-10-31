@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const devSession = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/auth/dev", () => ({ devSession }));
+const devAuthEnabled = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/dev", () => ({ devAuthEnabled }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT ${url}`);
@@ -21,7 +21,7 @@ async function render(search: Search) {
 
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1].replaceAll("&amp;", "&"));
 
-beforeEach(() => devSession.mockReset().mockReturnValue(null));
+beforeEach(() => devAuthEnabled.mockReset().mockReturnValue(false));
 
 describe("startSignInUrl", () => {
   it("keeps a safe returnTo and the provider", () => {
@@ -92,7 +92,7 @@ describe("sign-in entry page", () => {
   });
 
   it("skips the chooser for the local dev override", async () => {
-    devSession.mockReturnValue({ sub: "dev" });
+    devAuthEnabled.mockReturnValue(true);
     await expect(render({ returnTo: "/cart" })).rejects.toThrow("REDIRECT /auth/login/start?returnTo=%2Fcart");
   });
 });

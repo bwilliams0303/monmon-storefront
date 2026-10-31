@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { devSession } from "@/lib/auth/dev";
+import { devAuthEnabled } from "@/lib/auth/dev";
 import { startSignInUrl } from "./links";
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
   const returnTo = first(search.returnTo);
 
   // Admin sign-in (and the local dev override) skip the chooser.
-  if (first(search.provider) === "google" || devSession()) {
+  if (first(search.provider) === "google" || devAuthEnabled()) {
     redirect(startSignInUrl(returnTo, first(search.provider) === "google" ? "google" : undefined));
   }
 

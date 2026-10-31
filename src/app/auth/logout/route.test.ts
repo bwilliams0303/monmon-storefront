@@ -22,6 +22,11 @@ vi.mock("@/lib/auth/tokens", () => ({
   revokeRefreshToken: (...args: unknown[]) => revokeRefreshToken(...args),
 }));
 vi.mock("@/lib/site", () => ({ siteUrl: () => "https://shop.example" }));
+const devAuthEnabled = vi.fn();
+vi.mock("@/lib/auth/dev", () => ({
+  DEV_SIGNED_OUT_COOKIE: "mm_dev_signed_out",
+  devAuthEnabled: () => devAuthEnabled(),
+}));
 
 import { POST } from "./route";
 import { NextRequest } from "next/server";
@@ -41,9 +46,25 @@ beforeEach(() => {
   readTokenCookies.mockReset().mockResolvedValue({ refreshToken: "refresh" });
   buildLogoutUrl.mockReset().mockReturnValue("https://cognito.example/logout");
   reportError.mockReset();
+  devAuthEnabled.mockReset().mockReturnValue(false);
 });
 
 describe("POST /auth/logout", () => {
+  it("with the local dev sign-in override, remembers the sign-out and goes home", async () => {
+    devAuthEnabled.mockReturnValue(true);
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://shop.example/");
+    expect(response.cookies.get("mm_dev_signed_out")?.value).toBe("1");
+    expect(clearSessionCookies).toHaveBeenCalled();
+    expect(buildLogoutUrl).not.toHaveBeenCalled();
+  });
+
+  it("sets no dev sign-out cookie without the override", async () => {
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.cookies.get("mm_dev_signed_out")).toBeUndefined();
+  });
+
   it("still signs out and goes home when the Cognito logout URL can't be built", async () => {
     buildLogoutUrl.mockImplementation(() => {
       throw new TypeError("Invalid URL");
