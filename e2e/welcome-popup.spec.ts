@@ -6,6 +6,9 @@ import { devAuthEnabled } from "./env";
 // "Signed out" needs the dev sign-in override OFF (run with DEV_AUTH_USER= empty, or `next start`);
 // the signed-in test needs it ON, so each side skips itself when the run can't prove it.
 
+// The suite starts with the popup snoozed (playwright.config.ts); these tests need the real, unsnoozed behaviour.
+test.use({ storageState: { cookies: [], origins: [] } });
+
 const popup = (page: import("@playwright/test").Page) => page.getByRole("dialog", { name: /10% off/ });
 const SHOWS_WITHIN = 9_000;
 
