@@ -1,11 +1,16 @@
 name: CI
 
-# Pull requests get one run; long-lived branches also run on push (merges land there). Pushing a
-# feature branch with an open PR used to run everything twice, which used up the free Actions minutes.
+# One run per pull request, and only when code changed. Every change reaches development through
+# a PR, so the PR run is the check; running again on every push (feature branches, the merge
+# commit on development, staging promotions) tripled the runs and used up the free Actions
+# minutes in October 2026. "Run workflow" (workflow_dispatch) checks any branch on demand.
 on:
-  push:
-    branches: [development, staging, main]
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".claude/**"
+  workflow_dispatch:
 
 # A newer push to the same PR (or branch) cancels the run it supersedes.
 concurrency:
