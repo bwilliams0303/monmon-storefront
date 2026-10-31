@@ -1,15 +1,15 @@
 name: CI
 
-# One run per pull request, and only when code changed. Every change reaches development through
-# a PR, so the PR run is the check; running again on every push (feature branches, the merge
-# commit on development, staging promotions) tripled the runs and used up the free Actions
-# minutes in October 2026. "Run workflow" (workflow_dispatch) checks any branch on demand.
+# One run per pull request. Every change reaches development through a PR, so the PR run is the
+# check; running again on every push (feature branches, the merge commit on development, staging
+# promotions) tripled the runs and used up the Actions minutes in October 2026. "Run workflow"
+# (workflow_dispatch) checks any branch on demand.
+#
+# `check` and `e2e` are required status checks in the branch rulesets, so they must report on every
+# PR. A docs-only PR (docs/, *.md, .claude/) skips them instead of not running at all: GitHub counts
+# a job skipped by its `if` as passed, while a check that never reports blocks the merge for good.
 on:
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".claude/**"
   workflow_dispatch:
 
 # A newer push to the same PR (or branch) cancels the run it supersedes.
@@ -22,7 +22,36 @@ permissions:
   contents: read
 
 jobs:
+  # Decides whether the PR touches anything besides docs. Manual runs always run everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')"
+          code="$(printf '%s\n' "$files" | grep -Ev '^(docs/|\.claude/)|\.md$' || true)"
+          if [ -n "$code" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Docs-only change: lint, tests, build and e2e are skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # Postgres + Neon wsproxy, same shape as docker-compose.yml.
     services:
