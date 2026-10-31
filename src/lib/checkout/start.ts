@@ -58,13 +58,17 @@ export async function startCheckout(
 ): Promise<StartCheckoutResult> {
   if (cart.length === 0) return { ok: false, reason: "empty" };
 
-  let discount: { promotionCodeId: string } | undefined;
+  let discount: Parameters<typeof buildSessionParams>[0]["discount"];
   if (deps.discountCode) {
     const check = await validateDiscountCode(deps.db, deps.discountCode, {
       customerId: deps.customer?.id ?? null,
     });
     if (!check.ok) return { ok: false, reason: "discount", message: check.message };
-    discount = { promotionCodeId: check.discount.stripePromotionCodeId };
+    discount = {
+      promotionCodeId: check.discount.stripePromotionCodeId,
+      percentOff: check.discount.percentOff,
+      amountOffCents: check.discount.amountOffCents,
+    };
   }
 
   const reserved = await reserveStock(cart, deps.db, deps.client);

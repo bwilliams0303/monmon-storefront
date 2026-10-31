@@ -22,6 +22,7 @@ export const metadata: Metadata = {
 
 export default function ReturnsPolicyPage() {
   const customerPays = BUSINESS_FACTS.returnShippingPaidBy === "customer";
+  // The steps below describe the prepaid-label process, so they only read right while the shop pays.
 
   return (
     <PolicyPage title="Returns & refunds" lead="Not quite right? Exchange it for store credit.">
@@ -36,8 +37,11 @@ export default function ReturnsPolicyPage() {
             {BUSINESS_FACTS.returnWindowDays} days of delivery, for store credit.
           </li>
           <li>
-            If we sent you a damaged or wrong item, we pay for the return and you choose a replacement or a
-            refund to your card.
+            We review and approve every return first, then email you a prepaid return label at no cost to you.
+          </li>
+          <li>
+            If we sent you a damaged or wrong item, we refund your original payment method or send a replacement.
+            Other returns are refunded as store credit.
           </li>
         </PolicyList>
       </PolicySection>
@@ -70,7 +74,8 @@ export default function ReturnsPolicyPage() {
 
       <PolicySection title="Returns for store credit">
         <p>
-          After the {BUSINESS_FACTS.cancelWindow} cancel window, we accept returns for{" "}
+          After the {BUSINESS_FACTS.cancelWindow} cancel window, we accept other returns (for example, the wrong
+          size or you changed your mind) for{" "}
           <strong className="font-medium">store credit</strong>, not money back, when all of these are true:
         </p>
         <PolicyList>
@@ -90,21 +95,23 @@ export default function ReturnsPolicyPage() {
       <PolicySection title="How to start a return">
         <ol className="list-decimal space-y-2 pl-6 marker:text-stone">
           <li>
-            Use our <Link href="/contact?topic=returns" className="underline underline-offset-2">contact form</Link> within {BUSINESS_FACTS.returnWindowDays} days of delivery.
+            Start your return through our <Link href="/contact?topic=returns" className="underline underline-offset-2">contact form</Link> within {BUSINESS_FACTS.returnWindowDays} days of delivery.
             Include your order number and the items you want to return.
           </li>
-          <li>We will email you a return label to print and stick on the package, and any next steps.</li>
+          <li>We review and approve every return first.</li>
+          <li>
+            Once we approve it, we email you a prepaid return label. It costs you nothing. Print it and stick
+            it on the package.
+          </li>
           <li>Pack the items securely and ship them back.</li>
         </ol>
-        <p>Please don&apos;t send items back before we confirm, so nothing gets lost.</p>
+        <p>
+          Please don&apos;t send anything back before we approve it, so nothing gets lost. We can&apos;t give
+          credit for a package we never approved or received.
+        </p>
         {customerPays ? (
-          <p>
-            You pay the postage to send the items back. Please use a service with tracking and keep your
-            receipt: we can&apos;t give credit for a package we never receive.
-          </p>
-        ) : (
-          <p>We pay for return shipping. We will email you a prepaid return label.</p>
-        )}
+          <p>You pay the postage to send the items back. Please use a service with tracking.</p>
+        ) : null}
       </PolicySection>
 
       <PolicySection title="How store credit works">
@@ -137,15 +144,15 @@ export default function ReturnsPolicyPage() {
 
       <PolicySection title="Damaged, defective or wrong items">
         <p>
-          If your item arrived damaged or defective, or we sent the wrong item, we will make it right and we
-          pay for the return.
+          If your item arrived damaged or defective, or we sent the wrong item, we will make it right, and the
+          return costs you nothing. These are refunded to your original payment method.
         </p>
         <ol className="list-decimal space-y-2 pl-6 marker:text-stone">
           <li>
             Within {BUSINESS_FACTS.returnWindowDays} days of delivery, send us your order number and photos of the item with the tag still attached
             through our <Link href="/contact?topic=damaged" className="underline underline-offset-2">contact form</Link>.
           </li>
-          <li>We email you a prepaid return label.</li>
+          <li>We review it and, once we approve it, email you a prepaid return label at no cost to you.</li>
           <li>
             When we receive the item, you choose a replacement (if we have it in stock) or a refund to your
             original payment method. We send the refund or replacement usually within{" "}

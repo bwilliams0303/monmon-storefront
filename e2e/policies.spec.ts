@@ -102,3 +102,44 @@ test("the header Help menu opens, lists the help pages and closes on Escape", as
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await expect(button).toBeFocused();
 });
+
+test("shipping policy and terms say free shipping counts after discounts", async ({ page }) => {
+  for (const path of ["/policies/shipping", "/policies/terms"]) {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toContainText(
+      /after any discount or store-credit code and before tax and shipping, is \$120\.00 or more/,
+    );
+    await expect(page.getByRole("main")).toContainText(/standard shipping applies/);
+  }
+});
+
+test("terms describe the one-time welcome code and email retention", async ({ page }) => {
+  await page.goto("/policies/terms");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2, name: "Welcome offer" })).toBeVisible();
+  await expect(main).toContainText("one-time code for 10% off one order");
+  await expect(main).toContainText("one code per email address, ever");
+  await expect(main).toContainText(/differ only by a "\+" tag/);
+  await expect(main).toContainText("scrambled (one-way hashed) record of the email address");
+  await expect(main).toContainText("removes you from our newsletter list");
+  await expect(main.locator('a[href="/contact?topic=account"]').first()).toBeVisible();
+});
+
+test("privacy policy explains the email record kept for the welcome offer", async ({ page }) => {
+  await page.goto("/policies/privacy");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2, name: "Welcome offer and the email record we keep" })).toBeVisible();
+  await expect(main).toContainText("scrambled (one-way hashed) record of the email address");
+  await expect(main).toContainText("fraud and abuse prevention");
+});
+
+test("returns policy: we approve every return, then email a prepaid label at no cost", async ({ page }) => {
+  await page.goto("/policies/returns");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("We review and approve every return first");
+  await expect(main).toContainText("email you a prepaid return label");
+  await expect(main).toContainText("It costs you nothing");
+  await expect(main).toContainText("send anything back before we approve it");
+  await expect(main).toContainText("refunded as store credit");
+  await expect(main).not.toContainText("You pay the postage");
+});

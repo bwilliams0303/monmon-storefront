@@ -119,6 +119,18 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
     expect(message.text).not.toMatch(/reply to this email/i);
   });
 
+  it("sends a label for any approved return: the order's reason does not matter", async () => {
+    // Label purchase never looks at why the customer is returning; the admin pressing the button is the approval.
+    const order = await makeOrder();
+    const { shippo, getRates } = fakeShippo();
+    const sendEmail = vi.fn(async (message: unknown) => void message);
+    const result = await emailReturnLabel({ orderId: order.id, requestId: crypto.randomUUID() }, "admin@example.com", { db, shippo, sendEmail });
+    expect(result).toMatchObject({ ok: true });
+    expect(getRates.mock.calls[0][0]).toMatchObject({ isReturn: true });
+    const message = sendEmail.mock.calls[0][0] as { text: string };
+    expect(message.text).toMatch(/store credit/);
+  });
+
   it("buys one label and sends one email when the same button is clicked twice", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const order = await makeOrder();
     const { shippo, buyLabel } = fakeShippo();
