@@ -1,8 +1,16 @@
 name: CI
 
+# Pull requests get one run; long-lived branches also run on push (merges land there). Pushing a
+# feature branch with an open PR used to run everything twice, which used up the free Actions minutes.
 on:
   push:
+    branches: [development, staging, main]
   pull_request:
+
+# A newer push to the same PR (or branch) cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 # Nothing here writes to the repository.
 permissions:
