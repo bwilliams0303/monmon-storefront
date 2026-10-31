@@ -2,6 +2,7 @@ import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
 import { customers, discountCodes, orders, type Db } from "@/lib/db";
+import type { DiscountKind } from "@/lib/db/schema";
 import { createOrder } from "./create";
 import { PROMO_CODE_REUSED_REASON, PROMO_CODE_WITHOUT_ACCOUNT_REASON, recordOrderDiscount } from "./discount";
 import { processCheckoutSession } from "./process";
@@ -69,7 +70,7 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
     return variant;
   }
 
-  async function makeCode(kind: "promo" | "thank_you" | "store_credit" = "promo") {
+  async function makeCode(kind: DiscountKind = "promo") {
     const n = ++counter;
     const [row] = await testDb
       .insert(discountCodes)
