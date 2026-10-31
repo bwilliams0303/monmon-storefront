@@ -125,6 +125,19 @@ test("terms describe the one-time welcome code and email retention", async ({ pa
   await expect(main.locator('a[href="/contact?topic=account"]').first()).toBeVisible();
 });
 
+test("terms and privacy say creating an account joins the email list, and that you can unsubscribe", async ({ page }) => {
+  await page.goto("/policies/terms");
+  await expect(page.getByRole("main")).toContainText(
+    "Creating an account also signs you up for our newsletter, marketing emails and updates. You can unsubscribe at any time without deleting your account.",
+  );
+  await page.goto("/policies/privacy");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("to people who joined our list or created an account");
+  await expect(main).toContainText("Every marketing email will have an unsubscribe link");
+  await expect(main).toContainText("receipts, shipping updates, password and sign-in codes, return labels");
+  await expect(main).not.toContainText("only if you joined our list");
+});
+
 test("privacy policy explains the email record kept for the welcome offer", async ({ page }) => {
   await page.goto("/policies/privacy");
   const main = page.getByRole("main");

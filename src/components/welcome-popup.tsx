@@ -96,7 +96,7 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
           </button>
         </div>
         <p className="mt-3 text-[13px] leading-5 text-stone">
-          One-time code for new accounts. See our{" "}
+          One-time code for new accounts, which also get our emails (unsubscribe any time). See our{" "}
           <Link href="/policies/terms" className="underline underline-offset-2">
             Terms
           </Link>

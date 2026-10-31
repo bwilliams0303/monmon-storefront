@@ -17,8 +17,8 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //   a CCPA/state-law rights process, because a business this size is likely under those laws'
 //   thresholds. Ask the lawyer whether that stays true as the business grows.
 // - Deletion is handled by hand through the contact form (there is no delete-my-account button).
-// - There is no unsubscribe link yet because no marketing email is sent (the join-list form only
-//   stores addresses). Build one before the first newsletter goes out.
+// - There is no unsubscribe link yet because no marketing email is sent (the join-list form and new
+//   accounts only store addresses). Build one before the first newsletter goes out.
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -70,8 +70,8 @@ export default function PrivacyPolicyPage() {
             shows it with your first name and the date.
           </li>
           <li>
-            <strong className={strong}>Our email list:</strong> if you join it, we save your email address
-            and the page you joined from.
+            <strong className={strong}>Our email list:</strong> if you join it or create an account, we save your email address
+            and where you joined from (the page, or that you made an account).
           </li>
           <li>
             <strong className={strong}>Messages:</strong> anything you send us through our contact form or by email.
@@ -98,7 +98,7 @@ export default function PrivacyPolicyPage() {
             To make sure the one-time welcome code for new accounts is used once per person (see below).
           </li>
           <li>To keep the records the law requires, such as tax records.</li>
-          <li>To send our newsletter, only if you joined the list.</li>
+          <li>To send our newsletter and marketing emails, if you joined our list or created an account.</li>
         </PolicyList>
       </PolicySection>
 
@@ -213,10 +213,11 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Marketing email">
         <p>
-          We email you about promotions or new arrivals only if you joined our list. Every marketing email
-          will have an unsubscribe link, and you can also use our <Link href="/contact?topic=account">contact form</Link> at any time and we will take you
-          off. Order and account emails (confirmations, shipping, sign-in codes) are not marketing, so you
-          will still get those. We do not send text messages.
+          We send marketing emails (promotions, new arrivals and our newsletter) to people who joined our list or
+          created an account. Every marketing email will have an unsubscribe link, and you can also use our{" "}
+          <Link href="/contact?topic=account">contact form</Link> at any time and we will take you off. Order and
+          account emails (receipts, shipping updates, password and sign-in codes, return labels) are not
+          marketing, so you will still get those. We do not send text messages.
         </p>
       </PolicySection>
 
