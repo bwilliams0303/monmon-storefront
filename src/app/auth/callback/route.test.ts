@@ -17,6 +17,8 @@ vi.mock("@/lib/auth/sign-in-limit", () => ({ signInRateLimitResponse: async () =
 vi.mock("@/lib/auth/verifier", () => ({ idTokenVerifier: () => ({}) }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/site", () => ({ siteUrl: () => "https://shop.example" }));
+const addSignup = vi.fn(async () => {});
+vi.mock("@/lib/newsletter/service", () => ({ addSignup: (...args: unknown[]) => addSignup(...(args as [])) }));
 const ensureWelcomeOffer = vi.fn(async () => "skipped");
 vi.mock("@/lib/welcome/offer", () => ({ ensureWelcomeOffer: (...args: unknown[]) => ensureWelcomeOffer(...(args as [])) }));
 vi.mock("@/lib/stripe", () => ({ getStripe: () => ({}) }));

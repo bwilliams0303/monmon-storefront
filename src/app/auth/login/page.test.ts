@@ -54,9 +54,11 @@ describe("sign-in entry page", () => {
     ]);
   });
 
-  it("says that creating an account means agreeing to the Terms and Privacy Policy", async () => {
-    const text = (await render({})).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
-    expect(text).toContain("By creating an account you agree to our Terms and Privacy Policy.");
+  it("says creating an account means agreeing to the Terms and Privacy Policy and getting our emails", async () => {
+    const text = (await render({})).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").replaceAll("&#x27;", "'");
+    expect(text).toContain(
+      "By creating an account you agree to our Terms and Privacy Policy, and you'll get our emails and offers. Unsubscribe any time.",
+    );
   });
 
   it("carries a safe returnTo into both sign-in links", async () => {

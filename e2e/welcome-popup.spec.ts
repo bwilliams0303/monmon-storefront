@@ -20,7 +20,7 @@ test.describe("welcome popup, signed out", () => {
     await expect(popup(page)).toHaveCount(0);
     await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
     await expect(popup(page)).toContainText("Create an account with us to get 10% off of your first order!");
-    await expect(popup(page)).toContainText("One-time code for new accounts. See our Terms.");
+    await expect(popup(page)).toContainText("One-time code for new accounts, which also get our emails (unsubscribe any time). See our Terms.");
     await expect(popup(page).getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/policies/terms");
     await expect(popup(page).getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/auth/login");
     await expect(popup(page).getByRole("button", { name: "Maybe later" })).toBeVisible();
@@ -58,7 +58,11 @@ test.describe("welcome popup, signed out", () => {
     await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
     await popup(page).getByRole("link", { name: "Create an account" }).click();
     await expect(page).toHaveURL(/\/auth\/login$/);
-    await expect(page.getByText(/By creating an account you agree to our/)).toBeVisible();
+    await expect(
+      page.getByText(
+        "By creating an account you agree to our Terms and Privacy Policy, and you'll get our emails and offers. Unsubscribe any time.",
+      ),
+    ).toBeVisible();
     await expect(page.locator("#main").getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/policies/terms");
     await expect(page.locator("#main").getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/policies/privacy");
   });
