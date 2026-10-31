@@ -101,7 +101,7 @@ describe("buildSessionParams", () => {
       holdIds: [11],
       baseUrl: "https://shop.example.com",
       stage: "staging",
-      discount: { promotionCodeId: "promo_123" },
+      discount: { promotionCodeId: "promo_123", percentOff: 10, amountOffCents: null },
       nowSeconds: now,
     });
     expect(withCode.discounts).toEqual([{ promotion_code: "promo_123" }]);
@@ -109,17 +109,37 @@ describe("buildSessionParams", () => {
     expect(withCode).not.toHaveProperty("allow_promotion_codes");
   });
 
-  it("decides shipping from the subtotal before any discount", () => {
+  describe("shipping is decided on the items total after the discount", () => {
     const threshold = STORE_CONFIG.freeShippingThresholdCents;
-    const withCode = buildSessionParams({
-      items: [item({ unitPriceCents: threshold, quantity: 1 })],
-      holdIds: [11],
-      baseUrl: "https://shop.example.com",
-      stage: "staging",
-      discount: { promotionCodeId: "promo_123" },
-      nowSeconds: now,
+    const build = (
+      unitPriceCents: number,
+      discount?: { percentOff: number | null; amountOffCents: number | null },
+    ) =>
+      buildSessionParams({
+        items: [item({ unitPriceCents, quantity: 1 })],
+        holdIds: [11],
+        baseUrl: "https://shop.example.com",
+        stage: "staging",
+        discount: discount ? { promotionCodeId: "promo_123", ...discount } : undefined,
+        nowSeconds: now,
+      });
+
+    it("is free at the threshold with no code", () => {
+      expect(build(threshold).shipping_options).toEqual(buildShippingOptions(threshold));
+      expect(shippingAmount(build(threshold).shipping_options!)).toEqual([0]);
     });
-    expect(withCode.shipping_options).toEqual(buildShippingOptions(threshold));
+
+    it("stays free when a code leaves the total at the threshold", () => {
+      const params = build(threshold + 1000, { percentOff: null, amountOffCents: 1000 });
+      expect(shippingAmount(params.shipping_options!)).toEqual([0]);
+    });
+
+    it("charges the flat rate when a code takes a $130 cart under the threshold", () => {
+      const percent = build(13000, { percentOff: 10, amountOffCents: null });
+      expect(shippingAmount(percent.shipping_options!)).toEqual([STORE_CONFIG.shippingFlatRateCents]);
+      const amountOff = build(13000, { percentOff: null, amountOffCents: 1500 });
+      expect(shippingAmount(amountOff.shipping_options!)).toEqual([STORE_CONFIG.shippingFlatRateCents]);
+    });
   });
 
   const submitMessage = () => {
@@ -182,7 +202,7 @@ describe("buildSessionParams", () => {
 
   it("records the hold ids and stage, and picks shipping from the subtotal", () => {
     expect(params.metadata).toEqual({ holdIds: "11,12", stage: "staging" });
-    // 2 x 2800 + 9900 = 15500, over the $150 threshold
+    // 2 x 2800 + 9900 = 15500
     expect(subtotalCents([item(), item({ unitPriceCents: 9900, quantity: 1 })])).toBe(15500);
     expect(shippingAmount(params.shipping_options ?? [])).toEqual([0]);
   });
