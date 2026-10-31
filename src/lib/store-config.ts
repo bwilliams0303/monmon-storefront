@@ -18,6 +18,8 @@ export const STORE_CONFIG = {
   holdMinutes: 15,
   /** Customers can cancel for a full refund this long after ordering (minutes). Labels can't be bought until it passes. */
   cancelWindowMinutes: 60,
+  /** Percent off in the one-time welcome code a new account gets (one per email address, ever). */
+  welcomeOfferPercentOff: 10,
 } as const;
 
 /**

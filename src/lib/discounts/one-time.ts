@@ -45,10 +45,10 @@ const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
  * codes at checkout, so it gets 12 (31^12, about 59 bits). Thank-you codes are small and keep 8.
  * Longest result is CREDIT + 12 = 18, inside the 3 to 20 characters the admin's code rules allow.
  */
-const CODE_SUFFIX_LENGTH = { thank_you: 8, store_credit: 12 } as const;
+const CODE_SUFFIX_LENGTH = { thank_you: 8, store_credit: 12, welcome: 8 } as const;
 const MAX_CODE_ATTEMPTS = 5;
 
-const CODE_PREFIXES = { thank_you: "THANKS", store_credit: "CREDIT" } as const;
+const CODE_PREFIXES = { thank_you: "THANKS", store_credit: "CREDIT", welcome: "WELCOME" } as const;
 
 /** e.g. THANKS7K2M9XQA: a readable prefix then random characters (8 by default, 31^8 combinations). Always 3 to 20 letters and numbers, so the admin's code rules accept it. */
 export function generateCode(prefix: string, suffixLength: number = CODE_SUFFIX_LENGTH.thank_you): string {
@@ -207,28 +207,38 @@ export async function issueThankYouCode(
 // ---- Any other one-time code (store credit) ----
 
 /**
- * A one-time code worth a fixed dollar amount, usable once, with no expiry and active
- * straight away unless told otherwise. If Stripe fails, nothing is kept and the error is thrown.
+ * A one-time code worth a fixed dollar amount (store credit) or a percentage (welcome code),
+ * usable once, with no expiry and active straight away unless told otherwise. If Stripe fails,
+ * nothing is kept and the error is thrown. Give exactly one of `amountOffCents` / `percentOff`.
  */
 export async function createOneTimeCode(
   { db, stripe }: OneTimeDeps,
   input: {
     kind?: Exclude<DiscountKind, "promo">;
-    amountOffCents: number;
+    amountOffCents?: number;
+    percentOff?: number;
     sourceOrderId?: number | null;
+    /** For `welcome` codes: the only customer who can use it. */
+    issuedToCustomerId?: number | null;
     expiresAt?: Date | null;
     activatesAt?: Date | null;
   },
 ): Promise<IssuedCode> {
   const kind = input.kind ?? "store_credit";
-  if (!Number.isSafeInteger(input.amountOffCents) || input.amountOffCents <= 0) {
+  const { amountOffCents = null, percentOff = null } = input;
+  if ((amountOffCents === null) === (percentOff === null)) {
+    throw new Error("A one-time code needs either an amount in cents or a percent, not both");
+  }
+  if (amountOffCents !== null && (!Number.isSafeInteger(amountOffCents) || amountOffCents <= 0)) {
     throw new Error("A one-time code needs a positive amount in cents");
   }
+  if (percentOff !== null && (!Number.isInteger(percentOff) || percentOff < 1 || percentOff > 100)) {
+    throw new Error("A one-time code's percent must be a whole number from 1 to 100");
+  }
   const coupon = await stripe.coupons.create({
-    amount_off: input.amountOffCents,
-    currency: "usd",
+    ...(amountOffCents !== null ? { amount_off: amountOffCents, currency: "usd" } : { percent_off: percentOff as number }),
     duration: "once",
-    name: kind === "store_credit" ? "Store credit" : "One-time code",
+    name: kind === "store_credit" ? "Store credit" : kind === "welcome" ? "Welcome code" : "One-time code",
   });
 
   let row: DiscountCode | undefined;
@@ -241,8 +251,10 @@ export async function createOneTimeCode(
           code: generateCode(CODE_PREFIXES[kind], CODE_SUFFIX_LENGTH[kind]),
           kind,
           sourceOrderId: input.sourceOrderId ?? null,
+          issuedToCustomerId: input.issuedToCustomerId ?? null,
           stripeCouponId: coupon.id,
-          amountOffCents: input.amountOffCents,
+          amountOffCents,
+          percentOff,
           maxRedemptions: 1,
           active: false,
           activatesAt: input.activatesAt ?? null,

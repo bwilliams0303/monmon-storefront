@@ -179,6 +179,36 @@ describe.skipIf(!databaseUrl)("validateDiscountCode (integration)", () => {
     });
   });
 
+  describe("a welcome code", () => {
+    it("works for the account it was issued to, once", async () => {
+      const owner = await makeCustomer();
+      const code = await makeCode("welcome", { issuedToCustomerId: owner });
+      const check = await validateDiscountCode(db, code.code, { customerId: owner });
+      expect(check.ok).toBe(true);
+      await useCode(code.id, owner);
+      expect(await validateDiscountCode(db, code.code, { customerId: owner })).toEqual(refused);
+    });
+
+    it("is refused for another signed-in account with the generic message", async () => {
+      const code = await makeCode("welcome", { issuedToCustomerId: await makeCustomer() });
+      expect(await validateDiscountCode(db, code.code, { customerId: await makeCustomer() })).toEqual(refused);
+    });
+
+    it("asks a guest to sign in", async () => {
+      const code = await makeCode("welcome", { issuedToCustomerId: await makeCustomer() });
+      expect(await validateDiscountCode(db, code.code, { customerId: null })).toEqual({
+        ok: false,
+        reason: "sign_in",
+        message: DISCOUNT_SIGN_IN_MESSAGE,
+      });
+    });
+
+    it("is refused for everyone when its owner's account is gone", async () => {
+      const code = await makeCode("welcome", { issuedToCustomerId: null });
+      expect(await validateDiscountCode(db, code.code, { customerId: await makeCustomer() })).toEqual(refused);
+    });
+  });
+
   describe("a promo code", () => {
     it("is refused for a customer with a paid order that used it, but not for other customers", async () => {
       const code = await makeCode("promo");

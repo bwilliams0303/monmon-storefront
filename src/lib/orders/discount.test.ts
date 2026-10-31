@@ -185,7 +185,7 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
     expect(rows[0]).toMatchObject({ discountCodeId: code.id, discountCode: code.code });
   });
 
-  describe.each(["store_credit", "thank_you"] as const)("a single-use %s code", (kind) => {
+  describe.each(["store_credit", "thank_you", "welcome"] as const)("a single-use %s code", (kind) => {
     it("is linked to the first order and not to a second one, which is flagged", async () => {
       const code = await makeCode(kind);
       const first = await pay([{ promotion_code: code.stripePromotionCodeId }]);
