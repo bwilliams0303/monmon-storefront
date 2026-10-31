@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth/config";
 import { clearAuthTx, readAuthTx, writeAuthTx, writeSessionCookies } from "@/lib/auth/cookies";
 import { syncCustomerOnLogin } from "@/lib/auth/customer";
@@ -7,8 +7,12 @@ import { sameOriginRedirectUrl } from "@/lib/auth/return-to";
 import { signInRateLimitResponse } from "@/lib/auth/sign-in-limit";
 import { idTokenVerifier } from "@/lib/auth/verifier";
 import { getDb } from "@/lib/db";
+import { sendEmail } from "@/lib/email";
+import { env } from "@/lib/env";
 import { logSecurityEvent, reportError } from "@/lib/monitoring";
 import { siteUrl } from "@/lib/site";
+import { getStripe } from "@/lib/stripe";
+import { ensureWelcomeOffer } from "@/lib/welcome/offer";
 
 function redirectTo(path: string) {
   const response = NextResponse.redirect(sameOriginRedirectUrl(path, siteUrl()));
@@ -47,7 +51,21 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    await syncCustomerOnLogin(getDb(), result.session, config.adminEmails);
+    const { customer, created } = await syncCustomerOnLogin(getDb(), result.session, config.adminEmails);
+    // After the redirect is sent, so a slow Stripe or email never slows sign-in. Never throws.
+    after(() =>
+      ensureWelcomeOffer(
+        {
+          db: getDb(),
+          stripe: getStripe(),
+          sendEmail,
+          secret: env().PASSWORD_RESET_SECRET,
+          adminEmails: config.adminEmails,
+        },
+        customer,
+        { isNewCustomer: created },
+      ),
+    );
   } catch (error) {
     // Sign-in itself succeeded; the customer row is created on demand by requireCustomer().
     reportError(error, { label: "Could not sync customer on login", path: "/auth/callback", method: "GET" });

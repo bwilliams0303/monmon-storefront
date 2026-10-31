@@ -8,7 +8,7 @@ vi.mock("@/lib/auth/cookies", () => ({
   writeAuthTx: async () => {},
   writeSessionCookies: async () => {},
 }));
-vi.mock("@/lib/auth/customer", () => ({ syncCustomerOnLogin: async () => {} }));
+vi.mock("@/lib/auth/customer", () => ({ syncCustomerOnLogin: async () => ({ customer: { id: 1, email: "a@example.test" }, created: false }) }));
 vi.mock("@/lib/auth/login", () => ({
   buildAuthorizeUrl: () => "https://cognito.example/authorize",
   completeLogin: (...args: unknown[]) => completeLogin(...args),
@@ -17,6 +17,17 @@ vi.mock("@/lib/auth/sign-in-limit", () => ({ signInRateLimitResponse: async () =
 vi.mock("@/lib/auth/verifier", () => ({ idTokenVerifier: () => ({}) }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/site", () => ({ siteUrl: () => "https://shop.example" }));
+const ensureWelcomeOffer = vi.fn(async () => "skipped");
+vi.mock("@/lib/welcome/offer", () => ({ ensureWelcomeOffer: (...args: unknown[]) => ensureWelcomeOffer(...(args as [])) }));
+vi.mock("@/lib/stripe", () => ({ getStripe: () => ({}) }));
+vi.mock("@/lib/email", () => ({ sendEmail: async () => {} }));
+vi.mock("@/lib/env", () => ({ env: () => ({ PASSWORD_RESET_SECRET: "x".repeat(40) }) }));
+// `after` only runs inside a real request; here the scheduled work is collected and run by the test.
+const scheduled: Array<() => unknown> = [];
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (work: () => unknown) => void scheduled.push(work),
+}));
 
 import { NextRequest } from "next/server";
 import { GET } from "./route";
@@ -43,6 +54,16 @@ describe("GET /auth/callback", () => {
     completeLogin.mockResolvedValue({ kind: "success", session: {}, tokens: {}, returnTo: "/account" });
     const response = await call("code=c&state=s");
     expect(response.headers.get("location")).toBe("https://shop.example/account");
+  });
+
+  it("starts the welcome offer after the redirect, for the customer this sign-in made", async () => {
+    completeLogin.mockResolvedValue({ kind: "success", session: {}, tokens: {}, returnTo: "/account" });
+    scheduled.length = 0;
+    ensureWelcomeOffer.mockClear();
+    await call("code=c&state=s");
+    expect(ensureWelcomeOffer).not.toHaveBeenCalled(); // deferred: sign-in does not wait for it
+    for (const work of scheduled) await work();
+    expect(ensureWelcomeOffer).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to the home page if a return path ever resolved off-site", async () => {
