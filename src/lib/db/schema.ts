@@ -621,6 +621,27 @@ export const newsletterSignups = pgTable("newsletter_signups", {
   createdAt: createdAt(),
 });
 
+/**
+ * Newsletter requests that Klaviyo did not accept yet (src/lib/newsletter/outbox.ts). Klaviyo holds the
+ * list; this table is only a retry queue. A row is deleted as soon as Klaviyo accepts it.
+ */
+export const klaviyoOutbox = pgTable(
+  "klaviyo_outbox",
+  {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull(),
+    action: text("action", { enum: ["subscribe", "unsubscribe"] }).notNull(),
+    /** The consent source sent to Klaviyo, for example "Website footer". */
+    source: text("source").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    /** A short status such as "HTTP 503". Never contains the address. */
+    lastError: text("last_error"),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("klaviyo_outbox_due_idx").on(t.nextAttemptAt)],
+);
+
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type Variant = typeof variants.$inferSelect;
