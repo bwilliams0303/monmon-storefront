@@ -91,8 +91,14 @@ describe("sign-in entry page", () => {
     );
   });
 
-  it("skips the chooser for the local dev override", async () => {
+  it("still shows the chooser under the local dev override (so a local sign-out stays visible), with a note", async () => {
     devAuthEnabled.mockReturnValue(true);
-    await expect(render({ returnTo: "/cart" })).rejects.toThrow("REDIRECT /auth/login/start?returnTo=%2Fcart");
+    const html = await render({ returnTo: "/cart" });
+    expect(html).toContain("Local development: either button signs you in as the dev user");
+    expect(hrefs(html)).toContain(startSignInUrl("/cart"));
+  });
+
+  it("shows no dev note without the override", async () => {
+    expect(await render({})).not.toContain("Local development");
   });
 });
