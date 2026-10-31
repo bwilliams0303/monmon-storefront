@@ -84,6 +84,12 @@
   --font-serif: var(--font-cormorant), Georgia, serif; /* older name for font-display */
 }
 
+/* Jumps to an anchor (#join, the skip link, focus moves) stop below the sticky top bars
+   (src/components/sticky-top-bars.tsx publishes their height). */
+html {
+  scroll-padding-top: var(--top-bars-height, 0px);
+}
+
 body {
   background: var(--color-warm-white);
   color: var(--color-moss);

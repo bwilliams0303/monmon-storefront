@@ -4,6 +4,7 @@ import { AnnouncementBar } from "@/components/announcement-bar";
 import { JoinList } from "@/components/join-list";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { StickyTopBars } from "@/components/sticky-top-bars";
 import { WelcomeOffer } from "@/components/welcome-offer";
 import { formatPrice } from "@/lib/catalog/format";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
@@ -53,16 +54,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:bg-warm-white focus:px-3 focus:py-2 focus:text-moss focus:outline-2 focus:outline-olive"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-warm-white focus:px-3 focus:py-2 focus:text-moss focus:outline-2 focus:outline-olive"
         >
           Skip to content
         </a>
-        <AnnouncementBar
-          storeClosed={isStoreClosed()}
-          message={`Free shipping on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
-        />
-        {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
-        <WelcomeOffer />
+        <StickyTopBars>
+          <AnnouncementBar
+            storeClosed={isStoreClosed()}
+            message={`Free shipping on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
+          />
+          {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
+          <WelcomeOffer />
+        </StickyTopBars>
         <SiteHeader />
         {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
         <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
