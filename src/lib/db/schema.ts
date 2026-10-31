@@ -499,8 +499,8 @@ export const returnItems = pgTable(
 );
 
 /**
- * A prepaid Shippo return label bought for an order (our mistakes: damaged or wrong item). The
- * label is bought before the return is recorded, so it hangs off the order.
+ * A prepaid Shippo return label bought for an order, for any return the owner has approved (the
+ * shop always pays). The label is bought before the return is recorded, so it hangs off the order.
  */
 export const returnLabels = pgTable(
   "return_labels",

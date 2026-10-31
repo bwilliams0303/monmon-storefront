@@ -12,9 +12,12 @@ vi.mock("@/lib/auth/cookies", () => ({
   readTokenCookies: () => readTokenCookies(),
 }));
 vi.mock("@/lib/cart/store", () => ({ clearDiscountCode: () => clearDiscountCode() }));
+const buildLogoutUrl = vi.fn();
+const reportError = vi.fn();
 vi.mock("@/lib/auth/login", () => ({
-  buildLogoutUrl: () => "https://cognito.example/logout",
+  buildLogoutUrl: () => buildLogoutUrl(),
 }));
+vi.mock("@/lib/monitoring", () => ({ reportError: (...args: unknown[]) => reportError(...args) }));
 vi.mock("@/lib/auth/tokens", () => ({
   revokeRefreshToken: (...args: unknown[]) => revokeRefreshToken(...args),
 }));
@@ -36,9 +39,32 @@ beforeEach(() => {
   clearSessionCookies.mockReset();
   clearDiscountCode.mockReset();
   readTokenCookies.mockReset().mockResolvedValue({ refreshToken: "refresh" });
+  buildLogoutUrl.mockReset().mockReturnValue("https://cognito.example/logout");
+  reportError.mockReset();
 });
 
 describe("POST /auth/logout", () => {
+  it("still signs out and goes home when the Cognito logout URL can't be built", async () => {
+    buildLogoutUrl.mockImplementation(() => {
+      throw new TypeError("Invalid URL");
+    });
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://shop.example/");
+    expect(clearSessionCookies).toHaveBeenCalled();
+    expect(clearDiscountCode).toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it("still clears the cookies when revoking the refresh token fails", async () => {
+    revokeRefreshToken.mockRejectedValue(new Error("network down"));
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://cognito.example/logout");
+    expect(clearSessionCookies).toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
   it("signs out when the Origin is the site's own", async () => {
     const response = await call({ origin: "https://shop.example" });
     expect(response.status).toBe(303);
