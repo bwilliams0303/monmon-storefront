@@ -33,8 +33,8 @@ export const BUSINESS_FACTS = {
   cancelWindow: describeMinutes(STORE_CONFIG.cancelWindowMinutes),
   /** Days after delivery that a return can be started, and that photos of a damaged or wrong item must be sent. */
   returnWindowDays: 30,
-  /** Who pays to send a normal (not our mistake) return back. For our mistakes we always send a prepaid label. */
-  returnShippingPaidBy: "customer" as "customer" | "shop",
+  /** Who pays to send a return back. "shop": once we approve a return we email a prepaid label at no cost to the customer. */
+  returnShippingPaidBy: "shop" as "customer" | "shop",
   /** Extra items that cannot be returned, or "" if there are none. Worn, washed or untagged items are never returnable (Returns page). */
   finalSaleItems: "[Decide which items, if any, are final sale (for example custom or made-to-order items).]",
   /** How long we need to pack an order before it ships. */

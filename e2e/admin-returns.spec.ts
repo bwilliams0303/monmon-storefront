@@ -94,7 +94,7 @@ test.describe("returns policy page", () => {
     await expect(page.getByText(/Original shipping is not included/)).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Damaged, defective or wrong items" })).toBeVisible();
     await expect(page.getByText(/photos of the item with the tag still attached/)).toBeVisible();
-    await expect(page.getByText(/prepaid return label/)).toBeVisible();
+    await expect(page.getByText(/prepaid return label/).first()).toBeVisible();
     // Help goes through the contact form (no email address anywhere on the page).
     await expect(page.getByRole("main").locator('a[href="/contact?topic=returns"]').first()).toBeVisible();
     await expect(page.getByRole("main").locator('a[href="/contact?topic=damaged"]').first()).toBeVisible();

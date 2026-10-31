@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import type { AppStage } from "@/lib/stage";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
+import { itemsTotalAfterDiscount, type DiscountAmount } from "./free-shipping";
 import { STORE_CONFIG, STRIPE_MIN_SESSION_MINUTES } from "@/lib/store-config";
 
 /** Stripe's product tax code for shipping charges. */
@@ -37,12 +38,12 @@ function shippingOption(displayName: string, amountCents: number): ShippingOptio
 }
 
 /**
- * Free shipping only when the subtotal reaches the threshold; otherwise the
- * flat rate. Exactly one option is offered. The subtotal is BEFORE any discount code: a code
- * never takes away free shipping, and the cart page shows the same rule.
+ * Free shipping only when the items total reaches the threshold; otherwise the flat rate. Exactly
+ * one option is offered. The total passed in is AFTER any discount code and BEFORE tax (see
+ * itemsTotalAfterDiscount for why tax can't be counted), and the cart page shows the same rule.
  */
-export function buildShippingOptions(subtotal: number): ShippingOption[] {
-  return subtotal >= STORE_CONFIG.freeShippingThresholdCents
+export function buildShippingOptions(itemsTotalAfterDiscountCents: number): ShippingOption[] {
+  return itemsTotalAfterDiscountCents >= STORE_CONFIG.freeShippingThresholdCents
     ? [shippingOption("Free shipping", 0)]
     : [shippingOption("Standard shipping", STORE_CONFIG.shippingFlatRateCents)];
 }
@@ -98,9 +99,10 @@ export function buildSessionParams(input: {
   /**
    * The discount code the shopper applied in the cart, already checked by validateDiscountCode.
    * Passed as `discounts`, not `allow_promotion_codes` (Stripe allows only one of the two): the
-   * Stripe page has no code box, so every code goes through our checks first.
+   * Stripe page has no code box, so every code goes through our checks first. Its value also
+   * decides free shipping, which is counted after the discount.
    */
-  discount?: { promotionCodeId: string };
+  discount?: { promotionCodeId: string } & DiscountAmount;
   /** Epoch seconds "now"; injectable for tests. */
   nowSeconds?: number;
 }): Stripe.Checkout.SessionCreateParams {
@@ -114,7 +116,12 @@ export function buildSessionParams(input: {
     line_items: buildLineItems(input.items),
     automatic_tax: { enabled: true },
     shipping_address_collection: { allowed_countries: ["US"] },
-    shipping_options: buildShippingOptions(subtotalCents(input.items)),
+    shipping_options: buildShippingOptions(
+      itemsTotalAfterDiscount(
+        input.items.map((item) => item.unitPriceCents * item.quantity),
+        input.discount,
+      ),
+    ),
     ...(input.discount ? { discounts: [{ promotion_code: input.discount.promotionCodeId }] } : {}),
     custom_text: { submit: { message: checkoutSubmitMessage(input.baseUrl) } },
     expires_at: now + STRIPE_MIN_SESSION_MINUTES * 60,

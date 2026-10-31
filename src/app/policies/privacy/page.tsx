@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
+import { STORE_CONFIG } from "@/lib/store-config";
 import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 
 // TODO (before launch): have this reviewed by a lawyer before launch; this is starter text, not
@@ -15,7 +16,7 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //   effective date) and COPPA (children under 13). It does NOT claim a "Notice at Collection" or
 //   a CCPA/state-law rights process, because a business this size is likely under those laws'
 //   thresholds. Ask the lawyer whether that stays true as the business grows.
-// - Deletion is handled by hand by email (there is no delete-my-account button yet).
+// - Deletion is handled by hand through the contact form (there is no delete-my-account button).
 // - There is no unsubscribe link yet because no marketing email is sent (the join-list form only
 //   stores addresses). Build one before the first newsletter goes out.
 
@@ -93,6 +94,9 @@ export default function PrivacyPolicyPage() {
           <li>To handle returns, refunds, store credit and customer service.</li>
           <li>To show reviews from people who bought the product.</li>
           <li>To keep the site secure and to prevent fraud and abuse.</li>
+          <li>
+            To make sure the one-time welcome code for new accounts is used once per person (see below).
+          </li>
           <li>To keep the records the law requires, such as tax records.</li>
           <li>To send our newsletter, only if you joined the list.</li>
         </PolicyList>
@@ -156,11 +160,22 @@ export default function PrivacyPolicyPage() {
         </p>
       </PolicySection>
 
+      <PolicySection title="Welcome offer and the email record we keep">
+        <p>
+          New accounts get a one-time welcome code for {STORE_CONFIG.welcomeOfferPercentOff}% off one order,
+          one per email address (see our <Link href="/policies/terms">terms</Link>). To stop the same person
+          claiming it again, for fraud and abuse prevention, we keep a scrambled (one-way hashed) record of the
+          email address. It can&apos;t be turned back into your email address. We keep it even after your
+          account is deleted.
+        </p>
+      </PolicySection>
+
       <PolicySection title="How long we keep it">
         <p>
           We keep order records for as long as tax and accounting law requires, which we expect to be{" "}
           {BUSINESS_FACTS.recordRetentionYears} years. Account details, reviews, password reset
-          records and your email list sign-up stay until you ask us to delete them. The scrambled security
+          records and your email list sign-up stay until you ask us to delete them (the scrambled email record
+          above is the exception). The scrambled security
           records that slow down repeated attempts are cleared after a short time.
         </p>
       </PolicySection>
@@ -178,8 +193,8 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong className={strong}>Delete it:</strong> use our <Link href="/contact?topic=account">contact form</Link>, writing from the email address you used with us,
-            to ask us to delete your information. We will confirm it is you, then delete your account,
-            your sign-in profile, your reviews, any password reset records and your email list sign-up, usually within{" "}
+            to ask us to delete your information. There is no delete button on the site. We will confirm it is you, then delete your account,
+            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list), usually within{" "}
             {BUSINESS_FACTS.privacyRequestTime}.
           </li>
         </PolicyList>
@@ -188,6 +203,10 @@ export default function PrivacyPolicyPage() {
           name, shipping address, what you bought and what you paid) for {BUSINESS_FACTS.recordRetentionYears}{" "}
           years for tax purposes. We keep those, but we take them off your account. Stripe and the carriers
           keep their own records under their own policies.
+        </p>
+        <p>
+          We also keep the scrambled email record described above, so the welcome offer can&apos;t be claimed
+          twice.
         </p>
         <p>You will not be treated differently for asking.</p>
       </PolicySection>

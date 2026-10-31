@@ -35,8 +35,9 @@ export default function ShippingPolicyPage() {
         <PolicyList>
           <li>Shipping is a flat {flatRate} per order.</li>
           <li>
-            Shipping is free when your order is {threshold} or more, before any discount code and
-            before tax.
+            Shipping is free when your order&apos;s items total, after any discount or store-credit code
+            and before tax and shipping, is {threshold} or more. If a discount brings your items total
+            under {threshold}, standard shipping applies.
           </li>
         </PolicyList>
         <p>
@@ -85,8 +86,8 @@ export default function ShippingPolicyPage() {
           If your package hasn&apos;t arrived a week after the estimate, contact us through our{" "}
           <Link href="/contact?topic=shipping" className="underline underline-offset-2">contact form</Link> with your order number and we will make it right. If an item
           arrives damaged, or it is the wrong item, send us photos of it with the tag still attached
-          through our <Link href="/contact?topic=damaged" className="underline underline-offset-2">contact form</Link> within {BUSINESS_FACTS.returnWindowDays} days of delivery; we send a prepaid return label,
-          then a replacement or a refund to your card. See our{" "}
+          through our <Link href="/contact?topic=damaged" className="underline underline-offset-2">contact form</Link> within {BUSINESS_FACTS.returnWindowDays} days of delivery; once we approve it we email you a prepaid return label at no cost to you,
+          then send a replacement or a refund to your card. See our{" "}
           <Link href="/policies/returns" className="underline underline-offset-2">
             returns policy
           </Link>{" "}
