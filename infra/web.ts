@@ -1,6 +1,7 @@
 import {
   adminEmails,
   databaseUrl,
+  klaviyoPrivateKey,
   passwordResetSecret,
   shippoApiToken,
   stripeSecretKey,
@@ -19,6 +20,7 @@ import {
 import { paymentsEnvironment } from "./payments";
 import { originVerifySecret, siteEdge } from "./edge";
 import { storeEnvironment } from "./store";
+import { klaviyoListId } from "./newsletter";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {
@@ -62,6 +64,9 @@ export const site = new sst.aws.Nextjs("Web", {
     SHIPPO_API_TOKEN: shippoApiToken.value,
     ADMIN_EMAILS: adminEmails.value,
     PASSWORD_RESET_SECRET: passwordResetSecret.value,
+    // Klaviyo keeps the newsletter list (src/lib/newsletter). The list differs per stage (infra/newsletter.ts).
+    KLAVIYO_PRIVATE_KEY: klaviyoPrivateKey.value,
+    KLAVIYO_LIST_ID: klaviyoListId,
     // Requests must carry this in x-monmon-origin-verify, which only CloudFront adds (src/proxy.ts).
     ORIGIN_VERIFY_SECRET: originVerifySecret,
     IMAGES_BUCKET: imagesBucket.name,

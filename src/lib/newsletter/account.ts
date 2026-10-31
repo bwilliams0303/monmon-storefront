@@ -2,13 +2,13 @@ import "server-only";
 import { after } from "next/server";
 import { getDb, type Customer, type Db } from "@/lib/db";
 import { reportError } from "@/lib/monitoring";
-import { addSignup } from "./service";
+import { subscribe } from "./service";
 
 /**
- * Creating an account also puts the address on the newsletter list (disclosed on the sign-in page,
+ * Creating an account also subscribes the address to the newsletter in Klaviyo (disclosed on the sign-in page,
  * Terms and Privacy). Call it only for a row the request just inserted; admins are skipped. Runs after
- * the response is sent and never throws: a failure must not break sign-in. Adding twice is harmless
- * (the list ignores a repeat address). Joining the list never creates an account, only the reverse.
+ * the response is sent and never throws: a failure must not break sign-in. Subscribing twice is harmless
+ * (Klaviyo ignores a repeat address). Joining the list never creates an account, only the reverse.
  */
 export function subscribeNewAccount(
   customer: Pick<Customer, "id" | "email">,
@@ -23,10 +23,10 @@ export function subscribeNewAccount(
   try {
     schedule(async () => {
       try {
-        await addSignup(getDatabase(), { email, source: "account" });
+        await subscribe(getDatabase(), email, "Account sign-up");
       } catch (error) {
         // The label carries the id only, never the address.
-        reportError(error, { label: `Could not add new customer ${customer.id} to the newsletter list` });
+        reportError(error, { label: `Could not subscribe new customer ${customer.id} to the newsletter` });
       }
     });
   } catch (error) {

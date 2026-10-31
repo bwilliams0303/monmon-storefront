@@ -1,10 +1,11 @@
 import { paymentsEnvironment } from "./payments";
-import { databaseUrl, stripeSecretKey } from "./secrets";
+import { klaviyoListId } from "./newsletter";
+import { databaseUrl, klaviyoPrivateKey, stripeSecretKey } from "./secrets";
 
 // Stripe cannot expire a Checkout Session sooner than 30 minutes, but stock is held
 // for 15. This job expires sessions whose hold has lapsed and releases their holds. It also
 // switches on discount codes whose start time has passed (thank-you codes start when the
-// customer's cancel window ends). Both steps need only the database and Stripe, set below.
+// customer's cancel window ends). It also retries newsletter requests Klaviyo had not accepted (src/lib/newsletter/outbox.ts). Needs the database, Stripe and Klaviyo, set below.
 // The handler must not import "server-only" modules (see src/jobs/expire-holds.ts).
 export const expireHolds = new sst.aws.CronV2("ExpireHolds", {
   schedule: "rate(1 minute)",
@@ -16,6 +17,8 @@ export const expireHolds = new sst.aws.CronV2("ExpireHolds", {
       ...paymentsEnvironment,
       DATABASE_URL: databaseUrl.value,
       STRIPE_SECRET_KEY: stripeSecretKey.value,
+      KLAVIYO_PRIVATE_KEY: klaviyoPrivateKey.value,
+      KLAVIYO_LIST_ID: klaviyoListId,
     },
   },
 });

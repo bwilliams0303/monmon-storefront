@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const addSignup = vi.fn();
-vi.mock("./service", () => ({ addSignup: (...args: unknown[]) => addSignup(...args) }));
+const subscribe = vi.fn();
+vi.mock("./service", () => ({ subscribe: (...args: unknown[]) => subscribe(...args) }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 const reportError = vi.fn();
 vi.mock("@/lib/monitoring", () => ({ reportError: (...args: unknown[]) => reportError(...args) }));
@@ -15,24 +15,24 @@ const schedule = (work: () => unknown) => void queued.push(work);
 
 beforeEach(() => {
   queued = [];
-  addSignup.mockReset().mockResolvedValue(undefined);
+  subscribe.mockReset().mockResolvedValue(undefined);
   reportError.mockReset();
 });
 
 describe("subscribeNewAccount", () => {
-  it("defers the work, then adds the cleaned-up address with source account", async () => {
+  it("defers the work, then subscribes the cleaned-up address with source Account sign-up", async () => {
     subscribeNewAccount(customer, { isNewCustomer: true }, [], schedule, db);
-    expect(addSignup).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
     await queued[0]();
-    expect(addSignup).toHaveBeenCalledWith(expect.anything(), { email: "pat@example.test", source: "account" });
+    expect(subscribe).toHaveBeenCalledWith(expect.anything(), "pat@example.test", "Account sign-up");
   });
 
-  it("is safe to call twice for the same address (the list ignores a repeat)", async () => {
+  it("is safe to call twice for the same address (Klaviyo ignores a repeat)", async () => {
     subscribeNewAccount(customer, { isNewCustomer: true }, [], schedule, db);
     subscribeNewAccount(customer, { isNewCustomer: true }, [], schedule, db);
     for (const work of queued) await work();
-    expect(addSignup).toHaveBeenCalledTimes(2);
-    expect(addSignup.mock.calls[0]).toEqual(addSignup.mock.calls[1]);
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(subscribe.mock.calls[0]).toEqual(subscribe.mock.calls[1]);
   });
 
   it("skips admins, whatever the letter case", () => {
@@ -45,8 +45,8 @@ describe("subscribeNewAccount", () => {
     expect(queued).toHaveLength(0);
   });
 
-  it("never throws and never reports the address when the insert fails", async () => {
-    addSignup.mockRejectedValue(new Error("db down"));
+  it("never throws and never reports the address when the call fails", async () => {
+    subscribe.mockRejectedValue(new Error("db down"));
     subscribeNewAccount(customer, { isNewCustomer: true }, [], schedule, db);
     await expect(queued[0]()).resolves.toBeUndefined();
     expect(reportError).toHaveBeenCalledTimes(1);

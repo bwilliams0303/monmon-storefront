@@ -17,8 +17,8 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //   a CCPA/state-law rights process, because a business this size is likely under those laws'
 //   thresholds. Ask the lawyer whether that stays true as the business grows.
 // - Deletion is handled by hand through the contact form (there is no delete-my-account button).
-// - There is no unsubscribe link yet because no marketing email is sent (the join-list form and new
-//   accounts only store addresses). Build one before the first newsletter goes out.
+// - The email list lives in Klaviyo (src/lib/newsletter, docs/KLAVIYO.md). Klaviyo adds the
+//   unsubscribe link and our mailing address to every campaign, so the wording below promises both.
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -70,8 +70,8 @@ export default function PrivacyPolicyPage() {
             shows it with your first name and the date.
           </li>
           <li>
-            <strong className={strong}>Our email list:</strong> if you join it or create an account, we save your email address
-            and where you joined from (the page, or that you made an account).
+            <strong className={strong}>Our email list:</strong> if you join it or create an account, we send your email address
+            to Klaviyo, which stores our list, along with where you joined from (the website or that you made an account).
           </li>
           <li>
             <strong className={strong}>Messages:</strong> anything you send us through our contact form or by email.
@@ -119,6 +119,10 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong className={strong}>Amazon Web Services (AWS):</strong> hosts this website and stores
             our images, runs sign-in (Amazon Cognito) and sends our emails to you (Amazon SES).
+          </li>
+          <li>
+            <strong className={strong}>Klaviyo:</strong> stores our email list (the addresses of people who joined it or
+            created an account) and sends our marketing emails. The unsubscribe link in those emails is handled by Klaviyo.
           </li>
           <li>
             <strong className={strong}>Neon:</strong> the database company that stores our orders,
@@ -215,7 +219,8 @@ export default function PrivacyPolicyPage() {
         <p>
           We send marketing emails (promotions, new arrivals and our newsletter) to people who joined our list or
           created an account. Every marketing email will have an unsubscribe link, and you can also use our{" "}
-          <Link href="/contact?topic=account">contact form</Link> at any time and we will take you off. Order and
+          <Link href="/contact?topic=account">contact form</Link> at any time and we will take you off. We use Klaviyo
+          to store our email list and send these emails, and Klaviyo handles the unsubscribe link. Order and
           account emails (receipts, shipping updates, password and sign-in codes, return labels) are not
           marketing, so you will still get those. We do not send text messages.
         </p>
