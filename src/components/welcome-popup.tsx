@@ -85,7 +85,7 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
         <a
           href={SIGN_UP_HREF}
           data-testid="welcome-banner"
-          className="block bg-lemon-soft px-4 py-2.5 text-center text-[13px] font-medium leading-5 text-moss underline-offset-[3px] hover:underline"
+          className="block bg-lemon-soft px-4 py-2.5 text-center shadow-[0_2px_4px_rgba(73,81,63,0.06)] text-[13px] font-medium leading-5 text-moss underline-offset-[3px] hover:underline"
         >
           {offer}
         </a>
