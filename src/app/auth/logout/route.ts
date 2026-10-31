@@ -4,6 +4,7 @@ import { clearSessionCookies, readTokenCookies } from "@/lib/auth/cookies";
 import { buildLogoutUrl } from "@/lib/auth/login";
 import { revokeRefreshToken } from "@/lib/auth/tokens";
 import { clearDiscountCode } from "@/lib/cart/store";
+import { reportError } from "@/lib/monitoring";
 import { siteUrl } from "@/lib/site";
 
 /**
@@ -24,13 +25,28 @@ export async function POST(request: NextRequest) {
 
   const config = authConfig();
   const { refreshToken } = await readTokenCookies();
-  if (refreshToken) await revokeRefreshToken(config, refreshToken);
+  // Signing out must always work: a failed revoke or a bad Cognito domain (a local .env.local
+  // still holding a placeholder) is reported, and our cookies are cleared regardless.
+  if (refreshToken) {
+    try {
+      await revokeRefreshToken(config, refreshToken);
+    } catch (error) {
+      reportError(error, { label: "[auth] refresh token revoke failed during sign-out" });
+    }
+  }
   await clearSessionCookies();
   // A discount code applied in the cart (a promo code needs a signed-in customer) does not outlive the sign-in.
   await clearDiscountCode();
 
-  // 303 turns this POST into a GET of the Cognito logout URL.
-  const response = NextResponse.redirect(buildLogoutUrl(config), 303);
+  // 303 turns this POST into a GET of the Cognito logout URL (or our home page if it can't be built).
+  let destination: string;
+  try {
+    destination = buildLogoutUrl(config);
+  } catch (error) {
+    reportError(error, { label: "[auth] could not build the Cognito logout URL" });
+    destination = `${siteUrl()}/`;
+  }
+  const response = NextResponse.redirect(destination, 303);
   response.headers.set("Cache-Control", "no-store");
   return response;
 }
