@@ -1,3 +1,4 @@
+import { SHIP_FROM } from "@/lib/shipping/config";
 import { describe, expect, it } from "vitest";
 import type { Order } from "@/lib/db/schema";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
@@ -380,6 +381,34 @@ describe("every email", () => {
 
   it("never asks the customer to reply", () => {
     for (const email of all) expect(email.text).not.toMatch(/reply to this|just reply|simply reply/i);
+  });
+});
+
+describe("return label email", () => {
+  const message = returnLabelEmail({
+    order: baseOrder,
+    labelUrl: "https://example.com/l.pdf",
+    trackingNumber: "9201TRACK",
+    trackingUrl: null,
+    carrier: "USPS",
+  });
+
+  it("says the label is prepaid for any approved return, not only our mistakes", () => {
+    expect(message.text).toMatch(/prepaid, so you pay nothing/);
+    expect(message.text).not.toMatch(/sorry about the problem|our mistake|only for/i);
+  });
+
+  it("explains packing, drop-off and what happens once we receive the items", () => {
+    expect(message.text).toMatch(/Pack the items/);
+    expect(message.text).toMatch(/Drop the package off with USPS/);
+    expect(message.text).toMatch(/Wrong size or changed your mind: you get store credit/);
+    expect(message.text).toMatch(/Damaged, defective or wrong item: we refund your original card/);
+  });
+
+  it("keeps the Contact Us footer and never shows a street address", () => {
+    expect(message.text).toContain("/contact?");
+    expect(message.text).not.toContain(SHIP_FROM.street1);
+    expect(message.html).not.toContain(SHIP_FROM.street1);
   });
 });
 

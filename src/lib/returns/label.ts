@@ -40,7 +40,8 @@ export function listReturnLabels(db: Db, orderId: number): Promise<ReturnLabel[]
 
 /**
  * Buys a prepaid Shippo RETURN label (customer's address back to ours, in the order's package) and
- * emails it to the customer. For our own mistakes only, so the customer pays nothing.
+ * emails it to the customer. For any return the owner has approved, whatever the reason: the shop
+ * always pays and the customer pays nothing. Pressing the button is the approval.
  *
  * Shippo makes return labels scan-based: they cost nothing until the carrier scans them, so a label
  * that is never used is never charged. Shippo wants the shipment described like the outbound one

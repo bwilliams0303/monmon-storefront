@@ -83,7 +83,7 @@ export function refundEmail(input: {
   return { to: order.email, subject, ...body };
 }
 
-/** Sent with a prepaid return label when the mistake was ours. */
+/** Sent with a prepaid return label once the owner has approved a return, whatever the reason. */
 export function returnLabelEmail(input: {
   order: OrderRef;
   labelUrl: string;
@@ -97,19 +97,23 @@ export function returnLabelEmail(input: {
   const sections: Section[] = [
     heading("Your prepaid return label"),
     paragraph(
-      `We are sorry about the problem with order ${number}. Here is a prepaid label to send the item back. It costs you nothing.`,
+      `We have approved your return for order ${number}. Here is a prepaid label to send your items back. The label is prepaid, so you pay nothing.`,
     ),
     button("Print your return label", labelUrl),
     labelled("How to send it back", [
-      "1. Print the label and stick it on the outside of the package. Cover any old labels.",
-      "2. Put the item in the package with its tags still attached.",
-      `3. Drop it off with ${carrier ?? "the carrier"}.`,
-      "Once we have it, we will send your replacement or refund your card, whichever you picked.",
+      "1. Pack the items in a box or a sturdy mailer, with the tags still attached.",
+      "2. Print the label and stick it on the outside of the package. Cover any old labels or barcodes.",
+      `3. Drop the package off with ${carrier ?? "the carrier"}. You can leave it at a drop-off point or hand it to them, and you don't need to pay or fill in anything.`,
+    ]),
+    labelled("What happens next", [
+      "Once we receive your items, we will finish your return.",
+      "Wrong size or changed your mind: you get store credit by email.",
+      "Damaged, defective or wrong item: we refund your original card.",
     ]),
     trackingNumber ? callout("Return tracking number", trackingNumber, carrier ?? undefined) : EMPTY_SECTION,
     button("Track the return", trackingUrl, "secondary"),
     needHelpSection(order, "returns"),
   ];
-  const body = emailShell({ title: subject, preheader: "Print this label and send the item back for free.", sections });
+  const body = emailShell({ title: subject, preheader: "Print this label and send your return back for free.", sections });
   return { to: order.email, subject, ...body };
 }
