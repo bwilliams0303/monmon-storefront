@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { devAuthEnabled } from "./env";
 
-// The "create an account for 10% off" popup. It appears about 4 seconds after load, only for
-// signed-out visitors, and never on the cart, auth, checkout, account, contact or admin pages.
+// The "create an account for 10% off" popup. It opens as a centred modal about 4 seconds after load,
+// only for signed-out visitors, and never on the cart, auth, checkout, account, contact or admin
+// pages. Once closed it becomes a slim banner at the top of every page (same audience, same pages).
 // "Signed out" needs the dev sign-in override OFF (run with DEV_AUTH_USER= empty, or `next start`);
 // the signed-in test needs it ON, so each side skips itself when the run can't prove it.
 
@@ -10,30 +11,53 @@ import { devAuthEnabled } from "./env";
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const popup = (page: import("@playwright/test").Page) => page.getByRole("dialog", { name: /10% off/ });
+const banner = (page: import("@playwright/test").Page) => page.getByTestId("welcome-banner");
+const OFFER = "Create an account to get 10% off your next order.";
 const SHOWS_WITHIN = 9_000;
 
 test.describe("welcome popup, signed out", () => {
   test.skip(devAuthEnabled, "Needs a signed-out run: set DEV_AUTH_USER= (empty) under `next dev`.");
 
-  test("flies up on the home page after the delay, with the offer, a sign-up link and the small print", async ({ page }) => {
+  test("opens as a modal on the home page after the delay, with the offer, a sign-up link and the small print", async ({ page }) => {
     await page.goto("/");
     await expect(popup(page)).toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0);
     await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
-    await expect(popup(page)).toContainText("Create an account with us to get 10% off of your first order!");
+    expect(await popup(page).evaluate((el) => el.matches(":modal"))).toBe(true);
+    await expect(popup(page)).toContainText(OFFER);
     await expect(popup(page)).toContainText("One-time code for new accounts, which also get our emails (unsubscribe any time). See our Terms.");
     await expect(popup(page).getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/policies/terms");
     await expect(popup(page).getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/auth/login");
     await expect(popup(page).getByRole("button", { name: "Maybe later" })).toBeVisible();
   });
 
-  test("Escape closes it, and it stays closed after a reload", async ({ page }) => {
+  test("Escape turns it into the top banner, which stays (and the popup stays closed) after a reload", async ({ page }) => {
     await page.goto("/");
     await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
     await page.keyboard.press("Escape");
     await expect(popup(page)).toHaveCount(0);
+    await expect(banner(page)).toHaveText(OFFER);
+    await expect(banner(page)).toHaveAttribute("href", "/auth/login");
     await page.reload();
+    await expect(banner(page)).toBeVisible();
     await page.waitForTimeout(5_000);
     await expect(popup(page)).toHaveCount(0);
+  });
+
+  test("a click on the dimmed page outside the card closes it into the banner", async ({ page }) => {
+    await page.goto("/");
+    await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
+    await page.mouse.click(5, 5);
+    await expect(popup(page)).toHaveCount(0);
+    await expect(banner(page)).toBeVisible();
+  });
+
+  test("the banner leads to the sign-up entry page", async ({ page }) => {
+    await page.goto("/");
+    await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
+    await page.keyboard.press("Escape");
+    await banner(page).click();
+    await expect(page).toHaveURL(/\/auth\/login$/);
   });
 
   test("the close button closes it, and it stays closed on another page", async ({ page }) => {
@@ -42,6 +66,7 @@ test.describe("welcome popup, signed out", () => {
     await popup(page).getByRole("button", { name: "Close" }).click();
     await expect(popup(page)).toHaveCount(0);
     await page.goto("/collections/all");
+    await expect(banner(page)).toBeVisible();
     await page.waitForTimeout(5_000);
     await expect(popup(page)).toHaveCount(0);
   });
@@ -51,6 +76,7 @@ test.describe("welcome popup, signed out", () => {
     await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
     await popup(page).getByRole("button", { name: "Maybe later" }).click();
     await expect(popup(page)).toHaveCount(0);
+    await expect(banner(page)).toBeVisible();
   });
 
   test("Create an account leads to the sign-up entry page, which carries the agreement line", async ({ page }) => {
@@ -79,6 +105,7 @@ test.describe("welcome popup, signed out", () => {
     await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
     await page.keyboard.press("Escape");
     await expect(popup(page)).toHaveCount(0);
+    await expect(banner(page)).toBeVisible();
   });
 
   for (const path of ["/cart", "/auth/login", "/contact"]) {
@@ -88,6 +115,16 @@ test.describe("welcome popup, signed out", () => {
       await expect(popup(page)).toHaveCount(0);
     });
   }
+
+  test("the banner is not shown on the cart either", async ({ page }) => {
+    await page.goto("/");
+    await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
+    await page.keyboard.press("Escape");
+    await expect(banner(page)).toBeVisible();
+    await page.goto("/cart");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+  });
 
   test("does not show if the visitor walks onto the cart before the delay ends", async ({ page }) => {
     await page.goto("/");
@@ -101,9 +138,10 @@ test.describe("welcome popup, signed out", () => {
 test.describe("welcome popup, signed in", () => {
   test.skip(!devAuthEnabled, "Needs DEV_AUTH_USER set under `next dev`.");
 
-  test("never shows for a signed-in visitor", async ({ page }) => {
+  test("never shows for a signed-in visitor, nor does the banner", async ({ page }) => {
     await page.goto("/");
     await page.waitForTimeout(5_500);
     await expect(popup(page)).toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0);
   });
 });

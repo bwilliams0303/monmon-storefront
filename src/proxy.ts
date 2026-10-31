@@ -36,7 +36,7 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   const needsSession = isAdmin || pathname === "/account" || pathname.startsWith("/account/");
-  if (!needsSession || devSession()) return NextResponse.next();
+  if (!needsSession || devSession(request.cookies)) return NextResponse.next();
 
   const returnTo = `${pathname}${search}`;
 

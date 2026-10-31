@@ -200,7 +200,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
           })}
         </ul>
 
-        <aside aria-labelledby="summary-heading" className="card h-fit lg:sticky lg:top-6">
+        <aside aria-labelledby="summary-heading" className="card h-fit lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)]">
           <h2 id="summary-heading" className="heading-serif text-h4">
             Order summary
           </h2>

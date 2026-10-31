@@ -7,6 +7,14 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 let warned = false;
 
 /**
+ * Set by sign-out while the override is on, so signing out locally sticks (the override would
+ * otherwise sign the very next request back in). Signing in again clears it.
+ */
+export const DEV_SIGNED_OUT_COOKIE = "mm_dev_signed_out";
+
+type CookieReader = { has(name: string): boolean };
+
+/**
  * DEV-ONLY session override so account and admin pages can be built locally
  * (Cognito cannot run on a laptop).
  *
@@ -18,8 +26,20 @@ let warned = false;
  * override can never be switched on there; it is additionally ignored unless
  * the site URL is localhost. Admin pages still require DEV_AUTH_USER to be in
  * ADMIN_EMAILS: only the Cognito token is faked, not the rules.
+ *
+ * Returns null for a browser that signed out (DEV_SIGNED_OUT_COOKIE).
  */
-export function devSession(): Session | null {
+export function devSession(cookies: CookieReader): Session | null {
+  if (cookies.has(DEV_SIGNED_OUT_COOKIE)) return null;
+  return configuredDevSession();
+}
+
+/** Whether the override is switched on at all, signed out or not. The sign-in and sign-out routes use this. */
+export function devAuthEnabled(): boolean {
+  return configuredDevSession() !== null;
+}
+
+function configuredDevSession(): Session | null {
   if (process.env.NODE_ENV !== "development") return null;
 
   const email = z.email().safeParse(process.env.DEV_AUTH_USER?.trim().toLowerCase());

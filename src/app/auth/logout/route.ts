@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth/config";
 import { clearSessionCookies, readTokenCookies } from "@/lib/auth/cookies";
+import { DEV_SIGNED_OUT_COOKIE, devAuthEnabled } from "@/lib/auth/dev";
 import { buildLogoutUrl } from "@/lib/auth/login";
 import { revokeRefreshToken } from "@/lib/auth/tokens";
 import { clearDiscountCode } from "@/lib/cart/store";
@@ -37,6 +38,15 @@ export async function POST(request: NextRequest) {
   await clearSessionCookies();
   // A discount code applied in the cart (a promo code needs a signed-in customer) does not outlive the sign-in.
   await clearDiscountCode();
+
+  // Local development with the dev sign-in override: there is no Cognito session to end. Remember the
+  // sign-out in this browser, or the override would sign the next request straight back in.
+  if (devAuthEnabled()) {
+    const response = NextResponse.redirect(`${siteUrl()}/`, 303);
+    response.cookies.set(DEV_SIGNED_OUT_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/" });
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
 
   // 303 turns this POST into a GET of the Cognito logout URL (or our home page if it can't be built).
   let destination: string;

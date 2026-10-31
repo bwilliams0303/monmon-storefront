@@ -115,7 +115,7 @@ export function ProductPurchase({
         variants={variants}
       />
 
-      <div className="lg:sticky lg:top-6 lg:max-h-[calc(100svh-3rem)] lg:self-start lg:overflow-y-auto lg:p-1">
+      <div className="lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)] lg:max-h-[calc(100svh-var(--top-bars-height,0px)-3rem)] lg:self-start lg:overflow-y-auto lg:p-1">
         {eyebrow ? <p className="label-caps">{eyebrow}</p> : null}
         <h1 className="heading-serif mt-2 text-[40px] sm:text-[44px]">{name}</h1>
         <p className="mt-3 text-lead text-stone">

@@ -25,7 +25,7 @@ import { idTokenVerifier } from "./verifier";
  * this request only (the proxy sends expired browsers through /auth/refresh first).
  */
 export const getSession = cache(async (): Promise<Session | null> => {
-  const dev = devSession();
+  const dev = devSession(await cookies());
   if (dev) return dev;
 
   const tokens = await readTokenCookies();
@@ -48,8 +48,8 @@ export const getSession = cache(async (): Promise<Session | null> => {
 
 /** Cheap, unverified check used only to pick "Sign in" vs "Account" in the header. */
 export async function hasSessionCookie(): Promise<boolean> {
-  if (devSession()) return true;
   const store = await cookies();
+  if (devSession(store)) return true;
   return store.has(ID_TOKEN_COOKIE) || store.has(REFRESH_TOKEN_COOKIE);
 }
 
