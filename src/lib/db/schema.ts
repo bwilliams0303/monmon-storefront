@@ -44,8 +44,11 @@ export const productStatus = pgEnum("product_status", [
 export const paymentStatus = pgEnum("payment_status", PAYMENT_STATUSES);
 export const fulfillmentStatus = pgEnum("fulfillment_status", FULFILLMENT_STATUSES);
 
-/** promo: shared code an admin made. thank_you / store_credit: one-time codes the store issues for an order. */
-export const DISCOUNT_KINDS = ["promo", "thank_you", "store_credit"] as const;
+/**
+ * promo: shared code an admin made. thank_you / store_credit: one-time codes the store issues for an order.
+ * welcome: the one-time code a new account gets by email; it works only for the account it was issued to.
+ */
+export const DISCOUNT_KINDS = ["promo", "thank_you", "store_credit", "welcome"] as const;
 export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
 export const discountKind = pgEnum("discount_kind", DISCOUNT_KINDS);
 
@@ -361,6 +364,10 @@ export const discountCodes = pgTable(
     sourceOrderId: integer("source_order_id").references((): AnyPgColumn => orders.id, {
       onDelete: "set null",
     }),
+    /** The customer a `welcome` code belongs to: only their signed-in account can use it. */
+    issuedToCustomerId: integer("issued_to_customer_id").references((): AnyPgColumn => customers.id, {
+      onDelete: "set null",
+    }),
     /** When a waiting code should switch on. Null means it is active from the start. */
     activatesAt: timestamp("activates_at", { withTimezone: true }),
     /** Why a code was switched off by the store (shown to admins), e.g. "Order canceled". */
@@ -643,3 +650,19 @@ export type ThankYouOffer = typeof thankYouOffer.$inferSelect;
 export type StockHold = typeof stockHolds.$inferSelect;
 export type NewStockHold = typeof stockHolds.$inferInsert;
 export type PasswordResetCode = typeof passwordResetCodes.$inferSelect;
+
+/**
+ * One row per email address that has ever been offered the welcome code, so deleting an account and
+ * signing up again with the same address earns nothing more. `emailHash` is an HMAC of the
+ * normalised address (src/lib/welcome/normalize.ts), never the address itself. Rows are never
+ * deleted with the customer. `discountCodeId` stays null until the code exists, which marks the
+ * claim as unfinished so the next sign-in retries it.
+ */
+export const welcomeOfferClaims = pgTable("welcome_offer_claims", {
+  id: serial("id").primaryKey(),
+  emailHash: text("email_hash").notNull().unique(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }).notNull().defaultNow(),
+  discountCodeId: integer("discount_code_id").references((): AnyPgColumn => discountCodes.id, {
+    onDelete: "set null",
+  }),
+});

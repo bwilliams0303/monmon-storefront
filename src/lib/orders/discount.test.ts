@@ -2,6 +2,7 @@ import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
 import { customers, discountCodes, orders, type Db } from "@/lib/db";
+import type { DiscountKind } from "@/lib/db/schema";
 import { createOrder } from "./create";
 import { PROMO_CODE_REUSED_REASON, PROMO_CODE_WITHOUT_ACCOUNT_REASON, recordOrderDiscount } from "./discount";
 import { processCheckoutSession } from "./process";
@@ -69,7 +70,7 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
     return variant;
   }
 
-  async function makeCode(kind: "promo" | "thank_you" | "store_credit" = "promo") {
+  async function makeCode(kind: DiscountKind = "promo") {
     const n = ++counter;
     const [row] = await testDb
       .insert(discountCodes)
@@ -185,7 +186,7 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
     expect(rows[0]).toMatchObject({ discountCodeId: code.id, discountCode: code.code });
   });
 
-  describe.each(["store_credit", "thank_you"] as const)("a single-use %s code", (kind) => {
+  describe.each(["store_credit", "thank_you", "welcome"] as const)("a single-use %s code", (kind) => {
     it("is linked to the first order and not to a second one, which is flagged", async () => {
       const code = await makeCode(kind);
       const first = await pay([{ promotion_code: code.stripePromotionCodeId }]);

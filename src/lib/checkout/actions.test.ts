@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/auth/config", () => ({ authConfig: () => ({ adminEmails: ["owner@example.com"] }) }));
-vi.mock("@/lib/auth/customer", () => ({ upsertCustomer: vi.fn() }));
+vi.mock("@/lib/auth/request-customer", () => ({ upsertRequestCustomer: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ getSession: () => getSession() }));
 vi.mock("@/lib/cart/store", () => ({
   readCart: () => readCart(),

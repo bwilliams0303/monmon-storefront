@@ -48,8 +48,15 @@ describe("sign-in entry page", () => {
     expect(hrefs(html)).toEqual([
       "/auth/login/start?returnTo=%2Faccount&provider=google",
       "/auth/login/start?returnTo=%2Faccount",
+      "/policies/terms",
+      "/policies/privacy",
       "/auth/forgot",
     ]);
+  });
+
+  it("says that creating an account means agreeing to the Terms and Privacy Policy", async () => {
+    const text = (await render({})).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+    expect(text).toContain("By creating an account you agree to our Terms and Privacy Policy.");
   });
 
   it("carries a safe returnTo into both sign-in links", async () => {

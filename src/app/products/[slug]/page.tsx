@@ -21,7 +21,7 @@ import { resolveSelection } from "@/lib/catalog/selection";
 import { AUDIENCES } from "@/lib/catalog/shop";
 import { sizeChartFor } from "@/lib/catalog/size-charts";
 import { authConfig } from "@/lib/auth/config";
-import { upsertCustomer } from "@/lib/auth/customer";
+import { upsertRequestCustomer } from "@/lib/auth/request-customer";
 import { getSession } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
 import { reviewerName } from "@/lib/reviews/format";
@@ -94,7 +94,7 @@ async function loadViewer(
 ): Promise<ReviewViewer> {
   if (!session) return { kind: "signed-out" };
   const db = getDb();
-  const customer = await upsertCustomer(db, session, authConfig().adminEmails);
+  const customer = await upsertRequestCustomer(db, session, authConfig().adminEmails);
   if ((await findQualifyingOrderId(db, customer.id, productId)) === null) {
     return { kind: "not-eligible" };
   }

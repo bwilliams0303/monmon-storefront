@@ -41,7 +41,20 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
           </a>
         </div>
 
-        <p className="mt-8 text-center">
+        {/* New accounts are made on the Cognito form, which we can't edit, so the agreement sits here. */}
+        <p className="mt-6 text-center text-small text-stone">
+          New here? Either option creates your account. By creating an account you agree to our{" "}
+          <Link href="/policies/terms" className="underline underline-offset-2">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/policies/privacy" className="underline underline-offset-2">
+            Privacy Policy
+          </Link>
+          .
+        </p>
+
+        <p className="mt-6 text-center">
           <Link href="/auth/forgot" className="link-caps inline-flex min-h-[44px] items-center">
             Forgot password?
           </Link>

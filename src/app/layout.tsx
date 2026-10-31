@@ -4,6 +4,7 @@ import { AnnouncementBar } from "@/components/announcement-bar";
 import { JoinList } from "@/components/join-list";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { WelcomeOffer } from "@/components/welcome-offer";
 import { formatPrice } from "@/lib/catalog/format";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
 import { STORE_CONFIG } from "@/lib/store-config";
@@ -67,6 +68,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <JoinList />
         <SiteFooter />
+        <WelcomeOffer />
       </body>
     </html>
   );

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { WELCOME_POPUP_STORAGE_KEY } from "./src/lib/welcome/popup-storage";
 
 // Local runs read the same gitignored .env.local the app uses (DATABASE_URL for the DB
 // helpers in e2e/, the dev sign-in override, optional real Stripe test keys).
@@ -21,6 +22,13 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL,
+    // Every test starts with the welcome popup snoozed so it cannot cover other specs; e2e/welcome-popup.spec.ts clears this.
+    storageState: {
+      cookies: [],
+      origins: [
+        { origin: new URL(baseURL).origin, localStorage: [{ name: WELCOME_POPUP_STORAGE_KEY, value: String(Date.now()) }] },
+      ],
+    },
     trace: "on-first-retry",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

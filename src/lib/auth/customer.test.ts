@@ -93,13 +93,24 @@ describe.skipIf(!databaseUrl)("customers, guest-order attach and order ownership
     });
   });
 
+  describe("syncCustomerOnLogin: created", () => {
+    it("is true only for the login that makes the row, not for a repeat login or a merge", async () => {
+      const mine = email("created");
+      const s = session({ email: mine });
+      expect((await syncCustomerOnLogin(db, s)).created).toBe(true);
+      expect((await syncCustomerOnLogin(db, s)).created).toBe(false);
+      const merged = await syncCustomerOnLogin(db, session({ email: mine }));
+      expect(merged.created).toBe(false);
+    });
+  });
+
   describe("guest order attach", () => {
     it("attaches guest orders only when the token email is verified and matches (case-insensitive)", async () => {
       const mine = email("attach");
       const guestOrder = await makeOrder(mine.toUpperCase());
       const someoneElses = await makeOrder(email("other"));
 
-      const customer = await syncCustomerOnLogin(db, session({ email: mine }));
+      const { customer } = await syncCustomerOnLogin(db, session({ email: mine }));
       expect(await customerIdOf(guestOrder.id)).toBe(customer.id);
       expect(await customerIdOf(someoneElses.id)).toBeNull();
     });
