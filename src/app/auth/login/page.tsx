@@ -51,7 +51,7 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
           <Link href="/policies/privacy" className="underline underline-offset-2">
             Privacy Policy
           </Link>
-          .
+          , and you&apos;ll get our emails and offers. Unsubscribe any time.
         </p>
 
         <p className="mt-6 text-center">
