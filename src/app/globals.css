@@ -345,6 +345,22 @@ body {
   }
 }
 
+/* The welcome popup (src/components/welcome-popup.tsx): a gentle slide up and fade. Reduced motion
+   shortens it to an instant appearance through the rule below. */
+@keyframes welcome-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.welcome-pop {
+  animation: welcome-pop-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
