@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { WELCOME_POPUP_STORAGE_KEY as STORAGE_KEY } from "@/lib/welcome/popup-storage";
 
 /** Pages where an offer would be in the way: account, order and checkout steps, sign-in, contact, admin. */
@@ -10,6 +10,9 @@ const HIDDEN_ON = ["/admin", "/auth", "/checkout", "/account", "/cart", "/contac
 
 const SHOW_AFTER_MS = 4000;
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** Where both the popup and the banner send people. A plain link: /auth/login must not be prefetched. */
+const SIGN_UP_HREF = "/auth/login";
 
 function isHidden(pathname: string) {
   return HIDDEN_ON.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -34,68 +37,103 @@ function snooze() {
 }
 
 /**
- * A small non-modal dialog that slides up from the bottom centre about 4 seconds after load.
- * Rendered only for signed-out visitors (see welcome-offer.tsx). Focus is not moved or trapped;
- * Escape and the close button dismiss it. The slide respects prefers-reduced-motion (globals.css).
+ * The account offer, for signed-out visitors only (see welcome-offer.tsx), rendered at the top of
+ * the page just under the announcement bar.
+ *
+ * - About 4 seconds after load it opens as a modal in the centre of the screen over a dimmed page
+ *   (a native <dialog> with showModal(), so focus moves into it, the page behind is inert, and
+ *   Escape closes it).
+ * - Closing it (the X, "Maybe later", Escape or a click on the dimmed page) snoozes the popup for
+ *   14 days and leaves a slim banner at the top of every page instead, linking to sign-up.
+ * - The animations respect prefers-reduced-motion (globals.css).
  */
 export function WelcomePopup({ percentOff }: { percentOff: number }) {
   const pathname = usePathname();
-  const [ready, setReady] = useState(false);
-  const [closed, setClosed] = useState(false);
+  const [state, setState] = useState<"waiting" | "popup" | "banner">("waiting");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const hidden = isHidden(pathname);
+  const offer = `Create an account to get ${percentOff}% off your next order.`;
 
+  // Storage is only readable in the browser, so the server and the first render show nothing; a
+  // snoozed visitor gets the banner right after, everyone else the popup after the delay.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (!snoozed()) setReady(true);
-    }, SHOW_AFTER_MS);
+    const isSnoozed = snoozed();
+    const timer = window.setTimeout(() => setState(isSnoozed ? "banner" : "popup"), isSnoozed ? 0 : SHOW_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, []);
 
-  const visible = ready && !closed && !isHidden(pathname);
-
   const dismiss = useCallback(() => {
     snooze();
-    setClosed(true);
+    setState("banner");
   }, []);
 
-  useEffect(() => {
-    if (!visible) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [visible, dismiss]);
+  const popupOpen = state === "popup" && !hidden;
 
-  if (!visible) return null;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (popupOpen && !dialog.open) dialog.showModal();
+    if (!popupOpen && dialog.open) dialog.close();
+  }, [popupOpen]);
+
+  if (hidden || state === "waiting") return null;
+
+  if (state === "banner") {
+    // A labelled region, like the announcement bar above it, so every bit of the page sits in a landmark.
+    return (
+      <div role="region" aria-label="Account offer">
+        <a
+          href={SIGN_UP_HREF}
+          data-testid="welcome-banner"
+          className="block bg-lemon-soft px-4 py-2.5 text-center text-[13px] font-medium leading-5 text-moss underline-offset-[3px] hover:underline"
+        >
+          {offer}
+        </a>
+      </div>
+    );
+  }
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-4 z-40 flex justify-center">
-      <div
-        role="dialog"
-        aria-labelledby="welcome-offer-title"
-        data-testid="welcome-offer"
-        className="welcome-pop pointer-events-auto relative w-full max-w-[400px] rounded border border-line-strong bg-cream p-6 pr-12 shadow-[0_10px_30px_rgba(73,81,63,0.18)]"
-      >
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="welcome-offer-title"
+      data-testid="welcome-offer"
+      // Escape: close our way, so the visitor gets the banner (and the popup stays snoozed).
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+      // A click outside the card lands on the <dialog> itself (it fills the screen), so it closes too.
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dismiss();
+      }}
+      className="welcome-modal m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-4 text-moss open:flex open:items-center open:justify-center"
+    >
+      <div className="welcome-pop relative w-full max-w-[520px] rounded border border-line-strong bg-cream px-6 pb-8 pt-12 text-center shadow-[0_20px_50px_rgba(73,81,63,0.28)] sm:px-12 sm:pb-10 sm:pt-14">
         <button
           type="button"
           onClick={dismiss}
           aria-label="Close"
-          className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center text-[24px] leading-none text-moss hover:text-olive"
+          className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center text-[28px] leading-none text-moss hover:text-olive"
         >
           <span aria-hidden="true">&times;</span>
         </button>
-        <p id="welcome-offer-title" className="heading-serif text-[24px] leading-[30px]">
-          Create an account with us to get {percentOff}% off of your first order!
-        </p>
-        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Link href="/auth/login" onClick={snooze} prefetch={false} className="btn-primary">
+        <h2 id="welcome-offer-title" className="heading-serif text-[32px] leading-[38px] sm:text-[38px] sm:leading-[44px]">
+          {offer}
+        </h2>
+        <div className="mt-8 flex flex-col items-center gap-3">
+          <a
+            href={SIGN_UP_HREF}
+            onClick={snooze}
+            className="btn-primary min-h-[56px] w-full max-w-[340px] text-[17px] font-medium tracking-[0.06em]"
+          >
             Create an account
-          </Link>
+          </a>
           <button type="button" onClick={dismiss} className="link-caps inline-flex min-h-[44px] items-center">
             Maybe later
           </button>
         </div>
-        <p className="mt-3 text-[13px] leading-5 text-stone">
+        <p className="mt-4 text-[13px] leading-5 text-stone">
           One-time code for new accounts, which also get our emails (unsubscribe any time). See our{" "}
           <Link href="/policies/terms" className="underline underline-offset-2">
             Terms
@@ -103,6 +141,6 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
           .
         </p>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -61,6 +61,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           storeClosed={isStoreClosed()}
           message={`Free shipping on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
         />
+        {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
+        <WelcomeOffer />
         <SiteHeader />
         {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
         <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
@@ -68,7 +70,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <JoinList />
         <SiteFooter />
-        <WelcomeOffer />
       </body>
     </html>
   );
