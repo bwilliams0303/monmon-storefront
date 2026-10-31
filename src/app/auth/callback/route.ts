@@ -9,6 +9,8 @@ import { idTokenVerifier } from "@/lib/auth/verifier";
 import { getDb } from "@/lib/db";
 import { logSecurityEvent, reportError } from "@/lib/monitoring";
 import { siteUrl } from "@/lib/site";
+import { subscribeNewAccount } from "@/lib/newsletter/account";
+import { scheduleWelcomeOffer } from "@/lib/welcome/schedule";
 
 function redirectTo(path: string) {
   const response = NextResponse.redirect(sameOriginRedirectUrl(path, siteUrl()));
@@ -47,7 +49,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    await syncCustomerOnLogin(getDb(), result.session, config.adminEmails);
+    const { customer, created } = await syncCustomerOnLogin(getDb(), result.session, config.adminEmails);
+    // After the redirect is sent, so a slow Stripe or email never slows sign-in. Never throws.
+    scheduleWelcomeOffer(customer, { isNewCustomer: created }, config.adminEmails);
+    subscribeNewAccount(customer, { isNewCustomer: created }, config.adminEmails);
   } catch (error) {
     // Sign-in itself succeeded; the customer row is created on demand by requireCustomer().
     reportError(error, { label: "Could not sync customer on login", path: "/auth/callback", method: "GET" });

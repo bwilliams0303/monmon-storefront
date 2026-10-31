@@ -12,13 +12,21 @@ vi.mock("@/lib/auth/cookies", () => ({
   readTokenCookies: () => readTokenCookies(),
 }));
 vi.mock("@/lib/cart/store", () => ({ clearDiscountCode: () => clearDiscountCode() }));
+const buildLogoutUrl = vi.fn();
+const reportError = vi.fn();
 vi.mock("@/lib/auth/login", () => ({
-  buildLogoutUrl: () => "https://cognito.example/logout",
+  buildLogoutUrl: () => buildLogoutUrl(),
 }));
+vi.mock("@/lib/monitoring", () => ({ reportError: (...args: unknown[]) => reportError(...args) }));
 vi.mock("@/lib/auth/tokens", () => ({
   revokeRefreshToken: (...args: unknown[]) => revokeRefreshToken(...args),
 }));
 vi.mock("@/lib/site", () => ({ siteUrl: () => "https://shop.example" }));
+const devAuthEnabled = vi.fn();
+vi.mock("@/lib/auth/dev", () => ({
+  DEV_SIGNED_OUT_COOKIE: "mm_dev_signed_out",
+  devAuthEnabled: () => devAuthEnabled(),
+}));
 
 import { POST } from "./route";
 import { NextRequest } from "next/server";
@@ -36,9 +44,48 @@ beforeEach(() => {
   clearSessionCookies.mockReset();
   clearDiscountCode.mockReset();
   readTokenCookies.mockReset().mockResolvedValue({ refreshToken: "refresh" });
+  buildLogoutUrl.mockReset().mockReturnValue("https://cognito.example/logout");
+  reportError.mockReset();
+  devAuthEnabled.mockReset().mockReturnValue(false);
 });
 
 describe("POST /auth/logout", () => {
+  it("with the local dev sign-in override, remembers the sign-out and goes home", async () => {
+    devAuthEnabled.mockReturnValue(true);
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://shop.example/");
+    expect(response.cookies.get("mm_dev_signed_out")?.value).toBe("1");
+    expect(clearSessionCookies).toHaveBeenCalled();
+    expect(buildLogoutUrl).not.toHaveBeenCalled();
+  });
+
+  it("sets no dev sign-out cookie without the override", async () => {
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.cookies.get("mm_dev_signed_out")).toBeUndefined();
+  });
+
+  it("still signs out and goes home when the Cognito logout URL can't be built", async () => {
+    buildLogoutUrl.mockImplementation(() => {
+      throw new TypeError("Invalid URL");
+    });
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://shop.example/");
+    expect(clearSessionCookies).toHaveBeenCalled();
+    expect(clearDiscountCode).toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it("still clears the cookies when revoking the refresh token fails", async () => {
+    revokeRefreshToken.mockRejectedValue(new Error("network down"));
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://cognito.example/logout");
+    expect(clearSessionCookies).toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
   it("signs out when the Origin is the site's own", async () => {
     const response = await call({ origin: "https://shop.example" });
     expect(response.status).toBe(303);

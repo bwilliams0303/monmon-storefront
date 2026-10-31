@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/config", () => ({ authConfig: () => ({ adminEmails: [] }) })
 vi.mock("@/lib/db", () => ({ getDb: () => getDb() }));
 
 const upsertCustomer = vi.fn();
-vi.mock("@/lib/auth/customer", () => ({ upsertCustomer: (...args: unknown[]) => upsertCustomer(...args) }));
+vi.mock("@/lib/auth/request-customer", () => ({ upsertRequestCustomer: (...args: unknown[]) => upsertCustomer(...args) }));
 const consumeRateLimit = vi.fn();
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rate-limit")>()),

@@ -55,7 +55,9 @@ test("footer links every policy, shows no unfilled placeholder and no address", 
   const footer = page.getByRole("contentinfo");
   for (const [label, href] of [
     ["Shipping", "/policies/shipping"],
-    ["Returns & refunds", "/policies/returns"],
+    ["Exchanges", "/policies/returns"],
+    ["Fabric & Care", "/help/fabric-care"],
+    ["Size Guide", "/help/size-guide"],
     ["Privacy", "/policies/privacy"],
     ["Cookies", "/policies/cookies"],
     ["Terms", "/policies/terms"],
@@ -65,7 +67,7 @@ test("footer links every policy, shows no unfilled placeholder and no address", 
   }
   // The legal name is still a [placeholder], so the store name stands in until the owner fills it
   // in (src/lib/policies/business-facts.ts). Help goes through the contact form, never an address.
-  await expect(footer.getByRole("link", { name: "Contact us", exact: true })).toHaveAttribute("href", "/contact");
+  await expect(footer.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", "/contact");
   await expect(footer.getByText(/© \d{4} Mon Mon/)).toBeVisible();
   await expect(footer.getByText(/\[/)).toHaveCount(0);
   await expect(footer.locator('a[href^="mailto:"]')).toHaveCount(0);
@@ -84,4 +86,73 @@ test("policies point to the contact form and never show an email address", async
     await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
     await expect(page.getByText(/\[contact email\]|@wearmonmon\.com/)).toHaveCount(0);
   }
+});
+
+test("the header Help menu opens, lists the help pages and closes on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const button = page.getByRole("banner").getByRole("button", { name: "Help" });
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  const menu = page.locator("#help-menu");
+  await expect(menu.getByRole("link", { name: "Size Guide" })).toHaveAttribute("href", "/help/size-guide");
+  await expect(menu.getByRole("link", { name: "Fabric & Care" })).toHaveAttribute("href", "/help/fabric-care");
+  await page.keyboard.press("Escape");
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(button).toBeFocused();
+});
+
+test("shipping policy and terms say free shipping counts after discounts", async ({ page }) => {
+  for (const path of ["/policies/shipping", "/policies/terms"]) {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toContainText(
+      /after any discount or store-credit code and before tax and shipping, is \$120\.00 or more/,
+    );
+    await expect(page.getByRole("main")).toContainText(/standard shipping applies/);
+  }
+});
+
+test("terms describe the one-time welcome code and email retention", async ({ page }) => {
+  await page.goto("/policies/terms");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2, name: "Welcome offer" })).toBeVisible();
+  await expect(main).toContainText("one-time code for 10% off one order");
+  await expect(main).toContainText("one code per email address, ever");
+  await expect(main).toContainText(/differ only by a "\+" tag/);
+  await expect(main).toContainText("scrambled (one-way hashed) record of the email address");
+  await expect(main).toContainText("removes you from our newsletter list");
+  await expect(main.locator('a[href="/contact?topic=account"]').first()).toBeVisible();
+});
+
+test("terms and privacy say creating an account joins the email list, and that you can unsubscribe", async ({ page }) => {
+  await page.goto("/policies/terms");
+  await expect(page.getByRole("main")).toContainText(
+    "Creating an account also signs you up for our newsletter, marketing emails and updates. You can unsubscribe at any time without deleting your account.",
+  );
+  await page.goto("/policies/privacy");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("to people who joined our list or created an account");
+  await expect(main).toContainText("Every marketing email will have an unsubscribe link");
+  await expect(main).toContainText("receipts, shipping updates, password and sign-in codes, return labels");
+  await expect(main).not.toContainText("only if you joined our list");
+});
+
+test("privacy policy explains the email record kept for the welcome offer", async ({ page }) => {
+  await page.goto("/policies/privacy");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2, name: "Welcome offer and the email record we keep" })).toBeVisible();
+  await expect(main).toContainText("scrambled (one-way hashed) record of the email address");
+  await expect(main).toContainText("fraud and abuse prevention");
+});
+
+test("returns policy: we approve every return, then email a prepaid label at no cost", async ({ page }) => {
+  await page.goto("/policies/returns");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("We review and approve every return first");
+  await expect(main).toContainText("email you a prepaid return label");
+  await expect(main).toContainText("It costs you nothing");
+  await expect(main).toContainText("send anything back before we approve it");
+  await expect(main).toContainText("refunded as store credit");
+  await expect(main).not.toContainText("You pay the postage");
 });

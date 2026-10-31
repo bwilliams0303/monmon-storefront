@@ -12,9 +12,11 @@ import {
   selectionQuery,
 } from "@/lib/catalog/selection";
 import type { CatalogImage, CatalogVariant } from "@/lib/catalog/types";
+import type { SizeChartKey } from "@/lib/catalog/size-charts";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { CartAddButton } from "./cart-add-button";
 import { ProductGallery } from "./product/gallery";
+import { SizeGuideDialog } from "./size-guide-dialog";
 
 type Props = {
   name: string;
@@ -27,6 +29,8 @@ type Props = {
   afterPrice?: ReactNode;
   /** Small label over the name (the print, e.g. "Blossom"). */
   eyebrow?: string;
+  /** Which size chart the "Size guide" pop-up shows; null hides the link. */
+  sizeChart?: SizeChartKey | null;
   /** Rendered under the Add to cart button (assurances, accordions). */
   children?: ReactNode;
 };
@@ -47,6 +51,7 @@ export function ProductPurchase({
   initialSize,
   afterPrice,
   eyebrow,
+  sizeChart = null,
   children,
 }: Props) {
   const [color, setColor] = useState(initialColor);
@@ -110,7 +115,7 @@ export function ProductPurchase({
         variants={variants}
       />
 
-      <div className="lg:sticky lg:top-6 lg:max-h-[calc(100svh-3rem)] lg:self-start lg:overflow-y-auto lg:p-1">
+      <div className="lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)] lg:max-h-[calc(100svh-var(--top-bars-height,0px)-3rem)] lg:self-start lg:overflow-y-auto lg:p-1">
         {eyebrow ? <p className="label-caps">{eyebrow}</p> : null}
         <h1 className="heading-serif mt-2 text-[40px] sm:text-[44px]">{name}</h1>
         <p className="mt-3 text-lead text-stone">
@@ -145,8 +150,9 @@ export function ProductPurchase({
           </div>
         </fieldset>
 
-        <fieldset className="mt-6">
+        <fieldset className="relative mt-6">
           <legend className="label-caps">Size{size ? `: ${size}` : ""}</legend>
+          {sizeChart ? <SizeGuideDialog chartKey={sizeChart} /> : null}
           <div className="mt-3 flex flex-wrap gap-2">
             {sizes.map((s, i) => {
               const ok = isCombinationAvailable(variants, color, s);

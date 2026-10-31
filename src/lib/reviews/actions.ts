@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { reportError } from "@/lib/monitoring";
 import { fail, formStrings, type ActionState } from "@/lib/admin/catalog/parse";
 import { authConfig } from "@/lib/auth/config";
-import { upsertCustomer } from "@/lib/auth/customer";
+import { upsertRequestCustomer } from "@/lib/auth/request-customer";
 import { getSession } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
 import { consumeRateLimit, waitText } from "@/lib/rate-limit";
@@ -20,7 +20,7 @@ export async function submitReviewAction(
 
   try {
     const db = getDb();
-    const customer = await upsertCustomer(db, session, authConfig().adminEmails);
+    const customer = await upsertRequestCustomer(db, session, authConfig().adminEmails);
     const limit = await consumeRateLimit(db, `review:${customer.id}`, REVIEW_SUBMIT_LIMIT);
     if (!limit.allowed) {
       return fail(

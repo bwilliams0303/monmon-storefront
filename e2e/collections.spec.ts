@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 // Seed data (scripts/seed.ts): Women = Pocket Tee ($32, Blossom) and Crewneck Sweatshirt ($54,
-// Alpine Deer); Men = Everyday Hoodie and Notch Collar Set; sizes S, M, L, XL.
+// Alpine Deer); Men = Everyday Hoodie and Notch Collar Set; adult sizes S, M, L, XL.
+// Kids = Little Lounge Set in 2T–5T; Baby = Zip Romper in Newborn–24M.
 
 test("a print chip filters the audience page", async ({ page }) => {
   await page.goto("/collections/women");
@@ -64,22 +65,23 @@ test("the Size menu filters to products with that size", async ({ page }) => {
   await page.getByRole("link", { name: "XL", exact: true }).click();
   await expect(page).toHaveURL(/size=XL/);
   await expect(page.getByText("Size: XL")).toBeVisible();
-  // Every seeded product comes in XL.
-  await expect(page.getByText("6 items")).toBeVisible();
+  // Every adult product comes in XL; the kids set and the baby romper don't.
+  await expect(page.getByText("5 items")).toBeVisible();
 
   // A size no product has is ignored.
   await page.goto("/collections/all?size=XXXL");
   await expect(page.getByText("Size: XXXL")).toHaveCount(0);
-  await expect(page.getByText("6 items")).toBeVisible();
+  await expect(page.getByText("7 items")).toBeVisible();
 });
 
 test("an audience page has Fit & fabric and links to the other audiences", async ({ page }) => {
   await page.goto("/collections/women");
   await expect(page.getByRole("heading", { level: 2, name: "Fit & fabric" })).toBeVisible();
-  await expect(page.getByText("Relaxed fit. Sizes S–XL.")).toBeVisible();
-  await expect(page.getByText("Not the right size? Exchange for store credit.")).toBeVisible();
-  // Unknown facts are left out, with no placeholders on the page.
-  await expect(page.getByText("Care", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Relaxed through the body. Sizes S–XL.")).toBeVisible();
+  await expect(page.getByText("If the size isn't quite right, exchange it for store credit.")).toBeVisible();
+  await expect(page.getByText("Care", { exact: true })).toBeVisible();
+  await expect(page.getByText("Safety", { exact: true })).toHaveCount(0);
+  // No placeholders on the page.
   await expect(page.getByText(/\[[A-Z ]+/)).toHaveCount(0);
 
   const family = page.getByRole("region", { name: "Complete the family set" });
@@ -87,7 +89,11 @@ test("an audience page has Fit & fabric and links to the other audiences", async
   await expect(family.getByRole("link", { name: /Women/ })).toHaveCount(0);
   await family.getByRole("link", { name: /Kids/ }).click();
   await expect(page).toHaveURL(/\/collections\/kids$/);
-  await expect(page.getByText("Snug fit. Sizes S–XL.")).toBeVisible();
+  await expect(page.getByText("Relaxed through the body. Sizes 2T–5T.")).toBeVisible();
+  await expect(page.getByText("Flame-resistant fabric")).toBeVisible();
+  await expect(page.getByText("Flame resistant, as required for children's sleepwear.")).toBeVisible();
+  // The viscose feel note describes viscose from bamboo, so kids don't get it.
+  await expect(page.getByText(/Cool, smooth and breathable/)).toHaveCount(0);
 });
 
 test("a product card links to matching audiences in the same print", async ({ page }) => {

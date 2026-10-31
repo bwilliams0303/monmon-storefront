@@ -8,8 +8,8 @@
 export const STORE_CONFIG = {
   /** Flat shipping rate in cents (US only). PLACEHOLDER. */
   shippingFlatRateCents: 800,
-  /** Subtotal (cents, before discounts and tax) at or above which shipping is free. PLACEHOLDER. */
-  freeShippingThresholdCents: 7500,
+  /** Items total (cents, after discounts, before tax and shipping) at or above which shipping is free. Owner set $120 (2026-10-30). */
+  freeShippingThresholdCents: 12000,
   /** Most units of one variant in a cart. PLACEHOLDER. */
   maxQuantityPerLine: 10,
   /** Most distinct variants in a cart. PLACEHOLDER. */
@@ -18,6 +18,8 @@ export const STORE_CONFIG = {
   holdMinutes: 15,
   /** Customers can cancel for a full refund this long after ordering (minutes). Labels can't be bought until it passes. */
   cancelWindowMinutes: 60,
+  /** Percent off in the one-time welcome code a new account gets (one per email address, ever). */
+  welcomeOfferPercentOff: 10,
 } as const;
 
 /**

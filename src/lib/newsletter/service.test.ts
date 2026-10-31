@@ -1,57 +1,73 @@
-import { afterAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
-import { newsletterSignups, type Db } from "@/lib/db";
-import { addSignup, countSignups, listSignups } from "./service";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Commits real rows, then deletes the ones this run made (addresses carry a run tag).
-describe.skipIf(!databaseUrl)("newsletter service (integration)", () => {
-  const { pool, db: testDb } = createTestDb();
-  const db = testDb as unknown as Db;
-  const run = tag();
-  const used: string[] = [];
-  const address = (name: string) => {
-    const email = `${name}-${run}@example.invalid`;
-    used.push(email);
-    return email;
-  };
+const enqueue = vi.fn();
+vi.mock("./outbox", () => ({ enqueue: (...args: unknown[]) => enqueue(...args) }));
+const reportError = vi.fn();
+vi.mock("@/lib/monitoring", () => ({ reportError: (...args: unknown[]) => reportError(...args) }));
+vi.mock("@/lib/env", () => ({ env: () => ({}) }));
 
-  afterAll(async () => {
-    for (const email of used) await db.delete(newsletterSignups).where(eq(newsletterSignups.email, email));
-    await pool.end();
+import { KlaviyoError, type NewsletterClient } from "./klaviyo";
+import { getNewsletterClient, sendToKlaviyo, unsubscribe } from "./service";
+
+const db = {} as never;
+const fake = () => ({
+  subscribe: vi.fn<NewsletterClient["subscribe"]>().mockResolvedValue(undefined),
+  unsubscribe: vi.fn<NewsletterClient["unsubscribe"]>().mockResolvedValue(undefined),
+});
+const item = { email: "a@example.test", action: "subscribe", source: "Website footer" } as const;
+
+beforeEach(() => {
+  enqueue.mockReset().mockResolvedValue(undefined);
+  reportError.mockReset();
+});
+
+describe("sendToKlaviyo", () => {
+  it("subscribes through the client with the source", async () => {
+    const client = fake();
+    expect(await sendToKlaviyo(db, { ...item, source: "About page" }, client)).toBe("sent");
+    expect(client.subscribe).toHaveBeenCalledWith("a@example.test", "About page");
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
-  it("stores an address with its source and lists it", async () => {
-    const email = address("first");
-    await addSignup(db, { email, source: "/shop" });
-    const row = (await listSignups(db)).find((r) => r.email === email);
-    expect(row).toMatchObject({ email, source: "/shop" });
-    expect(row?.createdAt).toBeInstanceOf(Date);
+  it("unsubscribes through the client", async () => {
+    const client = fake();
+    expect(await sendToKlaviyo(db, { ...item, action: "unsubscribe", source: "Admin removal" }, client)).toBe("sent");
+    expect(client.unsubscribe).toHaveBeenCalledWith("a@example.test");
   });
 
-  it("stores a null source when none is given", async () => {
-    const email = address("nosource");
-    await addSignup(db, { email });
-    expect((await listSignups(db)).find((r) => r.email === email)?.source).toBeNull();
+  it("queues the request when Klaviyo fails for a temporary reason", async () => {
+    const client = fake();
+    const failure = new KlaviyoError(503, true);
+    client.subscribe.mockRejectedValue(failure);
+    expect(await sendToKlaviyo(db, item, client)).toBe("queued");
+    expect(enqueue).toHaveBeenCalledWith(db, item, failure);
+    expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("ignores a repeat address without an error and keeps the first row", async () => {
-    const email = address("repeat");
-    await addSignup(db, { email, source: "/" });
-    await addSignup(db, { email, source: "/other" });
-    const matches = (await listSignups(db)).filter((r) => r.email === email);
-    expect(matches).toHaveLength(1);
-    expect(matches[0].source).toBe("/");
+  it("queues on a timeout (status 0) and on 429", async () => {
+    for (const status of [0, 429]) {
+      const client = fake();
+      client.subscribe.mockRejectedValue(new KlaviyoError(status, true));
+      expect(await sendToKlaviyo(db, item, client)).toBe("queued");
+    }
+    expect(enqueue).toHaveBeenCalledTimes(2);
   });
 
-  it("lists newest first and counts", async () => {
-    const before = await countSignups(db);
-    const older = address("older");
-    const newer = address("newer");
-    await addSignup(db, { email: older });
-    await addSignup(db, { email: newer });
-    expect(await countSignups(db)).toBe(before + 2);
-    const emails = (await listSignups(db)).map((r) => r.email);
-    expect(emails.indexOf(newer)).toBeLessThan(emails.indexOf(older));
+  it("reports a permanent refusal once and does not queue it", async () => {
+    const client = fake();
+    client.subscribe.mockRejectedValue(new KlaviyoError(400, false));
+    expect(await sendToKlaviyo(db, item, client)).toBe("rejected");
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(reportError.mock.calls[0][1])).not.toContain("example.test");
+  });
+
+  it("only logs when there is no Klaviyo key (local development)", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    expect(await sendToKlaviyo(db, item, null)).toBe("logged");
+    expect(await unsubscribe(db, "a@example.test")).toBe("logged");
+    expect(info.mock.calls.flat().join(" ")).not.toContain("example.test");
+    info.mockRestore();
+    expect(getNewsletterClient()).toBeNull();
   });
 });

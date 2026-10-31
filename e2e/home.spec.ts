@@ -8,12 +8,12 @@ test("home page shows the hero, benefits and brand sections", async ({ page }) =
   await expect(main.getByRole("link", { name: "Shop family sets" })).toHaveAttribute("href", "/collections/all");
   await expect(main.getByRole("link", { name: "Shop women" })).toHaveAttribute("href", "/collections/women");
 
-  await expect(main.getByText("Silky-soft fabric")).toBeVisible();
-  await expect(main.getByText("Easy exchanges for store credit")).toBeVisible();
+  await expect(main.getByText("Cool, smooth texture")).toBeVisible();
+  await expect(main.getByText("Breathable for all-night comfort")).toBeVisible();
 
   await expect(main.getByRole("heading", { level: 2, name: "In the details" })).toBeVisible();
-  await expect(main.getByRole("heading", { level: 2, name: "One print, the whole family" })).toBeVisible();
-  await expect(main.getByRole("heading", { level: 2, name: "Softer nights for the whole family." })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 2, name: "Finished alike, in every size" })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 2, name: "For the quiet hours." })).toBeVisible();
   await expect(main.getByRole("link", { name: "Our story" })).toHaveAttribute("href", "/about");
 });
 

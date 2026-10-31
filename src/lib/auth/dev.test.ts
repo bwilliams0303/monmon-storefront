@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { devSession, resetDevWarning } from "./dev";
+import { DEV_SIGNED_OUT_COOKIE, devAuthEnabled, devSession, resetDevWarning } from "./dev";
+
+const noCookies = { has: () => false };
+const signedOut = { has: (name: string) => name === DEV_SIGNED_OUT_COOKIE };
 
 describe("devSession (dev-only auth override)", () => {
   beforeEach(() => {
@@ -17,7 +20,7 @@ describe("devSession (dev-only auth override)", () => {
     vi.stubEnv("NODE_ENV", "development");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    expect(devSession()).toEqual({
+    expect(devSession(noCookies)).toEqual({
       sub: "dev-dev@example.invalid",
       email: "dev@example.invalid",
       emailVerified: true,
@@ -25,7 +28,7 @@ describe("devSession (dev-only auth override)", () => {
       groups: [],
       identityProvider: "Cognito",
     });
-    devSession();
+    devSession(noCookies);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toContain("DEV AUTH OVERRIDE ACTIVE");
   });
@@ -34,36 +37,48 @@ describe("devSession (dev-only auth override)", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("DEV_AUTH_ADMIN", "true");
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(devSession()).toMatchObject({ groups: ["admin"], identityProvider: "Google" });
+    expect(devSession(noCookies)).toMatchObject({ groups: ["admin"], identityProvider: "Google" });
   });
 
   it("is IGNORED in production, whatever else is set", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("DEV_AUTH_ADMIN", "true");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(devSession()).toBeNull();
+    expect(devSession(noCookies)).toBeNull();
     expect(warn).not.toHaveBeenCalled();
   });
 
   it("is ignored under test and when NODE_ENV is anything but development", () => {
     for (const nodeEnv of ["test", "production", "staging", ""]) {
       vi.stubEnv("NODE_ENV", nodeEnv);
-      expect(devSession(), nodeEnv).toBeNull();
+      expect(devSession(noCookies), nodeEnv).toBeNull();
     }
   });
 
   it("is ignored without DEV_AUTH_USER or with an invalid one", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("DEV_AUTH_USER", "");
-    expect(devSession()).toBeNull();
+    expect(devSession(noCookies)).toBeNull();
     vi.stubEnv("DEV_AUTH_USER", "not an email");
-    expect(devSession()).toBeNull();
+    expect(devSession(noCookies)).toBeNull();
   });
 
   it("is ignored when the site URL is not local, even in development", () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://shop.example.com");
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(devSession()).toBeNull();
+    expect(devSession(noCookies)).toBeNull();
+  });
+
+  it("is off for a browser that signed out, while the override itself stays enabled", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(devSession(signedOut)).toBeNull();
+    expect(devAuthEnabled()).toBe(true);
+  });
+
+  it("devAuthEnabled is false wherever the override is ignored", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(devAuthEnabled()).toBe(false);
   });
 });

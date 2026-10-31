@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
+import { STORE_CONFIG } from "@/lib/store-config";
 import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 
 // TODO (before launch): have this reviewed by a lawyer before launch; this is starter text, not
@@ -15,9 +16,9 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //   effective date) and COPPA (children under 13). It does NOT claim a "Notice at Collection" or
 //   a CCPA/state-law rights process, because a business this size is likely under those laws'
 //   thresholds. Ask the lawyer whether that stays true as the business grows.
-// - Deletion is handled by hand by email (there is no delete-my-account button yet).
-// - There is no unsubscribe link yet because no marketing email is sent (the join-list form only
-//   stores addresses). Build one before the first newsletter goes out.
+// - Deletion is handled by hand through the contact form (there is no delete-my-account button).
+// - The email list lives in Klaviyo (src/lib/newsletter, docs/KLAVIYO.md). Klaviyo adds the
+//   unsubscribe link and our mailing address to every campaign, so the wording below promises both.
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -69,8 +70,8 @@ export default function PrivacyPolicyPage() {
             shows it with your first name and the date.
           </li>
           <li>
-            <strong className={strong}>Our email list:</strong> if you join it, we save your email address
-            and the page you joined from.
+            <strong className={strong}>Our email list:</strong> if you join it or create an account, we send your email address
+            to Klaviyo, which stores our list, along with where you joined from (the website or that you made an account).
           </li>
           <li>
             <strong className={strong}>Messages:</strong> anything you send us through our contact form or by email.
@@ -93,8 +94,11 @@ export default function PrivacyPolicyPage() {
           <li>To handle returns, refunds, store credit and customer service.</li>
           <li>To show reviews from people who bought the product.</li>
           <li>To keep the site secure and to prevent fraud and abuse.</li>
+          <li>
+            To make sure the one-time welcome code for new accounts is used once per person (see below).
+          </li>
           <li>To keep the records the law requires, such as tax records.</li>
-          <li>To send our newsletter, only if you joined the list.</li>
+          <li>To send our newsletter and marketing emails, if you joined our list or created an account.</li>
         </PolicyList>
       </PolicySection>
 
@@ -115,6 +119,10 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong className={strong}>Amazon Web Services (AWS):</strong> hosts this website and stores
             our images, runs sign-in (Amazon Cognito) and sends our emails to you (Amazon SES).
+          </li>
+          <li>
+            <strong className={strong}>Klaviyo:</strong> stores our email list (the addresses of people who joined it or
+            created an account) and sends our marketing emails. The unsubscribe link in those emails is handled by Klaviyo.
           </li>
           <li>
             <strong className={strong}>Neon:</strong> the database company that stores our orders,
@@ -156,11 +164,22 @@ export default function PrivacyPolicyPage() {
         </p>
       </PolicySection>
 
+      <PolicySection title="Welcome offer and the email record we keep">
+        <p>
+          New accounts get a one-time welcome code for {STORE_CONFIG.welcomeOfferPercentOff}% off one order,
+          one per email address (see our <Link href="/policies/terms">terms</Link>). To stop the same person
+          claiming it again, for fraud and abuse prevention, we keep a scrambled (one-way hashed) record of the
+          email address. It can&apos;t be turned back into your email address. We keep it even after your
+          account is deleted.
+        </p>
+      </PolicySection>
+
       <PolicySection title="How long we keep it">
         <p>
           We keep order records for as long as tax and accounting law requires, which we expect to be{" "}
           {BUSINESS_FACTS.recordRetentionYears} years. Account details, reviews, password reset
-          records and your email list sign-up stay until you ask us to delete them. The scrambled security
+          records and your email list sign-up stay until you ask us to delete them (the scrambled email record
+          above is the exception). The scrambled security
           records that slow down repeated attempts are cleared after a short time.
         </p>
       </PolicySection>
@@ -178,8 +197,8 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong className={strong}>Delete it:</strong> use our <Link href="/contact?topic=account">contact form</Link>, writing from the email address you used with us,
-            to ask us to delete your information. We will confirm it is you, then delete your account,
-            your sign-in profile, your reviews, any password reset records and your email list sign-up, usually within{" "}
+            to ask us to delete your information. There is no delete button on the site. We will confirm it is you, then delete your account,
+            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list), usually within{" "}
             {BUSINESS_FACTS.privacyRequestTime}.
           </li>
         </PolicyList>
@@ -189,15 +208,21 @@ export default function PrivacyPolicyPage() {
           years for tax purposes. We keep those, but we take them off your account. Stripe and the carriers
           keep their own records under their own policies.
         </p>
+        <p>
+          We also keep the scrambled email record described above, so the welcome offer can&apos;t be claimed
+          twice.
+        </p>
         <p>You will not be treated differently for asking.</p>
       </PolicySection>
 
       <PolicySection title="Marketing email">
         <p>
-          We email you about promotions or new arrivals only if you joined our list. Every marketing email
-          will have an unsubscribe link, and you can also use our <Link href="/contact?topic=account">contact form</Link> at any time and we will take you
-          off. Order and account emails (confirmations, shipping, sign-in codes) are not marketing, so you
-          will still get those. We do not send text messages.
+          We send marketing emails (promotions, new arrivals and our newsletter) to people who joined our list or
+          created an account. Every marketing email will have an unsubscribe link, and you can also use our{" "}
+          <Link href="/contact?topic=account">contact form</Link> at any time and we will take you off. We use Klaviyo
+          to store our email list and send these emails, and Klaviyo handles the unsubscribe link. Order and
+          account emails (receipts, shipping updates, password and sign-in codes, return labels) are not
+          marketing, so you will still get those. We do not send text messages.
         </p>
       </PolicySection>
 

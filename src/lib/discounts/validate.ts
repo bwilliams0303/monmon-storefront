@@ -9,7 +9,8 @@ import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE, normalizeDiscountCo
 //
 // Reusable `promo` codes need a signed-in customer and work once per account. Single-use
 // `thank_you` / `store_credit` codes are mailed to guest orders too, so guests may use them; they
-// can be redeemed once in total.
+// can be redeemed once in total. A `welcome` code is single-use too, but only the signed-in account
+// it was issued to may use it.
 
 /** What checkout needs from a code that passed. */
 export type ValidDiscount = {
@@ -69,6 +70,12 @@ export async function validateDiscountCode(
   if (row.activatesAt && row.activatesAt.getTime() > now.getTime()) return invalid;
   if (row.expiresAt && row.expiresAt.getTime() <= now.getTime()) return invalid;
   if (!row.stripePromotionCodeId) return invalid;
+
+  // A welcome code belongs to the one account it was issued to (and, like the other one-time codes, works once in total).
+  if (row.kind === "welcome") {
+    if (customerId === null) return { ok: false, reason: "sign_in", message: DISCOUNT_SIGN_IN_MESSAGE };
+    if (row.issuedToCustomerId !== customerId) return invalid;
+  }
 
   const [{ uses }] = await db
     .select({ uses: count() })

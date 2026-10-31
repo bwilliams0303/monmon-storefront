@@ -67,6 +67,11 @@ const fields = z.object({
   CONTACT_LIMIT_PER_EMAIL: z.string().optional(),
   CONTACT_LIMIT_GLOBAL: z.string().optional(),
 
+  // Newsletter (Klaviyo holds the list, src/lib/newsletter). Both optional: without them, sign-ups are only logged.
+  KLAVIYO_PRIVATE_KEY: z.preprocess(blankToUndefined, z.string().optional()),
+  /** Testing list Ym3pgi on development and staging, TRuLpg on production (infra/newsletter.ts). */
+  KLAVIYO_LIST_ID: z.preprocess(blankToUndefined, z.string().optional()),
+
   // Site
   NEXT_PUBLIC_SITE_URL: z.url(),
 });

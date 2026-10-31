@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
+import { formatPrice } from "@/lib/catalog/format";
+import { STORE_CONFIG } from "@/lib/store-config";
 import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 
 // TODO (before launch): have this reviewed by a lawyer before launch; this is starter text, not
@@ -65,6 +67,12 @@ export default function TermsPage() {
             shipping is shown before you pay.
           </li>
           <li>
+            Free shipping applies when your order&apos;s items total, after any discount or store-credit code
+            and before tax and shipping, is {formatPrice(STORE_CONFIG.freeShippingThresholdCents)} or more. If
+            a discount brings your items total under {formatPrice(STORE_CONFIG.freeShippingThresholdCents)},
+            standard shipping applies.
+          </li>
+          <li>
             We try hard to get prices, photos and descriptions right. If we make a mistake, for example a
             wrong price, we may cancel the order. If you already paid, you get a full refund.
           </li>
@@ -119,10 +127,44 @@ export default function TermsPage() {
         </PolicyList>
       </PolicySection>
 
+      <PolicySection title="Welcome offer">
+        <PolicyList>
+          <li>
+            When you create an account, we send you a one-time code for {STORE_CONFIG.welcomeOfferPercentOff}% off
+            one order.
+          </li>
+          <li>
+            There is one code per email address, ever. That includes if you delete your account and sign up
+            again with the same address.
+          </li>
+          <li>
+            Addresses that differ only by a &quot;+&quot; tag (and, for Gmail, by dots) count as the same
+            address. For example, name+shop@gmail.com and na.me@gmail.com are the same as name@gmail.com.
+          </li>
+          <li>
+            The code works once, and only while you are signed in to the account it was sent to. It can&apos;t
+            be exchanged for cash.
+          </li>
+          <li>We can end the welcome offer at any time.</li>
+        </PolicyList>
+      </PolicySection>
+
       <PolicySection title="Your account">
         <p>
           You are responsible for keeping your sign-in details safe and for what happens under your
           account. Tell us through our <Link href="/contact?topic=account">contact form</Link> if you think someone else is using your account.
+        </p>
+        <p>
+          Creating an account also signs you up for our newsletter, marketing emails and updates. You can
+          unsubscribe at any time without deleting your account.
+        </p>
+        <p>
+          To delete your account, ask us through our <Link href="/contact?topic=account">contact form</Link>;
+          there is no delete button on the site. When we delete an account, we keep a scrambled (one-way
+          hashed) record of the email address, so the welcome offer can&apos;t be claimed again. We keep order
+          records as the tax law requires ({BUSINESS_FACTS.recordRetentionYears} years). Deleting your account
+          also removes you from our newsletter list. See our{" "}
+          <Link href="/policies/privacy">privacy policy</Link> for more.
         </p>
       </PolicySection>
 

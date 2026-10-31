@@ -249,6 +249,16 @@ export async function getShopTaxonomy(db: Queryable = getDb()): Promise<ShopTaxo
   };
 }
 
+/** Every collection slug a product is in (used to pick its size chart). */
+export async function getProductCollectionSlugs(productId: number, db: Queryable = getDb()): Promise<string[]> {
+  const rows = await db
+    .select({ slug: collections.slug })
+    .from(productCollections)
+    .innerJoin(collections, eq(collections.id, productCollections.collectionId))
+    .where(eq(productCollections.productId, productId));
+  return rows.map((r) => r.slug);
+}
+
 /**
  * This season's prints for the home page, in PRINT_SLUGS order: each with its lowest price, the
  * first product photo, and which audiences it comes in. Prints without active products are skipped.

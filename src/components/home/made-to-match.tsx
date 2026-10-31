@@ -19,11 +19,11 @@ export function MadeToMatch({ prints }: { prints: PrintSummary[] }) {
         <div className="flex flex-[1_1_420px] flex-col justify-center gap-[18px] px-4 py-14 sm:px-14 sm:py-[72px]">
           <p className="label-caps">Made to match</p>
           <h2 id="match-heading" className="heading-serif text-[32px] sm:text-[40px]">
-            One print, the whole family
+            Finished alike, in every size
           </h2>
           <p className="max-w-[420px] text-stone">
-            A scalloped round collar for her, a notch collar for him, and the same little collar for the kids. They
-            look like tiny grown-ups.
+            A scalloped round collar for her, a notch collar for him, the same collars in miniature for the kids,
+            and a soft zip romper for the baby.
           </p>
           {thumbs.length > 0 ? (
             <ul className="mt-2 flex gap-3">

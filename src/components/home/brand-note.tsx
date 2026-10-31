@@ -9,10 +9,10 @@ export function BrandNote() {
     >
       <LemonMark size={56} />
       <h2 id="note-heading" className="heading-serif text-[30px] leading-[1.2] sm:text-4xl">
-        Softer nights for the whole family.
+        For the quiet hours.
       </h2>
       <p className="max-w-[560px] text-stone">
-        Silky-soft pajamas, made to match from baby to adult, so the whole family can wind down together.
+        Cool against the skin, with a soft, fluid drape: viscose from bamboo, made for winding down together.
       </p>
       <Link href="/about" className="link-caps">
         Our story

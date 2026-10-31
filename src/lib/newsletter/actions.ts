@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { reportError } from "@/lib/monitoring";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
-import { addSignup } from "@/lib/newsletter/service";
+import type { NewsletterSource } from "@/lib/newsletter/klaviyo";
+import { subscribe } from "@/lib/newsletter/service";
 import { consumeRateLimit, waitText, type RateLimitRule } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
 
@@ -31,12 +32,17 @@ async function signupSource(): Promise<string | null> {
   }
 }
 
+/** The consent source Klaviyo records: the About page has its own copy of the form, everything else is the footer band. */
+function sourceLabel(path: string | null): NewsletterSource {
+  return path === "/about" ? "About page" : "Website footer";
+}
+
 /**
- * The join-the-list form (src/components/join-list.tsx). Only collects the address; nothing is sent.
+ * The join-the-list form (src/components/join-list.tsx). Sends the address to Klaviyo, which keeps the list.
  * A repeat sign-up looks exactly like a first one, so the form can't be used to check who is on the list.
  */
 export async function joinList(_prev: JoinListState, formData: FormData): Promise<JoinListState> {
-  // Hidden field that only bots fill in. Pretend it worked and store nothing.
+  // Hidden field that only bots fill in. Pretend it worked and send nothing.
   const trap = formData.get("company");
   if (typeof trap === "string" && trap.trim() !== "") return { status: "joined" };
 
@@ -54,7 +60,7 @@ export async function joinList(_prev: JoinListState, formData: FormData): Promis
         message: `Too many tries. Wait ${waitText(limit.retryAfterSeconds)} and try again.`,
       };
     }
-    await addSignup(db, { email: parsed.data, source: await signupSource() });
+    await subscribe(db, parsed.data, sourceLabel(await signupSource()));
   } catch (error) {
     reportError(error, { label: "[newsletter] sign-up failed" });
     return { status: "error", message: "We couldn't sign you up just now. Please try again in a minute." };

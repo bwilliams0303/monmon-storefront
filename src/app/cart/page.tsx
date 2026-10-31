@@ -11,6 +11,7 @@ import { cartNotice } from "@/lib/cart/notices";
 import { readCart, readDiscountCode } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
 import { checkoutAllowedFor } from "@/lib/checkout/access";
+import { freeShippingMessage, itemsTotalAfterDiscount, type DiscountAmount } from "@/lib/checkout/free-shipping";
 import { getDb } from "@/lib/db";
 import { discountDisplay } from "@/lib/discounts/display";
 import { validateDiscountCode } from "@/lib/discounts/validate";
@@ -37,15 +38,21 @@ function lineWarning(line: CartLineDetail): string | null {
 }
 
 /** The code in the cookie, checked again for whoever is looking at the cart right now. */
-async function appliedDiscount(subtotalCents: number): Promise<AppliedDiscount | null> {
+async function appliedDiscount(
+  subtotalCents: number,
+): Promise<{ view: AppliedDiscount; amount: DiscountAmount | null } | null> {
   const code = await readDiscountCode();
   if (!code) return null;
   const db = getDb();
   const check = await validateDiscountCode(db, code, { customerId: await currentCustomerId(db) });
   if (check.ok) {
-    return { code: check.discount.code, ...discountDisplay(check.discount, subtotalCents), problem: null };
+    return {
+      view: { code: check.discount.code, ...discountDisplay(check.discount, subtotalCents), problem: null },
+      amount: check.discount,
+    };
   }
-  return { code, worth: "", problem: check.message, signIn: check.reason === "sign_in" };
+  // A code that can't be used right now changes nothing: checkout stops until it is removed.
+  return { view: { code, worth: "", problem: check.message, signIn: check.reason === "sign_in" }, amount: null };
 }
 
 export default async function CartPage(props: PageProps<"/cart">) {
@@ -76,9 +83,14 @@ export default async function CartPage(props: PageProps<"/cart">) {
 
   const discount = await appliedDiscount(detail.subtotalCents);
 
+  // Free shipping counts the items total AFTER the discount code and before tax (see free-shipping.ts).
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
-  const freeShippingGap = threshold - detail.subtotalCents;
-  const progress = Math.max(0, Math.min(100, Math.round((detail.subtotalCents / threshold) * 100)));
+  const itemsAfterDiscount = itemsTotalAfterDiscount(
+    detail.lines.map((line) => line.lineTotalCents),
+    discount?.amount,
+  );
+  const shipsFree = itemsAfterDiscount >= threshold;
+  const progress = Math.max(0, Math.min(100, Math.round((itemsAfterDiscount / threshold) * 100)));
 
   return (
     <div className="container-page py-10 sm:py-16">
@@ -188,7 +200,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
           })}
         </ul>
 
-        <aside aria-labelledby="summary-heading" className="card h-fit lg:sticky lg:top-6">
+        <aside aria-labelledby="summary-heading" className="card h-fit lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)]">
           <h2 id="summary-heading" className="heading-serif text-h4">
             Order summary
           </h2>
@@ -200,7 +212,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
             </div>
             <div className="flex justify-between">
               <dt>Shipping</dt>
-              <dd>{freeShippingGap <= 0 ? "Free" : formatPrice(STORE_CONFIG.shippingFlatRateCents)}</dd>
+              <dd>{shipsFree ? "Free" : formatPrice(STORE_CONFIG.shippingFlatRateCents)}</dd>
             </div>
             <div className="flex justify-between">
               <dt>Sales tax</dt>
@@ -209,21 +221,19 @@ export default async function CartPage(props: PageProps<"/cart">) {
           </dl>
 
           <div className="mt-5 border-t border-line pt-5">
-            <CartDiscount applied={discount} />
+            <CartDiscount applied={discount?.view ?? null} />
           </div>
 
           <div className="mt-5 border-t border-line pt-5">
             <p className="text-small text-moss">
-              {freeShippingGap <= 0
-                ? "Your order ships free."
-                : `Add ${formatPrice(freeShippingGap)} more for free shipping.`}
+              {freeShippingMessage(itemsAfterDiscount, discount?.amount != null)}
             </p>
             <div aria-hidden="true" className="mt-3 h-1 w-full bg-line-strong">
               <div className="h-full bg-olive" style={{ width: `${progress}%` }} />
             </div>
             <p className="mt-3 text-small text-stone">
-              Shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your subtotal is{" "}
-              {formatPrice(threshold)} or more. A discount code doesn&apos;t change that. US shipping only.
+              Shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your items total
+              is {formatPrice(threshold)} or more after any discount code, before tax. US shipping only.
             </p>
           </div>
 

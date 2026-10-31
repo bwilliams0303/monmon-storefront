@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, ne, sql } from "drizzle-orm";
 import { customers, orders, type Customer, type Db } from "@/lib/db";
 import type { Session } from "./session";
 
@@ -17,6 +17,15 @@ export async function upsertCustomer(
   session: Session,
   adminEmails: readonly string[] = [],
 ): Promise<Customer> {
+  return (await upsertCustomerTracked(db, session, adminEmails)).customer;
+}
+
+/** Same as upsertCustomer, and says whether THIS call inserted the row (a merge or an existing row is not new). */
+export async function upsertCustomerTracked(
+  db: Db,
+  session: Session,
+  adminEmails: readonly string[] = [],
+): Promise<{ customer: Customer; created: boolean }> {
   const email = session.email.trim();
   const lower = email.toLowerCase();
 
@@ -38,7 +47,7 @@ export async function upsertCustomer(
         .set({ cognitoSub: session.sub, email, name: session.name })
         .where(eq(customers.id, previous.id))
         .returning();
-      return moved;
+      return { customer: moved, created: false };
     }
   }
 
@@ -49,8 +58,10 @@ export async function upsertCustomer(
       target: customers.cognitoSub,
       set: { email, name: session.name ?? sql`${customers.name}` },
     })
-    .returning();
-  return customer;
+    // xmax is 0 only on a freshly inserted row; an update through ON CONFLICT sets it.
+    .returning({ ...getTableColumns(customers), inserted: sql<boolean>`(xmax = 0)` });
+  const { inserted, ...row } = customer;
+  return { customer: row, created: inserted };
 }
 
 /**
@@ -77,13 +88,16 @@ export async function attachGuestOrders(
   return attached.length;
 }
 
-/** Called on every login: ensure the customer row, then claim matching guest orders. */
+/**
+ * Called on every login: ensure the customer row, then claim matching guest orders.
+ * `created` is true only when this login made the row (it starts the welcome offer).
+ */
 export async function syncCustomerOnLogin(
   db: Db,
   session: Session,
   adminEmails: readonly string[] = [],
-): Promise<Customer> {
-  const customer = await upsertCustomer(db, session, adminEmails);
-  await attachGuestOrders(db, session, customer.id);
-  return customer;
+): Promise<{ customer: Customer; created: boolean }> {
+  const result = await upsertCustomerTracked(db, session, adminEmails);
+  await attachGuestOrders(db, session, result.customer.id);
+  return result;
 }
