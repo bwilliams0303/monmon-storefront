@@ -1,8 +1,21 @@
 name: CI
 
+# One run per pull request, and only when code changed. Every change reaches development through
+# a PR, so the PR run is the check; running again on every push (feature branches, the merge
+# commit on development, staging promotions) tripled the runs and used up the free Actions
+# minutes in October 2026. "Run workflow" (workflow_dispatch) checks any branch on demand.
 on:
-  push:
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".claude/**"
+  workflow_dispatch:
+
+# A newer push to the same PR (or branch) cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 # Nothing here writes to the repository.
 permissions:
