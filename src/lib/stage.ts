@@ -66,6 +66,16 @@ export function isBrowseOnly(source: EnvSource = process.env): boolean {
   return source.PAYMENTS_TEST_MODE === "true";
 }
 
+/**
+ * Prelaunch mode: the whole site is a single signup page plus the policy pages; everything else
+ * redirects home and every server action is refused (src/proxy.ts). SST sets PRELAUNCH=true on
+ * production only, from `productionPrelaunch` in infra/store.ts. Reads process.env directly so
+ * the proxy, the layout and pages can call it without the full server env being valid.
+ */
+export function isPrelaunch(source: EnvSource = process.env): boolean {
+  return source.PRELAUNCH === "true";
+}
+
 /** Everything but production is kept out of search engines (staging is a public URL). */
 export function isIndexable(source: EnvSource = process.env): boolean {
   return source.APP_STAGE === "production";

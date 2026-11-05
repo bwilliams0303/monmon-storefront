@@ -1,5 +1,29 @@
-import { describe, expect, it } from "vitest";
-import { isBrowseOnly, isIndexable } from "./stage";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isBrowseOnly, isIndexable, isPrelaunch } from "./stage";
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("isPrelaunch", () => {
+  it("is on only for the exact value true", () => {
+    expect(isPrelaunch({ PRELAUNCH: "true" })).toBe(true);
+    for (const value of ["TRUE", "1", "false", "", "yes"]) {
+      expect(isPrelaunch({ PRELAUNCH: value }), value).toBe(false);
+    }
+    expect(isPrelaunch({})).toBe(false);
+  });
+
+  it("does not depend on the stage", () => {
+    expect(isPrelaunch({ APP_STAGE: "production", PRELAUNCH: "true" })).toBe(true);
+    expect(isPrelaunch({ APP_STAGE: "production" })).toBe(false);
+  });
+
+  it("reads process.env by default", () => {
+    vi.stubEnv("PRELAUNCH", "true");
+    expect(isPrelaunch()).toBe(true);
+    vi.stubEnv("PRELAUNCH", "");
+    expect(isPrelaunch()).toBe(false);
+  });
+});
 
 describe("isBrowseOnly", () => {
   it("is on in production only while PAYMENTS_TEST_MODE is true", () => {
