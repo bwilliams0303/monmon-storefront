@@ -14,8 +14,9 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //   effective date) and COPPA (children under 13). It does NOT claim a "Notice at Collection" or
 //   a CCPA/state-law rights process, because a business this size is likely under those laws'
 //   thresholds. Ask the lawyer whether that stays true as the business grows.
-// - Copied from staging for prelaunch production, which has no contact form: requests go to the
-//   mailing address. At launch, development's version (with the contact form) replaces this file.
+// - Copied from staging for prelaunch production, which publishes no way to contact us (owner's
+//   decision, 2026-11-04): no email, no address, no form. At launch, development's version (with
+//   the contact form) replaces this file.
 // - Deletion is handled by hand (there is no delete-my-account button).
 // - The email list lives in Klaviyo (src/lib/newsletter, docs/KLAVIYO.md). Klaviyo adds the
 //   unsubscribe link and our mailing address to every campaign, so the wording below promises both.
@@ -38,8 +39,7 @@ export default function PrivacyPolicyPage() {
         <p>
           This site is run by {BUSINESS_FACTS.legalName} (&quot;{BUSINESS_FACTS.storeName}&quot;,
           &quot;we&quot;), a small family clothing business. This policy explains what we do with
-          your personal information when you visit the site, shop, or sign in. Questions? Write to us at{" "}
-          {BUSINESS_FACTS.mailingAddress}.
+          your personal information when you visit the site, shop, or sign in. You will be able to contact us through this site once we launch.
         </p>
         <p>
           Our shop has not opened yet. For now, the only personal information this site asks for is the
@@ -191,14 +191,14 @@ export default function PrivacyPolicyPage() {
         <PolicyList>
           <li>
             <strong className={strong}>See it:</strong> once the shop is open, sign in and open your account page to see your orders and store credit. For
-            anything else we hold about you, write to us at {BUSINESS_FACTS.mailingAddress} and we will send it to you.
+            anything else we hold about you, contact us once we launch and we will send it to you.
           </li>
           <li>
-            <strong className={strong}>Fix it:</strong> write to us at {BUSINESS_FACTS.mailingAddress} to tell us what is wrong and what it
+            <strong className={strong}>Fix it:</strong> contact us once we launch to tell us what is wrong and what it
             should say, and we will correct it.
           </li>
           <li>
-            <strong className={strong}>Delete it:</strong> write to us at {BUSINESS_FACTS.mailingAddress}, giving the email address you used with us,
+            <strong className={strong}>Delete it:</strong> contact us once we launch, giving the email address you used with us,
             to ask us to delete your information. There is no delete button on the site. We will confirm it is you, then delete your account,
             your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list), usually within{" "}
             {BUSINESS_FACTS.privacyRequestTime}.
@@ -220,8 +220,7 @@ export default function PrivacyPolicyPage() {
       <PolicySection title="Marketing email">
         <p>
           We send marketing emails (promotions, new arrivals and our newsletter) to people who joined our list or
-          created an account. Every marketing email will have an unsubscribe link, and you can also{" "}
-          write to us at {BUSINESS_FACTS.mailingAddress} at any time and we will take you off. We use Klaviyo
+          created an account. Every marketing email will have an unsubscribe link, which is how to stop them at any time. We use Klaviyo
           to store our email list and send these emails, and Klaviyo handles the unsubscribe link. Order and
           account emails (receipts, shipping updates, password and sign-in codes, return labels) are not
           marketing, so you will still get those. We do not send text messages.
@@ -232,7 +231,7 @@ export default function PrivacyPolicyPage() {
         <p>
           We sell clothes for kids and babies, but we sell them to adults. This site is not directed to
           children under 13, and we do not knowingly collect information from them. If you are a parent or
-          guardian and think a child has given us information, write to us at {BUSINESS_FACTS.mailingAddress} and we will delete it.
+          guardian and think a child has given us information, contact us once we launch and we will delete it.
         </p>
       </PolicySection>
 
@@ -261,7 +260,7 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Contact">
         <p>
-          Write to us at {BUSINESS_FACTS.legalName}, {BUSINESS_FACTS.mailingAddress}.
+          We are not taking messages yet. You will be able to contact us through this site once we launch. To stop our emails, use the unsubscribe link in any of them.
         </p>
       </PolicySection>
     </PolicyPage>

@@ -27,7 +27,7 @@ export const BUSINESS_FACTS = {
   /** Where customers send questions, return requests and privacy requests. */
   contactEmail: "[contact email]",
   /** Business mailing address (Orem, Utah). Shown on the Terms page only. */
-  mailingAddress: "100 Example St #100, Orem, UT 84057",
+  mailingAddress: "[Business mailing address, Orem, Utah]",
   /** How long after ordering a customer can cancel for a full refund (from STORE_CONFIG, so the policy and the code agree). */
   cancelWindow: describeMinutes(STORE_CONFIG.cancelWindowMinutes),
   /** Days after delivery that a return can be started, and that photos of a damaged or wrong item must be sent. */
