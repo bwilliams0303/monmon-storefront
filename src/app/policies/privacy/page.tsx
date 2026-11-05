@@ -2,166 +2,266 @@ import type { Metadata } from "next";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 
-// TODO (before launch): have this reviewed before launch; not legal advice.
-// Every business fact comes from src/lib/policies/business-facts.ts.
-// The vendor list below must match what the site actually uses (Stripe incl.
-// Stripe Tax, Shippo, AWS hosting/Cognito/SES, Klaviyo, Google sign-in). Update it when
-// a vendor is added or removed. Confirm the data-retention and privacy-rights
-// wording against the law that applies to the business.
+// TODO (before launch): have this reviewed by a lawyer before launch; this is starter text, not
+// legal advice. Every business fact comes from src/lib/policies/business-facts.ts.
+//
+// Every statement below was checked against the code (see the notes in each section). Keep it that
+// way: when the code changes, change the text.
+// - The vendor list must match what the site actually uses (Stripe incl. Stripe Tax, Shippo, AWS
+//   hosting/Cognito/SES/S3, Neon, Google sign-in). Update it when a vendor is added or removed.
+// - Written to cover California's CalOPPA and Delaware's DOPPA notice items (categories collected,
+//   third-party sharing, how to review and correct, Do Not Track, how changes are announced,
+//   effective date) and COPPA (children under 13). It does NOT claim a "Notice at Collection" or
+//   a CCPA/state-law rights process, because a business this size is likely under those laws'
+//   thresholds. Ask the lawyer whether that stays true as the business grows.
+// - Copied from staging for prelaunch production, which has no contact form: requests go to the
+//   mailing address. At launch, development's version (with the contact form) replaces this file.
+// - Deletion is handled by hand (there is no delete-my-account button).
+// - The email list lives in Klaviyo (src/lib/newsletter, docs/KLAVIYO.md). Klaviyo adds the
+//   unsubscribe link and our mailing address to every campaign, so the wording below promises both.
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: `What information ${BUSINESS_FACTS.storeName} collects, why, and who we share it with.`,
+  description: `What information ${BUSINESS_FACTS.storeName} collects, why, who we share it with, and how to ask us to see, fix or delete it.`,
   alternates: { canonical: "/policies/privacy" },
 };
 
 export default function PrivacyPolicyPage() {
+  const strong = "font-medium";
+
   return (
-    <PolicyPage title="Privacy policy">
+    <PolicyPage
+      title="Privacy policy"
+      lead="What we collect, why, who helps us with it, and how to ask us to change or delete it."
+    >
       <PolicySection title="Who we are">
         <p>
           This site is run by {BUSINESS_FACTS.legalName} (&quot;{BUSINESS_FACTS.storeName}&quot;,
-          &quot;we&quot;), a small clothing business based in Utah. Questions about this policy:{" "}
-          {BUSINESS_FACTS.contactEmail}.
+          &quot;we&quot;), a small family clothing business. This policy explains what we do with
+          your personal information when you visit the site, shop, or sign in. Questions? Write to us at{" "}
+          {BUSINESS_FACTS.mailingAddress}.
         </p>
-      </PolicySection>
-
-      <PolicySection title="What we collect">
-        <PolicyList>
-          <li>
-            <strong className="font-semibold">Orders:</strong> your name, email, shipping and
-            billing address, phone number if you give one, and what you bought.
-          </li>
-          <li>
-            <strong className="font-semibold">Payment:</strong> you pay on Stripe&apos;s secure
-            page. We never see or store your full card number; Stripe gives us the order result,
-            the card brand and the last four digits.
-          </li>
-          <li>
-            <strong className="font-semibold">Account:</strong> if you create an account, your
-            email and name, and your order history. Passwords are handled by our sign-in provider
-            and are never visible to us. If you choose Google sign-in, Google tells us your name
-            and email.
-          </li>
-          <li>
-            <strong className="font-semibold">Reviews:</strong> if you write a review, the rating,
-            text and your first name, which are shown publicly once approved.
-          </li>
-          <li>
-            <strong className="font-semibold">Our email list:</strong> if you join it, your email
-            address and where you joined from (our website launch page).
-          </li>
-          <li>
-            <strong className="font-semibold">Messages:</strong> anything you email us.
-          </li>
-          <li>
-            <strong className="font-semibold">Server logs:</strong> when you visit, our hosting
-            records technical details such as your IP address, browser type and the pages
-            requested, for security and troubleshooting.
-          </li>
-        </PolicyList>
-      </PolicySection>
-
-      <PolicySection title="How we use it">
-        <PolicyList>
-          <li>To take payment, calculate sales tax, ship and deliver your order.</li>
-          <li>To email you order confirmations, shipping updates and sign-in codes.</li>
-          <li>To handle returns, refunds and customer service.</li>
-          <li>To keep the site secure and prevent fraud and abuse.</li>
-          <li>To keep records the law requires, such as tax records.</li>
-          <li>To email our launch news and offers to people who joined our email list.</li>
-        </PolicyList>
         <p>
-          We don&apos;t send marketing emails unless you ask us to, by joining our email list. Every
-          marketing email has an unsubscribe link at the bottom. Use it at any time and we will stop
-          sending them.
+          Our shop has not opened yet. For now, the only personal information this site asks for is the
+          email address you give us to join our email list. The parts of this policy about orders,
+          accounts and reviews will apply once the shop opens.
         </p>
+      </PolicySection>
+
+      <PolicySection title="What we collect, and how">
+        <p>We collect only what we need to run the shop.</p>
+        <PolicyList>
+          <li>
+            <strong className={strong}>When you check out:</strong> your name, email, shipping address
+            and what you bought. Stripe collects them on its payment page and passes them to us. Stripe
+            may also pass us a billing postal code, or a phone number if your payment method or wallet
+            supplies one. We never see or store your card number. Stripe gives us the order result, the
+            amounts, and the card brand and last four digits.
+          </li>
+          <li>
+            <strong className={strong}>Order history:</strong> every order we take is saved with its
+            items, prices, tax, shipping, tracking number and status. If you ask for a return, we also
+            save the return, its reason, and any store credit code we give you.
+          </li>
+          <li>
+            <strong className={strong}>If you create an account or sign in:</strong> your email and name.
+            Your password is handled by Amazon Cognito, our sign-in service, and is never visible to us.
+            If you sign in with Google, Google tells us your name and email. For a forgotten password we
+            keep your email and a scrambled copy of each reset code, which only works for 15 minutes.
+          </li>
+          <li>
+            <strong className={strong}>Reviews:</strong> if you review something you bought, we save your
+            rating and what you write, linked to your account and the order. Once we approve it, the site
+            shows it with your first name and the date.
+          </li>
+          <li>
+            <strong className={strong}>Our email list:</strong> if you join it or create an account, we send your email address
+            to Klaviyo, which stores our list, along with where you joined from (the website or that you made an account).
+          </li>
+          <li>
+            <strong className={strong}>Messages:</strong> anything you send us.
+          </li>
+          <li>
+            <strong className={strong}>Technical information:</strong> when you use the site, your IP
+            address reaches our servers, as it does for every website. We use it to slow down repeated
+            attempts (for example guessing sign-in codes) and for security. For that, we store only a
+            scrambled version of it, not the address itself, and only for a short time. Our hosting
+            provider, AWS, also handles technical details such as your browser type and the pages
+            requested, to deliver the site and keep it running.
+          </li>
+        </PolicyList>
+      </PolicySection>
+
+      <PolicySection title="Why we use it">
+        <PolicyList>
+          <li>To take payment, work out sales tax, and pack and ship your order.</li>
+          <li>To email you order confirmations, shipping updates, return and refund notices, and sign-in or reset codes.</li>
+          <li>To handle returns, refunds, store credit and customer service.</li>
+          <li>To show reviews from people who bought the product.</li>
+          <li>To keep the site secure and to prevent fraud and abuse.</li>
+          <li>
+            To make sure the one-time welcome code for new accounts is used once per person (see below).
+          </li>
+          <li>To keep the records the law requires, such as tax records.</li>
+          <li>To send our newsletter and marketing emails, if you joined our list or created an account.</li>
+        </PolicyList>
       </PolicySection>
 
       <PolicySection title="Who we share it with">
         <p>
-          We share information only with the services that help us run the shop, and only what each
-          one needs:
+          We share information only with the services that help us run the shop, and only what each one
+          needs to do its job. Each has its own privacy policy.
         </p>
         <PolicyList>
           <li>
-            <strong className="font-semibold">Stripe</strong>: payments and Stripe Tax (sales tax
-            calculation).
+            <strong className={strong}>Stripe:</strong> takes your payment, works out sales tax from your
+            shipping address, and handles refunds. Stripe also uses its own tools to spot fraud.
           </li>
           <li>
-            <strong className="font-semibold">Shippo and the carriers</strong> (such as USPS):
-            your name, address and phone number, to buy and print shipping labels and deliver your
-            package.
+            <strong className={strong}>Shippo and the carriers (such as USPS):</strong> your name, address,
+            email and phone number if we have one, so we can buy a shipping label and deliver your package.
           </li>
           <li>
-            <strong className="font-semibold">Amazon Web Services (AWS)</strong>: hosts this
-            website and our data, provides sign-in (Amazon Cognito), and sends our emails (Amazon
-            SES).
+            <strong className={strong}>Amazon Web Services (AWS):</strong> hosts this website and stores
+            our images, runs sign-in (Amazon Cognito) and sends our emails to you (Amazon SES).
           </li>
           <li>
-            <strong className="font-semibold">Klaviyo</strong>: stores our email list (the
-            addresses of people who joined it) and sends our marketing emails. It also handles the
-            unsubscribe link in those emails.
+            <strong className={strong}>Klaviyo:</strong> stores our email list (the addresses of people who joined it or
+            created an account) and sends our marketing emails. The unsubscribe link in those emails is handled by Klaviyo.
           </li>
           <li>
-            <strong className="font-semibold">Google</strong>: only if you choose to sign in with
-            Google.
+            <strong className={strong}>Neon:</strong> the database company that stores our orders,
+            accounts and reviews.
+          </li>
+          <li>
+            <strong className={strong}>Google:</strong> only if you choose Sign in with Google.
           </li>
         </PolicyList>
         <p>
-          We do not sell your personal information, and we do not share it for advertising. We may
-          disclose information if the law requires it or to protect our rights.
+          We may also share information if the law requires it, or to protect our rights, our customers
+          or others. If the business is ever sold, your information would go to the new owner, who must
+          honor this policy.
         </p>
+      </PolicySection>
+
+      <PolicySection title="What we don't do">
+        <PolicyList>
+          <li>We do not sell your personal information.</li>
+          <li>We do not share it with anyone for advertising.</li>
+          <li>We do not use analytics tools, advertising trackers or social media pixels on this site.</li>
+          <li>We do not follow you around the web.</li>
+        </PolicyList>
       </PolicySection>
 
       <PolicySection title="Cookies">
         <p>
-          We use only the cookies the site needs to work. We do not use analytics, advertising or
-          tracking cookies.
+          We use only the cookies the site needs to work, such as your cart and staying signed in.
         </p>
-        <PolicyList>
-          <li>A cart cookie that remembers what is in your cart (kept up to 30 days).</li>
-          <li>Sign-in cookies that keep you signed in, and a short-lived one used during sign-in.</li>
-        </PolicyList>
+      </PolicySection>
+
+      <PolicySection title="Do Not Track">
         <p>
-          Stripe and Google may set their own cookies on their own pages when you pay or sign in
-          there.
+          Some browsers can send a &quot;Do Not Track&quot; signal. We don&apos;t track you across other
+          websites or over time to show you ads, so there is nothing for that signal to switch off. The
+          site treats every visitor the same way.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Welcome offer and the email record we keep">
+        <p>
+          New accounts get a one-time welcome code for 10% off one order,
+          one per email address. To stop the same person
+          claiming it again, for fraud and abuse prevention, we keep a scrambled (one-way hashed) record of the
+          email address. It can&apos;t be turned back into your email address. We keep it even after your
+          account is deleted.
         </p>
       </PolicySection>
 
       <PolicySection title="How long we keep it">
         <p>
-          We keep order records for as long as needed for taxes, accounting and customer service,
-          which is typically {"[7]"} years. Other information is kept only as long as it is useful
-          for the purposes above.
+          We keep order records for as long as tax and accounting law requires, which we expect to be{" "}
+          {BUSINESS_FACTS.recordRetentionYears} years. Account details, reviews, password reset
+          records and your email list sign-up stay until you ask us to delete them (the scrambled email record
+          above is the exception). The scrambled security
+          records that slow down repeated attempts are cleared after a short time.
         </p>
       </PolicySection>
 
-      <PolicySection title="Your choices">
+      <PolicySection title="Seeing, fixing and deleting your information">
+        <PolicyList>
+          <li>
+            <strong className={strong}>See it:</strong> once the shop is open, sign in and open your account page to see your orders and store credit. For
+            anything else we hold about you, write to us at {BUSINESS_FACTS.mailingAddress} and we will send it to you.
+          </li>
+          <li>
+            <strong className={strong}>Fix it:</strong> write to us at {BUSINESS_FACTS.mailingAddress} to tell us what is wrong and what it
+            should say, and we will correct it.
+          </li>
+          <li>
+            <strong className={strong}>Delete it:</strong> write to us at {BUSINESS_FACTS.mailingAddress}, giving the email address you used with us,
+            to ask us to delete your information. There is no delete button on the site. We will confirm it is you, then delete your account,
+            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list), usually within{" "}
+            {BUSINESS_FACTS.privacyRequestTime}.
+          </li>
+        </PolicyList>
         <p>
-          You can ask to see, correct or delete the personal information we hold about you by
-          emailing {BUSINESS_FACTS.contactEmail}. We will say yes unless we need to keep something
-          for legal or tax reasons. You can also ask us to delete your account.
+          What we can&apos;t delete: records the law makes us keep. That mostly means order records (your
+          name, shipping address, what you bought and what you paid) for {BUSINESS_FACTS.recordRetentionYears}{" "}
+          years for tax purposes. We keep those, but we take them off your account. Stripe and the carriers
+          keep their own records under their own policies.
         </p>
+        <p>
+          We also keep the scrambled email record described above, so the welcome offer can&apos;t be claimed
+          twice.
+        </p>
+        <p>You will not be treated differently for asking.</p>
       </PolicySection>
 
-      <PolicySection title="Security">
+      <PolicySection title="Marketing email">
         <p>
-          We use well-known services and encrypted connections to protect your information. No
-          system is perfectly secure, so we can&apos;t promise absolute security.
+          We send marketing emails (promotions, new arrivals and our newsletter) to people who joined our list or
+          created an account. Every marketing email will have an unsubscribe link, and you can also{" "}
+          write to us at {BUSINESS_FACTS.mailingAddress} at any time and we will take you off. We use Klaviyo
+          to store our email list and send these emails, and Klaviyo handles the unsubscribe link. Order and
+          account emails (receipts, shipping updates, password and sign-in codes, return labels) are not
+          marketing, so you will still get those. We do not send text messages.
         </p>
       </PolicySection>
 
       <PolicySection title="Children">
         <p>
-          This site is not meant for children under 13, and we do not knowingly collect their
-          information.
+          We sell clothes for kids and babies, but we sell them to adults. This site is not directed to
+          children under 13, and we do not knowingly collect information from them. If you are a parent or
+          guardian and think a child has given us information, write to us at {BUSINESS_FACTS.mailingAddress} and we will delete it.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Security">
+        <p>
+          We use well-known services and encrypted connections to protect your information. Payment is
+          handled on Stripe&apos;s page, not ours. No system is perfectly secure, so we can&apos;t promise
+          absolute security. If a data breach affects your information, we will tell you as the law requires.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Where we ship, and where your data goes">
+        <p>
+          We sell to customers in the United States only. Our service providers may process information
+          in the United States.
         </p>
       </PolicySection>
 
       <PolicySection title="Changes">
         <p>
-          If we change this policy we will update the date at the top of this page.
+          If we change this policy, we will update the date at the top of this page. For a big change,
+          such as a new way of using your information, we will also put a notice on the site before it
+          takes effect.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="Contact">
+        <p>
+          Write to us at {BUSINESS_FACTS.legalName}, {BUSINESS_FACTS.mailingAddress}.
         </p>
       </PolicySection>
     </PolicyPage>
