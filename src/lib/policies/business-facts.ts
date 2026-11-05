@@ -23,7 +23,7 @@ export const BUSINESS_FACTS = {
   /** Shown as the name of the shop. */
   storeName: SITE_NAME,
   /** The registered business name (the same one entered in Stripe Tax settings). */
-  legalName: "[Business legal name]",
+  legalName: "Mon Mon LLC",
   /** Where customers send questions, return requests and privacy requests. */
   contactEmail: "[contact email]",
   /** Business mailing address (Orem, Utah). Shown on the Terms page only. */
@@ -42,8 +42,12 @@ export const BUSINESS_FACTS = {
   transitTime: "[2 to 7 business days]",
   /** How long a refund to the card takes to show up after we send it (damaged or wrong items only; other returns get store credit). */
   refundProcessingDays: "[5 to 10 business days]",
+  /** Years order records are kept for tax law (Privacy policy). */
+  recordRetentionYears: "7",
+  /** How quickly we answer a request to see, fix or delete personal information (Privacy policy). */
+  privacyRequestTime: "30 days",
   /** Date the policies take effect. Update it whenever the text changes. */
-  effectiveDate: "[Effective date]",
+  effectiveDate: "November 4, 2026",
   /** State whose law governs the Terms. */
   governingState: "Utah",
   /** County whose courts hear disputes, if the lawyer wants one named. */
