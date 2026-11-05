@@ -5,7 +5,7 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 // TODO (before launch): have this reviewed before launch; not legal advice.
 // Every business fact comes from src/lib/policies/business-facts.ts.
 // The vendor list below must match what the site actually uses (Stripe incl.
-// Stripe Tax, Shippo, AWS hosting/Cognito/SES, Google sign-in). Update it when
+// Stripe Tax, Shippo, AWS hosting/Cognito/SES, Klaviyo, Google sign-in). Update it when
 // a vendor is added or removed. Confirm the data-retention and privacy-rights
 // wording against the law that applies to the business.
 
@@ -48,6 +48,10 @@ export default function PrivacyPolicyPage() {
             text and your first name, which are shown publicly once approved.
           </li>
           <li>
+            <strong className="font-semibold">Our email list:</strong> if you join it, your email
+            address and where you joined from (our website launch page).
+          </li>
+          <li>
             <strong className="font-semibold">Messages:</strong> anything you email us.
           </li>
           <li>
@@ -65,8 +69,13 @@ export default function PrivacyPolicyPage() {
           <li>To handle returns, refunds and customer service.</li>
           <li>To keep the site secure and prevent fraud and abuse.</li>
           <li>To keep records the law requires, such as tax records.</li>
+          <li>To email our launch news and offers to people who joined our email list.</li>
         </PolicyList>
-        <p>We don&apos;t send marketing emails unless you ask us to.</p>
+        <p>
+          We don&apos;t send marketing emails unless you ask us to, by joining our email list. Every
+          marketing email has an unsubscribe link at the bottom. Use it at any time and we will stop
+          sending them.
+        </p>
       </PolicySection>
 
       <PolicySection title="Who we share it with">
@@ -88,6 +97,11 @@ export default function PrivacyPolicyPage() {
             <strong className="font-semibold">Amazon Web Services (AWS)</strong>: hosts this
             website and our data, provides sign-in (Amazon Cognito), and sends our emails (Amazon
             SES).
+          </li>
+          <li>
+            <strong className="font-semibold">Klaviyo</strong>: stores our email list (the
+            addresses of people who joined it) and sends our marketing emails. It also handles the
+            unsubscribe link in those emails.
           </li>
           <li>
             <strong className="font-semibold">Google</strong>: only if you choose to sign in with

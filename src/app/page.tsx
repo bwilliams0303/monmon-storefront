@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FullLogo } from "@/components/brand/logo";
+import { PrelaunchHome } from "@/components/prelaunch/prelaunch-home";
 import { ProductGrid } from "@/components/product-grid";
 import { getActiveProducts } from "@/lib/catalog/queries";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+import { isPrelaunch } from "@/lib/stage";
 
 export const metadata: Metadata = {
   title: { absolute: SITE_NAME },
@@ -15,6 +17,9 @@ export const metadata: Metadata = {
 const FEATURED_COUNT = 4;
 
 export default async function HomePage() {
+  // Prelaunch mode: the signup page, before anything reads the database.
+  if (isPrelaunch()) return <PrelaunchHome />;
+
   const featured = await getActiveProducts({ limit: FEATURED_COUNT });
 
   return (
