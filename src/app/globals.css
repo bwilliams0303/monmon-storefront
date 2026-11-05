@@ -14,6 +14,7 @@
 }
 
 @theme {
+  --color-warm-white: #fbf8f1; /* prelaunch page background (src/components/prelaunch) */
   --color-cream: #f7f3ea; /* main background */
   --color-oat: #efeadf; /* quiet panels, product cards */
   --color-olive: #556037; /* brand ink: logo, headings, buttons */

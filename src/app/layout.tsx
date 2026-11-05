@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
 import { BrowseOnlyBanner } from "@/components/browse-only-banner";
+import { PrelaunchFooter, PrelaunchShell } from "@/components/prelaunch/shell";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
-import { isBrowseOnly, isIndexable } from "@/lib/stage";
+import { isBrowseOnly, isIndexable, isPrelaunch } from "@/lib/stage";
 import "./globals.css";
 
 // The header reads collections from the database and stock must be fresh, so
@@ -35,24 +36,39 @@ export function generateMetadata(): Metadata {
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  // Prelaunch mode (PRELAUNCH=true, production only): no banner, header or footer of the shop. The
+  // site header reads the database; the signup page must not need one to render.
+  const prelaunch = isPrelaunch();
   return (
     <html
       lang="en"
       className={`${jost.variable} ${cormorant.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">
+      <body
+        className="flex min-h-full flex-col"
+        style={prelaunch ? { background: "var(--color-warm-white)" } : undefined}
+      >
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:bg-cream focus:px-3 focus:py-2 focus:text-moss focus:outline-2 focus:outline-olive"
         >
           Skip to content
         </a>
-        {isBrowseOnly() ? <BrowseOnlyBanner /> : null}
-        <SiteHeader />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6 sm:py-16">
-          {children}
-        </main>
-        <SiteFooter />
+        {prelaunch ? (
+          <>
+            <PrelaunchShell>{children}</PrelaunchShell>
+            <PrelaunchFooter />
+          </>
+        ) : (
+          <>
+            {isBrowseOnly() ? <BrowseOnlyBanner /> : null}
+            <SiteHeader />
+            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6 sm:py-16">
+              {children}
+            </main>
+            <SiteFooter />
+          </>
+        )}
       </body>
     </html>
   );

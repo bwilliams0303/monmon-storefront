@@ -1,6 +1,7 @@
 import {
   adminEmails,
   databaseUrl,
+  klaviyoPrivateKey,
   passwordResetSecret,
   shippoApiToken,
   stripeSecretKey,
@@ -10,6 +11,8 @@ import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
 import { sesIdentitiesArn, sesSender, siteDomain, siteRedirectDomains, siteUrl } from "./domain";
 import { paymentsEnvironment } from "./payments";
+import { klaviyoListId } from "./newsletter";
+import { prelaunchEnvironment } from "./store";
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {
@@ -41,12 +44,17 @@ export const site = new sst.aws.Nextjs("Web", {
     // (unless production is on test keys: PAYMENTS_TEST_MODE, infra/payments.ts).
     APP_STAGE: $app.stage,
     ...paymentsEnvironment,
+    // Prelaunch mode (production only): a signup page and nothing else. See infra/store.ts.
+    ...prelaunchEnvironment,
     DATABASE_URL: databaseUrl.value,
     STRIPE_SECRET_KEY: stripeSecretKey.value,
     STRIPE_WEBHOOK_SECRET: stripeWebhookSecret.value,
     SHIPPO_API_TOKEN: shippoApiToken.value,
     ADMIN_EMAILS: adminEmails.value,
     PASSWORD_RESET_SECRET: passwordResetSecret.value,
+    // Email list sign-ups (src/lib/newsletter/klaviyo.ts). Web function only.
+    KLAVIYO_PRIVATE_KEY: klaviyoPrivateKey.value,
+    KLAVIYO_LIST_ID: klaviyoListId,
     IMAGES_BUCKET: imagesBucket.name,
     IMAGES_CDN_URL: imagesCdnUrl,
     COGNITO_USER_POOL_ID: userPool.id,
