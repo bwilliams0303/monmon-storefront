@@ -175,7 +175,7 @@ export default function PrivacyPolicyPage() {
           {BUSINESS_FACTS.recordRetentionYears} years. Account details, reviews, password reset
           records and your email list sign-up stay until you ask us to delete them (the scrambled email record
           above is the exception). The scrambled security
-          records that slow down repeated attempts are cleared after a short time. If we don&apos;t launch, we will delete any and all data we have about you, as explained under &quot;Contacting us and our launch&quot; below.
+          records that slow down repeated attempts are cleared after a short time.
         </p>
       </PolicySection>
 
@@ -250,7 +250,7 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Contacting us and our launch">
         <p>
-          We are not taking messages yet. We plan to launch later this month, in November 2026, and we will offer a way to contact us when we do. If we don&apos;t launch, we will scrub and delete any and all data we have about you, so we don&apos;t keep your information. To stop our emails at any time, use the unsubscribe link in any of them.
+          We are not taking messages yet. We plan to launch later this month, in November 2026, and we will offer a way to contact us when we do. To stop our emails at any time, use the unsubscribe link in any of them.
         </p>
       </PolicySection>
     </PolicyPage>
