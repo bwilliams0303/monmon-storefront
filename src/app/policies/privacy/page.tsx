@@ -7,7 +7,7 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //
 // Every statement below was checked against the code (see the notes in each section). Keep it that
 // way: when the code changes, change the text.
-// - The vendor list must match what the site actually uses (Stripe incl. Stripe Tax, Shippo, AWS
+// - The vendor list must match what the site actually uses (Stripe incl. Stripe Tax, AWS
 //   hosting/Cognito/SES/S3, Neon, Google sign-in). Update it when a vendor is added or removed.
 // - Written to cover California's CalOPPA and Delaware's DOPPA notice items (categories collected,
 //   third-party sharing, how to review and correct, Do Not Track, how changes are announced,
@@ -52,16 +52,13 @@ export default function PrivacyPolicyPage() {
         <p>We collect only what we need to run the shop.</p>
         <PolicyList>
           <li>
-            <strong className={strong}>When you check out:</strong> your name, email, shipping address
-            and what you bought. Stripe collects them on its payment page and passes them to us. Stripe
+            <strong className={strong}>When you check out:</strong> your name, email and what you bought. Stripe collects them on its payment page and passes them to us. Stripe
             may also pass us a billing postal code, or a phone number if your payment method or wallet
             supplies one. We never see or store your card number. Stripe gives us the order result, the
             amounts, and the card brand and last four digits.
           </li>
           <li>
-            <strong className={strong}>Order history:</strong> every order we take is saved with its
-            items, prices, tax, shipping, tracking number and status. If you ask for a return, we also
-            save the return, its reason, and any store credit code we give you.
+            <strong className={strong}>Order history:</strong> every order we take is saved with its items, prices, tax and status.
           </li>
           <li>
             <strong className={strong}>If you create an account or sign in:</strong> your email and name.
@@ -94,9 +91,9 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Why we use it">
         <PolicyList>
-          <li>To take payment, work out sales tax, and pack and ship your order.</li>
-          <li>To email you order confirmations, shipping updates, return and refund notices, and sign-in or reset codes.</li>
-          <li>To handle returns, refunds, store credit and customer service.</li>
+          <li>To take payment and work out sales tax.</li>
+          <li>To email you order confirmations and sign-in or reset codes.</li>
+          <li>To handle customer service.</li>
           <li>To show reviews from people who bought the product.</li>
           <li>To keep the site secure and to prevent fraud and abuse.</li>
           <li>
@@ -114,12 +111,7 @@ export default function PrivacyPolicyPage() {
         </p>
         <PolicyList>
           <li>
-            <strong className={strong}>Stripe:</strong> takes your payment, works out sales tax from your
-            shipping address, and handles refunds. Stripe also uses its own tools to spot fraud.
-          </li>
-          <li>
-            <strong className={strong}>Shippo and the carriers (such as USPS):</strong> your name, address,
-            email and phone number if we have one, so we can buy a shipping label and deliver your package.
+            <strong className={strong}>Stripe:</strong> takes your payment and works out sales tax. Stripe also uses its own tools to spot fraud.
           </li>
           <li>
             <strong className={strong}>Amazon Web Services (AWS):</strong> hosts this website and stores
@@ -183,14 +175,14 @@ export default function PrivacyPolicyPage() {
           {BUSINESS_FACTS.recordRetentionYears} years. Account details, reviews, password reset
           records and your email list sign-up stay until you ask us to delete them (the scrambled email record
           above is the exception). The scrambled security
-          records that slow down repeated attempts are cleared after a short time.
+          records that slow down repeated attempts are cleared after a short time. If we don&apos;t launch, we will delete any and all data we have about you, as explained under &quot;Contacting us and our launch&quot; below.
         </p>
       </PolicySection>
 
       <PolicySection title="Seeing, fixing and deleting your information">
         <PolicyList>
           <li>
-            <strong className={strong}>See it:</strong> once the shop is open, sign in and open your account page to see your orders and store credit. For
+            <strong className={strong}>See it:</strong> once the shop is open, sign in and open your account page to see your orders. For
             anything else we hold about you, contact us once we launch and we will send it to you.
           </li>
           <li>
@@ -205,10 +197,8 @@ export default function PrivacyPolicyPage() {
           </li>
         </PolicyList>
         <p>
-          What we can&apos;t delete: records the law makes us keep. That mostly means order records (your
-          name, shipping address, what you bought and what you paid) for {BUSINESS_FACTS.recordRetentionYears}{" "}
-          years for tax purposes. We keep those, but we take them off your account. Stripe and the carriers
-          keep their own records under their own policies.
+          What we can&apos;t delete: records the law makes us keep. That mostly means order records (your name, what you bought and what you paid) for {BUSINESS_FACTS.recordRetentionYears}{" "}
+          years for tax purposes. We keep those, but we take them off your account. Stripe keeps its own records under its own policies.
         </p>
         <p>
           We also keep the scrambled email record described above, so the welcome offer can&apos;t be claimed
@@ -222,7 +212,7 @@ export default function PrivacyPolicyPage() {
           We send marketing emails (promotions, new arrivals and our newsletter) to people who joined our list or
           created an account. Every marketing email will have an unsubscribe link, which is how to stop them at any time. We use Klaviyo
           to store our email list and send these emails, and Klaviyo handles the unsubscribe link. Order and
-          account emails (receipts, shipping updates, password and sign-in codes, return labels) are not
+          account emails (receipts, password and sign-in codes) are not
           marketing, so you will still get those. We do not send text messages.
         </p>
       </PolicySection>
@@ -243,9 +233,9 @@ export default function PrivacyPolicyPage() {
         </p>
       </PolicySection>
 
-      <PolicySection title="Where we ship, and where your data goes">
+      <PolicySection title="Where your data goes">
         <p>
-          We sell to customers in the United States only. Our service providers may process information
+          Our service providers may process information
           in the United States.
         </p>
       </PolicySection>
@@ -258,9 +248,9 @@ export default function PrivacyPolicyPage() {
         </p>
       </PolicySection>
 
-      <PolicySection title="Contact">
+      <PolicySection title="Contacting us and our launch">
         <p>
-          We are not taking messages yet. You will be able to contact us through this site once we launch. To stop our emails, use the unsubscribe link in any of them.
+          We are not taking messages yet. We plan to launch later this month, in November 2026, and we will offer a way to contact us when we do. If we don&apos;t launch, we will scrub and delete any and all data we have about you, so we don&apos;t keep your information. To stop our emails at any time, use the unsubscribe link in any of them.
         </p>
       </PolicySection>
     </PolicyPage>
