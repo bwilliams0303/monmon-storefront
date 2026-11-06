@@ -104,6 +104,38 @@ body {
     outline: 2px solid var(--color-olive);
     outline-offset: 3px;
   }
+
+  /* From the mobile-native checklist: no grey flash on tap (the buttons have their own :active
+     feedback), no double-tap-zoom delay on controls, and no text selection when a button is
+     long-pressed. Content text stays selectable. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a,
+  button,
+  [role="button"],
+  summary,
+  label,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+  button,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Balanced headings and no one-word last lines in paragraphs. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
 }
 
 /*
@@ -157,8 +189,10 @@ body {
     text-underline-offset: 6px;
     text-decoration-thickness: 1px;
   }
-  .link-caps:hover {
-    color: var(--color-olive-deep);
+  @media (hover: hover) {
+    .link-caps:hover {
+      color: var(--color-olive-deep);
+    }
   }
 
   /* Heading: Cormorant Garamond Medium, sentence case, Olive. Set the size with text-* utilities. */
@@ -203,22 +237,27 @@ body {
     transition:
       background-color 150ms ease,
       border-color 150ms ease,
-      color 150ms ease;
+      color 150ms ease,
+      transform 100ms ease-out;
   }
   .btn-primary {
     background: var(--color-olive);
     color: var(--color-warm-white);
   }
-  .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--color-olive-deep);
-    border-color: var(--color-olive-deep);
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--color-olive-deep);
+      border-color: var(--color-olive-deep);
+    }
   }
   .btn-secondary {
     background: transparent;
     color: var(--color-olive);
   }
-  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--color-linen);
+  @media (hover: hover) {
+    .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--color-linen);
+    }
   }
   /* On the Olive join band. */
   .btn-light {
@@ -226,10 +265,20 @@ body {
     border-color: var(--color-warm-white);
     color: var(--color-olive);
   }
-  .btn-light:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--color-linen);
-    border-color: var(--color-linen);
+  @media (hover: hover) {
+    .btn-light:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--color-linen);
+      border-color: var(--color-linen);
+    }
   }
+  /* Press feedback: a small squeeze while the button or chip is held down (not when disabled). */
+  .btn-primary:active:not(:disabled):not([aria-disabled="true"]),
+  .btn-secondary:active:not(:disabled):not([aria-disabled="true"]),
+  .btn-light:active:not(:disabled):not([aria-disabled="true"]),
+  .chip:active {
+    transform: scale(0.98);
+  }
+
   /* Disabled primary: a solid Oat fill with Stone text at full strength (4.9:1), not a faded Olive. */
   .btn-primary:disabled,
   .btn-primary[aria-disabled="true"] {
@@ -276,10 +325,13 @@ body {
     background: transparent;
     transition:
       background-color 150ms ease,
-      border-color 150ms ease;
+      border-color 150ms ease,
+      transform 100ms ease-out;
   }
-  .chip:hover {
-    border-color: var(--color-olive);
+  @media (hover: hover) {
+    .chip:hover {
+      border-color: var(--color-olive);
+    }
   }
   .chip[aria-pressed="true"],
   .chip[aria-current="page"],

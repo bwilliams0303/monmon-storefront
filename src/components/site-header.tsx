@@ -8,7 +8,7 @@ import { HelpMenu } from "@/components/help-menu";
 import { MobileMenu } from "@/components/mobile-menu";
 import { SHOP_LINKS } from "@/lib/nav";
 
-const navLink = "nav-caps whitespace-nowrap py-2 text-moss underline-offset-[6px] hover:text-olive hover:underline";
+const navLink = "nav-caps inline-block whitespace-nowrap py-2 text-moss underline-offset-[6px] hover:text-olive hover:underline";
 const iconLink =
   "relative inline-flex h-11 w-11 items-center justify-center text-moss hover:text-olive";
 
