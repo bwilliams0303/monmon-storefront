@@ -1,0 +1,121 @@
+---
+name: Mon Mon
+colors:
+  warm-white: "#fbf8f1"
+  cream: "#f7f3ea"
+  linen: "#f4eee0"
+  oat: "#efeadf"
+  photo: "#ece6da"
+  olive: "#556037"
+  olive-deep: "#3e4730"
+  moss: "#49513f"
+  sage: "#79816b"
+  stone: "#6b6550"
+  lemon: "#eed084"
+  lemon-soft: "#f4e5c0"
+  line: "#e6dfd0"
+  line-strong: "#d9d1bf"
+typography:
+  display:
+    fontFamily: "Cormorant Garamond, Georgia, serif"
+    fontSize: 64px
+    fontWeight: 500
+    lineHeight: 68px
+  headline:
+    fontFamily: "Cormorant Garamond, Georgia, serif"
+    fontSize: 36px
+    fontWeight: 500
+    lineHeight: 42px
+  body:
+    fontFamily: "Jost, system-ui, sans-serif"
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 26px
+  label:
+    fontFamily: "Jost, system-ui, sans-serif"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
+    letterSpacing: 0.14em
+rounded:
+  button: 4px
+  pill: 999px
+components:
+  button-primary:
+    backgroundColor: "{colors.olive}"
+    textColor: "{colors.warm-white}"
+    rounded: "{rounded.button}"
+    height: 48px
+  button-primary-hover:
+    backgroundColor: "{colors.olive-deep}"
+  badge:
+    backgroundColor: "{colors.lemon-soft}"
+    textColor: "{colors.moss}"
+    rounded: "{rounded.pill}"
+---
+
+# Design System: Mon Mon
+
+## Overview
+
+**Creative North Star: "Everything should look like the logo."** Lots of warm white space, one quiet green, a little lemon. It should feel like a high-end sleepwear house: soft, careful and quietly confident.
+
+This file is a summary for design tools. The sources are the owner's "Mon Mon Style Guide v4" and `docs/brand/USAGE.md`.
+
+**The warm palette is deliberate.** Warm white and Cormorant are the brand, not a default. Don't flag them as generic or replace them unless the owner has asked for a new direction.
+
+### Where the code intentionally differs from the style guide
+
+Keep the code's version. Don't "correct" these back:
+
+| Item | Style guide | Code | Why |
+|---|---|---|---|
+| Stone | `#6E6852` | `#6b6550` | Needed for AA contrast on Photo and Lemon Soft |
+| Header logo | Full logo | Typeset `<Logo />` | `USAGE.md`: don't change or swap it |
+| Wordmark spacing | About 0.18em | 0.32em | `USAGE.md`: don't touch `.wordmark` |
+
+## Colors
+
+One green, one lemon. The rough balance is 80% warm white and cream, 15% green and 5% lemon.
+
+- **Warm White** is the page. It's never stark white and never heavy cream.
+- **Linen** separates the header, the footer and the odd band. **Cream** and **Oat** are for quiet panels.
+- **Olive** is the brand ink: headings, links, buttons, the announcement bar and the join band.
+- **Moss** is body text. **Stone** is muted text. **Sage** is for icons, field borders and dividers, and for text only at 24px and up.
+- **The One Lemon Rule:** lemon appears once per layout, as a small accent fill. It's never text.
+
+## Typography
+
+**Two fonts, no tricks.** Cormorant Garamond for headings and the wordmark, Jost for everything else.
+
+- Headings are sentence case, Medium weight and never italic.
+- Jost is Regular, with 500 only for a word of emphasis.
+- Small capitals are only for eyebrows, navigation, badges, tags and footer column titles.
+
+## Elevation
+
+Flat. Depth comes from tonal layers and hairlines. **The No-Shadow Rule:** no drop shadows and no gradients.
+
+Open question for the owner: `src/components/welcome-popup.tsx` and the admin orders screens currently use shadows.
+
+## Components
+
+Use the classes listed in `docs/brand/USAGE.md`: `.btn-primary`, `.btn-secondary`, `.btn-light`, `.tag`, `.chip`, `.badge`, `.input`, `.card`, `.photo-frame`, `.heading-serif`, `.label-caps`, `.link-caps` and `.nav-caps`.
+
+Motion answers a person's action, such as a hover colour or opening a menu. Respect `prefers-reduced-motion`.
+
+## Layout
+
+- **The Empty Space Rule:** if a layout feels full, take something out.
+- The page width is 1280px, with 16px gutters on phones and 32px from `sm` up.
+- Sections sit about 96 to 120px apart on desktop and about 64px on phones.
+- The homepage order is: announcement bar, full-width lifestyle photo, benefits, the three prints, close-up details, "made to match", email sign-up, footer.
+- Image-heavy and text-light: no empty sections, repeated taglines or fake press logos.
+
+## Do's and Don'ts
+
+- **Do** keep 44px touch targets and the 2px Olive focus ring.
+- **Do** use real photos with faces cropped out or turned away.
+- **Don't** use italics, script fonts, shadows, gradients or a third font.
+- **Don't** put the logo on a busy photo, recolor the lemon or outline it.
+- **Don't** fade text with opacity or use Sage for small text.
