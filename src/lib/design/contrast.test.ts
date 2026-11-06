@@ -49,6 +49,7 @@ const textPairs: Pair[] = [
   { fg: "olive", bg: "warm-white", min: 4.5, note: "btn-secondary, btn-light" },
   { fg: "olive", bg: "linen", min: 4.5, note: "btn-secondary and btn-light hover" },
   { fg: "olive-deep", bg: "linen", min: 4.5, note: "link-caps hover" },
+  { fg: "stone", bg: "oat", min: 4.5, note: "disabled btn-primary (Stone on Oat)" },
   // Badges and notices.
   { fg: "moss", bg: "lemon-soft", min: 4.5, note: "badge, notices" },
   // Form fields.

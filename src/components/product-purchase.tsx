@@ -88,9 +88,10 @@ export function ProductPurchase({
     syncUrl({ color, size: next });
   }
 
+  // Empty until a size is chosen: the button already says "Select a size".
   let availabilityText: string;
   if (!variant) {
-    availabilityText = size ? "Not available in this color" : "Select a size";
+    availabilityText = size ? "Not available in this color" : "";
   } else if (available <= 0) {
     availabilityText = "Sold out";
   } else if (available <= LOW_STOCK_THRESHOLD) {
@@ -200,7 +201,7 @@ export function ProductPurchase({
 
         <p
           aria-live="polite"
-          className={`mt-6 text-small ${
+          className={`mt-6 min-h-[22px] text-small ${
             variant && available <= 0
               ? "font-medium text-moss"
               : variant && available <= LOW_STOCK_THRESHOLD
