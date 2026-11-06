@@ -10,6 +10,7 @@ import { getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
 import { cartNotice } from "@/lib/cart/notices";
 import { readCart, readDiscountCode } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
+import { AUDIENCES } from "@/lib/catalog/shop";
 import { checkoutAllowedFor } from "@/lib/checkout/access";
 import { freeShippingMessage, itemsTotalAfterDiscount, type DiscountAmount } from "@/lib/checkout/free-shipping";
 import { getDb } from "@/lib/db";
@@ -68,6 +69,13 @@ export default async function CartPage(props: PageProps<"/cart">) {
           {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
           <h1 className="heading-serif text-[40px] sm:text-[52px]">Your cart is empty</h1>
           <p className="mt-4 text-stone">Add something you love and it will show up here.</p>
+          <nav aria-label="Shop by who it's for" className="mt-6 flex flex-wrap justify-center gap-2">
+            {AUDIENCES.map((audience) => (
+              <Link key={audience.slug} href={`/collections/${audience.slug}`} className="chip">
+                {audience.label}
+              </Link>
+            ))}
+          </nav>
           <Link href="/collections/all" className="btn-primary mt-8">
             Keep shopping
           </Link>
@@ -98,7 +106,8 @@ export default async function CartPage(props: PageProps<"/cart">) {
       {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
 
       <div className="mt-8 grid gap-10 sm:mt-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
-        <ul className="divide-y divide-line border-y border-line">
+        {/* self-start: don't stretch to the summary's height, or the bottom hairline floats far below the last item. */}
+        <ul className="divide-y divide-line border-y border-line self-start">
           {detail.lines.map((line) => {
             const warning = lineWarning(line);
             const unavailable = line.status === "unavailable";
@@ -187,7 +196,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                       <input type="hidden" name="variantId" value={line.variantId} />
                       <button
                         type="submit"
-                        className="link-caps inline-flex min-h-11 items-center px-1 text-stone"
+                        className="link-caps inline-flex min-h-11 items-center pr-1 text-stone"
                       >
                         Remove
                         <span className="sr-only"> {itemName}</span>
