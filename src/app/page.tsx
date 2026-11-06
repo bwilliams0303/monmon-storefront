@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import { Benefits } from "@/components/home/benefits";
-import { BrandNote } from "@/components/home/brand-note";
-import { Details } from "@/components/home/details";
-import { Hero } from "@/components/home/hero";
-import { MadeToMatch } from "@/components/home/made-to-match";
-import { Prints } from "@/components/home/prints";
+import { MorningClose } from "@/components/home/morning-close";
+import { NightHero } from "@/components/home/night-hero";
+import { PrintBands } from "@/components/home/print-bands";
 import { getActiveProducts, getPrintSummaries } from "@/lib/catalog/queries";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
@@ -24,12 +21,9 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero />
-      <Benefits />
-      <Prints prints={prints} favorites={favorites} />
-      <Details />
-      <MadeToMatch prints={prints} />
-      <BrandNote />
+      <NightHero />
+      <PrintBands prints={prints} favorites={favorites} />
+      <MorningClose />
     </>
   );
 }

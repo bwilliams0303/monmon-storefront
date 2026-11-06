@@ -341,6 +341,17 @@ body {
     color: var(--color-warm-white);
   }
 
+  /* A chip on an Olive band (the home page's night-to-morning bands): Warm White text, on-olive outline. */
+  .chip-on-olive {
+    border-color: var(--color-on-olive-line);
+    color: var(--color-on-olive);
+  }
+  @media (hover: hover) {
+    .chip-on-olive:hover {
+      border-color: var(--color-on-olive);
+    }
+  }
+
   /* Badge on a photo ("Limited run", "New", "Sold out"): Lemon Soft wash, Moss capitals. */
   .badge {
     display: inline-flex;

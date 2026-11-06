@@ -44,7 +44,8 @@ const textPairs: Pair[] = [
   // Buttons and bands on Olive.
   { fg: "warm-white", bg: "olive", min: 4.5, note: "btn-primary, announcement bar, active chip" },
   { fg: "warm-white", bg: "olive-deep", min: 4.5, note: "btn-primary hover" },
-  { fg: "on-olive", bg: "olive", min: 4.5, note: "join band text" },
+  { fg: "on-olive", bg: "olive", min: 4.5, note: "join band text; home print band name and chips" },
+  { fg: "warm-white", bg: "olive-deep", min: 4.5, note: "home night hero: headline, line, button focus" },
   { fg: "on-olive-muted", bg: "olive", min: 4.5, note: "join band small print" },
   { fg: "olive", bg: "warm-white", min: 4.5, note: "btn-secondary, btn-light" },
   { fg: "olive", bg: "linen", min: 4.5, note: "btn-secondary and btn-light hover" },
@@ -121,6 +122,12 @@ describe("non-text (3:1): icons, field borders, focus indicators", () => {
   }
   it("focus outline (warm-white) on olive", () => {
     expect(contrastRatio(c("warm-white"), c("olive"))).toBeGreaterThanOrEqual(3);
+  });
+  it("focus outline (warm-white) on olive-deep (home night hero)", () => {
+    expect(contrastRatio(c("warm-white"), c("olive-deep"))).toBeGreaterThanOrEqual(3);
+  });
+  it("chip outline on the home Olive band (on-olive-line) on olive", () => {
+    expect(contrastRatio(c("on-olive-line"), c("olive"))).toBeGreaterThanOrEqual(3);
   });
   it("field border on the join band (on-olive-line) on olive", () => {
     expect(contrastRatio(c("on-olive-line"), c("olive"))).toBeGreaterThanOrEqual(3);
