@@ -246,7 +246,7 @@ body {
     cursor: not-allowed;
   }
 
-  /* Pill tag (sizes, "Women", "Matches") and the filter chip. A chip is a <button> or <a> with
+  /* Pill tag (sizes, "Women", "Also in") and the filter chip. A chip is a <button> or <a> with
      aria-pressed / aria-current when selected. */
   .tag,
   .chip {

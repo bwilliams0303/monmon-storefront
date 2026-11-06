@@ -83,6 +83,10 @@ export function CatalogListing({
                 ))}
               </>
             ) : null}
+            {showPrints && view.audienceOptions.length > 1 ? (
+              // Decorative. A hairline between prints and audiences; on phones it is a line break instead.
+              <span aria-hidden="true" className="mx-1 w-px self-stretch bg-line-strong max-sm:m-0 max-sm:h-0 max-sm:w-full max-sm:self-auto" />
+            ) : null}
             {view.audienceOptions.length > 1
               ? view.audienceOptions.map((audience) => {
                   const on = active.for === audience.slug;

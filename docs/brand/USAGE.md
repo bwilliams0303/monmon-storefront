@@ -76,7 +76,7 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 | `.btn-primary` | Olive fill, Warm White text, 4px corners, 48px tall |
 | `.btn-secondary` | Olive outline and text |
 | `.btn-light` | Warm White fill on the Olive band |
-| `.tag` | Pill outline (sizes, "Women", "Matches" items) |
+| `.tag` | Pill outline (sizes, "Women", "Also in" items) |
 | `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current` |
 | `.badge` | Lemon Soft pill in small capitals, on a photo's top-left corner |
 | `.input` | Cream field, `line-strong` border, 4px corners, 48px tall |

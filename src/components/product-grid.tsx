@@ -6,7 +6,7 @@ import { ProductImage } from "./product-image";
 /** A card's product plus an optional one-line detail (its description, cut to one line by CSS). */
 export type GridProduct = ProductCardData & { detail?: string };
 
-/** "Matches" tag: another audience that has the same print as this product. */
+/** "Also in" tag: another audience that has the same print as this product. */
 export type ProductMatch = { label: string; href: string; ariaLabel: string };
 
 function ProductCard({
@@ -50,7 +50,7 @@ function ProductCard({
       </Link>
       {matches.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-label text-stone">
-          <span>Matches</span>
+          <span>Also in</span>
           {matches.map((match) => (
             <Link
               key={match.href}
@@ -70,7 +70,7 @@ function ProductCard({
 
 /**
  * `headingLevel` is the level of each product name: h2 under a page h1, h3 under an h2 section.
- * `matches` maps a product id to its "Matches" tags (see buildMatches in components/catalog).
+ * `matches` maps a product id to its "Also in" tags (see buildMatches in components/catalog).
  */
 export function ProductGrid({
   products,
