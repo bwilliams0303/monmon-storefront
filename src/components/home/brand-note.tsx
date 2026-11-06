@@ -12,7 +12,7 @@ export function BrandNote() {
         For the quiet hours.
       </h2>
       <p className="max-w-[560px] text-stone">
-        Cool against the skin, with a soft, fluid drape: viscose from bamboo, made for winding down together.
+        Silky-soft against the skin, with a fluid drape: viscose from bamboo, made for winding down together.
       </p>
       <Link href="/about" className="link-caps">
         Our story

@@ -71,7 +71,7 @@ const seedCollections = [
     slug: "women",
     name: "Women",
     description:
-      "Smooth viscose from bamboo, finished with our signature scalloped collar. Cool against the skin, and polished enough to linger in all morning.",
+      "Smooth viscose from bamboo, finished with our signature scalloped collar. Silky-soft against the skin, and polished enough to linger in all morning.",
   },
   {
     slug: "men",

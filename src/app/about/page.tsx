@@ -20,9 +20,9 @@ const PILLARS = [
     body: "Sizes from baby to adult, so the whole family can wake up matching.",
   },
   {
-    title: "Cool to the touch",
+    title: "Silky-soft to the touch",
     Icon: LeafIcon,
-    body: "Viscose from bamboo: smooth, cool and breathable through the night.",
+    body: "Viscose from bamboo: silky-soft and breathable through the night.",
   },
   {
     title: "Small batches",
@@ -54,7 +54,7 @@ export default function AboutPage() {
           </p>
           {/* TODO (owner): confirm which sets are viscose from bamboo. */}
           <p className="text-body text-stone">
-            Our adult and baby sets are made from viscose from bamboo, smooth and cool against the skin and gentle
+            Our adult and baby sets are made from viscose from bamboo, silky-soft against the skin and gentle
             enough for every night. Sizes run from baby to adult, so the whole family can match.
           </p>
           <p className="text-body text-moss">

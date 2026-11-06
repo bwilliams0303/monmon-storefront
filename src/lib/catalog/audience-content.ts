@@ -32,7 +32,7 @@ export type AudienceContent = {
   safety: string | null;
 };
 
-export const FABRIC_FEEL = "Cool, smooth and breathable: you'll feel the difference the moment you slip it on.";
+export const FABRIC_FEEL = "Silky-soft and breathable: you'll feel the difference the moment you slip it on.";
 const CARE = "Machine wash cold, inside out, on a gentle cycle. Hang or lay flat to dry, or tumble dry on low.";
 
 export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {

@@ -93,7 +93,7 @@ test("an audience page has Fit & fabric and links to the other audiences", async
   await expect(page.getByText("Flame-resistant fabric")).toBeVisible();
   await expect(page.getByText("Flame resistant, as required for children's sleepwear.")).toBeVisible();
   // The viscose feel note describes viscose from bamboo, so kids don't get it.
-  await expect(page.getByText(/Cool, smooth and breathable/)).toHaveCount(0);
+  await expect(page.getByText(/Silky-soft and breathable/)).toHaveCount(0);
 });
 
 test("a product card links to matching audiences in the same print", async ({ page }) => {

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ProductGrid } from "@/components/product-grid";
 import { ProductImage } from "@/components/product-image";
 import { formatPriceShort } from "@/lib/catalog/format";
-import { SEASON_LABEL } from "@/lib/catalog/shop";
 import type { PrintSummary, ProductCardData } from "@/lib/catalog/types";
 
 const NUMBER_WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six"];
@@ -79,8 +78,7 @@ export function Prints({
   return (
     <section aria-labelledby="prints-heading" className="container-page pt-16 sm:pt-24">
       <div className="text-center">
-        <p className="label-caps">{SEASON_LABEL}</p>
-        <h2 id="prints-heading" className="heading-serif mt-2.5 text-[32px] sm:text-[40px]">
+        <h2 id="prints-heading" className="heading-serif text-[32px] sm:text-[40px]">
           {headingFor(prints.length)}
         </h2>
         <p className="mx-auto mt-2.5 max-w-[520px] text-stone">
