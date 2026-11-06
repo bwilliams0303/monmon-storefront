@@ -38,6 +38,8 @@ function pageHref(page: number): string {
 
 /** Approved reviews plus the write/edit entry. User text is rendered as plain text. */
 export function ReviewsSection({ productId, slug, summary, reviews, page, hasMore, viewer }: Props) {
+  // Nothing to read and no way to add to it: no empty section.
+  if (summary.count === 0 && reviews.length === 0 && page <= 1 && viewer.kind !== "eligible") return null;
   return (
     <section
       id="reviews"

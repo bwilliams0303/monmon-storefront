@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { ProductImage } from "@/components/product-image";
+import { formatPriceShort, priceLabel } from "@/lib/catalog/format";
+import type { ProductCardData } from "@/lib/catalog/types";
+
+const MAX_ROWS = 4;
+
+/**
+ * The rest of this print, in a compact list inside the purchase column: the brand's promise is a
+ * matching set, so it sits right under Add to cart. Renders nothing when there are no others.
+ */
+export function FamilySet({ products }: { products: ProductCardData[] }) {
+  if (products.length === 0) return null;
+  return (
+    <section aria-labelledby="set-heading" className="mt-10">
+      <h2 id="set-heading" className="heading-serif text-[24px]">
+        Complete the family set
+      </h2>
+      <ul className="mt-4 divide-y divide-line border-y border-line">
+        {products.slice(0, MAX_ROWS).map((product) => {
+          const price = priceLabel(product.prices, formatPriceShort);
+          return (
+            <li key={product.id}>
+              <Link
+                href={`/products/${product.slug}`}
+                className="group flex min-h-11 items-center gap-4 py-3"
+              >
+                <div className="photo-frame aspect-[4/5] w-[72px] shrink-0">
+                  {product.image ? (
+                    <ProductImage
+                      image={product.image}
+                      sizes="72px"
+                      alt="" // the name beside it names the link
+                      className="h-full w-full object-cover"
+                    />
+                  ) : null}
+                </div>
+                <span className="min-w-0 flex-1 font-display text-[22px] font-medium leading-tight text-olive group-hover:underline">
+                  {product.name}
+                </span>
+                {price ? <span className="shrink-0 text-small text-stone">{price}</span> : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
-import { ProductGrid } from "@/components/product-grid";
 import { ProductPurchase } from "@/components/product-purchase";
 import { Accordion } from "@/components/product/accordion";
 import { Assurances } from "@/components/product/assurances";
+import { FamilySet } from "@/components/product/family-set";
 import { RatingSummary } from "@/components/reviews/rating-summary";
 import { ReviewsSection, type ReviewViewer } from "@/components/reviews/reviews-section";
 import { metaDescription, priceLabel } from "@/lib/catalog/format";
@@ -167,6 +167,7 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
           afterPrice={<RatingSummary summary={summary} />}
         >
           <Assurances />
+          <FamilySet products={others} />
           <div className="mt-8 border-t border-line">
             {product.description ? (
               <Accordion title="Description" defaultOpen>
@@ -189,18 +190,6 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
           </div>
         </ProductPurchase>
       </div>
-
-      {print && others.length > 0 ? (
-        <section aria-labelledby="set-heading" className="mt-16 border-t border-line pt-12 sm:mt-24 sm:pt-16">
-          <p className="label-caps">{print.name}</p>
-          <h2 id="set-heading" className="heading-serif mt-2 text-h3 sm:text-h2">
-            Complete the family set
-          </h2>
-          <div className="mt-8 sm:mt-10">
-            <ProductGrid products={others} headingLevel="h3" />
-          </div>
-        </section>
-      ) : null}
 
       <ReviewsSection
         productId={product.id}
