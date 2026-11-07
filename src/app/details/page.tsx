@@ -178,6 +178,7 @@ export default function DetailsPage() {
             {romper.fitLink}
           </Link>
         </p>
+        <p className={`mt-2 max-w-[30em] text-body ${WARM_WHITE.muted}`}>{romper.kids}</p>
       </Band>
 
       {/* Morning: the last line and one button. */}

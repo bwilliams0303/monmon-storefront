@@ -46,7 +46,8 @@ export default function FabricCarePage() {
           <div>
             <h3 className="heading-serif text-[20px]">Kids&apos; sets (2T–5T)</h3>
             <p className="mt-2 text-body text-stone">
-              Made to meet US children&apos;s sleepwear safety requirements.
+              Our kids&apos; sets are flame resistant and made to meet US children&apos;s sleepwear safety
+              requirements. They have a relaxed fit.
             </p>
           </div>
           <div>

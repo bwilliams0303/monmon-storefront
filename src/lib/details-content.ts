@@ -3,8 +3,9 @@
  * word (details-content.test.ts) and check it against the style guide: how it feels, never a
  * medical, temperature, environmental or "luxury" claim, and no spec we haven't been given.
  *
- * Facts used: all our clothing is viscose from bamboo (owner, 2026-11-07), baby rompers fit snugly
- * (from /help/fabric-care and audience-content.ts). Dog bandanas make no fabric claim. Nothing here gives
+ * Facts used: everything we make is viscose from bamboo (owner, 2026-11-07), baby rompers fit snugly,
+ * and kids' sets are flame resistant with a relaxed fit (from /help/fabric-care and
+ * audience-content.ts). The page never mentions dog bandanas. Nothing here gives
  * a fibre percentage, weight, certification or where it's made; the owner hasn't supplied them.
  */
 export const DETAILS_COPY = {
@@ -52,6 +53,7 @@ export const DETAILS_COPY = {
     text: "Zip rompers for the littlest ones, so the middle-of-the-night change stays simple.",
     fit: "Rompers fit snugly. Choose your baby's true size.",
     fitLink: "Size guide",
+    kids: "Kids' sets are flame resistant and have a relaxed fit.",
   },
   close: {
     heading: "The whole family, in one print.",

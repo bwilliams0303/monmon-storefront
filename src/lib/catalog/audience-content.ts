@@ -7,10 +7,10 @@ import { AUDIENCES, type AudienceSlug } from "./shop";
  * Only facts the owner has confirmed are filled in. A `null` row is not shown on the page.
  *
  * Fabric, fit, safety and care wording follows the Fabric & care page (/help/fabric-care). All
- * clothing is viscose from bamboo (owner, 2026-11-07). Kids' safety wording is deliberately general
- * ("made to meet US children's sleepwear safety requirements"): no flame-resistance or fit claim for
- * kids, because which legal route applies isn't confirmed. Baby rompers fit snugly and are not flame
- * resistant (the required snug-fit disclosure).
+ * clothing, and the dog bandanas, are viscose from bamboo (owner, 2026-11-07). Kids' sets are flame
+ * resistant, made to meet US children's sleepwear safety requirements, and have a relaxed fit (owner,
+ * 2026-11-07). Baby rompers fit snugly and are not flame resistant (the required snug-fit disclosure).
+ * Adults and dog bandanas make no flame claim.
  *
  * TODO (owner): provide the exact fiber content (e.g. the % viscose from bamboo and spandex) from
  * the garment label. Replace the fabric text below with it.
@@ -18,7 +18,7 @@ import { AUDIENCES, type AudienceSlug } from "./shop";
 export type AudienceContent = {
   fitPhoto: BrandPhotoName;
   familyPhoto: BrandPhotoName;
-  /** How the item fits, before the size range. Null for kids: no fit claim, only the size range. */
+  /** How the item fits, before the size range. */
   fitStyle: "Relaxed through the body" | "Snug fit" | "Triangle tie bandana" | null;
   /**
    * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Unknown for now. Copy it from the
@@ -61,11 +61,11 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
   kids: {
     fitPhoto: "fitKids",
     familyPhoto: "familyKids",
-    fitStyle: null,
+    fitStyle: "Relaxed through the body",
     fabricContent: "Viscose from bamboo",
     fabricNote: FABRIC_FEEL,
     care: CARE,
-    safety: "Made to meet US children's sleepwear safety requirements.",
+    safety: "Flame resistant. Made to meet US children's sleepwear safety requirements.",
   },
   baby: {
     fitPhoto: "fitBaby",
@@ -77,17 +77,15 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     safety:
       "Fits snugly for safety. Choose your baby's true size and don't size up. Not flame resistant. Loose-fitting garments are more likely to catch fire.",
   },
-  // Only the fit comes from the size chart. The fabric and care for the bandana aren't confirmed
-  // yet (TODO owner), so those rows are left out rather than borrowing the pajama wording.
+  // Same prints and same fabric as the pajamas, so the fabric and care match. No flame claim.
   dog: {
     fitPhoto: "fitDog",
     familyPhoto: "familyDog",
     fitStyle: "Triangle tie bandana",
-    fabricContent: null,
-    fabricNote: null,
-    care: null,
+    fabricContent: "Viscose from bamboo",
+    fabricNote: FABRIC_FEEL,
+    care: CARE,
     safety: null,
-    noFabricRow: true,
   },
 };
 

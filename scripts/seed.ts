@@ -210,8 +210,8 @@ const seedProducts: SeedProduct[] = [
     collections: ["men", "pine-and-ornament"],
   },
   {
-    slug: "pine-and-ornament-toddler-set",
-    name: "Pine & Ornament Toddler Set",
+    slug: "pine-and-ornament-kids-set",
+    name: "Pine & Ornament Kids Set",
     description: "A soft two-piece set for little ones in viscose from bamboo, with a little collar just like mom and dad's.",
     status: "active",
     skuPrefix: "POT",
@@ -233,11 +233,11 @@ const seedProducts: SeedProduct[] = [
     colors: { "Pine & Ornament": "heather" },
     collections: ["baby", "pine-and-ornament"],
   },
-  // Dog bandanas: one size, triangle tie. No fabric is claimed (the owner hasn't confirmed it).
+  // Dog bandanas: one size, triangle tie. Same prints and fabric (viscose from bamboo) as the pajamas.
   {
     slug: "alpine-deer-dog-bandana",
     name: "Alpine Deer Dog Bandana",
-    description: "A triangle tie bandana for the dog in your family, in our Alpine Deer print.",
+    description: "A triangle tie bandana for the dog in your family, in our Alpine Deer print. Made from the same viscose from bamboo as our pajamas.",
     status: "active",
     skuPrefix: "ADDB",
     priceCents: 1800,
@@ -248,7 +248,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "pine-and-ornament-dog-bandana",
     name: "Pine & Ornament Dog Bandana",
-    description: "A triangle tie bandana for the dog in your family, in our Pine & Ornament print.",
+    description: "A triangle tie bandana for the dog in your family, in our Pine & Ornament print. Made from the same viscose from bamboo as our pajamas.",
     status: "active",
     skuPrefix: "PODB",
     priceCents: 1530,

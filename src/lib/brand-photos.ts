@@ -39,8 +39,8 @@ export const BRAND_PHOTOS = {
   },
   madeToMatch: {
     src: null,
-    alt: "A parent holding a toddler, both in the same print",
-    note: "Parent holding toddler, both in the same print",
+    alt: "A parent holding their child, both in the same print",
+    note: "Parent holding their child, both in the same print",
   },
   about: {
     src: null,
@@ -49,12 +49,12 @@ export const BRAND_PHOTOS = {
   },
   fitWomen: { src: null, alt: "Scalloped collar and fabric drape", note: "Close-up: scalloped collar and fabric drape" },
   fitMen: { src: null, alt: "Notch collar and piping", note: "Close-up: notch collar and piping" },
-  fitKids: { src: null, alt: "Toddler collar and snug cuffs", note: "Close-up: toddler collar, snug-fit cuffs" },
+  fitKids: { src: null, alt: "Kids' collar and relaxed fit", note: "Close-up: kids' collar and relaxed fit" },
   fitBaby: { src: null, alt: "Romper zip and soft fabric", note: "Close-up: zip and soft fabric" },
   fitDog: { src: null, alt: "A tie bandana on a dog", note: "Close-up: bandana tied on a dog" },
   familyWomen: { src: null, alt: "Women's scalloped collar set", note: "Women's scalloped collar set" },
   familyMen: { src: null, alt: "Men's notch collar set", note: "Men's notch collar set" },
-  familyKids: { src: null, alt: "A toddler in a matching set", note: "Toddler in matching set" },
+  familyKids: { src: null, alt: "A child in a matching kids' set", note: "Child in a matching kids' set" },
   familyBaby: { src: null, alt: "A baby zip romper", note: "Baby zip romper" },
   familyDog: { src: null, alt: "A dog wearing a tie bandana", note: "Dog in a matching bandana" },
 } as const satisfies Record<string, BrandPhotoSlot>;
