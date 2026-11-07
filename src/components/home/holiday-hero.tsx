@@ -11,8 +11,15 @@ import Link from "next/link";
  * Warm White, Lemon): no snow, no gradients, no face on the lemon. Everything but the text and the
  * button is `aria-hidden`, and nothing is drawn behind the headline.
  *
- * Phones: the text, then the lemon strip below it, with a smaller bough at the top of the strip.
+ * Compact on purpose (owner, 2026-11-07: "too big and empty"): no viewport-height minimum, about
+ * 500px tall on a laptop. The bough, string and lemon are one "ornament" box with a fixed shape, so
+ * they scale together and the string always meets the stem; the panel crops its right and bottom
+ * edges, so the lemon fills its side instead of floating in it.
+ *
+ * Phones: the text, then a short lemon strip below it with the same ornament, smaller.
  */
+
+/** The ornament is drawn in a 450 x 620 box: bough on top (450 x 150), lemon below it (440 wide). */
 
 /** A bough drawn from above: a curved twig (450 wide) with needles hanging off both sides. */
 const BOUGH_NEEDLES =
@@ -21,22 +28,17 @@ const BOUGH_TWIG = "M450 14Q250 34 14 100";
 
 type Star = { x: number; y: number; size: number; color: "white" | "lemon"; dot?: boolean };
 
-/** Where the stars sit, as % of the lemon column (wide) or the lemon strip (narrow), clear of the text. */
+/** Where the stars sit, as % of the lemon column (wide) or the lemon strip (narrow), below the headline's lines, clear of the text. */
 const STARS_WIDE: Star[] = [
-  { x: 15, y: 17, size: 20, color: "white" },
-  { x: 44, y: 50, size: 14, color: "lemon" },
-  { x: 40, y: 58, size: 8, color: "white", dot: true },
-  { x: 46, y: 70, size: 20, color: "white" },
-  { x: 33, y: 82, size: 14, color: "lemon" },
-  { x: 91, y: 28, size: 18, color: "white" },
-  { x: 60, y: 46, size: 7, color: "lemon", dot: true },
+  { x: 24, y: 82, size: 20, color: "white" },
+  { x: 8, y: 90, size: 14, color: "lemon" },
+  { x: 42, y: 70, size: 8, color: "white", dot: true },
+  { x: 64, y: 8, size: 8, color: "lemon", dot: true },
 ];
 const STARS_NARROW: Star[] = [
-  { x: 9, y: 22, size: 22, color: "white" },
-  { x: 27, y: 12, size: 8, color: "lemon", dot: true },
-  { x: 34, y: 46, size: 15, color: "lemon" },
-  { x: 14, y: 64, size: 8, color: "white", dot: true },
-  { x: 40, y: 80, size: 20, color: "white" },
+  { x: 9, y: 30, size: 20, color: "white" },
+  { x: 24, y: 70, size: 14, color: "lemon" },
+  { x: 14, y: 88, size: 8, color: "white", dot: true },
 ];
 
 function Sparkle({ star, className }: { star: Star; className: string }) {
@@ -62,12 +64,12 @@ function Sparkle({ star, className }: { star: Star; className: string }) {
 
 export function HolidayHero() {
   return (
-    <section className="relative flex flex-col overflow-hidden bg-olive-deep text-warm-white lg:min-h-[85svh]">
-      <div className="container-page relative z-10 flex flex-col pb-4 pt-14 sm:pt-20 lg:flex-1 lg:justify-center lg:py-24">
+    <section className="relative flex flex-col overflow-hidden bg-olive-deep text-warm-white lg:min-h-[480px] xl:min-h-[520px]">
+      <div className="container-page relative z-10 flex flex-col pb-2 pt-10 sm:pt-14 lg:flex-1 lg:justify-center lg:py-16">
         <h1 className="font-display text-[clamp(3.25rem,1.4rem+6.2vw,6.5rem)] font-medium leading-[0.96] tracking-[-0.01em] lg:max-w-[6.3em] xl:max-w-[8.6em]">
           Christmas morning, all in one print.
         </h1>
-        <div className="mt-10 sm:mt-12">
+        <div className="mt-8 sm:mt-10">
           <Link href="/collections/all" className="btn-light btn-xl focus-visible:outline-warm-white">
             Shop Now
           </Link>
@@ -75,7 +77,7 @@ export function HolidayHero() {
       </div>
       <div
         aria-hidden="true"
-        className="relative mt-6 h-[340px] overflow-hidden sm:h-[460px] lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-auto lg:w-[44%] lg:overflow-visible"
+        className="relative mt-4 h-[270px] overflow-hidden sm:h-[320px] lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-auto lg:w-[46%]"
       >
         {STARS_WIDE.map((star) => (
           <Sparkle key={`w${star.x}-${star.y}`} star={star} className="max-lg:hidden" />
@@ -83,10 +85,21 @@ export function HolidayHero() {
         {STARS_NARROW.map((star) => (
           <Sparkle key={`n${star.x}-${star.y}`} star={star} className="lg:hidden" />
         ))}
-        {/* The lemon and its string. The string ties at the stem's fork (67% across, 15% down the
-            picture) and runs up to the bough. */}
-        <div className="absolute -right-[2%] top-[26%] aspect-[1600/1710] h-[72%] lg:-right-[3%] lg:top-[24%] lg:h-[74%]">
-          <div className="absolute bottom-[85.4%] left-[67%] h-[calc(50.7%-22px)] w-[2px] -translate-x-1/2 bg-on-olive-line lg:h-[calc(47%-38px)]" />
+        {/* The ornament: bough, string and lemon in one box (450 x 620 units). The string runs from
+            the twig (55 units down, 319 across) to the stem's fork (209 down), so it meets both. */}
+        <div className="absolute right-[4%] top-0 aspect-[450/620] lg:-top-5 w-[235px] sm:w-[285px] lg:w-[380px] xl:w-[440px]">
+          <svg
+            viewBox="0 -24 450 150"
+            focusable="false"
+            className="absolute left-0 top-0 h-auto w-full"
+            fill="none"
+            stroke="var(--color-sage)"
+            strokeLinecap="round"
+          >
+            <path d={BOUGH_TWIG} strokeWidth="3" />
+            <path d={BOUGH_NEEDLES} strokeWidth="2.5" />
+          </svg>
+          <div className="absolute left-[70.9%] top-[8.9%] h-[24.8%] w-[2px] -translate-x-1/2 bg-on-olive-line" />
           <Image
             src="/brand/lemon-mark-large.png"
             alt=""
@@ -94,20 +107,9 @@ export function HolidayHero() {
             height={1710}
             priority
             unoptimized
-            className="relative h-full w-full max-w-none"
+            className="absolute left-[5.3%] top-[22.6%] h-auto w-[97.8%] max-w-none"
           />
         </div>
-        <svg
-          viewBox="0 -24 450 150"
-          focusable="false"
-          className="absolute right-0 top-0 h-auto w-[300px] max-w-none lg:w-[450px]"
-          fill="none"
-          stroke="var(--color-sage)"
-          strokeLinecap="round"
-        >
-          <path d={BOUGH_TWIG} strokeWidth="3" />
-          <path d={BOUGH_NEEDLES} strokeWidth="2.5" />
-        </svg>
       </div>
     </section>
   );
