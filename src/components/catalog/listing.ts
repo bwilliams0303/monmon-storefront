@@ -1,7 +1,7 @@
 import type { ProductMatch } from "@/components/product-grid";
 import type { ListingDetails } from "@/lib/catalog/queries";
 import type { ListingSearchParams, SortValue } from "@/lib/catalog/schemas";
-import { AUDIENCES, PRINT_SLUGS } from "@/lib/catalog/shop";
+import { AUDIENCES } from "@/lib/catalog/shop";
 import type { ProductCardData, ShopTaxonomy } from "@/lib/catalog/types";
 
 // Pure helpers for the listing pages: join the card data with its extras, filter, sort and build
@@ -111,7 +111,7 @@ export function buildListingView(
   params: ListingSearchParams,
   { audienceFilter }: { audienceFilter: boolean },
 ): ListingView {
-  const printOptions = PRINT_SLUGS.filter((slug) => all.some((p) => p.prints.includes(slug))).map(
+  const printOptions = taxonomy.printSlugs.filter((slug) => all.some((p) => p.prints.includes(slug))).map(
     (slug) => ({ slug, name: taxonomy.collections.get(slug)?.name ?? slug }),
   );
   const audienceOptions = audienceFilter

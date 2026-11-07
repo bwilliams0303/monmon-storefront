@@ -85,8 +85,9 @@ test("an audience page has Fit & fabric and links to the other audiences", async
   await expect(page.getByText(/\[[A-Z ]+/)).toHaveCount(0);
 
   const family = page.getByRole("region", { name: "Complete the family set" });
-  await expect(family.getByRole("link")).toHaveCount(3);
+  await expect(family.getByRole("link")).toHaveCount(4);
   await expect(family.getByRole("link", { name: /Women/ })).toHaveCount(0);
+  await expect(family.getByRole("link", { name: /Dog/ })).toBeVisible();
   await family.getByRole("link", { name: /Kids/ }).click();
   await expect(page).toHaveURL(/\/collections\/kids$/);
   await expect(page.getByText("Relaxed through the body. Sizes 2T–5T.")).toBeVisible();
@@ -102,6 +103,17 @@ test("a product card links to matching audiences in the same print", async ({ pa
   await page.getByRole("link", { name: "Shop Kids in Blossom" }).click();
   await expect(page).toHaveURL(/\/collections\/kids\?print=blossom$/);
   await expect(page.getByRole("link", { name: /Little Lounge Set/ })).toBeVisible();
+});
+
+test("Dog is a cut in the menu, and its page has no pajama fabric or care claims", async ({ page }) => {
+  await page.goto("/collections/women");
+  await page.getByRole("banner").getByRole("link", { name: "Dog", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/collections\/dog$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Dog" })).toBeVisible();
+  await expect(page.getByText("A little something for the dog in your family.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Fit & fabric" })).toBeVisible();
+  await expect(page.getByText("Triangle tie bandana.")).toBeVisible();
+  await expect(page.getByText(/bamboo|viscose|Silky-soft/i)).toHaveCount(0);
 });
 
 test("a print collection shows the plain listing without audience sections", async ({ page }) => {

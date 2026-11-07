@@ -62,6 +62,8 @@ export type PrintSummary = {
 export type ShopTaxonomy = {
   /** The print and audience collections that exist, by slug. */
   collections: Map<string, CollectionSummary>;
+  /** Slugs of the collections whose kind is "print", oldest first (the order the shop shows them). */
+  printSlugs: string[];
   /** productId -> print collection slugs */
   productPrints: Map<number, string[]>;
   /** productId -> audience collection slugs */

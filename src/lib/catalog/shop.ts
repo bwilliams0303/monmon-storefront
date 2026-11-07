@@ -1,11 +1,14 @@
 /**
- * How the storefront groups the catalog. Both lists are collection slugs, managed like any other
- * collection at /admin/collections: put a product in one audience collection (who it's for) and
- * one print collection (which print it is).
+ * How the storefront groups the catalog, using the two kinds of collection managed at
+ * /admin/collections:
  *
- * Prints change each season (three at a time, per the style guide). To swap one, create its
- * collection in the admin and change PRINT_SLUGS below. A print or audience with no active
- * products is simply left off the pages, so a missing collection never shows an empty section.
+ * - Cuts (who it's for) are the fixed list below. The header, menus and shop filters are built
+ *   from it, so a cut needs a code change; nobody can add or remove one in the admin.
+ * - Prints (the fabric pattern) are every collection whose kind is "print". The owner adds one in
+ *   the admin and the shop picks it up; they show in id order, so the oldest print comes first.
+ *
+ * A product belongs to one cut and one print. A print or cut with no active products is simply
+ * left off the pages, so a missing collection never shows an empty section.
  */
 
 /** Who it's for, in header order. Each has its own page at /collections/<slug>. */
@@ -14,12 +17,10 @@ export const AUDIENCES = [
   { slug: "men", label: "Men" },
   { slug: "kids", label: "Kids" },
   { slug: "baby", label: "Baby" },
+  { slug: "dog", label: "Dog" },
 ] as const;
 
 export type AudienceSlug = (typeof AUDIENCES)[number]["slug"];
-
-/** This season's prints, in the order the home page shows them. */
-export const PRINT_SLUGS = ["blossom", "alpine-deer", "pine-and-ornament"] as const;
 
 export function audienceLabel(slug: string): string | null {
   return AUDIENCES.find((a) => a.slug === slug)?.label ?? null;

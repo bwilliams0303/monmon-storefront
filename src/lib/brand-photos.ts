@@ -51,10 +51,12 @@ export const BRAND_PHOTOS = {
   fitMen: { src: null, alt: "Notch collar and piping", note: "Close-up: notch collar and piping" },
   fitKids: { src: null, alt: "Toddler collar and snug cuffs", note: "Close-up: toddler collar, snug-fit cuffs" },
   fitBaby: { src: null, alt: "Romper zip and soft fabric", note: "Close-up: zip and soft fabric" },
+  fitDog: { src: null, alt: "A tie bandana on a dog", note: "Close-up: bandana tied on a dog" },
   familyWomen: { src: null, alt: "Women's scalloped collar set", note: "Women's scalloped collar set" },
   familyMen: { src: null, alt: "Men's notch collar set", note: "Men's notch collar set" },
   familyKids: { src: null, alt: "A toddler in a matching set", note: "Toddler in matching set" },
   familyBaby: { src: null, alt: "A baby zip romper", note: "Baby zip romper" },
+  familyDog: { src: null, alt: "A dog wearing a tie bandana", note: "Dog in a matching bandana" },
 } as const satisfies Record<string, BrandPhotoSlot>;
 
 export type BrandPhotoName = keyof typeof BRAND_PHOTOS;

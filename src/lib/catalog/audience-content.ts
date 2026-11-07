@@ -1,8 +1,8 @@
 import type { BrandPhotoName } from "@/lib/brand-photos";
-import type { AudienceSlug } from "./shop";
+import { AUDIENCES, type AudienceSlug } from "./shop";
 
 /**
- * Copy for the "Fit & fabric" panel on the Women, Men, Kids and Baby pages.
+ * Copy for the "Fit & fabric" panel on the Women, Men, Kids, Baby and Dog pages.
  *
  * Only facts the owner has confirmed are filled in. A `null` row is not shown on the page.
  *
@@ -16,8 +16,8 @@ import type { AudienceSlug } from "./shop";
 export type AudienceContent = {
   fitPhoto: BrandPhotoName;
   familyPhoto: BrandPhotoName;
-  /** How the pajamas fit, before the size range. */
-  fitStyle: "Relaxed through the body" | "Snug fit";
+  /** How the item fits, before the size range. */
+  fitStyle: "Relaxed through the body" | "Snug fit" | "Triangle tie bandana";
   /**
    * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Unknown for now. Copy it from the
    * garment's fiber-content label. Say "viscose (or rayon) made from bamboo", never just "bamboo
@@ -30,6 +30,8 @@ export type AudienceContent = {
   care: string | null;
   /** Children's and baby sleepwear safety note (flame resistance, snug fit). */
   safety: string | null;
+  /** True when there is no fabric fact to show yet: the Fabric row is left out instead of a generic feel line. */
+  noFabricRow?: true;
 };
 
 export const FABRIC_FEEL = "Silky-soft and breathable: you'll feel the difference the moment you slip it on.";
@@ -73,18 +75,31 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     safety:
       "Fits snugly for safety. Choose your baby's true size and don't size up. Not flame resistant. Loose-fitting garments are more likely to catch fire.",
   },
+  // Only the fit comes from the size chart. The fabric and care for the bandana aren't confirmed
+  // yet (TODO owner), so those rows are left out rather than borrowing the pajama wording.
+  dog: {
+    fitPhoto: "fitDog",
+    familyPhoto: "familyDog",
+    fitStyle: "Triangle tie bandana",
+    fabricContent: null,
+    fabricNote: null,
+    care: null,
+    safety: null,
+    noFabricRow: true,
+  },
 };
 
 export const EXCHANGES = "If the size isn't quite right, exchange it for store credit.";
 
+/** True for the slugs of the fixed cut list (Women, Men, Kids, Baby, Dog). */
 export function isAudienceSlug(slug: string): slug is AudienceSlug {
-  return slug in AUDIENCE_CONTENT;
+  return AUDIENCES.some((a) => a.slug === slug);
 }
 
 /** ["S", "M", "L", "XL"] -> "Sizes S–XL". Sizes stay in the variants' own order. */
 export function sizeRangeLabel(sizes: readonly string[]): string | null {
   if (sizes.length === 0) return null;
-  if (sizes.length === 1) return `Size ${sizes[0]}`;
+  if (sizes.length === 1) return /size/i.test(sizes[0]) ? sizes[0] : `Size ${sizes[0]}`;
   return `Sizes ${sizes[0]}–${sizes[sizes.length - 1]}`;
 }
 
@@ -94,12 +109,13 @@ export type FitRow = { label: string; value: string; note?: string };
 export function fitAndFabricRows(slug: AudienceSlug, sizes: readonly string[]): FitRow[] {
   const content = AUDIENCE_CONTENT[slug];
   const range = sizeRangeLabel(sizes);
-  const rows: FitRow[] = [
-    content.fabricContent
-      ? { label: "Fabric", value: content.fabricContent, ...(content.fabricNote ? { note: content.fabricNote } : {}) }
-      : { label: "Fabric", value: FABRIC_FEEL },
-    { label: "Fit", value: range ? `${content.fitStyle}. ${range}.` : `${content.fitStyle}.` },
-  ];
+  const rows: FitRow[] = [];
+  if (content.fabricContent) {
+    rows.push({ label: "Fabric", value: content.fabricContent, ...(content.fabricNote ? { note: content.fabricNote } : {}) });
+  } else if (!content.noFabricRow) {
+    rows.push({ label: "Fabric", value: FABRIC_FEEL });
+  }
+  rows.push({ label: "Fit", value: range ? `${content.fitStyle}. ${range}.` : `${content.fitStyle}.` });
   if (content.care) rows.push({ label: "Care", value: content.care });
   if (content.safety) rows.push({ label: "Safety", value: content.safety });
   rows.push({ label: "Exchanges", value: EXCHANGES });

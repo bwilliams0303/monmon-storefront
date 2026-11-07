@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { AUDIENCE_CONTENT, FABRIC_FEEL, fitAndFabricRows, sizeRangeLabel } from "@/lib/catalog/audience-content";
+import {
+  AUDIENCE_CONTENT,
+  FABRIC_FEEL,
+  fitAndFabricRows,
+  isAudienceSlug,
+  sizeRangeLabel,
+} from "@/lib/catalog/audience-content";
+import { AUDIENCES } from "@/lib/catalog/shop";
 import type { ShopTaxonomy } from "@/lib/catalog/types";
 import { buildListingView, buildMatches, listingHref, type ListingProduct } from "./listing";
 
@@ -10,6 +17,7 @@ const taxonomy: ShopTaxonomy = {
     ["blossom", collection("blossom", "Blossom")],
     ["alpine-deer", collection("alpine-deer", "Alpine Deer")],
   ]),
+  printSlugs: ["blossom", "alpine-deer"],
   productPrints: new Map([
     [1, ["blossom"]],
     [2, ["alpine-deer"]],
@@ -132,6 +140,21 @@ describe("Fit & fabric rows", () => {
     } finally {
       AUDIENCE_CONTENT.kids.fabricContent = saved;
     }
+  });
+
+  it("gives Dog a fit row but no fabric, care or safety claims until the owner confirms them", () => {
+    const rows = fitAndFabricRows("dog", ["One size"]);
+    expect(rows.map((r) => r.label)).toEqual(["Fit", "Exchanges"]);
+    expect(rows[0].value).toBe("Triangle tie bandana. One size.");
+    expect(JSON.stringify(rows)).not.toMatch(/bamboo|viscose|silky/i);
+  });
+
+  it("knows the cuts: Dog is one, and nothing else is", () => {
+    expect(AUDIENCES.map((a) => a.slug)).toEqual(["women", "men", "kids", "baby", "dog"]);
+    expect(Object.keys(AUDIENCE_CONTENT)).toEqual(AUDIENCES.map((a) => a.slug));
+    expect(isAudienceSlug("dog")).toBe(true);
+    expect(isAudienceSlug("blossom")).toBe(false);
+    expect(isAudienceSlug("constructor")).toBe(false);
   });
 
   it("uses the women's fit wording", () => {

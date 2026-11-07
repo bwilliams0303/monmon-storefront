@@ -63,36 +63,50 @@ type SeedProduct = {
 
 const DEFAULT_STOCK = 20;
 
-const seedCollections = [
-  { slug: "essentials", name: "Essentials", description: "Everyday basics." },
-  { slug: "new-arrivals", name: "New Arrivals", description: "Just dropped." },
-  // Audiences: the header's shop links (AUDIENCES in src/lib/catalog/shop.ts).
+type SeedCollection = { slug: string; name: string; description: string; kind: "print" | "cut" | "other" };
+
+// kind: "cut" = who it's for (the header's shop links, AUDIENCES in src/lib/catalog/shop.ts),
+// "print" = the fabric pattern (listed in id order on the store), "other" = a plain group.
+const seedCollections: SeedCollection[] = [
+  { slug: "essentials", kind: "other", name: "Essentials", description: "Everyday basics." },
+  { slug: "new-arrivals", kind: "other", name: "New Arrivals", description: "Just dropped." },
+  // Cuts, in header order.
   {
     slug: "women",
+    kind: "cut",
     name: "Women",
     description:
       "Smooth viscose from bamboo, finished with our signature scalloped collar. Silky-soft against the skin, and polished enough to linger in all morning.",
   },
   {
     slug: "men",
+    kind: "cut",
     name: "Men",
     description: "Silky-soft sets with a classic notch collar. Made to match the whole family.",
   },
   {
     slug: "kids",
+    kind: "cut",
     name: "Kids",
     description: "A little collar, just like mom and dad. Soft sets made to match the whole family.",
   },
   {
     slug: "baby",
+    kind: "cut",
     name: "Baby",
     description:
       "Made for skin-to-skin moments. Smooth viscose from bamboo, soft against brand-new skin, in zip rompers made for easy night changes.",
   },
-  // This season's prints (PRINT_SLUGS in src/lib/catalog/shop.ts).
-  { slug: "blossom", name: "Blossom", description: "Soft florals for her, the girls and the baby." },
-  { slug: "alpine-deer", name: "Alpine Deer", description: "Quiet deer and pines for the whole family." },
-  { slug: "pine-and-ornament", name: "Pine & Ornament", description: "Evergreen sprigs and small ornaments." },
+  {
+    slug: "dog",
+    kind: "cut",
+    name: "Dog",
+    description: "A little something for the dog in your family.",
+  },
+  // Prints.
+  { slug: "blossom", kind: "print", name: "Blossom", description: "Soft florals for her, the girls and the baby." },
+  { slug: "alpine-deer", kind: "print", name: "Alpine Deer", description: "Quiet deer and pines for the whole family." },
+  { slug: "pine-and-ornament", kind: "print", name: "Pine & Ornament", description: "Evergreen sprigs and small ornaments." },
 ];
 
 const seedProducts: SeedProduct[] = [
@@ -196,7 +210,7 @@ try {
         .values(c)
         .onConflictDoUpdate({
           target: collections.slug,
-          set: { name: c.name, description: c.description },
+          set: { name: c.name, description: c.description, kind: c.kind },
         });
     }
     const collectionRows = await tx

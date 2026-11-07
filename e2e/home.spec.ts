@@ -29,7 +29,7 @@ test("home page lists this season's prints, or favorites when there are none", a
   if ((await printCards.count()) > 0) {
     const first = printCards.first();
     await expect(first.getByRole("heading", { level: 3 })).toBeVisible();
-    await expect(first.getByRole("list").getByRole("link").first()).toHaveAttribute("href", /^\/collections\/(women|men|kids|baby)\?print=/);
+    await expect(first.getByRole("list").getByRole("link").first()).toHaveAttribute("href", /^\/collections\/(women|men|kids|baby|dog)\?print=/);
   }
 });
 

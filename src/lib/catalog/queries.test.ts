@@ -255,7 +255,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
       const inserted = missing.length
         ? await tx
             .insert(collections)
-            .values(missing.map((slug) => ({ slug, name: slug })))
+            .values(missing.map((slug) => ({ slug, name: slug, kind: slug === "blossom" ? ("print" as const) : ("cut" as const) })))
             .returning()
         : [];
       const bySlug = new Map([...existing, ...inserted].map((c) => [c.slug, c.id]));
@@ -283,6 +283,41 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
         // Drafts are left out entirely.
         expect(taxonomy.productPrints.has(draft.id)).toBe(false);
         expect(taxonomy.productAudiences.has(draft.id)).toBe(false);
+      });
+    });
+
+    it("reads prints from the database: any collection of kind print, hidden until it has an active product", async () => {
+      await inRollback(async (tx) => {
+        const id = tag();
+        const v = [{ color: "Black", size: "S", priceCents: 3500, stock: 1 }];
+        const live = await insertProduct(tx, `${id}-live`, { variants: v });
+        const draft = await insertProduct(tx, `${id}-draft`, { status: "draft", variants: v });
+        const [newPrint, emptyPrint, group] = await tx
+          .insert(collections)
+          .values([
+            { slug: `print-${id}`, name: `Print ${id}`, kind: "print" },
+            { slug: `empty-${id}`, name: `Empty ${id}`, kind: "print" },
+            { slug: `group-${id}`, name: `Group ${id}`, kind: "other" },
+          ])
+          .returning();
+        await tx.insert(productCollections).values([
+          { productId: live.product.id, collectionId: newPrint.id },
+          { productId: live.product.id, collectionId: group.id },
+          { productId: draft.product.id, collectionId: emptyPrint.id },
+        ]);
+
+        const taxonomy = await getShopTaxonomy(tx);
+        // A print added in the admin shows up with no code change; plain groups never do.
+        expect(taxonomy.printSlugs).toContain(`print-${id}`);
+        expect(taxonomy.printSlugs).toContain(`empty-${id}`);
+        expect(taxonomy.printSlugs).not.toContain(`group-${id}`);
+        expect(taxonomy.printSlugs.indexOf(`print-${id}`)).toBeLessThan(taxonomy.printSlugs.indexOf(`empty-${id}`));
+        expect(taxonomy.productPrints.get(live.product.id)).toEqual([`print-${id}`]);
+
+        // A print whose only product is a draft stays off the home page.
+        const slugs = (await getPrintSummaries(tx)).map((p) => p.slug);
+        expect(slugs).toContain(`print-${id}`);
+        expect(slugs).not.toContain(`empty-${id}`);
       });
     });
 

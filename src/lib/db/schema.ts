@@ -126,9 +126,19 @@ export const images = pgTable(
   ],
 );
 
+/**
+ * What a collection is for. A print is a fabric pattern (Alpine Deer), a cut is who it is made for
+ * (Men, Baby; the fixed list in src/lib/catalog/shop.ts), and anything else is a plain group
+ * (Essentials, New Arrivals).
+ */
+export const COLLECTION_KINDS = ["print", "cut", "other"] as const;
+export type CollectionKind = (typeof COLLECTION_KINDS)[number];
+export const collectionKind = pgEnum("collection_kind", COLLECTION_KINDS);
+
 export const collections = pgTable("collections", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
+  kind: collectionKind("kind").notNull().default("other"),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   createdAt: createdAt(),
