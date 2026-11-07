@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandPhoto } from "@/components/brand-photo";
-import { FamilyIcon, LeafIcon, ShirtIcon } from "@/components/icons";
+import { FamilyIcon, MoonIcon, ShirtIcon } from "@/components/icons";
 import { JoinList } from "@/components/join-list";
 import { SITE_NAME } from "@/lib/site";
 
@@ -21,8 +21,8 @@ const PILLARS = [
   },
   {
     title: "Silky-soft to the touch",
-    Icon: LeafIcon,
-    body: "Viscose from bamboo: silky-soft and breathable through the night.",
+    Icon: MoonIcon,
+    body: "Adult and baby sets in viscose from bamboo: silky-soft and breathable through the night.",
   },
   {
     title: "Small batches",
@@ -54,8 +54,8 @@ export default function AboutPage() {
           </p>
           {/* TODO (owner): confirm which sets are viscose from bamboo. */}
           <p className="text-body text-stone">
-            Our adult and baby sets are made from viscose from bamboo, silky-soft against the skin and gentle
-            enough for every night. Sizes run from baby to adult, so the whole family can match.
+            Our adult and baby sets are made from viscose from bamboo, silky-soft against the skin and
+            comfortable enough for every night. Sizes run from baby to adult, so the whole family can match.
           </p>
           <p className="text-body text-moss">
             Because the best part of the season isn&apos;t the photo. It&apos;s the slow mornings together.

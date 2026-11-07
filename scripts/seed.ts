@@ -115,7 +115,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "classic-tee",
     name: "Classic Tee",
-    description: "Midweight cotton tee with a relaxed fit.",
+    description: "A relaxed sleep tee in viscose from bamboo.",
     status: "active",
     skuPrefix: "CT",
     priceCents: 2800,
@@ -126,7 +126,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "pocket-tee",
     name: "Pocket Tee",
-    description: "Soft garment-dyed tee with a chest pocket.",
+    description: "A silky-soft sleep tee in viscose from bamboo, with a chest pocket.",
     status: "active",
     skuPrefix: "PT",
     priceCents: 3200,
@@ -136,7 +136,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "everyday-hoodie",
     name: "Everyday Hoodie",
-    description: "Heavyweight fleece pullover hoodie.",
+    description: "A relaxed pullover hoodie in viscose from bamboo.",
     status: "active",
     skuPrefix: "EH",
     priceCents: 6400,
@@ -146,7 +146,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "crewneck-sweatshirt",
     name: "Crewneck Sweatshirt",
-    description: "Brushed-back fleece crewneck.",
+    description: "A soft crewneck pullover in viscose from bamboo.",
     status: "active",
     skuPrefix: "CS",
     priceCents: 5400,
@@ -178,7 +178,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "notch-collar-set",
     name: "Notch Collar Set",
-    description: "A relaxed long sleeve set with a classic notch collar.",
+    description: "A relaxed long sleeve set in viscose from bamboo, with a classic notch collar.",
     status: "active",
     skuPrefix: "NC",
     priceCents: 6800,
@@ -212,7 +212,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "pine-and-ornament-toddler-set",
     name: "Pine & Ornament Toddler Set",
-    description: "A soft two-piece set for little ones, in viscose from bamboo, with a little collar just like mom and dad's.",
+    description: "A soft two-piece set for little ones, with a little collar just like mom and dad's.",
     status: "active",
     skuPrefix: "POT",
     priceCents: 5440,

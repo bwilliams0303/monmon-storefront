@@ -34,6 +34,11 @@ export default function FabricCarePage() {
           Our adult and baby sets are made from viscose from bamboo. It&apos;s soft, smooth on the skin and
           breathable, so the whole family can sleep comfortably.
         </p>
+        <p className="mt-4">
+          <Link href="/details#fabric" className="link-caps inline-flex min-h-11 items-center">
+            See how it feels next to cotton and synthetics
+          </Link>
+        </p>
       </section>
 
       <section className="mt-16 max-w-[760px] sm:mt-[104px]">
@@ -58,7 +63,7 @@ export default function FabricCarePage() {
 
       <section className="mt-16 max-w-[760px] sm:mt-[104px]">
         <h2 className="heading-serif text-[26px]">Caring for your Mon Mon</h2>
-        <p className="mt-3 text-body text-moss">A little care keeps them soft for years.</p>
+        <p className="mt-3 text-body text-moss">A little care keeps them feeling soft.</p>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-body text-stone marker:text-sage">
           {CARE_STEPS.map((step) => (
             <li key={step}>{step}</li>
