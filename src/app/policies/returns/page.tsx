@@ -118,7 +118,8 @@ export default function ReturnsPolicyPage() {
         <PolicyList>
           <li>
             Your credit is what you paid for the returned items, including their share of any discount code and
-            of the sales tax. Original shipping is not included.
+            of the sales tax. Original shipping is not included. A free dog bandana from our two-sets offer
+            was free, so returning it adds nothing to your credit.
           </li>
           <li>
             When we have received and checked your return, we email you a one-time code worth that amount,
