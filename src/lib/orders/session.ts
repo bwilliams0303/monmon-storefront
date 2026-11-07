@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { plainVariantLabel } from "@/lib/cart/free-bandana";
 import type { ShippingAddress } from "@/lib/db/schema";
 import type { AppStage } from "@/lib/stage";
 
@@ -61,8 +62,13 @@ const lineItemSchema = z.object({
     product: z.object({
       name: z.string(),
       description: z.string().nullish(),
-      // onSale is set at checkout when the variant had an original price (see session-params.ts).
-      metadata: z.object({ variantId: z.string().regex(/^[1-9]\d*$/), onSale: z.string().optional() }),
+      // onSale is set at checkout when the variant had an original price, freeBandana on the $0 line of
+      // the free bandana (see session-params.ts).
+      metadata: z.object({
+        variantId: z.string().regex(/^[1-9]\d*$/),
+        onSale: z.string().optional(),
+        freeBandana: z.string().optional(),
+      }),
     }),
   }),
 });
@@ -179,7 +185,11 @@ export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unkn
       quantity: item.quantity,
       unitPriceCents: item.price.unit_amount,
       productName: item.price.product.name,
-      variantLabel: item.price.product.description ?? "",
+      // The free line's description carries a note for Stripe's page; the order keeps the plain label
+      // (the pick list reads the size from it). The $0 price is what marks the line on the order.
+      variantLabel: item.price.product.metadata.freeBandana === "1"
+        ? plainVariantLabel(item.price.product.description ?? "")
+        : (item.price.product.description ?? ""),
       discountApplies: !(skippedSaleItems && item.price.product.metadata.onSale === "1"),
     };
   });

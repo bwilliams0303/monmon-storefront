@@ -10,6 +10,8 @@ export type FakeLine = {
   label?: string;
   /** Checkout marks a sale item's product with onSale: "1". */
   onSale?: boolean;
+  /** Checkout marks the free bandana's $0 line with freeBandana: "1" and a note in the description. */
+  freeBandana?: boolean;
 };
 
 export type FakeSessionOptions = {
@@ -34,8 +36,14 @@ export function fakeCheckoutSession(options: FakeSessionOptions) {
       unit_amount: line.unitPriceCents ?? 2500,
       product: {
         name: line.name ?? "Test Tee",
-        description: line.label ?? "Black / M",
-        metadata: { variantId: String(line.variantId), ...(line.onSale ? { onSale: "1" } : {}) },
+        description: line.freeBandana
+          ? `${line.label ?? "Black / M"} (free with two sets)`
+          : (line.label ?? "Black / M"),
+        metadata: {
+          variantId: String(line.variantId),
+          ...(line.onSale ? { onSale: "1" } : {}),
+          ...(line.freeBandana ? { freeBandana: "1" } : {}),
+        },
       },
     },
   }));

@@ -328,3 +328,37 @@ describe("an order whose discount skipped the sale items", () => {
     expect(result.discountCents).toBe(571); // 40/70 of $10.00
   });
 });
+
+describe("an order with a free bandana", () => {
+  // Two $68 sets, one free bandana ($0 line) and two more bandanas at $18, a 10% code, no shipping or tax.
+  const freeOrder: AmountOrder = { discountCents: 1720, shippingCents: 0, taxCents: 0, totalCents: 15480 };
+  const freeLines: AmountLine[] = [
+    { id: 1, unitPriceCents: 6800, quantity: 2, alreadyReturned: 0 },
+    { id: 2, unitPriceCents: 0, quantity: 1, alreadyReturned: 0 },
+    { id: 3, unitPriceCents: 1800, quantity: 2, alreadyReturned: 0 },
+  ];
+
+  it("gives back $0 for the free bandana", () => {
+    const result = computeReturnAmounts({
+      order: freeOrder,
+      lines: freeLines,
+      selection: [{ orderItemId: 2, quantity: 1 }],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result).toMatchObject({ itemCents: 0, discountCents: 0, taxCents: 0, totalCents: 0 });
+  });
+
+  it("takes no discount share for the free line, so the paid lines add up to what was paid", () => {
+    const result = computeReturnAmounts({
+      order: freeOrder,
+      lines: freeLines,
+      selection: [
+        { orderItemId: 1, quantity: 2 },
+        { orderItemId: 2, quantity: 1 },
+        { orderItemId: 3, quantity: 2 },
+      ],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result.totalCents).toBe(freeOrder.totalCents);
+  });
+});
