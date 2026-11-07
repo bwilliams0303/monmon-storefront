@@ -4,7 +4,8 @@ import { expect, test } from "@playwright/test";
 // Alpine Deer) and the Pine & Ornament Women's Set ($91.80, on sale); Men = Everyday Hoodie,
 // Notch Collar Set and the Pine & Ornament Men's Set; adult sizes S, M, L, XL.
 // Kids = Little Lounge Set and the Pine & Ornament Toddler Set in 2T–5T; Baby = Zip Romper and
-// the Pine & Ornament Baby Romper in Newborn–24M. 11 active products in all.
+// the Pine & Ornament Baby Romper in Newborn–24M. Dog = the Alpine Deer and Pine & Ornament Dog Bandanas
+// (one size). 13 active products in all.
 
 test("a print chip filters the audience page", async ({ page }) => {
   await page.goto("/collections/women");
@@ -68,13 +69,13 @@ test("the Size menu filters to products with that size", async ({ page }) => {
   await page.getByRole("link", { name: "XL", exact: true }).click();
   await expect(page).toHaveURL(/size=XL/);
   await expect(page.getByText("Size: XL")).toBeVisible();
-  // Every adult product comes in XL (7); the two kids sets and the two baby rompers don't.
+  // Every adult product comes in XL (7); the two kids sets, the two baby rompers and the two bandanas don't.
   await expect(page.getByText("7 items")).toBeVisible();
 
   // A size no product has is ignored.
   await page.goto("/collections/all?size=XXXL");
   await expect(page.getByText("Size: XXXL")).toHaveCount(0);
-  await expect(page.getByText("11 items")).toBeVisible();
+  await expect(page.getByText("13 items")).toBeVisible();
 });
 
 test("an audience page has Fit & fabric and links to the other audiences", async ({ page }) => {
