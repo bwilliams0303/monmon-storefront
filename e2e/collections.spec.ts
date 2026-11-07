@@ -1,13 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-// Seed data (scripts/seed.ts): Women = Pocket Tee ($32, Blossom) and Crewneck Sweatshirt ($54,
-// Alpine Deer); Men = Everyday Hoodie and Notch Collar Set; adult sizes S, M, L, XL.
-// Kids = Little Lounge Set in 2T–5T; Baby = Zip Romper in Newborn–24M.
+// Seed data (scripts/seed.ts): Women = Pocket Tee ($32, Blossom), Crewneck Sweatshirt ($54,
+// Alpine Deer) and the Pine & Ornament Women's Set ($91.80, on sale); Men = Everyday Hoodie,
+// Notch Collar Set and the Pine & Ornament Men's Set; adult sizes S, M, L, XL.
+// Kids = Little Lounge Set and the Pine & Ornament Toddler Set in 2T–5T; Baby = Zip Romper and
+// the Pine & Ornament Baby Romper in Newborn–24M. 11 active products in all.
 
 test("a print chip filters the audience page", async ({ page }) => {
   await page.goto("/collections/women");
   await expect(page.getByRole("heading", { level: 1, name: "Women" })).toBeVisible();
-  await expect(page.getByText("2 items")).toBeVisible();
+  await expect(page.getByText("3 items")).toBeVisible();
 
   await page.getByRole("link", { name: "Blossom", exact: true }).click();
   await expect(page).toHaveURL(/\/collections\/women\?print=blossom$/);
@@ -21,7 +23,7 @@ test("a print chip filters the audience page", async ({ page }) => {
 
   // An unknown print falls back to everything.
   await page.goto("/collections/women?print=nope");
-  await expect(page.getByText("2 items")).toBeVisible();
+  await expect(page.getByText("3 items")).toBeVisible();
 });
 
 test("Shop all supports ?print=, audience chips and an empty result", async ({ page }) => {
@@ -43,7 +45,8 @@ test("Shop all supports ?print=, audience chips and an empty result", async ({ p
 test("sort reorders the grid", async ({ page }) => {
   await page.goto("/collections/women?sort=price-desc");
   const names = page.getByRole("main").getByRole("heading", { level: 2 });
-  await expect(names.first()).toHaveText("Crewneck Sweatshirt");
+  // Sorted by the price charged: the $91.80 sale set is above the $54 sweatshirt.
+  await expect(names.first()).toHaveText("Pine & Ornament Women's Set");
 
   await page.goto("/collections/women?sort=price-asc");
   await expect(names.first()).toHaveText("Pocket Tee");
@@ -52,7 +55,7 @@ test("sort reorders the grid", async ({ page }) => {
   await page.getByText("Sort: Price: low to high").click();
   await page.getByRole("link", { name: "Price: high to low" }).click();
   await expect(page).toHaveURL(/sort=price-desc/);
-  await expect(names.first()).toHaveText("Crewneck Sweatshirt");
+  await expect(names.first()).toHaveText("Pine & Ornament Women's Set");
 
   // Unknown sort values fall back to Featured.
   await page.goto("/collections/women?sort=bogus");
@@ -65,13 +68,13 @@ test("the Size menu filters to products with that size", async ({ page }) => {
   await page.getByRole("link", { name: "XL", exact: true }).click();
   await expect(page).toHaveURL(/size=XL/);
   await expect(page.getByText("Size: XL")).toBeVisible();
-  // Every adult product comes in XL; the kids set and the baby romper don't.
-  await expect(page.getByText("5 items")).toBeVisible();
+  // Every adult product comes in XL (7); the two kids sets and the two baby rompers don't.
+  await expect(page.getByText("7 items")).toBeVisible();
 
   // A size no product has is ignored.
   await page.goto("/collections/all?size=XXXL");
   await expect(page.getByText("Size: XXXL")).toHaveCount(0);
-  await expect(page.getByText("7 items")).toBeVisible();
+  await expect(page.getByText("11 items")).toBeVisible();
 });
 
 test("an audience page has Fit & fabric and links to the other audiences", async ({ page }) => {
