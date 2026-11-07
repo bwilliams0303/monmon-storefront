@@ -272,6 +272,22 @@ body {
       border-color: var(--color-linen);
     }
   }
+  /* Large button for the home hero: 64px tall, full width on phones, at least 280px from sm up, 19px
+     text. A modifier, so the other buttons keep their size: <a className="btn-light btn-xl">. */
+  .btn-xl {
+    width: 100%;
+    min-height: 64px;
+    padding: 0 44px;
+    font-size: 19px;
+    line-height: 28px;
+  }
+  @media (min-width: 640px) {
+    .btn-xl {
+      width: auto;
+      min-width: 280px;
+    }
+  }
+
   /* Press feedback: a small squeeze while the button or chip is held down (not when disabled). */
   .btn-primary:active:not(:disabled):not([aria-disabled="true"]),
   .btn-secondary:active:not(:disabled):not([aria-disabled="true"]),
@@ -351,6 +367,40 @@ body {
     .chip-on-olive:hover {
       border-color: var(--color-on-olive);
     }
+  }
+
+  /* The chip for the cut the home page carousel is showing, on an Olive band: a Warm White fill with
+     Olive text (6.4:1), so it reads as selected against the band (6.4:1) as well. */
+  .chip-on-olive[aria-current="true"] {
+    background: var(--color-warm-white);
+    border-color: var(--color-warm-white);
+    color: var(--color-olive);
+  }
+
+  /* Home page carousel buttons (previous, pause or play, next): 44px circles, Warm White with an
+     Olive icon, so they read on any photo. */
+  .carousel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    background: var(--color-warm-white);
+    color: var(--color-olive);
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      transform 100ms ease-out;
+  }
+  @media (hover: hover) {
+    .carousel-btn:hover {
+      background: var(--color-linen);
+    }
+  }
+  .carousel-btn:active {
+    transform: scale(0.96);
   }
 
   /* Badge on a photo ("Limited run", "New", "Sold out"): Lemon Soft wash, Moss capitals. */
