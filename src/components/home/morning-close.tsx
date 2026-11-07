@@ -15,7 +15,7 @@ export function MorningClose() {
           id="morning-heading"
           className="heading-serif text-[clamp(2.5rem,1rem+5.6vw,5.5rem)] leading-[1.02] sm:max-w-[14em]"
         >
-          Made to match, baby to adult.
+          Good morning, everyone.
         </h2>
         <Link href="/about" className="link-caps inline-flex min-h-11 items-center">
           Our story
