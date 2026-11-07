@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FREE_BANDANA_LABEL, isFreeBandanaLine } from "@/lib/cart/free-bandana";
 import { formatPrice } from "@/lib/catalog/format";
 import { orderNumber } from "@/lib/email/templates";
 import { contactPath } from "@/lib/site";
@@ -88,8 +89,10 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
 
         <h2 className="heading-serif mt-12 text-h3">Items</h2>
         <ul className="mt-4 divide-y divide-line border-y border-line">
-          {items.map((item) => {
-            const target = item.variantId ? reviewTargets?.get(item.variantId) : undefined;
+          {items.map((item, index) => {
+            // A variant can be on two lines (a free bandana and the same one at full price): one review link is enough.
+            const firstOfVariant = items.findIndex((other) => other.variantId === item.variantId) === index;
+            const target = item.variantId && firstOfVariant ? reviewTargets?.get(item.variantId) : undefined;
             return (
               <li key={item.id} className="flex items-start gap-4 py-4">
                 <div className="photo-frame h-20 w-20 shrink-0">
@@ -107,6 +110,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
                 <div className="min-w-0 flex-1">
                   <p className="text-moss">{item.productName}</p>
                   <p className="text-small text-stone">{item.variantLabel}</p>
+                  {isFreeBandanaLine(item) ? <p className="text-small text-olive">{FREE_BANDANA_LABEL}</p> : null}
                   <p className="text-small text-stone">Qty {item.quantity}</p>
                   {target ? (
                     <Link

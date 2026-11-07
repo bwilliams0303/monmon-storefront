@@ -28,6 +28,7 @@ import { listReturnLabels } from "@/lib/returns/label";
 import { listReturns, returnedQuantities } from "@/lib/returns/service";
 import { isStripeTestMode, stripeDashboardUrl } from "@/lib/stripe-dashboard";
 import { NewTabNote } from "@/components/new-tab-note";
+import { FREE_BANDANA_LABEL, isFreeBandanaLine } from "@/lib/cart/free-bandana";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -306,6 +307,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             <div>
               <p className="font-medium text-ink-900">{item.productName}</p>
               <p className="text-sm text-ink-600">{item.variantLabel}</p>
+              {isFreeBandanaLine(item) ? <p className="text-sm text-ink-600">{FREE_BANDANA_LABEL}</p> : null}
               <p className="text-sm text-ink-600">SKU {item.sku} &middot; Qty {item.quantity}</p>
             </div>
             <p className="text-sm font-medium text-ink-900">

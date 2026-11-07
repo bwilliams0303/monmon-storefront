@@ -33,6 +33,20 @@ const tee = (n: number): PrintableItem => ({
 });
 
 describe("renderPackingSlips", () => {
+  it("shows a variant that is on two order lines once, with the quantities added up", async () => {
+    const bandana: PrintableItem = {
+      productName: "Alpine Deer Dog Bandana",
+      variantLabel: "Alpine Deer / One size",
+      sku: "ADDB-ALP-One size",
+      quantity: 1,
+    };
+    const pdf = (await renderPackingSlips([order(1500, [bandana, { ...bandana, quantity: 2 }])], options()))!;
+    const slip = (await pageTexts(pdf))[1];
+    expect(slip.match(/Alpine Deer Dog Bandana/g)).toHaveLength(1);
+    expect(slip.match(/SKU ADDB-ALP/g)).toHaveLength(1);
+    expect(slip).toContain("3");
+  });
+
   it("renders a pick list page then one slip page per order", async () => {
     const pdf = (await renderPackingSlips([order(1496, [tee(1)]), order(1497, [tee(2)])], options()))!;
     const texts = await pageTexts(pdf);
