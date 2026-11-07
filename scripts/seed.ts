@@ -1,7 +1,7 @@
 // Seeds local development data. Idempotent: safe to run repeatedly.
 // Run with: npm run db:seed
 // Not a Next.js module: must not import server-only code.
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { createPool } from "../src/lib/db/connect.ts";
 import * as schema from "../src/lib/db/schema.ts";
@@ -54,6 +54,8 @@ type SeedProduct = {
   sizes?: readonly string[];
   skuPrefix: string;
   priceCents: number;
+  /** The crossed-out "original price"; set means the product is on sale at priceCents. */
+  compareAtCents?: number;
   /** color name -> placeholder image basename in public/seed */
   colors: Record<string, string>;
   collections: string[];
@@ -118,7 +120,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "CT",
     priceCents: 2800,
     colors: { Black: "black", White: "white" },
-    collections: ["essentials", "pine-and-ornament"],
+    collections: ["essentials"],
     stock: { "Black/XL": 0, "White/S": 1 }, // sold out; last one
   },
   {
@@ -171,7 +173,7 @@ const seedProducts: SeedProduct[] = [
     priceCents: 3400,
     colors: { White: "white", Sage: "sage" },
     sizes: BABY_SIZES,
-    collections: ["baby", "pine-and-ornament"],
+    collections: ["baby"],
   },
   {
     slug: "notch-collar-set",
@@ -181,7 +183,54 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "NC",
     priceCents: 6800,
     colors: { Navy: "navy", "Heather Gray": "heather" },
+    collections: ["men"],
+  },
+  // Pine & Ornament is entirely on sale: every product in it has an original price.
+  {
+    slug: "pine-and-ornament-womens-set",
+    name: "Pine & Ornament Women's Set",
+    description: "A soft long sleeve set in viscose from bamboo, with evergreen sprigs and small ornaments.",
+    status: "active",
+    skuPrefix: "POW",
+    priceCents: 9180,
+    compareAtCents: 10800,
+    colors: { "Pine & Ornament": "sage" },
+    collections: ["women", "pine-and-ornament"],
+  },
+  {
+    slug: "pine-and-ornament-mens-set",
+    name: "Pine & Ornament Men's Set",
+    description: "A relaxed set with a classic notch collar, in viscose from bamboo with evergreen sprigs and small ornaments.",
+    status: "active",
+    skuPrefix: "POM",
+    priceCents: 9180,
+    compareAtCents: 10800,
+    colors: { "Pine & Ornament": "sage" },
     collections: ["men", "pine-and-ornament"],
+  },
+  {
+    slug: "pine-and-ornament-toddler-set",
+    name: "Pine & Ornament Toddler Set",
+    description: "A soft two-piece set for little ones, in viscose from bamboo, with a little collar just like mom and dad's.",
+    status: "active",
+    skuPrefix: "POT",
+    priceCents: 5440,
+    compareAtCents: 6400,
+    sizes: ["2T", "3T", "4T", "5T"],
+    colors: { "Pine & Ornament": "sage" },
+    collections: ["kids", "pine-and-ornament"],
+  },
+  {
+    slug: "pine-and-ornament-baby-romper",
+    name: "Pine & Ornament Baby Romper",
+    description: "A snug zip romper in viscose from bamboo, for easy night changes.",
+    status: "active",
+    skuPrefix: "POB",
+    priceCents: 4080,
+    compareAtCents: 4800,
+    sizes: BABY_SIZES,
+    colors: { "Pine & Ornament": "sage" },
+    collections: ["baby", "pine-and-ornament"],
   },
   {
     slug: "limited-drop-jacket",
@@ -253,6 +302,7 @@ try {
               size,
               color,
               priceCents: p.priceCents,
+              compareAtCents: p.compareAtCents ?? null,
               stock: p.stock?.[`${color}/${size}`] ?? DEFAULT_STOCK,
               position: position++,
             })
@@ -263,6 +313,7 @@ try {
                 size,
                 color,
                 priceCents: p.priceCents,
+                compareAtCents: p.compareAtCents ?? null,
                 position: position - 1,
               },
             })
@@ -290,6 +341,17 @@ try {
         });
       }
 
+      // Memberships are replaced wholesale too, so a collection dropped from this list (or added by
+      // hand) doesn't linger after a re-seed. Deleted first, so the delete can't undo the inserts.
+      const wanted = p.collections.map((slug) => collectionId.get(slug)!);
+      await tx
+        .delete(productCollections)
+        .where(
+          and(
+            eq(productCollections.productId, product.id),
+            wanted.length > 0 ? notInArray(productCollections.collectionId, wanted) : undefined,
+          ),
+        );
       for (const slug of p.collections) {
         await tx
           .insert(productCollections)
