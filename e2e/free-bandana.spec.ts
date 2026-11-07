@@ -98,6 +98,11 @@ test.describe("the cart", () => {
     await expect(row.getByText("Free with two sets")).toBeVisible();
     await expect(row.locator("s")).toHaveText(/\$18\.00/);
     await expect(row).toContainText("$0.00");
+    // Same order and colour as every other sale price: $0.00 in Christmas red, then $18.00 crossed out.
+    await expect(row.locator("s")).toHaveCSS("color", "rgb(107, 101, 80)");
+    expect((await row.innerText()).replace(/\s+/g, " ")).toMatch(/1 at Free: \$0\.00 Regular price \$18\.00/);
+    const free = row.locator("span", { hasText: /^\s*Free:?\s*\$0\.00$/ }).first();
+    await expect(free).toHaveCSS("color", "rgb(165, 40, 43)");
     // The invitation goes away once a bandana is in the cart; the total is the two sets alone.
     await expect(page.getByText("You've earned a free dog bandana.")).toHaveCount(0);
     await expect(summary(page).locator("div", { has: page.getByText("Subtotal", { exact: true }) }).last()).toContainText("$136.00");
@@ -169,7 +174,8 @@ test.describe("the cart", () => {
     await page.goto("/cart");
     const row = line(page, "Alpine Deer Dog Bandana");
     await expect(row.getByText("Free with two sets")).toHaveCount(1);
-    await expect(row).toContainText(/1 at.*\$18\.00.*\$0\.00/);
+    // The price charged ($0.00, red) comes first, then the regular price crossed out.
+    await expect(row).toContainText(/1 at.*\$0\.00.*\$18\.00/);
     await expect(row).toContainText(/2 at\s+\$18\.00 each/);
     // Line total: two paid bandanas.
     await expect(row.getByText("$36.00", { exact: true })).toBeVisible();

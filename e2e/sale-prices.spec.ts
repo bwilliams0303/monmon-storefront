@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deleteTestDiscountCode, insertTestDiscountCode } from "./db";
 import { devAuthEnabled } from "./env";
 
@@ -9,19 +9,40 @@ import { devAuthEnabled } from "./env";
 const SALE_SET = "/products/pine-and-ornament-womens-set?color=Pine%20%26%20Ornament&size=M";
 const TEE = "/products/pocket-tee?color=Navy&size=M";
 
-test("a sale price shows the original crossed out, then the price charged", async ({ page }) => {
+const RED = "rgb(165, 40, 43)"; // christmas-red
+const STONE = "rgb(107, 101, 80)"; // stone
+
+/** The sale price element then the crossed-out one inside a price line, in page order. */
+async function expectActualThenCrossed(line: Locator, actual: RegExp, original: RegExp) {
+  const struck = line.locator("s");
+  await expect(struck).toHaveText(original);
+  // The charged price is the red element just before the <s>, so it sits on the left.
+  const red = line.locator("span.text-christmas-red");
+  await expect(red).toHaveText(actual);
+  await expect(red).toHaveCSS("color", RED);
+  await expect(struck).toHaveCSS("color", STONE);
+  expect(await struck.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe("line-through");
+  const order = await line.evaluate((el) => {
+    const r = el.querySelector("span.text-christmas-red")!;
+    const s = el.querySelector("s")!;
+    return r.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING ? "actual-first" : "original-first";
+  });
+  expect(order).toBe("actual-first");
+  const [redBox, structBox] = [await red.boundingBox(), await struck.boundingBox()];
+  expect(redBox!.x).toBeLessThan(structBox!.x);
+}
+
+test("a sale price shows the price charged in red, then the original crossed out", async ({ page }) => {
   await page.goto(SALE_SET);
   const price = page.getByRole("main").locator("p", { has: page.locator("s") }).first();
   await expect(price).toContainText("$108.00");
   await expect(price).toContainText("$91.80");
-  // Screen readers get words, not two bare numbers.
+  // Screen readers get words, not two bare numbers: "Sale price $91.80 Original price $108.00".
   await expect(price.getByText("Original price")).toBeAttached();
   await expect(price.getByText("Sale price")).toBeAttached();
-  const struck = price.locator("s");
-  await expect(struck).toHaveText(/\$108\.00/);
-  expect(await struck.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe("line-through");
-  // Original first, sale second, in the page order.
-  expect((await price.innerText()).replace(/\s+/g, " ")).toMatch(/\$108\.00.*\$91\.80/);
+  await expectActualThenCrossed(price, /\$91\.80/, /\$108\.00/);
+  // Actual price first, original second, in the page order.
+  expect((await price.innerText()).replace(/\s+/g, " ")).toMatch(/Sale price \$91\.80 Original price \$108\.00/);
   // Plain wording, no sales-speak.
   await expect(page.getByRole("main")).not.toContainText(/\b(only|just|steal)\b \$/i);
 });
@@ -33,6 +54,7 @@ test("the product page keeps the sale price when a size is chosen, and the cart 
   await expect(page).toHaveURL(/size=M/);
   const price = page.getByRole("main").locator("p", { has: page.locator("s") }).first();
   await expect(price).toContainText("$91.80");
+  await expectActualThenCrossed(price, /\$91\.80/, /\$108\.00/);
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("link", { name: "View cart" })).toBeVisible();
   await page.goto("/cart");
@@ -40,6 +62,7 @@ test("the product page keeps the sale price when a size is chosen, and the cart 
   const line = page.getByRole("main").getByRole("listitem").first();
   await expect(line.locator("s")).toHaveText(/\$108\.00/);
   await expect(line).toContainText("$91.80");
+  await expectActualThenCrossed(line.locator("p", { has: page.locator("s") }).first(), /\$91\.80/, /\$108\.00/);
   await expect(page.getByRole("complementary", { name: "Order summary" }).getByText("$91.80").first()).toBeVisible();
 });
 
@@ -47,7 +70,34 @@ test("a card in the shop shows the sale the same way", async ({ page }) => {
   await page.goto("/collections/all?print=pine-and-ornament");
   const card = page.getByRole("link", { name: /Pine & Ornament Men's Set/ });
   await expect(card.locator("s")).toHaveText(/\$108/);
-  expect((await card.innerText()).replace(/\s+/g, " ")).toMatch(/\$108.*\$91\.80/);
+  await expectActualThenCrossed(card, /\$91\.80/, /\$108/);
+  expect((await card.innerText()).replace(/\s+/g, " ")).toMatch(/\$91\.80 Original price \$108/);
+});
+
+test("a card keeps the same order in search results and in the family set on the product page", async ({ page }) => {
+  await page.goto("/search?q=pine");
+  const card = page.getByRole("link", { name: /Pine & Ornament Men's Set/ });
+  await expectActualThenCrossed(card, /\$91\.80/, /\$108/);
+
+  await page.goto("/products/pine-and-ornament-womens-set");
+  const tile = page.locator('section[aria-labelledby="set-heading"] a', { has: page.locator("s") }).first();
+  await expectActualThenCrossed(tile, /\$\d/, /\$\d/);
+});
+
+test("a full price stays plain: no red, nothing crossed out", async ({ page }) => {
+  await page.goto("/products/pocket-tee");
+  const main = page.getByRole("main");
+  await expect(main.locator("s")).toHaveCount(0);
+  await expect(main.locator("span.text-christmas-red")).toHaveCount(0);
+});
+
+test("on the home Olive band the sale price sits in a Warm White pill, so red and Stone stay readable", async ({ page }) => {
+  await page.goto("/");
+  const band = page.locator('section[aria-labelledby="print-pine-and-ornament"]');
+  const line = band.locator("p", { has: page.locator("s") });
+  await expectActualThenCrossed(line, /\$91\.80/, /\$108/);
+  await expect(line).toHaveCSS("background-color", "rgb(251, 248, 241)");
+  await expect(line.locator("span.text-christmas-red")).toHaveCSS("color", RED);
 });
 
 test.describe("the Gift Guide link", () => {

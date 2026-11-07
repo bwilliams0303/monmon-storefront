@@ -199,9 +199,12 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           <div className="mt-1 text-small text-stone">
                             <p className="font-medium text-olive">{FREE_BANDANA_LABEL}</p>
                             <p>
-                              1 at <s className="decoration-1"><span className="sr-only">Regular price </span>{formatPrice(line.unitPriceCents)}</s>{" "}
-                              <span className="sr-only">Free: </span>
-                              {formatPrice(0)}
+                              1 at{" "}
+                              <span className="text-christmas-red">
+                                <span className="sr-only">Free: </span>
+                                {formatPrice(0)}
+                              </span>{" "}
+                              <s className="decoration-1"><span className="sr-only">Regular price </span>{formatPrice(line.unitPriceCents)}</s>
                             </p>
                             {line.quantity > 1 ? (
                               <p>

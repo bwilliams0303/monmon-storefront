@@ -57,6 +57,15 @@ const textPairs: Pair[] = [
   // The temporary Gift Guide link (header on Linen, phone menu on Linen); Christmas Red is only for it.
   { fg: "christmas-red", bg: "linen", min: 4.5, note: "Gift Guide link in the header and the phone menu" },
   { fg: "christmas-red", bg: "warm-white", min: 4.5, note: "Gift Guide link, if the bar is ever on Warm White" },
+  // Sale prices: the price charged in Christmas Red, the original crossed out in Stone, on whatever
+  // light surface the price sits on (cards on Warm White, the cart's Cream and Linen panels, family
+  // set tiles, search, and the Warm White pill that holds the price on the home Olive band).
+  ...pageSurfaces.flatMap((bg) => [
+    { fg: "christmas-red", bg, min: 4.5, note: "sale price (price.tsx)" },
+    { fg: "stone", bg, min: 4.5, note: "crossed-out original price (price.tsx)" },
+  ]),
+  { fg: "christmas-red", bg: "warm-white", min: 4.5, note: "sale price in the Warm White pill on the home Olive band" },
+  { fg: "stone", bg: "warm-white", min: 4.5, note: "'From' and the original price in that pill" },
   // Badges and notices.
   { fg: "moss", bg: "lemon-soft", min: 4.5, note: "badge, notices" },
   // Form fields.
