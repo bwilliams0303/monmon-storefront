@@ -11,6 +11,12 @@ mockup and, where the mockup is silent, from cozyearth.com: calm, image-led, lot
    small accent fill (a badge wash, the lemon mark), never as text.
 3. **Two fonts, no tricks.** No italics, no script, no drop shadows, no gradients.
 
+**Deliberate exceptions on the home page (owner approved 2026-11-07).** The home page opens "lights
+down": a full-width Olive Deep hero with a huge Cormorant headline and a very large lemon (cropped by
+the panel edge), then one band per print that gets lighter (Olive, Linen, Warm White), then Warm
+White for the close. That breaks the 80/15/5 balance, the "small lemon" rule and the usual type
+sizes (headline up to 120px, print names up to 112px) on purpose. It applies to the home page only.
+
 Also:
 
 - Warm White is the page. Linen separates the chrome (header, footer) and the odd band; Cream and
@@ -76,9 +82,10 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 | `.link-caps` | Quiet underlined text link in capitals ("Our story", "Shop this look", "Size guide") |
 | `.btn-primary` | Olive fill, Warm White text, 4px corners, 48px tall |
 | `.btn-secondary` | Olive outline and text |
-| `.btn-light` | Warm White fill on the Olive band |
+| `.btn-light` | Warm White fill on the Olive band. Add `.btn-xl` for the hero button (64px tall, 280px wide from `sm`, full width on phones, 19px text) |
+| `.carousel-btn` | 44px round button (Warm White, Olive icon) on a home carousel photo: previous, pause or play, next |
 | `.tag` | Pill outline (sizes, "Women", "Also in" items) |
-| `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current` |
+| `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current`. With `.chip-on-olive` (home Olive band) the selected chip is a Warm White fill with Olive text |
 | `.badge` | Lemon Soft pill in small capitals, on a photo's top-left corner |
 | `.input` | Cream field, `line-strong` border, 4px corners, 48px tall |
 | `.card` | Linen panel with a hairline |
@@ -99,6 +106,27 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 - Shop structure: `src/lib/catalog/shop.ts` lists the audience collections (Women, Men, Kids,
   Baby) and this season's print collections. `getShopTaxonomy()` and `getPrintSummaries()` in
   `src/lib/catalog/queries.ts` read them.
+
+## Home page
+
+Order: hero, one print band per print, "In the details", closing section, then the shop chrome
+(`src/app/page.tsx`).
+
+- **Hero.** `HolidayHero` (`src/components/home/holiday-hero.tsx`) is on the page until the end of
+  December: the lemon hangs from a string under a small evergreen bough, with a few small stars, all
+  flat shapes in Sage, Warm White and Lemon and all `aria-hidden`. No snow, no gradients, no face on
+  the lemon. **To go back to the everyday hero, change one line in `src/app/page.tsx`: import and render
+  `NightHero` instead, then delete `holiday-hero.tsx`.** Both heroes say only the headline and one
+  "Shop Now" button (`.btn-light.btn-xl`, to `/collections/all`); there is no subheading.
+- **Print bands** (`print-bands.tsx`, `print-carousel.tsx`). Each print gets a band, lighter than the
+  one before. The photo is a carousel of the photos of active products in that print, cut by cut in
+  header order (max 4 per cut, 16 per print, `getPrintSummaries().slides`). Uploading a photo on a
+  product adds it automatically. The chip of the cut on show is marked (`aria-current`); hovering or
+  focusing a chip jumps to that cut. It plays only while on screen and the tab is visible, pauses on
+  hover and focus, can be paused with the 44px button, swipes on phones, and does not play with
+  `prefers-reduced-motion`. Without JavaScript it shows the first photo.
+- **In the details** (`details.tsx`): three cards linking to `/details#collar`, `#fabric` and `#romper`.
+- **Closing section** (`morning-close.tsx`): "Good morning, everyone." and a link to Our story.
 
 ## Layout patterns from the mockup
 

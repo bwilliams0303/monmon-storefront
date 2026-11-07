@@ -74,6 +74,9 @@ Keep the code's version. Don't "correct" these back:
 | Stone | `#6E6852` | `#6b6550` | Needed for AA contrast on Photo and Lemon Soft |
 | Header logo | Full logo | Typeset `<Logo />` | `USAGE.md`: don't change or swap it |
 | Wordmark spacing | About 0.18em | 0.32em | `USAGE.md`: don't touch `.wordmark` |
+| Home page: dark hero | Mostly warm white | The home page opens on a full-width Olive Deep panel, then Olive, Linen and Warm White bands | Owner approved 2026-11-07 ("lights down": night to morning) |
+| Home page: big lemon | One small lemon accent | A very large lemon in the hero, cropped by the panel edge | Owner approved 2026-11-07 |
+| Home page: large display type | 64px display at most, rarely | Hero headline up to 120px, print names and "In the details" up to 112px, closing line up to 88px | Owner approved 2026-11-07 |
 
 ## Colors
 
@@ -106,12 +109,15 @@ Use the classes listed in `docs/brand/USAGE.md`: `.btn-primary`, `.btn-secondary
 
 Motion answers a person's action, such as a hover colour or opening a menu. Respect `prefers-reduced-motion`.
 
+The one exception is the home print carousels, which change photo by themselves (about every 4.5 seconds, soft crossfade). They only run while on screen, pause on hover and focus, have a 44px pause button and previous and next buttons, and do not move at all with reduced motion.
+
 ## Layout
 
 - **The Empty Space Rule:** if a layout feels full, take something out.
 - The page width is 1280px, with 16px gutters on phones and 32px from `sm` up.
 - Sections sit about 96 to 120px apart on desktop and about 64px on phones.
-- The homepage order is: announcement bar, full-width lifestyle photo, benefits, the three prints, close-up details, "made to match", email sign-up, footer.
+- The homepage order is: announcement bar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", the closing section ("Good morning, everyone."), email sign-up, footer.
+- The hero is `HolidayHero` (a lemon hanging from a bough, until the end of December). Swap it back to `NightHero` with one line in `src/app/page.tsx`.
 - Image-heavy and text-light: no empty sections, repeated taglines or fake press logos.
 
 ## Do's and Don'ts
