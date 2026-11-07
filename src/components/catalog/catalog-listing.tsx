@@ -25,6 +25,7 @@ export function CatalogListing({
   taxonomy,
   params,
   audienceFilter = false,
+  note,
   children,
 }: {
   title: string;
@@ -37,6 +38,8 @@ export function CatalogListing({
   params: ListingSearchParams;
   /** Offer Women/Men/Kids/Baby chips (Shop all). */
   audienceFilter?: boolean;
+  /** Shown under the intro (e.g. an offer that applies to this page). */
+  note?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const view = buildListingView(products, taxonomy, params, { audienceFilter });
@@ -56,6 +59,7 @@ export function CatalogListing({
           <div className="min-w-0 flex-1 basis-80">
             <h1 className="heading-serif text-[40px] leading-[1.05] sm:text-[52px]">{title}</h1>
             {intro ? <p className="mt-3 max-w-xl text-stone">{intro}</p> : null}
+            {note}
           </div>
           <p className="text-[13px] text-stone">{itemsLabel(view.items.length)}</p>
         </div>
