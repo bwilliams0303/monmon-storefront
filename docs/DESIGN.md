@@ -78,7 +78,7 @@ Keep the code's version. Don't "correct" these back:
 | Home page: big lemon | One small lemon accent | A very large lemon in the hero, cropped by the panel edge | Owner approved 2026-11-07 |
 | /details: same dark-to-light bands | Mostly warm white | `/details` opens on Olive Deep (no lemon), then Olive (fabric), Linen (collars) and Warm White (rompers, close) | Owner request 2026-11-07: "similar conventions as the homepage" |
 | /details: large display type | 64px display at most | Headline up to 120px, section headings and closing line up to 88px | Same request |
-| Home page: large display type | 64px display at most, rarely | Hero headline up to 120px, print names and "In the details" up to 112px, closing line up to 88px | Owner approved 2026-11-07 |
+| Home page: large display type | 64px display at most, rarely | Hero headline up to 120px, print names and "In the details" up to 112px; the closing "Our story" heading is a normal 44px | Owner approved 2026-11-07 |
 
 ## Colors
 
@@ -89,7 +89,7 @@ One green, one lemon. The rough balance is 80% warm white and cream, 15% green a
 - **Olive** is the brand ink: headings, links, buttons, the announcement bar and the join band.
 - **Moss** is body text. **Stone** is muted text. **Sage** is for icons, field borders and dividers, and for text only at 24px and up.
 - **The One Lemon Rule:** lemon appears once per layout, as a small accent fill. It's never text.
-- **Christmas Red** (`#a5282b`) is only for the temporary "Gift Guide - 15% Off" nav link. It is text on Linen (6.2:1), never an accent, fill or button colour, and it goes away after the holidays.
+- **Christmas Red** (`#a5282b`) is for the temporary "Gift Guide - 15% Off" nav link and for sale prices (the price charged, with the crossed-out original in Stone on its right). It is text on a light surface (Linen 6.2:1, Warm White 6.7:1), never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill, because red does not read on Olive. The Gift Guide link goes away after the holidays.
 
 ## Typography
 
@@ -118,9 +118,9 @@ The one exception is the home print carousels, which change photo by themselves 
 - **The Empty Space Rule:** if a layout feels full, take something out.
 - The page width is 1280px, with 16px gutters on phones and 32px from `sm` up.
 - Sections sit about 96 to 120px apart on desktop and about 64px on phones.
-- The homepage order is: announcement bar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", the closing section ("Good morning, everyone."), email sign-up, footer.
+- The homepage order is: announcement bar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", "Our story" (a small picture beside a short piece of the About story and a "Learn more" link), email sign-up, footer. The print bands come in the order of `PRINT_ORDER` (`src/lib/catalog/shop.ts`) and the price in each band follows the photo on show.
 - `/details` ("In the details", linked from the home cards and the footer): Olive Deep opening with the headline, then Olive (viscose from bamboo, with a quiet cotton / synthetics comparison), Linen (collars), Warm White (zip rompers) and the close. Its copy is in `src/lib/details-content.ts`.
-- The hero is `HolidayHero` (a lemon hanging from a bough, until the end of December). Swap it back to `NightHero` with one line in `src/app/page.tsx`.
+- The hero is `HolidayHero` (a lemon hanging from a bough, until the end of December). It is compact on purpose (about 520px tall at 1440, no viewport-height minimum); the owner found the first version too big and empty (2026-11-07). Swap it back to `NightHero` with one line in `src/app/page.tsx`.
 - **The header is pinned.** The announcement bar, the account-offer banner and the navbar stay at the top while the page scrolls (`src/components/sticky-top-bars.tsx`). The navbar is opaque Linen with its hairline and no shadow. On large screens its logo row is 64px (plus the links row), about 136px in all with the announcement bar; phones are 36px + 64px.
 - Image-heavy and text-light: no empty sections, repeated taglines or fake press logos.
 
