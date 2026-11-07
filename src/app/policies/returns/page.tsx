@@ -50,7 +50,7 @@ export default function ReturnsPolicyPage() {
         <p>
           You can cancel an order for a full refund to your original payment method within{" "}
           {BUSINESS_FACTS.cancelWindow} of placing it. The refund appears on your statement in about{" "}
-          {BUSINESS_FACTS.refundProcessingDays}. If you paid part of the order with a store credit code, that
+          {BUSINESS_FACTS.refundProcessingDays}, depending on your bank. If you paid part of the order with a store credit code, that
           part comes back to you as a new store credit code.
         </p>
         <PolicyList>
@@ -96,7 +96,8 @@ export default function ReturnsPolicyPage() {
         <ol className="list-decimal space-y-2 pl-6 marker:text-stone">
           <li>
             Start your return through our <Link href="/contact?topic=returns" className="underline underline-offset-2">contact form</Link> within {BUSINESS_FACTS.returnWindowDays} days of delivery.
-            Include your order number and the items you want to return.
+            Include your order number and the items you want to return. We reply to messages as soon as we
+            see them, usually within 1 to 2 business days.
           </li>
           <li>We review and approve every return first.</li>
           <li>
@@ -123,7 +124,7 @@ export default function ReturnsPolicyPage() {
           </li>
           <li>
             When we have received and checked your return, we email you a one-time code worth that amount,
-            usually within {BUSINESS_FACTS.returnProcessingTime}. It never expires.
+            within {BUSINESS_FACTS.returnProcessingTime}. It never expires.
           </li>
           <li>
             Enter it in the Discount code box in your cart, then check out. One code can be used per checkout. If your
@@ -156,9 +157,9 @@ export default function ReturnsPolicyPage() {
           <li>We review it and, once we approve it, email you a prepaid return label at no cost to you.</li>
           <li>
             When we receive the item, you choose a replacement (if we have it in stock) or a refund to your
-            original payment method. We send the refund or replacement usually within{" "}
+            original payment method. We send the refund or replacement within{" "}
             {BUSINESS_FACTS.returnProcessingTime} of receiving the item, and a card refund usually takes{" "}
-            {BUSINESS_FACTS.refundProcessingDays} to appear.
+            {BUSINESS_FACTS.refundProcessingDays} to appear, depending on your bank.
           </li>
         </ol>
         <p>Items that have been worn can&apos;t be returned, even if they are damaged.</p>

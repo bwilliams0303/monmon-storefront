@@ -49,7 +49,8 @@ export default function ShippingPolicyPage() {
       <PolicySection title="How long it takes">
         <PolicyList>
           <li>
-            Processing: we pack and ship orders within {BUSINESS_FACTS.processingTime}. Your order is not
+            Processing: orders enter our packing queue within 24 hours, and we ship them within{" "}
+            {BUSINESS_FACTS.processingTime} of the time you buy. Your order is not
             shipped during its first {BUSINESS_FACTS.cancelWindow}, because that is when you can cancel it for
             a full refund: sign in and open the order in your account, or select View your order in your
             confirmation email, then select Cancel order (see our{" "}
@@ -68,7 +69,7 @@ export default function ShippingPolicyPage() {
         </p>
         <p>
           <strong className="font-medium">If we can&apos;t ship on time:</strong> we ship every order within{" "}
-          {BUSINESS_FACTS.processingTime}. If we can&apos;t, we will email you with a new shipping date.
+          {BUSINESS_FACTS.processingTime} of purchase. If we can&apos;t, we will email you with a new shipping date.
           You can then agree to wait, or cancel the
           order for a full refund through our <Link href="/contact?topic=shipping" className="underline underline-offset-2">contact form</Link>.
         </p>

@@ -109,7 +109,7 @@ export default function TermsPage() {
 
       <PolicySection title="Shipping and delivery">
         <p>
-          We ship within {BUSINESS_FACTS.processingTime}, as explained in our{" "}
+          We ship within {BUSINESS_FACTS.processingTime} of purchase, as explained in our{" "}
           <Link href="/policies/shipping">shipping policy</Link>. If we can&apos;t ship in that time,
           we will email you with a new date. You can then agree to wait, or cancel the order for a full
           refund. Delivery times after shipping are estimates, because carriers set them.
@@ -179,7 +179,7 @@ export default function TermsPage() {
         <PolicyList>
           <li>
             An order with at least two full pajama sets qualifies for one complimentary dog bandana. Full
-            sets are adult sets, toddler sets and baby rompers. Dog bandanas don&apos;t count toward the
+            sets are adult sets, kids&apos; sets and baby rompers. Dog bandanas don&apos;t count toward the
             two.
           </li>
           <li>You get one bandana per order, however many sets the order has.</li>
@@ -215,7 +215,7 @@ export default function TermsPage() {
           To delete your account, ask us through our <Link href="/contact?topic=account">contact form</Link>;
           there is no delete button on the site. When we delete an account, we keep a scrambled (one-way
           hashed) record of the email address, so the welcome offer can&apos;t be claimed again. We keep order
-          records as the tax law requires ({BUSINESS_FACTS.recordRetentionYears} years). Deleting your account
+          records for {BUSINESS_FACTS.recordRetentionYears} years for tax and accounting. Deleting your account
           also removes you from our newsletter list. See our{" "}
           <Link href="/policies/privacy">privacy policy</Link> for more.
         </p>

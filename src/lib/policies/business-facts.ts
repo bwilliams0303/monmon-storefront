@@ -37,18 +37,18 @@ export const BUSINESS_FACTS = {
   returnShippingPaidBy: "shop" as "customer" | "shop",
   /** Extra items that cannot be returned, or "" if there are none. Worn, washed or untagged items are never returnable (Returns page). */
   finalSaleItems: "[Decide which items, if any, are final sale (for example custom or made-to-order items).]",
-  /** How long we need to pack an order before it ships. */
-  processingTime: "[1 to 3 business days]",
+  /** How long after purchase an order ships (orders enter our packing queue within 24 hours). Counted from the time of purchase. */
+  processingTime: "2 to 3 business days",
   /** Rough carrier time after shipping (set when the carrier and service are final). */
   transitTime: "[2 to 7 business days]",
-  /** How long after we receive a return (or the item that was damaged or wrong) we send the store credit code or the card refund. */
-  returnProcessingTime: "[3 to 5 business days]",
+  /** Returns and refunds are handled case by case and resolved within this long of us receiving the return (or the damaged or wrong item). */
+  returnProcessingTime: "10 business days",
   /** How long a refund to the card takes to show up after we send it (damaged or wrong items only; other returns get store credit). */
-  refundProcessingDays: "[5 to 10 business days]",
-  /** Years order records are kept for tax law. Shown as "[7] years" on the Privacy policy. */
-  recordRetentionYears: "[7]",
+  refundProcessingDays: "5 to 10 business days",
+  /** Years order records are kept. After that they are deleted unless there was a purchase or other contact with Mon Mon LLC in the past year. Shown as "5 years" on the Privacy policy. */
+  recordRetentionYears: "5",
   /** How quickly we answer a request to see, fix or delete personal information (Privacy policy). */
-  privacyRequestTime: "[30 days]",
+  privacyRequestTime: "1 to 2 business days",
   /** Date the policies take effect. Update it whenever the text changes. */
   effectiveDate: "November 7, 2026",
   /** State whose law governs the Terms. */

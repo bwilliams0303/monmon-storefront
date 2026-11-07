@@ -177,8 +177,8 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="How long we keep it">
         <p>
-          We keep order records for as long as tax and accounting law requires, which we expect to be{" "}
-          {BUSINESS_FACTS.recordRetentionYears} years. Account details, reviews, password reset
+          We keep order records for {BUSINESS_FACTS.recordRetentionYears} years. After that, we delete them
+          unless you have ordered from us or been in touch within the past year. Account details, reviews, password reset
           records and your email list sign-up stay until you ask us to delete them (the scrambled email record
           above is the exception). The scrambled security
           records that slow down repeated attempts are cleared after a short time.
@@ -199,14 +199,14 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong className={strong}>Delete it:</strong> use our <Link href="/contact?topic=account">contact form</Link>, writing from the email address you used with us,
             to ask us to delete your information. There is no delete button on the site. We will confirm it is you, then delete your account,
-            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list), usually within{" "}
+            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list), within{" "}
             {BUSINESS_FACTS.privacyRequestTime}.
           </li>
         </PolicyList>
         <p>
-          What we can&apos;t delete: records the law makes us keep. That mostly means order records (your
-          name, shipping address, what you bought and what you paid) for {BUSINESS_FACTS.recordRetentionYears}{" "}
-          years for tax purposes. We keep those, but we take them off your account. Stripe and the carriers
+          What we can&apos;t delete right away: records we keep for tax and accounting. That mostly means order records (your
+          name, shipping address, what you bought and what you paid), which we keep for {BUSINESS_FACTS.recordRetentionYears}{" "}
+          years. We keep those, but we take them off your account. Stripe and the carriers
           keep their own records under their own policies.
         </p>
         <p>
