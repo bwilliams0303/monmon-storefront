@@ -8,6 +8,11 @@ import {
   type CartLine,
 } from "./cookie";
 import {
+  FREE_BANDANA_COOKIE,
+  FREE_BANDANA_COOKIE_MAX_AGE_SECONDS,
+  parseFreeBandanaCookie,
+} from "./free-bandana-cookie";
+import {
   DISCOUNT_COOKIE,
   DISCOUNT_COOKIE_MAX_AGE_SECONDS,
   parseDiscountCookie,
@@ -24,6 +29,7 @@ export async function writeCart(lines: readonly CartLine[]): Promise<void> {
   const store = await cookies();
   if (lines.length === 0) {
     store.delete(CART_COOKIE);
+    store.delete(FREE_BANDANA_COOKIE); // nothing left to be free
     return;
   }
   store.set(CART_COOKIE, serializeCart(lines), {
@@ -57,4 +63,28 @@ export async function writeDiscountCode(code: string): Promise<void> {
 export async function clearDiscountCode(): Promise<void> {
   const store = await cookies();
   store.delete(DISCOUNT_COOKIE);
+}
+
+/** The bandana that was free in this cart (only decides whether the "no longer free" notice shows). */
+export async function readFreeBandanaVariant(): Promise<number | undefined> {
+  const store = await cookies();
+  return parseFreeBandanaCookie(store.get(FREE_BANDANA_COOKIE)?.value);
+}
+
+/** Server Actions and Route Handlers only. */
+export async function writeFreeBandanaVariant(variantId: number): Promise<void> {
+  const store = await cookies();
+  store.set(FREE_BANDANA_COOKIE, String(variantId), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: FREE_BANDANA_COOKIE_MAX_AGE_SECONDS,
+  });
+}
+
+/** Server Actions and Route Handlers only. */
+export async function clearFreeBandanaVariant(): Promise<void> {
+  const store = await cookies();
+  store.delete(FREE_BANDANA_COOKIE);
 }

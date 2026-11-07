@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth/constants";
 import { CART_COOKIE, CART_COOKIE_MAX_AGE_SECONDS } from "@/lib/cart/cookie";
 import { DISCOUNT_COOKIE, DISCOUNT_COOKIE_MAX_AGE_SECONDS } from "@/lib/cart/discount-cookie";
+import { FREE_BANDANA_COOKIE, FREE_BANDANA_COOKIE_MAX_AGE_SECONDS } from "@/lib/cart/free-bandana-cookie";
 import { PENDING_CHECKOUT_COOKIE, PENDING_MAX_AGE_SECONDS } from "@/lib/checkout/pending";
 
 /** 600 -> "10 minutes", 7200 -> "2 hours", 2592000 -> "30 days". */
@@ -50,6 +51,12 @@ export const SITE_COOKIES: readonly SiteCookie[] = [
     name: DISCOUNT_COOKIE,
     purpose: "Remembers a discount code you applied in your cart (only the code, never a price). Set only if you apply one.",
     lasts: describeSeconds(DISCOUNT_COOKIE_MAX_AGE_SECONDS),
+  },
+  {
+    name: FREE_BANDANA_COOKIE,
+    purpose:
+      "Remembers which free dog bandana was in your cart, so we can tell you if it stops being free (only a product option number, never a price). Set only if your cart qualifies.",
+    lasts: describeSeconds(FREE_BANDANA_COOKIE_MAX_AGE_SECONDS),
   },
   {
     name: PENDING_CHECKOUT_COOKIE,
