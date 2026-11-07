@@ -185,7 +185,8 @@ const seedProducts: SeedProduct[] = [
     colors: { Navy: "navy", "Heather Gray": "heather" },
     collections: ["men"],
   },
-  // Pine & Ornament is entirely on sale: every product in it has an original price.
+  // Pine & Ornament is entirely on sale: every product in it has an original price. Each cut uses a
+  // different placeholder photo so the home page carousel has something to flip through.
   {
     slug: "pine-and-ornament-womens-set",
     name: "Pine & Ornament Women's Set",
@@ -205,7 +206,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "POM",
     priceCents: 9180,
     compareAtCents: 10800,
-    colors: { "Pine & Ornament": "sage" },
+    colors: { "Pine & Ornament": "navy" },
     collections: ["men", "pine-and-ornament"],
   },
   {
@@ -217,7 +218,7 @@ const seedProducts: SeedProduct[] = [
     priceCents: 5440,
     compareAtCents: 6400,
     sizes: ["2T", "3T", "4T", "5T"],
-    colors: { "Pine & Ornament": "sage" },
+    colors: { "Pine & Ornament": "white" },
     collections: ["kids", "pine-and-ornament"],
   },
   {
@@ -229,7 +230,7 @@ const seedProducts: SeedProduct[] = [
     priceCents: 4080,
     compareAtCents: 4800,
     sizes: BABY_SIZES,
-    colors: { "Pine & Ornament": "sage" },
+    colors: { "Pine & Ornament": "heather" },
     collections: ["baby", "pine-and-ornament"],
   },
   // Dog bandanas: one size, triangle tie. No fabric is claimed (the owner hasn't confirmed it).
@@ -241,7 +242,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "ADDB",
     priceCents: 1800,
     sizes: ["One size"],
-    colors: { "Alpine Deer": "sage" },
+    colors: { "Alpine Deer": "white" },
     collections: ["dog", "alpine-deer"],
   },
   {
@@ -253,7 +254,7 @@ const seedProducts: SeedProduct[] = [
     priceCents: 1530,
     compareAtCents: 1800,
     sizes: ["One size"],
-    colors: { "Pine & Ornament": "sage" },
+    colors: { "Pine & Ornament": "black" },
     collections: ["dog", "pine-and-ornament"],
   },
   {
