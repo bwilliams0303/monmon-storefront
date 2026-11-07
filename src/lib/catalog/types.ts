@@ -65,6 +65,18 @@ export type PrintSummary = {
   image: CatalogImage | null;
   /** The audiences (Women, Men, Kids, Baby) this print comes in, in header order. */
   audiences: { slug: string; label: string }[];
+  /**
+   * The photos for the home page carousel: for each audience in header order, the photos of active
+   * products that are in both this print and that audience. At most PRINT_SLIDES_PER_AUDIENCE per
+   * audience and PRINT_SLIDES_PER_PRINT in all. A print whose products have photos but no audience
+   * gets them with `audience: null`; a print with no photos has none.
+   */
+  slides: PrintSlide[];
+};
+
+export type PrintSlide = {
+  audience: { slug: string; label: string } | null;
+  image: CatalogImage;
 };
 
 /** Print and audience membership of active products, keyed by collection slug. */

@@ -15,6 +15,7 @@ import type {
   CatalogImage,
   CatalogVariant,
   CollectionSummary,
+  PrintSlide,
   PrintSummary,
   ProductCardData,
   ProductDetail,
@@ -271,6 +272,10 @@ export async function getProductCollectionSlugs(productId: number, db: Queryable
   return rows.map((r) => r.slug);
 }
 
+/** Carousel limits (see PrintSummary.slides). */
+export const PRINT_SLIDES_PER_AUDIENCE = 4;
+export const PRINT_SLIDES_PER_PRINT = 16;
+
 /**
  * The prints for the home page, oldest first: each with its lowest price, the
  * first product photo, and which audiences it comes in. Prints without active products are skipped.
@@ -278,6 +283,18 @@ export async function getProductCollectionSlugs(productId: number, db: Queryable
 export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintSummary[]> {
   const taxonomy = await getShopTaxonomy(db);
   const summaries: PrintSummary[] = [];
+
+  // One read of the photos of every product that is in a print, by position, so each product's
+  // first photo comes before any product's second. Taxonomy only holds active products.
+  const printProductIds = [...taxonomy.productPrints].filter(([, prints]) => prints.length > 0).map(([id]) => id);
+  const photoRows =
+    printProductIds.length === 0
+      ? []
+      : await db
+          .select(imageColumns)
+          .from(images)
+          .where(inArray(images.productId, printProductIds))
+          .orderBy(asc(images.position), asc(images.productId), asc(images.id));
 
   for (const slug of taxonomy.printSlugs) {
     const collection = taxonomy.collections.get(slug);
@@ -302,13 +319,28 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
       productIds.some((id) => taxonomy.productAudiences.get(id)?.includes(a.slug)),
     ).map((a) => ({ slug: a.slug, label: a.label }));
 
+    const printPhotos = photoRows.filter((r) => productIds.includes(r.productId));
+    const slides: PrintSlide[] = [];
+    for (const audience of audiences) {
+      const urls = new Set<string>();
+      for (const row of printPhotos) {
+        if (urls.size >= PRINT_SLIDES_PER_AUDIENCE) break;
+        if (!taxonomy.productAudiences.get(row.productId)?.includes(audience.slug) || urls.has(row.url800)) continue;
+        urls.add(row.url800);
+        slides.push({ audience, image: toImage(row) });
+      }
+    }
+    const image = cards.find((c) => c.image)?.image ?? null;
+    if (slides.length === 0 && image) slides.push({ audience: null, image });
+
     summaries.push({
       slug,
       name: collection.name,
       description: collection.description,
       from,
-      image: cards.find((c) => c.image)?.image ?? null,
+      image,
       audiences,
+      slides: slides.slice(0, PRINT_SLIDES_PER_PRINT),
     });
   }
   return summaries;
