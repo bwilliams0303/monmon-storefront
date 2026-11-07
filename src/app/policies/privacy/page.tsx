@@ -198,9 +198,9 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong className={strong}>Delete it:</strong> use our <Link href="/contact?topic=account">contact form</Link>, writing from the email address you used with us,
-            to ask us to delete your information. There is no delete button on the site. We will confirm it is you, then delete your account,
-            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list), within{" "}
-            {BUSINESS_FACTS.privacyRequestTime}.
+            to ask us to delete your information. There is no delete button on the site. We answer privacy requests within{" "}
+            {BUSINESS_FACTS.privacyRequestTime}. We will confirm it is you, then delete your account,
+            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list).
           </li>
         </PolicyList>
         <p>
