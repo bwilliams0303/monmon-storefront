@@ -72,6 +72,17 @@ const text = (label: string, max: number) =>
 
 export const idSchema = z.coerce.number().int().positive();
 
+/**
+ * The Print or Cut select on the product form: "" is None, a number is that collection, and
+ * "keep" (also what a missing field means) leaves the product's current memberships alone.
+ */
+export const kindChoiceSchema = z
+  .union([z.literal("keep"), z.literal("").transform(() => null), idSchema], {
+    error: "Choose one from the list.",
+  })
+  .default("keep");
+export type KindChoice = z.output<typeof kindChoiceSchema>;
+
 export const productSchema = z.object({
   name: text("a product name", 200),
   /** Blank means "make one from the name". */
@@ -83,13 +94,18 @@ export const productSchema = z.object({
     .trim()
     .regex(/^txcd_\d{8}$/, "A tax code looks like txcd_30011000.")
     .default(DEFAULT_STRIPE_TAX_CODE),
+  /** "Other" groups (ticked boxes). Prints and cuts go through printId and cutId. */
   collectionIds: z.array(idSchema).max(200),
+  printId: kindChoiceSchema,
+  cutId: kindChoiceSchema,
 });
 
 export const collectionSchema = z.object({
   name: text("a collection name", 120),
   slug: z.string().trim().toLowerCase().max(80, "The web address is too long."),
   description: z.string().trim().max(2000, "The description is too long."),
+  /** Cuts are a fixed list in code, so the admin can only make prints and other groups. */
+  kind: z.enum(["print", "other"], { error: "Choose Print or Other group." }).optional(),
 });
 
 export const variantSchema = z.object({
