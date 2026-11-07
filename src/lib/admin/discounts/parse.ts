@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseDollarsToCents } from "@/lib/admin/catalog/parse";
 
-/** The store is in Orem, Utah: "expires on Dec 31" means the end of Dec 31 there. */
+/** The store runs on Mountain time: "expires on Dec 31" means the end of Dec 31 there. */
 export const STORE_TIME_ZONE = "America/Denver";
 
 function zoneOffsetMs(at: Date, timeZone: string): number {

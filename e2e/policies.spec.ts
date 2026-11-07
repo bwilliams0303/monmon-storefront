@@ -31,10 +31,29 @@ test("no policy page shows the business street address", async ({ page }) => {
   for (const path of ["/policies/terms", "/policies/returns", "/policies/shipping", "/policies/privacy", "/about", "/contact"]) {
     await page.goto(path);
     const html = await page.content();
-    expect(html, path).not.toMatch(/Center St|84057|#100/i);
+    expect(html, path).not.toMatch(/Center St|84057|#100|Orem/i);
   }
   await page.goto("/policies/terms");
   await expect(page.getByText(/mailing address|write to us at/i)).toHaveCount(0);
+});
+
+test("terms explains the dog bandana and discount codes on sale items, with no placeholders left", async ({ page }) => {
+  await page.goto("/policies/terms");
+  const bandana = page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Complimentary dog bandana" }) });
+  await expect(bandana).toContainText("at least two full pajama sets");
+  await expect(bandana).toContainText("one bandana per order");
+  await expect(bandana).toContainText("no cash or store credit value");
+  const codes = page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Discount codes and sale items" }) });
+  await expect(codes).toContainText("crossed-out original price");
+  await expect(codes).toContainText("Store credit is different");
+  for (const path of ["/policies/terms", "/policies/privacy"]) {
+    await page.goto(path);
+    await expect(page.getByText("Mon Mon LLC").first()).toBeVisible();
+    await expect(page.getByText("Effective November 7, 2026")).toBeVisible();
+    expect(await page.getByRole("article").innerText(), path).not.toMatch(/Orem|mailing address|PO Box/i);
+  }
+  await page.goto("/policies/terms");
+  await expect(page.getByText("courts of Utah County, Utah")).toBeVisible();
 });
 
 test("terms has a reviews section to link to", async ({ page }) => {

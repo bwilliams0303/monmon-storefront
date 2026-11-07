@@ -16,10 +16,10 @@ export function isPlaceholder(value: string): boolean {
 /**
  * Every business-specific fact used by the policy pages (src/app/policies/**).
  *
- * TODO (before launch): every value below is a PLACEHOLDER. The owner must
- * replace them, and a lawyer should review the policy pages. This is starter
- * text, not legal advice. Values wrapped in [square brackets] are visibly
- * unfinished on the live pages on purpose, so they cannot be missed.
+ * TODO (before launch): a lawyer should review the policy pages. This is starter text, not
+ * legal advice. The legal name, effective date and dispute venue were given by the owner on
+ * 2026-11-07. Values still wrapped in [square brackets] are the owner's open decisions and are
+ * visibly unfinished on the live pages on purpose, so they cannot be missed.
  *
  * Shipping price and free-shipping threshold are NOT here: they live in
  * src/lib/store-config.ts and the shipping page reads them from there.
@@ -28,7 +28,7 @@ export const BUSINESS_FACTS = {
   /** Shown as the name of the shop. */
   storeName: SITE_NAME,
   /** The registered business name (the same one entered in Stripe Tax settings). */
-  legalName: "[Business legal name]",
+  legalName: "Mon Mon LLC",
   /** How long after ordering a customer can cancel for a full refund (from STORE_CONFIG, so the policy and the code agree). */
   cancelWindow: describeMinutes(STORE_CONFIG.cancelWindowMinutes),
   /** Days after delivery that a return can be started, and that photos of a damaged or wrong item must be sent. */
@@ -50,9 +50,11 @@ export const BUSINESS_FACTS = {
   /** How quickly we answer a request to see, fix or delete personal information (Privacy policy). */
   privacyRequestTime: "[30 days]",
   /** Date the policies take effect. Update it whenever the text changes. */
-  effectiveDate: "[Effective date]",
+  effectiveDate: "November 7, 2026",
   /** State whose law governs the Terms. */
   governingState: "Utah",
-  /** County whose courts hear disputes, if the lawyer wants one named. */
-  disputeVenue: "[County], Utah",
+  /** Where the business is based. Named only in the "who we are" lines of the Terms and Privacy; never in the footer, emails or marketing copy. */
+  basedIn: "Utah County, Utah",
+  /** County whose courts hear disputes. */
+  disputeVenue: "Utah County, Utah",
 } as const;

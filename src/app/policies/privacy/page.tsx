@@ -18,7 +18,8 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //   thresholds. Ask the lawyer whether that stays true as the business grows.
 // - Deletion is handled by hand through the contact form (there is no delete-my-account button).
 // - The email list lives in Klaviyo (src/lib/newsletter, docs/KLAVIYO.md). Klaviyo adds the
-//   unsubscribe link and our mailing address to every campaign, so the wording below promises both.
+//   unsubscribe link to every campaign, so the wording below promises one. This page never mentions
+//   a business address (owner's rule, 2026-11-07: marketing emails carry whatever the law requires).
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -37,7 +38,7 @@ export default function PrivacyPolicyPage() {
       <PolicySection title="Who we are">
         <p>
           This site is run by {BUSINESS_FACTS.legalName} (&quot;{BUSINESS_FACTS.storeName}&quot;,
-          &quot;we&quot;), a small family clothing business. This policy explains what we do with
+          &quot;we&quot;), a small family clothing business based in {BUSINESS_FACTS.basedIn}. This policy explains what we do with
           your personal information when you visit the site, shop, or sign in. Questions? Use our{" "}
           <Link href="/contact?topic=account">contact form</Link>.
         </p>
@@ -259,8 +260,7 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Contact">
         <p>
-          Use our <Link href="/contact?topic=account">contact form</Link>. Our mailing address is in the{" "}
-          <Link href="/policies/terms">terms of service</Link>.
+          Use our <Link href="/contact?topic=account">contact form</Link>.
         </p>
       </PolicySection>
     </PolicyPage>

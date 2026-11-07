@@ -5,8 +5,8 @@ import { BUSINESS_FACTS, isPlaceholder } from "@/lib/policies/business-facts";
 
 /**
  * Linen footer: the full logo and the tagline on the left, three short link columns, and a
- * hairline over the copyright line (the legal name, from BUSINESS_FACTS). No street
- * address or location here, per the owner's rule; the mailing address lives on the Terms page only.
+ * hairline over the copyright line (the legal name, from BUSINESS_FACTS). No address
+ * or location here, per the owner's rule; the site never publishes one.
  * The footer is on every page, so a fact still in [brackets] is left out (the store name stands in
  * for the legal name) rather than shown; the policy pages show the brackets on purpose.
  */
