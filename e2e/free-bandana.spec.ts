@@ -71,8 +71,9 @@ test.describe("the offer on the site", () => {
     await page.goto("/products/alpine-deer-dog-bandana");
     await expect(page.getByRole("main").locator("s")).toHaveCount(0);
     await expect(page.getByRole("main").getByText("$18.00").first()).toBeVisible();
-    // No claim about the fabric until the owner confirms it.
-    await expect(page.getByRole("main")).not.toContainText(/bamboo|viscose/i);
+    // Same fabric as the pajamas (owner, 2026-11-07), but no flame claim.
+    await expect(page.getByRole("main")).toContainText(/viscose from bamboo/i);
+    await expect(page.getByRole("main")).not.toContainText(/flame/i);
   });
 });
 
