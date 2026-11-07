@@ -156,7 +156,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "little-lounge-set",
     name: "Little Lounge Set",
-    description: "A soft two-piece set for kids, with a little collar like mom and dad's.",
+    description: "A soft two-piece set for kids in viscose from bamboo, with a little collar like mom and dad's.",
     status: "active",
     skuPrefix: "LL",
     priceCents: 3800,
@@ -212,7 +212,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "pine-and-ornament-toddler-set",
     name: "Pine & Ornament Toddler Set",
-    description: "A soft two-piece set for little ones, with a little collar just like mom and dad's.",
+    description: "A soft two-piece set for little ones in viscose from bamboo, with a little collar just like mom and dad's.",
     status: "active",
     skuPrefix: "POT",
     priceCents: 5440,

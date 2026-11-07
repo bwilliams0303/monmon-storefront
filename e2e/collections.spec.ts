@@ -94,11 +94,13 @@ test("an audience page has Fit & fabric and links to the other audiences", async
   await expect(family.getByRole("link", { name: /Dog/ })).toBeVisible();
   await family.getByRole("link", { name: /Kids/ }).click();
   await expect(page).toHaveURL(/\/collections\/kids$/);
-  await expect(page.getByText("Relaxed through the body. Sizes 2T–5T.")).toBeVisible();
-  await expect(page.getByText("Flame-resistant fabric")).toBeVisible();
-  await expect(page.getByText("Flame resistant, as required for children's sleepwear.")).toBeVisible();
-  // The viscose feel note describes viscose from bamboo, so kids don't get it.
-  await expect(page.getByText(/Silky-soft and breathable/)).toHaveCount(0);
+  await expect(page.getByText("Sizes 2T–5T.")).toBeVisible();
+  await expect(page.getByText("Viscose from bamboo").first()).toBeVisible();
+  await expect(page.getByText(/Silky-soft and breathable/)).toBeVisible();
+  await expect(page.getByText("Made to meet US children's sleepwear safety requirements.")).toBeVisible();
+  // No flame-resistance or loose-fit claim for kids.
+  await expect(page.getByText(/flame/i)).toHaveCount(0);
+  await expect(page.getByText(/Relaxed through the body/)).toHaveCount(0);
 });
 
 test("a product card links to matching audiences in the same print", async ({ page }) => {

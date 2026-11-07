@@ -60,8 +60,8 @@ describe("/details content", () => {
     for (const column of columns) expect(column.values).toHaveLength(rows.length);
   });
 
-  it("never claims bamboo for kids' sets or the dog bandana", () => {
-    expect(DETAILS_COPY.fabric.scope).toContain("Kids' sets are made from flame-resistant fabric");
+  it("makes no flame-resistance claim and never mentions the dog bandana", () => {
+    expect(strings(DETAILS_COPY).join(" ")).not.toMatch(/flame/i);
     expect(strings(DETAILS_COPY).join(" ")).not.toMatch(/bandana/i);
   });
 });

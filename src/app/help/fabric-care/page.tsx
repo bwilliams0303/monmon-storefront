@@ -29,9 +29,8 @@ export default function FabricCarePage() {
 
       <section className="mt-16 max-w-[760px] sm:mt-[104px]">
         <h2 className="heading-serif text-[26px]">Viscose from bamboo</h2>
-        {/* TODO (owner): confirm which sets are viscose from bamboo. */}
         <p className="mt-3 text-body text-stone">
-          Our adult and baby sets are made from viscose from bamboo. It&apos;s soft, smooth on the skin and
+          All our clothing is made from viscose from bamboo. It&apos;s soft, smooth on the skin and
           breathable, so the whole family can sleep comfortably.
         </p>
         <p className="mt-4">
@@ -47,7 +46,7 @@ export default function FabricCarePage() {
           <div>
             <h3 className="heading-serif text-[20px]">Kids&apos; sets (2T–5T)</h3>
             <p className="mt-2 text-body text-stone">
-              Our kids&apos; sets are made from flame-resistant fabric, as required for children&apos;s sleepwear.
+              Made to meet US children&apos;s sleepwear safety requirements.
             </p>
           </div>
           <div>

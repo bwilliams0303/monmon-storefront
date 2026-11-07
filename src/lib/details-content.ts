@@ -3,8 +3,8 @@
  * word (details-content.test.ts) and check it against the style guide: how it feels, never a
  * medical, temperature, environmental or "luxury" claim, and no spec we haven't been given.
  *
- * Facts used: adult and baby sets are viscose from bamboo, kids' sets are flame-resistant fabric,
- * baby rompers fit snugly (all from /help/fabric-care and audience-content.ts). Nothing here gives
+ * Facts used: all our clothing is viscose from bamboo (owner, 2026-11-07), baby rompers fit snugly
+ * (from /help/fabric-care and audience-content.ts). Dog bandanas make no fabric claim. Nothing here gives
  * a fibre percentage, weight, certification or where it's made; the owner hasn't supplied them.
  */
 export const DETAILS_COPY = {
@@ -39,8 +39,6 @@ export const DETAILS_COPY = {
         },
       ],
     },
-    scope:
-      "Our adult and baby sets are viscose from bamboo. Kids' sets are made from flame-resistant fabric, as children's sleepwear requires.",
   },
   collar: {
     heading: "Collars, made to match",

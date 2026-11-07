@@ -22,7 +22,7 @@ const PILLARS = [
   {
     title: "Silky-soft to the touch",
     Icon: MoonIcon,
-    body: "Adult and baby sets in viscose from bamboo: silky-soft and breathable through the night.",
+    body: "All our sets are viscose from bamboo: silky-soft and breathable through the night.",
   },
   {
     title: "Small batches",
@@ -52,9 +52,8 @@ export default function AboutPage() {
             When I looked for matching pajamas for our family, nothing felt like us. So I made them. That&apos;s the
             feeling behind every {SITE_NAME} print, and I hope your family feels it, too.
           </p>
-          {/* TODO (owner): confirm which sets are viscose from bamboo. */}
           <p className="text-body text-stone">
-            Our adult and baby sets are made from viscose from bamboo, silky-soft against the skin and
+            All our clothing is made from viscose from bamboo, silky-soft against the skin and
             comfortable enough for every night. Sizes run from baby to adult, so the whole family can match.
           </p>
           <p className="text-body text-moss">

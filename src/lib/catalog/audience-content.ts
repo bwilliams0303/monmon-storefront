@@ -6,9 +6,11 @@ import { AUDIENCES, type AudienceSlug } from "./shop";
  *
  * Only facts the owner has confirmed are filled in. A `null` row is not shown on the page.
  *
- * Fabric, fit, safety and care wording follows the Fabric & care page (/help/fabric-care). Adult and
- * baby sets are viscose from bamboo; kids' sets are flame-resistant fabric, so they carry no
- * viscose "feel" note. Baby rompers fit snugly and are not flame resistant.
+ * Fabric, fit, safety and care wording follows the Fabric & care page (/help/fabric-care). All
+ * clothing is viscose from bamboo (owner, 2026-11-07). Kids' safety wording is deliberately general
+ * ("made to meet US children's sleepwear safety requirements"): no flame-resistance or fit claim for
+ * kids, because which legal route applies isn't confirmed. Baby rompers fit snugly and are not flame
+ * resistant (the required snug-fit disclosure).
  *
  * TODO (owner): provide the exact fiber content (e.g. the % viscose from bamboo and spandex) from
  * the garment label. Replace the fabric text below with it.
@@ -16,15 +18,15 @@ import { AUDIENCES, type AudienceSlug } from "./shop";
 export type AudienceContent = {
   fitPhoto: BrandPhotoName;
   familyPhoto: BrandPhotoName;
-  /** How the item fits, before the size range. */
-  fitStyle: "Relaxed through the body" | "Snug fit" | "Triangle tie bandana";
+  /** How the item fits, before the size range. Null for kids: no fit claim, only the size range. */
+  fitStyle: "Relaxed through the body" | "Snug fit" | "Triangle tie bandana" | null;
   /**
    * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Unknown for now. Copy it from the
    * garment's fiber-content label. Say "viscose (or rayon) made from bamboo", never just "bamboo
    * fabric" (FTC rule), and add no eco, antibacterial or "natural" claims.
    */
   fabricContent: string | null;
-  /** The line under the fabric content describing how it feels; null when it doesn't apply (kids' flame-resistant fabric). */
+  /** The line under the fabric content describing how it feels; null when it doesn't apply. */
   fabricNote: string | null;
   /** Care instructions. */
   care: string | null;
@@ -59,11 +61,11 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
   kids: {
     fitPhoto: "fitKids",
     familyPhoto: "familyKids",
-    fitStyle: "Relaxed through the body",
-    fabricContent: "Flame-resistant fabric",
-    fabricNote: null,
+    fitStyle: null,
+    fabricContent: "Viscose from bamboo",
+    fabricNote: FABRIC_FEEL,
     care: CARE,
-    safety: "Flame resistant, as required for children's sleepwear.",
+    safety: "Made to meet US children's sleepwear safety requirements.",
   },
   baby: {
     fitPhoto: "fitBaby",
@@ -115,7 +117,8 @@ export function fitAndFabricRows(slug: AudienceSlug, sizes: readonly string[]): 
   } else if (!content.noFabricRow) {
     rows.push({ label: "Fabric", value: FABRIC_FEEL });
   }
-  rows.push({ label: "Fit", value: range ? `${content.fitStyle}. ${range}.` : `${content.fitStyle}.` });
+  const fit = [content.fitStyle, range].filter(Boolean).join(". ");
+  if (fit) rows.push({ label: "Fit", value: `${fit}.` });
   if (content.care) rows.push({ label: "Care", value: content.care });
   if (content.safety) rows.push({ label: "Safety", value: content.safety });
   rows.push({ label: "Exchanges", value: EXCHANGES });

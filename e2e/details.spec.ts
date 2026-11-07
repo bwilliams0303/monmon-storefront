@@ -19,8 +19,8 @@ test("the fabric section compares viscose from bamboo with cotton and synthetics
   await expect(columns.nth(1)).toContainText("Cotton");
   await expect(columns.nth(2)).toContainText("Synthetics");
   await expect(columns.nth(0).locator("dt")).toHaveText(["Against the skin", "Breathability"]);
-  // Kids' sets are not viscose from bamboo, and the page says so.
-  await expect(fabric).toContainText("Kids' sets are made from flame-resistant fabric");
+  // All clothing is viscose from bamboo; the page makes no flame-resistance claim.
+  await expect(fabric).not.toContainText(/flame/i);
 });
 
 test("the closing button goes to the shop", async ({ page }) => {

@@ -125,7 +125,6 @@ export default function DetailsPage() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-8 max-w-[44em] text-small text-on-olive-muted">{fabric.scope}</p>
             </div>
           </div>
         }
