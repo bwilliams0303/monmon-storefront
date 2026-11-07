@@ -135,6 +135,7 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         sku: byId.get(line.variantId)?.sku ?? "unknown",
         unitPriceCents: line.unitPriceCents,
         quantity: line.quantity,
+        discountApplies: line.discountApplies,
       })),
     );
 

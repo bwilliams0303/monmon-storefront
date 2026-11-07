@@ -3,18 +3,27 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
 import { CartDiscount, type AppliedDiscount } from "@/components/cart-discount";
+import { Price } from "@/components/price";
 import { ProductImage } from "@/components/product-image";
 import { getSession } from "@/lib/auth/dal";
 import { removeFromCartAction, setQuantityAction } from "@/lib/cart/actions";
-import { getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
+import { cartDiscountLines, getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
 import { cartNotice } from "@/lib/cart/notices";
 import { readCart, readDiscountCode } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
 import { AUDIENCES } from "@/lib/catalog/shop";
 import { checkoutAllowedFor } from "@/lib/checkout/access";
-import { freeShippingMessage, itemsTotalAfterDiscount, type DiscountAmount } from "@/lib/checkout/free-shipping";
+import { freeShippingMessage } from "@/lib/checkout/free-shipping";
 import { getDb } from "@/lib/db";
 import { discountDisplay } from "@/lib/discounts/display";
+import {
+  discountOffCents,
+  itemsTotalAfterCode,
+  reachedLines,
+  reachesSomeLines,
+  type DiscountLine,
+  type DiscountTerms,
+} from "@/lib/discounts/sale";
 import { validateDiscountCode } from "@/lib/discounts/validate";
 import { currentCustomerId } from "@/lib/discounts/viewer";
 import { isStoreClosed } from "@/lib/stage";
@@ -38,22 +47,38 @@ function lineWarning(line: CartLineDetail): string | null {
   }
 }
 
-/** The code in the cookie, checked again for whoever is looking at the cart right now. */
+/**
+ * The code in the cookie, checked again for whoever is looking at the cart right now, and against
+ * the cart as it is now (an all-sale cart no longer qualifies). `terms` is set only for a code that
+ * works; `offCents` is what it takes off (sale items left out, except for store credit).
+ */
 async function appliedDiscount(
-  subtotalCents: number,
-): Promise<{ view: AppliedDiscount; amount: DiscountAmount | null } | null> {
+  lines: readonly DiscountLine[],
+): Promise<{ view: AppliedDiscount; terms: DiscountTerms | null; offCents: number } | null> {
   const code = await readDiscountCode();
   if (!code) return null;
   const db = getDb();
-  const check = await validateDiscountCode(db, code, { customerId: await currentCustomerId(db) });
+  const check = await validateDiscountCode(db, code, { customerId: await currentCustomerId(db), lines });
   if (check.ok) {
+    const reachedSubtotal = reachedLines(lines, check.discount.kind).reduce((sum, line) => sum + line.totalCents, 0);
     return {
-      view: { code: check.discount.code, ...discountDisplay(check.discount, subtotalCents), problem: null },
-      amount: check.discount,
+      view: {
+        code: check.discount.code,
+        ...discountDisplay(check.discount, reachedSubtotal, {
+          saleItemsLeftOut: reachesSomeLines(lines, check.discount.kind),
+        }),
+        problem: null,
+      },
+      terms: check.discount,
+      offCents: discountOffCents(lines, check.discount),
     };
   }
   // A code that can't be used right now changes nothing: checkout stops until it is removed.
-  return { view: { code, worth: "", problem: check.message, signIn: check.reason === "sign_in" }, amount: null };
+  return {
+    view: { code, worth: "", problem: check.message, signIn: check.reason === "sign_in" },
+    terms: null,
+    offCents: 0,
+  };
 }
 
 export default async function CartPage(props: PageProps<"/cart">) {
@@ -89,14 +114,12 @@ export default async function CartPage(props: PageProps<"/cart">) {
   const storeClosed = isStoreClosed();
   const canStartCheckout = !storeClosed || checkoutAllowedFor(await getSession());
 
-  const discount = await appliedDiscount(detail.subtotalCents);
+  const discountLines = cartDiscountLines(detail.lines);
+  const discount = await appliedDiscount(discountLines);
 
   // Free shipping counts the items total AFTER the discount code and before tax (see free-shipping.ts).
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
-  const itemsAfterDiscount = itemsTotalAfterDiscount(
-    detail.lines.map((line) => line.lineTotalCents),
-    discount?.amount,
-  );
+  const itemsAfterDiscount = itemsTotalAfterCode(discountLines, discount?.terms);
   const shipsFree = itemsAfterDiscount >= threshold;
   const progress = Math.max(0, Math.min(100, Math.round((itemsAfterDiscount / threshold) * 100)));
 
@@ -142,7 +165,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                       ) : null}
                       {unavailable ? null : (
                         <p className="text-small text-stone">
-                          {formatPrice(line.unitPriceCents)} each
+                          <Price point={{ priceCents: line.unitPriceCents, compareAtCents: line.compareAtCents }} /> each
                         </p>
                       )}
                     </div>
@@ -219,6 +242,12 @@ export default async function CartPage(props: PageProps<"/cart">) {
               <dt>Subtotal</dt>
               <dd>{formatPrice(detail.subtotalCents)}</dd>
             </div>
+            {discount?.terms && discount.offCents > 0 ? (
+              <div className="flex justify-between">
+                <dt>Discount</dt>
+                <dd>-{formatPrice(discount.offCents)}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <dt>Shipping</dt>
               <dd>{shipsFree ? "Free" : formatPrice(STORE_CONFIG.shippingFlatRateCents)}</dd>
@@ -235,7 +264,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
 
           <div className="mt-5 border-t border-line pt-5">
             <p className="text-small text-moss">
-              {freeShippingMessage(itemsAfterDiscount, discount?.amount != null)}
+              {freeShippingMessage(itemsAfterDiscount, discount?.terms != null)}
             </p>
             <div aria-hidden="true" className="mt-3 h-1 w-full bg-line-strong">
               <div className="h-full bg-olive" style={{ width: `${progress}%` }} />

@@ -2,6 +2,7 @@ import { and, count, eq, ne, sql, type SQL } from "drizzle-orm";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import type { DiscountKind } from "@/lib/db/schema";
 import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE, normalizeDiscountCode } from "./code";
+import { codeReachesNothing, DISCOUNT_SALE_MESSAGE, type DiscountLine } from "./sale";
 
 // The one place that decides whether a customer may use a discount code. The cart's Apply button
 // and the start of checkout both call it, so a code is checked twice on the way to Stripe; the
@@ -11,6 +12,11 @@ import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE, normalizeDiscountCo
 // `thank_you` / `store_credit` codes are mailed to guest orders too, so guests may use them; they
 // can be redeemed once in total. A `welcome` code is single-use too, but only the signed-in account
 // it was issued to may use it.
+//
+// Codes skip items already on sale (store-credit codes excepted; see ./sale.ts). A cart with ONLY
+// sale items is refused here, with its own specific message: a deliberate exception to the "one
+// generic message" rule, and only shown for a code that was otherwise fine, so it reveals nothing
+// about codes that don't exist.
 
 /** What checkout needs from a code that passed. */
 export type ValidDiscount = {
@@ -26,7 +32,8 @@ export type ValidDiscount = {
 export type DiscountCheck =
   | { ok: true; discount: ValidDiscount }
   | { ok: false; reason: "invalid"; message: string }
-  | { ok: false; reason: "sign_in"; message: string };
+  | { ok: false; reason: "sign_in"; message: string }
+  | { ok: false; reason: "sale"; message: string };
 
 const invalid: DiscountCheck = { ok: false, reason: "invalid", message: DISCOUNT_INVALID_MESSAGE };
 
@@ -50,12 +57,17 @@ export function customerUsedCode(customerId: number, codeId: number): SQL | unde
  * `customerId` is the signed-in customer's id, or null for a guest. Signed-in admins get no special
  * treatment. The code must be on, started, not expired and mirrored to a Stripe promotion code;
  * a single-use code must be unused; a promo code needs a customer who hasn't used it yet and must
- * be under its `maxRedemptions` (counted against recorded orders).
+ * be under its `maxRedemptions` (counted against recorded orders). With `lines` (the cart), a code
+ * that would reach none of them because everything is on sale is refused too.
  */
 export async function validateDiscountCode(
   db: Db,
   rawCode: unknown,
-  { customerId, now = new Date() }: { customerId: number | null; now?: Date },
+  {
+    customerId,
+    now = new Date(),
+    lines,
+  }: { customerId: number | null; now?: Date; lines?: readonly DiscountLine[] },
 ): Promise<DiscountCheck> {
   const code = normalizeDiscountCode(rawCode);
   if (!code) return invalid;
@@ -92,6 +104,10 @@ export async function validateDiscountCode(
       .where(customerUsedCode(customerId, row.id))
       .limit(1);
     if (used) return invalid;
+  }
+
+  if (lines && codeReachesNothing(lines, row.kind)) {
+    return { ok: false, reason: "sale", message: DISCOUNT_SALE_MESSAGE };
   }
 
   return {

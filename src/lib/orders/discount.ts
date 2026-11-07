@@ -3,7 +3,7 @@ import { reportError } from "@/lib/monitoring";
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import { customerUsedCode } from "@/lib/discounts/validate";
-import { sessionPromotionCode } from "./session";
+import { sessionOneOffCodeId, sessionPromotionCode } from "./session";
 
 /** Shown to the admin when a single-use code turns up on a second order. */
 export const SINGLE_USE_CODE_REUSED_REASON =
@@ -41,13 +41,20 @@ function appendReason(reason: string) {
  */
 export async function recordOrderDiscount(db: Db, orderId: number, rawSession: unknown): Promise<void> {
   try {
+    // Two ways a code reaches a session: a Stripe promotion code, or (a cart with sale items) a one-off
+    // coupon made for it with our code's id in the metadata. Both end at one of our rows.
     const used = sessionPromotionCode(rawSession);
-    if (!used) return;
+    const oneOffId = used ? null : sessionOneOffCodeId(rawSession);
+    if (!used && oneOffId === null) return;
     const [row] = await db
       .select({ id: discountCodes.id, code: discountCodes.code, kind: discountCodes.kind })
       .from(discountCodes)
-      .where(eq(discountCodes.stripePromotionCodeId, used.promotionCodeId));
-    const code = row?.code ?? used.code;
+      .where(
+        used
+          ? eq(discountCodes.stripePromotionCodeId, used.promotionCodeId)
+          : eq(discountCodes.id, oneOffId!),
+      );
+    const code = row?.code ?? used?.code ?? null;
     if (!row && !code) return;
 
     if (row && row.kind !== "promo") {

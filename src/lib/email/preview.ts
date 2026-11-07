@@ -83,6 +83,7 @@ function sampleOrderView(): OrderView {
         sku: "SAMPLE-1",
         unitPriceCents: 6400,
         quantity: 2,
+        discountApplies: true,
         image,
       },
     ],

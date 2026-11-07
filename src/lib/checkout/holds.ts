@@ -87,6 +87,7 @@ export async function reserveStock(
         size: variants.size,
         color: variants.color,
         priceCents: variants.priceCents,
+        compareAtCents: variants.compareAtCents,
         productName: products.name,
         stripeTaxCode: products.stripeTaxCode,
       })
@@ -121,6 +122,7 @@ export async function reserveStock(
           productName: row.productName,
           variantLabel: `${row.color} / ${row.size}`,
           unitPriceCents: row.priceCents,
+          onSale: row.compareAtCents !== null,
           quantity: line.quantity,
           stripeTaxCode: row.stripeTaxCode,
         });

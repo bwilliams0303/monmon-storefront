@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import type { AppStage } from "@/lib/stage";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
-import { itemsTotalAfterDiscount, type DiscountAmount } from "./free-shipping";
+import { itemsTotalAfterCode, type DiscountTerms } from "@/lib/discounts/sale";
 import { STORE_CONFIG, STRIPE_MIN_SESSION_MINUTES } from "@/lib/store-config";
 
 /** Stripe's product tax code for shipping charges. */
@@ -15,9 +15,16 @@ export type CheckoutItem = {
   /** e.g. "Black / M" */
   variantLabel: string;
   unitPriceCents: number;
+  /** The variant is on sale (it has an original price); discount codes skip it (see discounts/sale.ts). */
+  onSale: boolean;
   quantity: number;
   stripeTaxCode: string;
 };
+
+/** The cart as discount codes see it. */
+export function discountLinesOf(items: readonly CheckoutItem[]) {
+  return items.map((item) => ({ totalCents: item.unitPriceCents * item.quantity, onSale: item.onSale }));
+}
 
 export function subtotalCents(items: readonly CheckoutItem[]): number {
   return items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
@@ -61,7 +68,8 @@ export function buildLineItems(
         name: item.productName,
         description: item.variantLabel,
         tax_code: item.stripeTaxCode,
-        metadata: { variantId: String(item.variantId) },
+        // The webhook copies onSale onto the order's lines, so a return knows which lines the discount covered.
+        metadata: { variantId: String(item.variantId), ...(item.onSale ? { onSale: "1" } : {}) },
       },
     },
   }));
@@ -101,8 +109,14 @@ export function buildSessionParams(input: {
    * Passed as `discounts`, not `allow_promotion_codes` (Stripe allows only one of the two): the
    * Stripe page has no code box, so every code goes through our checks first. Its value also
    * decides free shipping, which is counted after the discount.
+   *
+   * A code that leaves out sale items cannot be a Stripe promotion code (it would take money off
+   * every line), so startCheckout makes a one-off coupon for the exact amount and passes its id as
+   * `couponId`; our discount code's id then rides in the session metadata for the webhook.
+   * Stripe spreads a coupon's amount across all the lines, which is fine for tax: it only moves a
+   * few cents of tax between lines, never the total.
    */
-  discount?: { promotionCodeId: string } & DiscountAmount;
+  discount?: DiscountTerms & { id: number; promotionCodeId: string; couponId?: string };
   /** Epoch seconds "now"; injectable for tests. */
   nowSeconds?: number;
 }): Stripe.Checkout.SessionCreateParams {
@@ -116,13 +130,16 @@ export function buildSessionParams(input: {
     line_items: buildLineItems(input.items),
     automatic_tax: { enabled: true },
     shipping_address_collection: { allowed_countries: ["US"] },
-    shipping_options: buildShippingOptions(
-      itemsTotalAfterDiscount(
-        input.items.map((item) => item.unitPriceCents * item.quantity),
-        input.discount,
-      ),
-    ),
-    ...(input.discount ? { discounts: [{ promotion_code: input.discount.promotionCodeId }] } : {}),
+    shipping_options: buildShippingOptions(itemsTotalAfterCode(discountLinesOf(input.items), input.discount)),
+    ...(input.discount
+      ? {
+          discounts: [
+            input.discount.couponId
+              ? { coupon: input.discount.couponId }
+              : { promotion_code: input.discount.promotionCodeId },
+          ],
+        }
+      : {}),
     custom_text: { submit: { message: checkoutSubmitMessage(input.baseUrl) } },
     expires_at: now + STRIPE_MIN_SESSION_MINUTES * 60,
     success_url: `${input.baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -131,6 +148,7 @@ export function buildSessionParams(input: {
       holdIds: input.holdIds.join(","),
       stage: input.stage,
       ...(input.customer ? { customerId: String(input.customer.id) } : {}),
+      ...(input.discount?.couponId ? { discountCodeId: String(input.discount.id) } : {}),
     },
     ...(input.customer ? { customer_email: input.customer.email } : {}),
   };

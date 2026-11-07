@@ -265,3 +265,66 @@ describe("rounding never gives back more than was paid", () => {
     }
   });
 });
+
+describe("an order whose discount skipped the sale items", () => {
+  // A $91.80 sale set (the code did not touch it) and two $28 tees, 10% off the tees only ($5.60),
+  // $8 shipping and tax on the rest.
+  const mixedOrder: AmountOrder = { discountCents: 560, shippingCents: 800, taxCents: 1202, totalCents: 16222 };
+  const mixedLines: AmountLine[] = [
+    { id: 1, unitPriceCents: 9180, quantity: 1, alreadyReturned: 0, discountApplies: false },
+    { id: 2, unitPriceCents: 2800, quantity: 2, alreadyReturned: 0 },
+  ];
+
+  it("gives back a sale item's full price, with no share of the discount", () => {
+    const result = computeReturnAmounts({
+      order: mixedOrder,
+      lines: mixedLines,
+      selection: [{ orderItemId: 1, quantity: 1 }],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result.itemCents).toBe(9180);
+    expect(result.discountCents).toBe(0);
+  });
+
+  it("takes the whole discount off the full-price lines", () => {
+    const result = computeReturnAmounts({
+      order: mixedOrder,
+      lines: mixedLines,
+      selection: [{ orderItemId: 2, quantity: 2 }],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result.itemCents).toBe(5600);
+    expect(result.discountCents).toBe(560);
+  });
+
+  it("still adds up to exactly what was paid for the items, however they are returned", () => {
+    const one = computeReturnAmounts({
+      order: mixedOrder,
+      lines: mixedLines,
+      selection: [{ orderItemId: 1, quantity: 1 }],
+      alreadyPaidBackCents: 0,
+    });
+    const rest = computeReturnAmounts({
+      order: mixedOrder,
+      lines: [{ ...mixedLines[0], alreadyReturned: 1 }, mixedLines[1]],
+      selection: [{ orderItemId: 2, quantity: 2 }],
+      refundShipping: true,
+      alreadyPaidBackCents: one.totalCents,
+    });
+    expect(one.totalCents + rest.totalCents).toBe(mixedOrder.totalCents);
+    expect(rest.capped).toBe(false);
+  });
+
+  it("treats a line with no flag as covered, as for every older order", () => {
+    const result = computeReturnAmounts({
+      order: { discountCents: 1000, shippingCents: 0, taxCents: 0, totalCents: 6000 },
+      lines: [
+        { id: 1, unitPriceCents: 4000, quantity: 1, alreadyReturned: 0 },
+        { id: 2, unitPriceCents: 3000, quantity: 1, alreadyReturned: 0 },
+      ],
+      selection: [{ orderItemId: 1, quantity: 1 }],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result.discountCents).toBe(571); // 40/70 of $10.00
+  });
+});

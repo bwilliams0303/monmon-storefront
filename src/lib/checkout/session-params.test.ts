@@ -15,6 +15,7 @@ const item = (overrides: Partial<CheckoutItem> = {}): CheckoutItem => ({
   productName: "Classic Tee",
   variantLabel: "Black / M",
   unitPriceCents: 2800,
+  onSale: false,
   quantity: 2,
   stripeTaxCode: "txcd_30011000",
   ...overrides,
@@ -41,6 +42,18 @@ describe("buildLineItems", () => {
         metadata: { variantId: "7" },
       },
     });
+  });
+
+  it("charges a sale item's sale price and marks the product as on sale, for the webhook", () => {
+    const [sale, full] = buildLineItems([
+      item({ unitPriceCents: 9180, onSale: true }),
+      item({ unitPriceCents: 2800 }),
+    ]);
+    expect(sale.price_data).toMatchObject({
+      unit_amount: 9180,
+      product_data: { metadata: { variantId: "7", onSale: "1" } },
+    });
+    expect(full.price_data?.product_data?.metadata).toEqual({ variantId: "7" });
   });
 
   it("has no price id or client-controlled price field", () => {
@@ -101,12 +114,58 @@ describe("buildSessionParams", () => {
       holdIds: [11],
       baseUrl: "https://shop.example.com",
       stage: "staging",
-      discount: { promotionCodeId: "promo_123", percentOff: 10, amountOffCents: null },
+      discount: { id: 5, kind: "promo", promotionCodeId: "promo_123", percentOff: 10, amountOffCents: null },
       nowSeconds: now,
     });
     expect(withCode.discounts).toEqual([{ promotion_code: "promo_123" }]);
     // Stripe rejects a session that sets both.
     expect(withCode).not.toHaveProperty("allow_promotion_codes");
+  });
+
+  describe("a code on a cart with sale items", () => {
+    const mixedItems = [
+      item({ variantId: 7, unitPriceCents: 9180, quantity: 1, onSale: true }),
+      item({ variantId: 8, unitPriceCents: 2800, quantity: 2 }),
+    ];
+    const build = (discount: Parameters<typeof buildSessionParams>[0]["discount"]) =>
+      buildSessionParams({
+        items: mixedItems,
+        holdIds: [11],
+        baseUrl: "https://shop.example.com",
+        stage: "staging",
+        discount,
+        nowSeconds: now,
+      });
+    const promo = { id: 5, kind: "promo", promotionCodeId: "promo_123", percentOff: 10, amountOffCents: null };
+
+    it("passes the one-off coupon instead of the promotion code, with our code id in the metadata", () => {
+      const withCoupon = build({ ...promo, couponId: "co_oneoff" });
+      expect(withCoupon.discounts).toEqual([{ coupon: "co_oneoff" }]);
+      expect(withCoupon.metadata).toMatchObject({ discountCodeId: "5" });
+      expect(withCoupon).not.toHaveProperty("allow_promotion_codes");
+    });
+
+    it("keeps today's promotion-code path, and no discountCodeId, when there is no coupon", () => {
+      const withPromo = build(promo);
+      expect(withPromo.discounts).toEqual([{ promotion_code: "promo_123" }]);
+      expect(withPromo.metadata).not.toHaveProperty("discountCodeId");
+    });
+
+    it("counts free shipping on the sale-aware total", () => {
+      // Items: $91.80 sale + $56 full price = $147.80. A 30% code takes $16.80 (30% of the $56 only):
+      // $131 is free shipping. Taken off the whole cart ($44.34) it would be $103.46 and not free.
+      expect(shippingAmount(build({ ...promo, percentOff: 30, couponId: "co" }).shipping_options!)).toEqual([0]);
+      // 50% takes $28, leaving $119.80, under the threshold.
+      expect(shippingAmount(build({ ...promo, percentOff: 50, couponId: "co" }).shipping_options!)).toEqual([
+        STORE_CONFIG.shippingFlatRateCents,
+      ]);
+    });
+
+    it("sends store credit as a promotion code: it covers the sale item too", () => {
+      const credit = { id: 6, kind: "store_credit", promotionCodeId: "promo_sc", percentOff: null, amountOffCents: 5000 };
+      expect(build(credit).discounts).toEqual([{ promotion_code: "promo_sc" }]);
+      expect(build(credit).metadata).not.toHaveProperty("discountCodeId");
+    });
   });
 
   describe("shipping is decided on the items total after the discount", () => {
@@ -120,7 +179,7 @@ describe("buildSessionParams", () => {
         holdIds: [11],
         baseUrl: "https://shop.example.com",
         stage: "staging",
-        discount: discount ? { promotionCodeId: "promo_123", ...discount } : undefined,
+        discount: discount ? { id: 5, kind: "promo", promotionCodeId: "promo_123", ...discount } : undefined,
         nowSeconds: now,
       });
 

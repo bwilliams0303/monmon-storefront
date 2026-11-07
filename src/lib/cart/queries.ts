@@ -4,6 +4,7 @@ import { getVariantAvailability, type Queryable } from "@/lib/catalog/availabili
 import { imagesForColor } from "@/lib/catalog/selection";
 import type { CatalogImage, CatalogVariant } from "@/lib/catalog/types";
 import { getDb, images, products, variants } from "@/lib/db";
+import type { DiscountLine } from "@/lib/discounts/sale";
 import type { CartLine } from "./cookie";
 
 /**
@@ -51,9 +52,18 @@ export type CartLineDetail = {
   productSlug: string | null;
   variantLabel: string | null;
   unitPriceCents: number;
+  /** The crossed-out original price when the item is on sale; null otherwise. */
+  compareAtCents: number | null;
   lineTotalCents: number;
   image: CatalogImage | null;
 };
+
+/** The cart as discount codes see it: what each line costs and whether it is on sale. */
+export function cartDiscountLines(lines: readonly CartLineDetail[]): DiscountLine[] {
+  return lines
+    .filter((line) => line.status !== "unavailable")
+    .map((line) => ({ totalCents: line.lineTotalCents, onSale: line.compareAtCents !== null }));
+}
 
 export type CartDetail = {
   lines: CartLineDetail[];
@@ -78,6 +88,7 @@ export async function getCartDetail(
       size: variants.size,
       color: variants.color,
       priceCents: variants.priceCents,
+      compareAtCents: variants.compareAtCents,
       productName: products.name,
       productSlug: products.slug,
     })
@@ -136,6 +147,7 @@ export async function getCartDetail(
         productSlug: null,
         variantLabel: null,
         unitPriceCents: 0,
+        compareAtCents: null,
         lineTotalCents: 0,
         image: null,
       };
@@ -170,6 +182,7 @@ export async function getCartDetail(
       productSlug: row.productSlug,
       variantLabel: `${row.color} / ${row.size}`,
       unitPriceCents: row.priceCents,
+      compareAtCents: row.compareAtCents,
       lineTotalCents: row.priceCents * line.quantity,
       image: imagesForColor(productImages, siblings, row.color)[0] ?? null,
     };

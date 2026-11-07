@@ -9,7 +9,8 @@ import { currentCustomerId } from "@/lib/discounts/viewer";
 import { consumeRateLimit, waitText } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
 import { DISCOUNT_APPLY_CUSTOMER_LIMIT, DISCOUNT_APPLY_IP_LIMIT } from "@/lib/rate-limit/limits";
-import { clearDiscountCode, writeDiscountCode } from "./store";
+import { cartDiscountLines, getCartDetail } from "./queries";
+import { clearDiscountCode, readCart, writeDiscountCode } from "./store";
 
 export type DiscountFormState = {
   error: string | null;
@@ -56,7 +57,9 @@ export async function applyDiscountAction(
     if (!customerLimit.allowed) return tooMany(customerLimit.retryAfterSeconds);
   }
 
-  const check = await validateDiscountCode(db, parsed.data.code, { customerId });
+  // The cart decides whether the code has anything to take money off (an all-sale cart refuses it).
+  const lines = cartDiscountLines((await getCartDetail(await readCart(), db)).lines);
+  const check = await validateDiscountCode(db, parsed.data.code, { customerId, lines });
   if (!check.ok) return { error: check.message, signIn: check.reason === "sign_in", code: typed };
 
   await writeDiscountCode(check.discount.code);

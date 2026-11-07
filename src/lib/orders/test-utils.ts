@@ -8,6 +8,8 @@ export type FakeLine = {
   unitPriceCents?: number;
   name?: string;
   label?: string;
+  /** Checkout marks a sale item's product with onSale: "1". */
+  onSale?: boolean;
 };
 
 export type FakeSessionOptions = {
@@ -18,6 +20,8 @@ export type FakeSessionOptions = {
   holdIds?: number[];
   /** Raw `customerId` metadata, as checkout stores it for a signed-in shopper. */
   customerId?: string;
+  /** Raw `discountCodeId` metadata, set when checkout used a one-off coupon (a cart with sale items and a code). */
+  discountCodeId?: string;
   /** The `stage` metadata checkout stamps on every session; defaults to development. */
   stage?: string;
 };
@@ -31,7 +35,7 @@ export function fakeCheckoutSession(options: FakeSessionOptions) {
       product: {
         name: line.name ?? "Test Tee",
         description: line.label ?? "Black / M",
-        metadata: { variantId: String(line.variantId) },
+        metadata: { variantId: String(line.variantId), ...(line.onSale ? { onSale: "1" } : {}) },
       },
     },
   }));
@@ -45,6 +49,7 @@ export function fakeCheckoutSession(options: FakeSessionOptions) {
       holdIds: (options.holdIds ?? []).join(","),
       stage: options.stage ?? "development",
       ...(options.customerId !== undefined ? { customerId: options.customerId } : {}),
+      ...(options.discountCodeId !== undefined ? { discountCodeId: options.discountCodeId } : {}),
     },
     payment_intent: `pi_test_${options.id}`,
     amount_subtotal: subtotal,

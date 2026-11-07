@@ -61,7 +61,8 @@ const lineItemSchema = z.object({
     product: z.object({
       name: z.string(),
       description: z.string().nullish(),
-      metadata: z.object({ variantId: z.string().regex(/^[1-9]\d*$/) }),
+      // onSale is set at checkout when the variant had an original price (see session-params.ts).
+      metadata: z.object({ variantId: z.string().regex(/^[1-9]\d*$/), onSale: z.string().optional() }),
     }),
   }),
 });
@@ -72,6 +73,8 @@ export type OrderDraftLine = {
   unitPriceCents: number;
   productName: string;
   variantLabel: string;
+  /** False for a sale item on an order whose code skipped sale items; see order_items.discount_applies. */
+  discountApplies: boolean;
 };
 
 /** Everything an order needs, taken from what Stripe actually charged. */
@@ -120,6 +123,21 @@ export function sessionPromotionCode(rawSession: unknown): { promotionCodeId: st
   return null;
 }
 
+/**
+ * The discount code of a session that used a one-off coupon instead of a promotion code (a cart with
+ * sale items and a code that skips them; see session-params.ts). Our own code id is in the session
+ * metadata, set by us when the session was created. Null for every other session.
+ */
+export function sessionOneOffCodeId(rawSession: unknown): number | null {
+  try {
+    const session = rawSession as { metadata?: Record<string, unknown> | null; discounts?: unknown };
+    if (!Array.isArray(session.discounts) || session.discounts.length === 0) return null;
+    return parseCustomerId(session.metadata?.discountCodeId); // a positive id, like the customer id
+  } catch {
+    return null;
+  }
+}
+
 export type ParsedSession = { paid: boolean; sessionId: string; ours: boolean };
 
 /**
@@ -152,6 +170,8 @@ export function parseCustomerId(value: unknown): number | null {
 /** Throws (ZodError or Error) if the session or its line items are not in the shape we create. */
 export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unknown[]): OrderDraft {
   const session = sessionSchema.parse(rawSession);
+  // A code that skips sale items was applied as a one-off coupon; its sale lines were not discounted.
+  const skippedSaleItems = sessionOneOffCodeId(rawSession) !== null;
   const lines = rawLineItems.map((raw) => {
     const item = lineItemSchema.parse(raw);
     return {
@@ -160,6 +180,7 @@ export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unkn
       unitPriceCents: item.price.unit_amount,
       productName: item.price.product.name,
       variantLabel: item.price.product.description ?? "",
+      discountApplies: !(skippedSaleItems && item.price.product.metadata.onSale === "1"),
     };
   });
   if (lines.length === 0) throw new Error(`Session ${session.id} has no line items`);
