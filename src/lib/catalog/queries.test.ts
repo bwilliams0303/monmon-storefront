@@ -35,6 +35,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
       color: string;
       size: string;
       priceCents: number;
+      compareAtCents?: number;
       stock: number;
       active?: boolean;
     }[];
@@ -318,6 +319,54 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
         const slugs = (await getPrintSummaries(tx)).map((p) => p.slug);
         expect(slugs).toContain(`print-${id}`);
         expect(slugs).not.toContain(`empty-${id}`);
+      });
+    });
+
+    it("leaves Dog products out of a print's From price, and keeps the sale with its original price", async () => {
+      await inRollback(async (tx) => {
+        const id = tag();
+        const sale = await insertProduct(tx, `${id}-set`, {
+          variants: [{ color: "Pine", size: "M", priceCents: 9180, compareAtCents: 10800, stock: 1 }],
+        });
+        const bandana = await insertProduct(tx, `${id}-bandana`, {
+          variants: [{ color: "Pine", size: "S", priceCents: 1530, stock: 1 }],
+        });
+        const [print] = await tx
+          .insert(collections)
+          .values({ slug: `from-${id}`, name: `From ${id}`, kind: "print" })
+          .returning();
+        const cuts = await tx.select().from(collections).where(inArray(collections.slug, ["women", "dog"]));
+        const cut = (slug: string) => cuts.find((c) => c.slug === slug)!.id;
+        await tx.insert(productCollections).values([
+          { productId: sale.product.id, collectionId: print.id },
+          { productId: sale.product.id, collectionId: cut("women") },
+          { productId: bandana.product.id, collectionId: print.id },
+          { productId: bandana.product.id, collectionId: cut("dog") },
+        ]);
+
+        const summary = (await getPrintSummaries(tx)).find((p) => p.slug === `from-${id}`)!;
+        // Not $15.30, the bandana's price.
+        expect(summary.from).toEqual({ priceCents: 9180, compareAtCents: 10800 });
+      });
+    });
+
+    it("has no From price for a print that is only Dog products", async () => {
+      await inRollback(async (tx) => {
+        const id = tag();
+        const bandana = await insertProduct(tx, `${id}-bandana`, {
+          variants: [{ color: "Pine", size: "S", priceCents: 1530, stock: 1 }],
+        });
+        const [print] = await tx
+          .insert(collections)
+          .values({ slug: `dogs-${id}`, name: `Dogs ${id}`, kind: "print" })
+          .returning();
+        const [dog] = await tx.select().from(collections).where(eq(collections.slug, "dog"));
+        await tx.insert(productCollections).values([
+          { productId: bandana.product.id, collectionId: print.id },
+          { productId: bandana.product.id, collectionId: dog.id },
+        ]);
+        const summary = (await getPrintSummaries(tx)).find((p) => p.slug === `dogs-${id}`)!;
+        expect(summary.from).toBeNull();
       });
     });
 
