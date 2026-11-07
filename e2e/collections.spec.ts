@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // Seed data (scripts/seed.ts): Women = Pocket Tee ($32, Blossom), Crewneck Sweatshirt ($54,
 // Alpine Deer) and the Pine & Ornament Women's Set ($91.80, on sale); Men = Everyday Hoodie,
 // Notch Collar Set and the Pine & Ornament Men's Set; adult sizes S, M, L, XL.
-// Kids = Little Lounge Set and the Pine & Ornament Toddler Set in 2T–5T; Baby = Zip Romper and
+// Kids = Little Lounge Set and the Pine & Ornament Kids Set in 2T–5T; Baby = Zip Romper and
 // the Pine & Ornament Baby Romper in Newborn–24M. Dog = the Alpine Deer and Pine & Ornament Dog Bandanas
 // (one size). 13 active products in all.
 
@@ -94,13 +94,19 @@ test("an audience page has Fit & fabric and links to the other audiences", async
   await expect(family.getByRole("link", { name: /Dog/ })).toBeVisible();
   await family.getByRole("link", { name: /Kids/ }).click();
   await expect(page).toHaveURL(/\/collections\/kids$/);
-  await expect(page.getByText("Sizes 2T–5T.")).toBeVisible();
+  await expect(page.getByText("Relaxed through the body. Sizes 2T–5T.")).toBeVisible();
   await expect(page.getByText("Viscose from bamboo").first()).toBeVisible();
   await expect(page.getByText(/Silky-soft and breathable/)).toBeVisible();
-  await expect(page.getByText("Made to meet US children's sleepwear safety requirements.")).toBeVisible();
-  // No flame-resistance or loose-fit claim for kids.
-  await expect(page.getByText(/flame/i)).toHaveCount(0);
-  await expect(page.getByText(/Relaxed through the body/)).toHaveCount(0);
+  await expect(
+    page.getByText("Flame resistant. Made to meet US children's sleepwear safety requirements."),
+  ).toBeVisible();
+  await expect(page.getByText(/Not flame resistant/)).toHaveCount(0);
+});
+
+test("the Baby page keeps its snug-fit wording and says the rompers are not flame resistant", async ({ page }) => {
+  await page.goto("/collections/baby");
+  await expect(page.getByText(/^Snug fit\./)).toBeVisible();
+  await expect(page.getByText(/Not flame resistant\./)).toBeVisible();
 });
 
 test("a product card links to matching audiences in the same print", async ({ page }) => {
@@ -111,7 +117,7 @@ test("a product card links to matching audiences in the same print", async ({ pa
   await expect(page.getByRole("link", { name: /Little Lounge Set/ })).toBeVisible();
 });
 
-test("Dog is a cut in the menu, and its page has no pajama fabric or care claims", async ({ page }) => {
+test("Dog is a cut in the menu, and its page has the pajama fabric and care but no flame claim", async ({ page }) => {
   await page.goto("/collections/women");
   await page.getByRole("banner").getByRole("link", { name: "Dog", exact: true }).first().click();
   await expect(page).toHaveURL(/\/collections\/dog$/);
@@ -119,7 +125,8 @@ test("Dog is a cut in the menu, and its page has no pajama fabric or care claims
   await expect(page.getByText("A little something for the dog in your family.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Fit & fabric" })).toBeVisible();
   await expect(page.getByText("Triangle tie bandana.")).toBeVisible();
-  await expect(page.getByText(/bamboo|viscose|Silky-soft/i)).toHaveCount(0);
+  await expect(page.getByText("Viscose from bamboo").first()).toBeVisible();
+  await expect(page.getByText(/flame/i)).toHaveCount(0);
 });
 
 test("a print collection shows the plain listing without audience sections", async ({ page }) => {

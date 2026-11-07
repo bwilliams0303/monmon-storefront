@@ -60,8 +60,24 @@ describe("/details content", () => {
     for (const column of columns) expect(column.values).toHaveLength(rows.length);
   });
 
-  it("makes no flame-resistance claim and never mentions the dog bandana", () => {
-    expect(strings(DETAILS_COPY).join(" ")).not.toMatch(/flame/i);
+  it("never mentions the dog bandana", () => {
     expect(strings(DETAILS_COPY).join(" ")).not.toMatch(/bandana/i);
+  });
+
+  it("makes a flame-resistance claim only about kids' sets, never baby, adults or dog", () => {
+    const flame = strings(DETAILS_COPY).filter((line) => /flame/i.test(line));
+    expect(flame).toEqual([DETAILS_COPY.romper.kids]);
+    expect(DETAILS_COPY.romper.kids).toMatch(/^Kids' sets/);
+    expect(DETAILS_COPY.romper.fit).not.toMatch(/flame/i);
+  });
+
+  it("flame wording in the Fit & fabric panel: kids yes, baby not resistant, adults and dog none", () => {
+    expect(AUDIENCE_CONTENT.kids.safety).toMatch(/^Flame resistant\./);
+    expect(AUDIENCE_CONTENT.kids.fitStyle).toBe("Relaxed through the body");
+    expect(AUDIENCE_CONTENT.baby.safety).toMatch(/Not flame resistant\./);
+    expect(AUDIENCE_CONTENT.baby.fitStyle).toBe("Snug fit");
+    for (const slug of ["women", "men", "dog"] as const) {
+      expect(JSON.stringify(AUDIENCE_CONTENT[slug])).not.toMatch(/flame/i);
+    }
   });
 });

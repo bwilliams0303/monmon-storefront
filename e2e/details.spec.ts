@@ -19,8 +19,10 @@ test("the fabric section compares viscose from bamboo with cotton and synthetics
   await expect(columns.nth(1)).toContainText("Cotton");
   await expect(columns.nth(2)).toContainText("Synthetics");
   await expect(columns.nth(0).locator("dt")).toHaveText(["Against the skin", "Breathability"]);
-  // All clothing is viscose from bamboo; the page makes no flame-resistance claim.
+  // The fabric section makes no flame-resistance claim; only the kids' line further down does.
   await expect(fabric).not.toContainText(/flame/i);
+  await expect(page.getByText("Kids' sets are flame resistant and have a relaxed fit.")).toBeVisible();
+  await expect(page.getByText(/Not flame resistant/)).toHaveCount(0);
 });
 
 test("the closing button goes to the shop", async ({ page }) => {
