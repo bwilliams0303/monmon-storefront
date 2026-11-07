@@ -12,6 +12,7 @@ import {
   getSitemapEntries,
   searchProducts,
 } from "./queries";
+import { PRINT_ORDER } from "./shop";
 import {
   collections,
   createTestDb,
@@ -314,6 +315,9 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
         expect(taxonomy.printSlugs).not.toContain(`group-${id}`);
         expect(taxonomy.printSlugs.indexOf(`print-${id}`)).toBeLessThan(taxonomy.printSlugs.indexOf(`empty-${id}`));
         expect(taxonomy.productPrints.get(live.product.id)).toEqual([`print-${id}`]);
+        // The owner's order comes first (whichever of those exist here); other prints follow.
+        const listed = PRINT_ORDER.filter((slug) => taxonomy.printSlugs.includes(slug));
+        expect(taxonomy.printSlugs.slice(0, listed.length)).toEqual(listed);
 
         // A print whose only product is a draft stays off the home page.
         const slugs = (await getPrintSummaries(tx)).map((p) => p.slug);

@@ -10,7 +10,7 @@ import {
 } from "@/lib/db";
 import { getVariantAvailability, type Queryable } from "./availability";
 import { lowestPoint } from "./price";
-import { AUDIENCES } from "./shop";
+import { AUDIENCES, orderPrints } from "./shop";
 import type {
   CatalogImage,
   CatalogVariant,
@@ -254,7 +254,7 @@ export async function getShopTaxonomy(db: Queryable = getDb()): Promise<ShopTaxo
     collections: new Map(
       collectionRows.map((c) => [c.slug, { id: c.id, slug: c.slug, name: c.name, description: c.description }]),
     ),
-    printSlugs: collectionRows
+    printSlugs: orderPrints(collectionRows)
       .filter((c) => c.kind === "print" && !audienceSlugs.includes(c.slug))
       .map((c) => c.slug),
     productPrints,
