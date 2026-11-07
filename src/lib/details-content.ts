@@ -56,7 +56,7 @@ export const DETAILS_COPY = {
     fitLink: "Size guide",
   },
   close: {
-    heading: "Made to match, baby to adult.",
+    heading: "The whole family, in one print.",
     button: "Shop Now",
   },
 } as const;
