@@ -15,7 +15,8 @@ mockup and, where the mockup is silent, from cozyearth.com: calm, image-led, lot
 down": a full-width Olive Deep hero with a huge Cormorant headline and a very large lemon (cropped by
 the panel edge), then one band per print that gets lighter (Olive, Linen, Warm White), then Warm
 White for the close. That breaks the 80/15/5 balance, the "small lemon" rule and the usual type
-sizes (headline up to 120px, print names up to 112px) on purpose. It applies to the home page only.
+sizes (headline up to 120px, print names up to 112px) on purpose. It applies to the home page and `/details`, which
+uses the same dark-to-light bands (Olive Deep opening, no lemon; headline up to 120px, section headings and closing line up to 88px).
 
 Also:
 
@@ -126,6 +127,7 @@ Order: hero, one print band per print, "In the details", closing section, then t
   hover and focus, can be paused with the 44px button, swipes on phones, and does not play with
   `prefers-reduced-motion`. Without JavaScript it shows the first photo.
 - **In the details** (`details.tsx`): three cards linking to `/details#collar`, `#fabric` and `#romper`.
+- **/details** (`src/app/details/page.tsx`, copy in `src/lib/details-content.ts`): the page the three cards link to (`#fabric`, `#collar`, `#romper`). `details-content.test.ts` bans forbidden words from its copy.
 - **Closing section** (`morning-close.tsx`): "Good morning, everyone." and a link to Our story.
 
 ## Layout patterns from the mockup

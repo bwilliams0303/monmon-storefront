@@ -76,6 +76,8 @@ Keep the code's version. Don't "correct" these back:
 | Wordmark spacing | About 0.18em | 0.32em | `USAGE.md`: don't touch `.wordmark` |
 | Home page: dark hero | Mostly warm white | The home page opens on a full-width Olive Deep panel, then Olive, Linen and Warm White bands | Owner approved 2026-11-07 ("lights down": night to morning) |
 | Home page: big lemon | One small lemon accent | A very large lemon in the hero, cropped by the panel edge | Owner approved 2026-11-07 |
+| /details: same dark-to-light bands | Mostly warm white | `/details` opens on Olive Deep (no lemon), then Olive (fabric), Linen (collars) and Warm White (rompers, close) | Owner request 2026-11-07: "similar conventions as the homepage" |
+| /details: large display type | 64px display at most | Headline up to 120px, section headings and closing line up to 88px | Same request |
 | Home page: large display type | 64px display at most, rarely | Hero headline up to 120px, print names and "In the details" up to 112px, closing line up to 88px | Owner approved 2026-11-07 |
 
 ## Colors
@@ -117,6 +119,7 @@ The one exception is the home print carousels, which change photo by themselves 
 - The page width is 1280px, with 16px gutters on phones and 32px from `sm` up.
 - Sections sit about 96 to 120px apart on desktop and about 64px on phones.
 - The homepage order is: announcement bar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", the closing section ("Good morning, everyone."), email sign-up, footer.
+- `/details` ("In the details", linked from the home cards and the footer): Olive Deep opening with the headline, then Olive (viscose from bamboo, with a quiet cotton / synthetics comparison), Linen (collars), Warm White (zip rompers) and the close. Its copy is in `src/lib/details-content.ts`.
 - The hero is `HolidayHero` (a lemon hanging from a bough, until the end of December). Swap it back to `NightHero` with one line in `src/app/page.tsx`.
 - Image-heavy and text-light: no empty sections, repeated taglines or fake press logos.
 

@@ -199,7 +199,7 @@ for (const [name, path] of [
 }
 
 // Zoom to 400% on a desktop screen is a 320px-wide layout: nothing may scroll sideways.
-for (const path of ["/", "/collections/all", "/products/classic-tee", "/cart", "/search?q=tee", "/policies/privacy", "/about"]) {
+for (const path of ["/", "/collections/all", "/products/classic-tee", "/cart", "/search?q=tee", "/policies/privacy", "/about", "/details"]) {
   test(`no sideways scrolling at 320px wide: ${path}`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(path);
@@ -218,6 +218,7 @@ test("every page has its own title", async ({ page }) => {
     "/cart",
     "/search",
     "/about",
+    "/details",
     "/policies/privacy",
     "/policies/returns",
     "/policies/shipping",
@@ -236,7 +237,7 @@ test("every page has its own title", async ({ page }) => {
 });
 
 test("each page has exactly one h1 and no skipped heading levels", async ({ page }) => {
-  for (const path of ["/", "/collections/all", "/products/classic-tee", "/cart", "/about", "/policies/returns", "/search?q=tee"]) {
+  for (const path of ["/", "/collections/all", "/products/classic-tee", "/cart", "/about", "/details", "/policies/returns", "/search?q=tee"]) {
     await page.goto(path);
     const levels = await page.evaluate(() =>
       Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6")).map((h) => Number(h.tagName[1])),

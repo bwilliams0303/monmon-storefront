@@ -26,6 +26,7 @@ export const FOOTER_COLUMNS = [
     title: "Mon Mon",
     links: [
       { href: "/about", label: "Our story" },
+      { href: "/details", label: "In the details" },
       { href: "/policies/privacy", label: "Privacy" },
       { href: "/policies/cookies", label: "Cookies" },
       { href: "/policies/terms", label: "Terms" },

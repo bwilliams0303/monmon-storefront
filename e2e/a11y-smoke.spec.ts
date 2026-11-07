@@ -8,6 +8,7 @@ const pages = [
   ["product", "/products/classic-tee"],
   ["empty cart", "/cart"],
   ["about", "/about"],
+  ["in the details", "/details"],
   ["forgot password", "/auth/forgot"],
   ["not found", "/this-page-does-not-exist"],
 ] as const;
