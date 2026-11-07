@@ -65,8 +65,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           />
           {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
           <WelcomeOffer />
+          {/* Pinned with the bars above, so the navbar follows the visitor down the page. */}
+          <SiteHeader />
         </StickyTopBars>
-        <SiteHeader />
         {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
         <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
           {children}

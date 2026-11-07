@@ -121,6 +121,7 @@ The one exception is the home print carousels, which change photo by themselves 
 - The homepage order is: announcement bar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", the closing section ("Good morning, everyone."), email sign-up, footer.
 - `/details` ("In the details", linked from the home cards and the footer): Olive Deep opening with the headline, then Olive (viscose from bamboo, with a quiet cotton / synthetics comparison), Linen (collars), Warm White (zip rompers) and the close. Its copy is in `src/lib/details-content.ts`.
 - The hero is `HolidayHero` (a lemon hanging from a bough, until the end of December). Swap it back to `NightHero` with one line in `src/app/page.tsx`.
+- **The header is pinned.** The announcement bar, the account-offer banner and the navbar stay at the top while the page scrolls (`src/components/sticky-top-bars.tsx`). The navbar is opaque Linen with its hairline and no shadow. On large screens its logo row is 64px (plus the links row), about 136px in all with the announcement bar; phones are 36px + 64px.
 - Image-heavy and text-light: no empty sections, repeated taglines or fake press logos.
 
 ## Do's and Don'ts

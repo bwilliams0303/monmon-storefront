@@ -101,7 +101,7 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
       ) : null}
 
       {chosen.length > 0 ? (
-        <div className="sticky top-2 z-20 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-sage-700 bg-cream-100 px-4 py-3 shadow-md">
+        <div className="sticky top-[calc(var(--top-bars-height,0px)+0.5rem)] z-20 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-sage-700 bg-cream-100 px-4 py-3 shadow-md">
           <p className="text-sm font-semibold text-ink-900" aria-live="polite">
             {chosen.length} selected
           </p>

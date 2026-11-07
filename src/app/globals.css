@@ -85,10 +85,23 @@
   --font-serif: var(--font-cormorant), Georgia, serif; /* older name for font-display */
 }
 
-/* Jumps to an anchor (#join, the skip link, focus moves) stop below the sticky top bars
-   (src/components/sticky-top-bars.tsx publishes their height). */
+/* Jumps to an anchor (#join, the skip link, focus moves) stop below the pinned top bars
+   (announcement, offer banner and header; src/components/sticky-top-bars.tsx publishes their height). */
 html {
-  scroll-padding-top: var(--top-bars-height, 0px);
+  /* --top-bars-height is set after hydration, but the browser jumps to a #hash from a fresh page
+     load before that, so until then use the usual height (announcement + header, no offer banner). */
+  --top-bars-fallback: 101px;
+  scroll-padding-top: var(--top-bars-height, var(--top-bars-fallback));
+}
+@media (min-width: 640px) {
+  html {
+    --top-bars-fallback: 121px;
+  }
+}
+@media (min-width: 1024px) {
+  html {
+    --top-bars-fallback: 138px;
+  }
 }
 
 body {

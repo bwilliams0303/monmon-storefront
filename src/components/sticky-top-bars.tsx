@@ -3,10 +3,14 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * Keeps the announcement bar and the account-offer banner pinned to the top while the page
- * scrolls (the header scrolls away under them). Their combined height changes (the offer banner
- * comes and goes, text wraps on phones), so it is published as `--top-bars-height` on <html>:
- * globals.css uses it for scroll-padding-top, and other sticky panels add it to their `top`.
+ * Keeps the announcement bar, the account-offer banner and the site header (navbar) pinned to the
+ * top while the page scrolls. Their combined height changes (the offer banner comes and goes, text
+ * wraps on phones, the header is slimmer on large screens), so it is published as
+ * `--top-bars-height` on <html>: globals.css uses it for scroll-padding-top, the header's menu
+ * panels use it to cap their height, and other sticky panels add it to their `top`.
+ *
+ * z-30 makes this a stacking context above page content. Native modal dialogs (welcome popup, size
+ * guide) sit in the browser's top layer and still cover it.
  */
 export function StickyTopBars({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
