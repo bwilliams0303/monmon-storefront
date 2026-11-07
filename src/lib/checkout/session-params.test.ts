@@ -6,6 +6,7 @@ import {
   buildLineItems,
   buildSessionParams,
   buildShippingOptions,
+  discountLinesOf,
   subtotalCents,
   type CheckoutItem,
 } from "./session-params";
@@ -54,6 +55,32 @@ describe("buildLineItems", () => {
       product_data: { metadata: { variantId: "7", onSale: "1" } },
     });
     expect(full.price_data?.product_data?.metadata).toEqual({ variantId: "7" });
+  });
+
+  it("builds the free bandana as a $0 line with a tax code, a note for Stripe's page and a marker for the webhook", () => {
+    const [free, rest] = buildLineItems([
+      item({ variantId: 9, productName: "Alpine Deer Dog Bandana", variantLabel: "Alpine Deer / One size", unitPriceCents: 0, quantity: 1, free: true }),
+      item({ variantId: 9, productName: "Alpine Deer Dog Bandana", variantLabel: "Alpine Deer / One size", unitPriceCents: 1800, quantity: 2 }),
+    ]);
+    expect(free.quantity).toBe(1);
+    expect(free.price_data).toMatchObject({
+      unit_amount: 0,
+      product_data: {
+        description: "Alpine Deer / One size (free with two sets)",
+        tax_code: "txcd_30011000",
+        metadata: { variantId: "9", freeBandana: "1" },
+      },
+    });
+    expect(rest.price_data).toMatchObject({
+      unit_amount: 1800,
+      product_data: { description: "Alpine Deer / One size", metadata: { variantId: "9" } },
+    });
+  });
+
+  it("leaves the free bandana out of what a discount code sees", () => {
+    expect(
+      discountLinesOf([item({ unitPriceCents: 0, quantity: 1, free: true }), item({ unitPriceCents: 2800, quantity: 2 })]),
+    ).toEqual([{ totalCents: 5600, onSale: false }]);
   });
 
   it("has no price id or client-controlled price field", () => {

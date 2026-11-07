@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import type { AppStage } from "@/lib/stage";
+import { freeLineDescription } from "@/lib/cart/free-bandana";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
 import { itemsTotalAfterCode, type DiscountTerms } from "@/lib/discounts/sale";
@@ -19,11 +20,18 @@ export type CheckoutItem = {
   onSale: boolean;
   quantity: number;
   stripeTaxCode: string;
+  /**
+   * The one free unit of the free bandana (see cart/free-bandana.ts): a $0 line of quantity 1. The
+   * same variant's remaining units are a separate line at the regular price.
+   */
+  free?: boolean;
 };
 
-/** The cart as discount codes see it. */
+/** The cart as discount codes see it. The free bandana is left out: there is nothing to take off it. */
 export function discountLinesOf(items: readonly CheckoutItem[]) {
-  return items.map((item) => ({ totalCents: item.unitPriceCents * item.quantity, onSale: item.onSale }));
+  return items
+    .filter((item) => !item.free)
+    .map((item) => ({ totalCents: item.unitPriceCents * item.quantity, onSale: item.onSale }));
 }
 
 export function subtotalCents(items: readonly CheckoutItem[]): number {
@@ -66,10 +74,15 @@ export function buildLineItems(
       tax_behavior: "exclusive",
       product_data: {
         name: item.productName,
-        description: item.variantLabel,
+        description: item.free ? freeLineDescription(item.variantLabel) : item.variantLabel,
         tax_code: item.stripeTaxCode,
         // The webhook copies onSale onto the order's lines, so a return knows which lines the discount covered.
-        metadata: { variantId: String(item.variantId), ...(item.onSale ? { onSale: "1" } : {}) },
+        // freeBandana marks the $0 line, so the webhook can tell it from a line that was charged nothing by mistake.
+        metadata: {
+          variantId: String(item.variantId),
+          ...(item.onSale ? { onSale: "1" } : {}),
+          ...(item.free ? { freeBandana: "1" } : {}),
+        },
       },
     },
   }));

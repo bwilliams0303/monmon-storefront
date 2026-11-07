@@ -1,6 +1,8 @@
 import "server-only";
 import { and, asc, eq, gt, inArray, sql, sum } from "drizzle-orm";
 import type { CartLine } from "@/lib/cart/cookie";
+import { splitFreeBandana, type BandanaRole } from "@/lib/cart/free-bandana";
+import { getProductRoles } from "@/lib/cart/free-bandana-data";
 import { getVariantAvailability } from "@/lib/catalog/availability";
 import { products, stockHolds, variants, type Db } from "@/lib/db";
 import { MAX_HELD_UNITS_PER_CLIENT } from "@/lib/rate-limit/limits";
@@ -18,7 +20,11 @@ export type ReserveResult =
   | {
       ok: true;
       holds: { id: number; variantId: number; quantity: number }[];
-      /** Names, prices and tax codes read inside the same transaction that took the holds. */
+      /**
+       * Names, prices and tax codes read inside the same transaction that took the holds. When the cart
+       * earns the free bandana, one unit of it is its own $0 item (the rest of that variant is a second
+       * item), so these can be more lines than holds; each variant's units still add up to its hold.
+       */
       items: CheckoutItem[];
     }
   | { ok: false; problems: StockProblem[] }
@@ -84,6 +90,7 @@ export async function reserveStock(
     const rows = await tx
       .select({
         id: variants.id,
+        productId: variants.productId,
         size: variants.size,
         color: variants.color,
         priceCents: variants.priceCents,
@@ -102,9 +109,13 @@ export async function reserveStock(
       );
     const byId = new Map(rows.map((row) => [row.id, row]));
     const availability = await getVariantAvailability(ids, tx);
+    const roles = await getProductRoles(
+      rows.map((row) => row.productId),
+      tx,
+    );
 
     const problems: StockProblem[] = [];
-    const items: CheckoutItem[] = [];
+    const items: (CheckoutItem & { role: BandanaRole })[] = [];
     for (const line of cart) {
       const row = byId.get(line.variantId);
       if (!row) {
@@ -125,6 +136,7 @@ export async function reserveStock(
           onSale: row.compareAtCents !== null,
           quantity: line.quantity,
           stripeTaxCode: row.stripeTaxCode,
+          role: roles.get(row.productId) ?? "other",
         });
       }
     }
@@ -146,7 +158,8 @@ export async function reserveStock(
         variantId: stockHolds.variantId,
         quantity: stockHolds.quantity,
       });
-    return { ok: true as const, holds, items };
+    // Holds above are for whole cart lines; only the Stripe items split off the free bandana.
+    return { ok: true as const, holds, items: splitFreeBandana(items) };
   });
 }
 
