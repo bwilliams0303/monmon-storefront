@@ -17,7 +17,7 @@ import Link from "next/link";
  */
 export function NightHero() {
   return (
-    <section className="relative flex flex-col overflow-hidden bg-olive-deep text-warm-white lg:min-h-[85svh]">
+    <section className="relative flex flex-col overflow-hidden bg-olive-deep text-warm-white lg:min-h-[480px] xl:min-h-[520px]">
       <div className="container-page relative z-10 flex flex-col pb-4 pt-14 sm:pt-20 lg:flex-1 lg:justify-center lg:py-24">
         <h1 className="font-display text-[clamp(3.5rem,1.5rem+7.6vw,7.5rem)] font-medium leading-[0.96] tracking-[-0.01em] lg:max-w-[10.5em]">
           The whole family, in one print.

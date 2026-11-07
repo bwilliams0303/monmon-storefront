@@ -77,7 +77,7 @@ export function HolidayHero() {
       </div>
       <div
         aria-hidden="true"
-        className="relative mt-4 h-[270px] overflow-hidden sm:h-[320px] lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-auto lg:w-[46%]"
+        className="relative mt-4 h-[270px] overflow-hidden sm:-mt-16 sm:h-[320px] lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-auto lg:w-[46%]"
       >
         {STARS_WIDE.map((star) => (
           <Sparkle key={`w${star.x}-${star.y}`} star={star} className="max-lg:hidden" />
