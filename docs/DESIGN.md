@@ -13,6 +13,7 @@ colors:
   stone: "#6b6550"
   lemon: "#eed084"
   lemon-soft: "#f4e5c0"
+  christmas-red: "#a5282b"
   line: "#e6dfd0"
   line-strong: "#d9d1bf"
 typography:
@@ -83,6 +84,7 @@ One green, one lemon. The rough balance is 80% warm white and cream, 15% green a
 - **Olive** is the brand ink: headings, links, buttons, the announcement bar and the join band.
 - **Moss** is body text. **Stone** is muted text. **Sage** is for icons, field borders and dividers, and for text only at 24px and up.
 - **The One Lemon Rule:** lemon appears once per layout, as a small accent fill. It's never text.
+- **Christmas Red** (`#a5282b`) is only for the temporary "Gift Guide - 15% Off" nav link. It is text on Linen (6.2:1), never an accent, fill or button colour, and it goes away after the holidays.
 
 ## Typography
 

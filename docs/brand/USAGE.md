@@ -41,6 +41,7 @@ Use as `bg-*`, `text-*`, `border-*`.
 | `stone` | #6b6550 | Muted text: captions, prices, eyebrows, placeholders |
 | `lemon` | #eed084 | One small accent fill per layout, never text |
 | `lemon-soft` | #f4e5c0 | Badges ("Limited run", "New"), notices; Moss text |
+| `christmas-red` | #a5282b | **Only** the temporary "Gift Guide - 15% Off" nav link (header and phone menu), as text on Linen. Never an accent, fill or button colour. Remove it, with `GIFT_GUIDE_LINK` in `src/lib/nav.ts`, after the holidays |
 | `line` | #e6dfd0 | Hairlines (decoration only) |
 | `line-strong` | #d9d1bf | Tag and chip outlines (decoration only; never the only edge of a field) |
 | `on-olive`, `on-olive-muted`, `on-olive-line` | #fbf8f1, #e6dfd0, #b4bba3 | Text, muted text and field borders on Olive |
@@ -134,6 +135,7 @@ The target is WCAG 2.1 level AA. Three automated checks guard it, so a change th
 | Olive on Warm White / Linen / Photo | 6.4 / 5.8 / 5.4 | Headings, links, secondary buttons |
 | Stone on Warm White / Cream / Linen / Oat / Photo | 5.5 / 5.3 / 5.0 / 4.9 / 4.7 | Captions, prices, placeholders |
 | Stone on Lemon Soft | 4.7 | Badges (Moss is 6.6) |
+| Christmas Red on Linen / Warm White | 6.2 / 6.7 | Gift Guide nav link in the header and the phone menu |
 | Warm White on Olive / Olive Deep | 6.4 / 9.2 | Primary button, announcement bar, active chip |
 | On-olive-muted on Olive | 5.1 | Join band small print |
 | Sage on Warm White / Cream / Linen / Oat | 3.8 / 3.7 / 3.5 / 3.4 | Icons, field borders, 24px+ text only (never small text) |

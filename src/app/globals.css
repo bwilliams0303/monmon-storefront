@@ -27,6 +27,7 @@
   --color-stone: #6b6550; /* muted text: captions, prices (4.7:1 or better on every surface) */
   --color-lemon: #eed084; /* one small accent fill per layout. Never text. */
   --color-lemon-soft: #f4e5c0; /* pale wash for "New" / "Limited run" badges and notices */
+  --color-christmas-red: #a5282b; /* the temporary Gift Guide nav link only, text on Linen (6.2:1). Not a general accent. */
   /* Hairlines. `line` so it doesn't clash with Tailwind's `border`. */
   --color-line: #e6dfd0; /* section dividers, header and footer rules */
   --color-line-strong: #d9d1bf; /* chip and tag outlines */
