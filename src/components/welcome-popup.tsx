@@ -85,7 +85,7 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
         <a
           href={SIGN_UP_HREF}
           data-testid="welcome-banner"
-          className="block bg-lemon-soft px-4 py-2.5 text-center shadow-[0_2px_4px_rgba(73,81,63,0.06)] text-[13px] font-medium leading-5 text-moss underline-offset-[3px] hover:underline"
+          className="block bg-lemon-soft px-4 py-2.5 text-center text-[13px] font-medium leading-5 text-moss underline-offset-[3px] hover:underline"
         >
           {offer}
         </a>
@@ -109,7 +109,7 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
       }}
       className="welcome-modal m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-4 text-moss open:flex open:items-center open:justify-center"
     >
-      <div className="welcome-pop relative w-full max-w-[520px] rounded border border-line-strong bg-cream px-6 pb-8 pt-12 text-center shadow-[0_20px_50px_rgba(73,81,63,0.28)] sm:px-12 sm:pb-10 sm:pt-14">
+      <div className="welcome-pop relative w-full max-w-[520px] rounded border border-line-strong bg-cream px-6 pb-8 pt-12 text-center sm:px-12 sm:pb-10 sm:pt-14">
         <button
           type="button"
           onClick={dismiss}

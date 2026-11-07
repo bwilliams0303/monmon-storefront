@@ -103,7 +103,7 @@ One green, one lemon. The rough balance is 80% warm white and cream, 15% green a
 
 Flat. Depth comes from tonal layers and hairlines. **The No-Shadow Rule:** no drop shadows and no gradients.
 
-Open question for the owner: `src/components/welcome-popup.tsx` and the admin orders screens currently use shadows.
+The welcome popup and its banner have no shadows (owner confirmed 2026-11-07); the popup reads against the dimmed page by its border and the backdrop. Open question for the owner: the admin orders screens still use shadows.
 
 ## Components
 
