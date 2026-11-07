@@ -354,6 +354,70 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
       });
     });
 
+    it("gives each cut's slides that cut's own lowest price: sale kept, drafts ignored, Dog shows the bandana price", async () => {
+      await inRollback(async (tx) => {
+        const id = tag();
+        const mk = (name: string, priceCents: number, extra: Partial<Seed> & { compareAtCents?: number } = {}) =>
+          insertProduct(tx, `${id}-${name}`, {
+            status: extra.status,
+            variants: [{ color: "Pine", size: "M", priceCents, compareAtCents: extra.compareAtCents, stock: 1 }],
+          });
+        const women = await mk("women", 9180, { compareAtCents: 10800 });
+        const womenDraft = await mk("women-draft", 2000, { status: "draft" });
+        const men = await mk("men", 5000);
+        const dog = await mk("dog", 1530, { compareAtCents: 1800 });
+        const [print] = await tx
+          .insert(collections)
+          .values({ slug: `cut-${id}`, name: `Cut ${id}`, kind: "print" })
+          .returning();
+        const cuts = await tx.select().from(collections).where(inArray(collections.slug, ["women", "men", "dog"]));
+        const cut = (slug: string) => cuts.find((c) => c.slug === slug)!.id;
+        const photo = (productId: number, name: string) => ({
+          ...imageValues(productId, null, 0),
+          url800: `/${id}-${name}-800.webp`,
+        });
+        await tx.insert(images).values([photo(women.product.id, "w"), photo(men.product.id, "m"), photo(dog.product.id, "d")]);
+        await tx.insert(productCollections).values([
+          { productId: women.product.id, collectionId: print.id },
+          { productId: women.product.id, collectionId: cut("women") },
+          { productId: womenDraft.product.id, collectionId: print.id },
+          { productId: womenDraft.product.id, collectionId: cut("women") },
+          { productId: men.product.id, collectionId: print.id },
+          { productId: men.product.id, collectionId: cut("men") },
+          { productId: dog.product.id, collectionId: print.id },
+          { productId: dog.product.id, collectionId: cut("dog") },
+        ]);
+
+        const summary = (await getPrintSummaries(tx)).find((p) => p.slug === `cut-${id}`)!;
+        const byCut = new Map(summary.slides.map((s) => [s.audience?.slug, s.from]));
+        // The cheaper draft is not counted; the sale keeps its original price.
+        expect(byCut.get("women")).toEqual({ priceCents: 9180, compareAtCents: 10800 });
+        expect(byCut.get("men")).toEqual({ priceCents: 5000, compareAtCents: null });
+        expect(byCut.get("dog")).toEqual({ priceCents: 1530, compareAtCents: 1800 });
+        // The print-wide From still leaves Dog out.
+        expect(summary.from).toEqual({ priceCents: 5000, compareAtCents: null });
+      });
+    });
+
+    it("keeps the print-wide From price on a slide that has no cut", async () => {
+      await inRollback(async (tx) => {
+        const id = tag();
+        const plain = await insertProduct(tx, `${id}-plain`, {
+          variants: [{ color: "Pine", size: "M", priceCents: 4200, stock: 1 }],
+        });
+        const [print] = await tx
+          .insert(collections)
+          .values({ slug: `nocut-${id}`, name: `No cut ${id}`, kind: "print" })
+          .returning();
+        await tx.insert(images).values(imageValues(plain.product.id, null, 0));
+        await tx.insert(productCollections).values({ productId: plain.product.id, collectionId: print.id });
+        const summary = (await getPrintSummaries(tx)).find((p) => p.slug === `nocut-${id}`)!;
+        expect(summary.slides).toHaveLength(1);
+        expect(summary.slides[0].audience).toBeNull();
+        expect(summary.slides[0].from).toEqual({ priceCents: 4200, compareAtCents: null });
+      });
+    });
+
     it("has no From price for a print that is only Dog products", async () => {
       await inRollback(async (tx) => {
         const id = tag();

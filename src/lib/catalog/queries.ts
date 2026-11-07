@@ -322,16 +322,20 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
     const printPhotos = photoRows.filter((r) => productIds.includes(r.productId));
     const slides: PrintSlide[] = [];
     for (const audience of audiences) {
+      // This cut's own lowest price: only products in both the print and this cut (Dog included).
+      const cutFrom = lowestPoint(
+        cards.flatMap((c) => (taxonomy.productAudiences.get(c.id)?.includes(audience.slug) && c.lowest ? [c.lowest] : [])),
+      );
       const urls = new Set<string>();
       for (const row of printPhotos) {
         if (urls.size >= PRINT_SLIDES_PER_AUDIENCE) break;
         if (!taxonomy.productAudiences.get(row.productId)?.includes(audience.slug) || urls.has(row.url800)) continue;
         urls.add(row.url800);
-        slides.push({ audience, image: toImage(row) });
+        slides.push({ audience, image: toImage(row), from: cutFrom });
       }
     }
     const image = cards.find((c) => c.image)?.image ?? null;
-    if (slides.length === 0 && image) slides.push({ audience: null, image });
+    if (slides.length === 0 && image) slides.push({ audience: null, image, from });
 
     summaries.push({
       slug,

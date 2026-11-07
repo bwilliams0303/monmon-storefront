@@ -1,6 +1,4 @@
 import Link from "next/link";
-import { Price } from "@/components/price";
-import { formatPriceShort } from "@/lib/catalog/format";
 import type { PrintSummary, ProductCardData } from "@/lib/catalog/types";
 import { PrintCarousel } from "./print-carousel";
 import { Prints } from "./prints";
@@ -11,11 +9,14 @@ const TONES = [
     band: "bg-olive text-on-olive",
     name: "text-on-olive",
     price: "text-on-olive-muted",
+    // Christmas red and Stone do not read on Olive, so a sale price sits in a Warm White pill
+    // (the same fill as the selected chip). A full price stays plain text on the band.
+    salePrice: "inline-block rounded-full bg-warm-white px-4 py-1 text-stone",
     chip: "chip chip-on-olive",
     ring: "focus-visible:outline-on-olive",
   },
-  { band: "bg-linen", name: "text-olive", price: "text-stone", chip: "chip", ring: "" },
-  { band: "bg-warm-white", name: "text-olive", price: "text-stone", chip: "chip", ring: "" },
+  { band: "bg-linen", name: "text-olive", price: "text-stone", salePrice: "text-stone", chip: "chip", ring: "" },
+  { band: "bg-warm-white", name: "text-olive", price: "text-stone", salePrice: "text-stone", chip: "chip", ring: "" },
 ] as const;
 
 /** Wait before a band's first photo change, so the bands do not all flip at the same moment. */
@@ -35,23 +36,18 @@ function PrintBand({ print, index }: { print: PrintSummary; index: number }) {
         imageFirst={index % 2 === 1}
         chipClass={tone.chip}
         ringClass={tone.ring}
+        priceClass={tone.price}
+        salePriceClass={tone.salePrice}
         stagger={(index % TONES.length) * STAGGER_MS}
         intro={
-          <>
-            <h2
-              id={`print-${print.slug}`}
-              className={`font-display text-[clamp(3rem,1.2rem+6vw,7rem)] font-medium leading-[0.98] tracking-[-0.01em] ${tone.name}`}
-            >
-              <Link href={href} className={tone.ring}>
-                {print.name}
-              </Link>
-            </h2>
-            {print.from ? (
-              <p className={`mt-4 text-lead ${tone.price}`}>
-                <Price point={print.from} from format={formatPriceShort} />
-              </p>
-            ) : null}
-          </>
+          <h2
+            id={`print-${print.slug}`}
+            className={`font-display text-[clamp(3rem,1.2rem+6vw,7rem)] font-medium leading-[0.98] tracking-[-0.01em] ${tone.name}`}
+          >
+            <Link href={href} className={tone.ring}>
+              {print.name}
+            </Link>
+          </h2>
         }
       />
     </section>

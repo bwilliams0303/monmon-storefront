@@ -77,6 +77,11 @@ export type PrintSummary = {
 export type PrintSlide = {
   audience: { slug: string; label: string } | null;
   image: CatalogImage;
+  /**
+   * The lowest price in this slide's cut, among active products in both the print and the cut (Dog
+   * included, so the Dog slide shows the bandana price). A slide with no cut uses the print's `from`.
+   */
+  from: PricePoint | null;
 };
 
 /** Print and audience membership of active products, keyed by collection slug. */

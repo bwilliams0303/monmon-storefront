@@ -3,13 +3,22 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "@/components/icons";
+import { Price } from "@/components/price";
 import { ProductImage } from "@/components/product-image";
+import { formatPriceShort } from "@/lib/catalog/format";
+import { isOnSale, type PricePoint } from "@/lib/catalog/price";
 import type { PrintSummary } from "@/lib/catalog/types";
 
 /** How long each photo stays, and how far a finger has to travel sideways to count as a swipe. */
 const SLIDE_MS = 4500;
 const SWIPE_PX = 40;
 const SIZES = "(min-width: 1280px) 600px, (min-width: 1024px) 45vw, 100vw";
+
+/** "From $91.80, was $108" for the polite announcement. */
+function priceWords(point: PricePoint): string {
+  const now = `From ${formatPriceShort(point.priceCents)}`;
+  return isOnSale(point) ? `${now}, was ${formatPriceShort(point.compareAtCents!)}` : now;
+}
 
 function subscribeReducedMotion(onChange: () => void) {
   const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -27,9 +36,12 @@ const tabIsVisible = () => document.visibilityState !== "hidden";
 const noSubscription = () => () => {};
 
 /**
- * One print band: the print's name and price (`intro`, drawn by the server), a row of chips for the
- * cuts it comes in, and a photo that flips through every photo of the print, one cut after the
- * other. The chip of the cut on show is marked; hovering or focusing a chip jumps to that cut.
+ * One print band: the print's name (`intro`, drawn by the server), the price of the cut on show, a
+ * row of chips for the cuts it comes in, and a photo that flips through every photo of the print,
+ * one cut after the other. The chip of the cut on show is marked; hovering or focusing a chip
+ * jumps to that cut. The price follows the photo (each cut has its own lowest price); it is never
+ * announced during autoplay, only when previous or next is pressed. Without JavaScript the price
+ * is the first photo's cut, which is what the photo shows.
  *
  * It plays by itself only while it is on screen, the tab is showing, and nobody is hovering,
  * focused inside it or has paused it; with reduced motion it never plays by itself. Without
@@ -42,15 +54,20 @@ export function PrintCarousel({
   imageFirst,
   chipClass,
   ringClass,
+  priceClass,
+  salePriceClass,
   stagger,
 }: {
   print: PrintSummary;
-  /** The heading and price, drawn by the server. */
+  /** The heading, drawn by the server. */
   intro: ReactNode;
   /** From lg up, the photo goes on the left. */
   imageFirst: boolean;
   chipClass: string;
   ringClass: string;
+  /** The price line's colour classes, for a full price and for a sale price (a pill on the Olive band). */
+  priceClass: string;
+  salePriceClass: string;
   /** Extra wait (ms) before the first change, so the bands do not all flip together. */
   stagger: number;
 }) {
@@ -101,13 +118,16 @@ export function PrintCarousel({
   }, [running, index, count, stagger]);
 
   const slide = slides[index];
+  const slidePrice = (i: number) => slides[i].from ?? print.from;
+  const price = slide ? slidePrice(index) : print.from;
   const activeAudience = slide?.audience?.slug;
 
   function step(delta: number) {
     const next = (index + delta + count) % count;
     setPos({ index: next, prev: index });
     const label = slides[next].audience?.label;
-    setAnnouncement(`Photo ${next + 1} of ${count}${label ? `, ${label}` : ""}`);
+    const price = slidePrice(next);
+    setAnnouncement(`Photo ${next + 1} of ${count}${label ? `, ${label}` : ""}${price ? `, ${priceWords(price)}` : ""}`);
   }
 
   function showAudience(slug: string) {
@@ -174,6 +194,15 @@ export function PrintCarousel({
     <div className="container-page grid items-center gap-10 py-16 lg:grid-cols-2 lg:gap-20 lg:py-24">
       <div className={imageFirst ? "lg:order-2" : ""}>
         {intro}
+        {price ? (
+          // The line's height is reserved (the pill is the tallest it gets), so nothing jumps
+          // when a cut with a sale price follows one without.
+          <div className="mt-4 min-h-[38px]">
+            <p className={`text-lead ${isOnSale(price) ? salePriceClass : priceClass}`}>
+              <Price point={price} from format={formatPriceShort} />
+            </p>
+          </div>
+        ) : null}
         {print.audiences.length > 0 ? (
           <ul aria-label={`${print.name} comes in`} className="mt-8 flex flex-wrap gap-2.5" {...hold}>
             {print.audiences.map((a) => (
