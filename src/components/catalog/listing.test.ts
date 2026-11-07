@@ -36,6 +36,7 @@ const product = (id: number, over: Partial<ListingProduct>): ListingProduct => (
   name: `P${id}`,
   image: null,
   prices: [1000],
+  lowest: { priceCents: 1000, compareAtCents: null },
   soldOut: false,
   detail: "",
   sizes: ["S", "M"],

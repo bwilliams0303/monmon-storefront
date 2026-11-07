@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { formatPriceShort, priceLabel } from "@/lib/catalog/format";
+import { formatPriceShort } from "@/lib/catalog/format";
+import { pricesDiffer } from "@/lib/catalog/price";
+import { Price } from "./price";
 import type { ProductCardData } from "@/lib/catalog/types";
 import { ProductImage } from "./product-image";
 
@@ -20,7 +22,6 @@ function ProductCard({
   priority: boolean;
   Heading: "h2" | "h3";
 }) {
-  const price = priceLabel(product.prices, formatPriceShort);
   return (
     <li className="min-w-0">
       <Link href={`/products/${product.slug}`} className="group block">
@@ -42,7 +43,11 @@ function ProductCard({
           <Heading className="font-display text-[22px] font-medium leading-tight text-olive group-hover:underline sm:text-[26px]">
             {product.name}
           </Heading>
-          {price ? <span className="shrink-0 text-[15px] text-stone">{price}</span> : null}
+          {product.lowest ? (
+            <span className="shrink-0 text-[15px] text-stone">
+              <Price point={product.lowest} from={pricesDiffer(product.prices)} format={formatPriceShort} />
+            </span>
+          ) : null}
         </div>
         {product.detail ? (
           <p className="mt-1 truncate text-sm text-stone">{product.detail}</p>

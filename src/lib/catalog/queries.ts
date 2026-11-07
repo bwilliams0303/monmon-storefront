@@ -9,6 +9,7 @@ import {
   variants,
 } from "@/lib/db";
 import { getVariantAvailability, type Queryable } from "./availability";
+import { lowestPoint } from "./price";
 import { AUDIENCES } from "./shop";
 import type {
   CatalogImage,
@@ -64,6 +65,7 @@ async function toCards(
         id: variants.id,
         productId: variants.productId,
         priceCents: variants.priceCents,
+        compareAtCents: variants.compareAtCents,
       })
       .from(variants)
       .where(and(inArray(variants.productId, ids), eq(variants.active, true))),
@@ -87,6 +89,7 @@ async function toCards(
       name: row.name,
       image: image ? toImage(image) : null,
       prices: own.map((v) => v.priceCents),
+      lowest: lowestPoint(own),
       soldOut: !own.some((v) => (availability.get(v.id) ?? 0) > 0),
     };
   });
@@ -182,6 +185,7 @@ export async function getProductBySlug(
         size: variants.size,
         color: variants.color,
         priceCents: variants.priceCents,
+        compareAtCents: variants.compareAtCents,
       })
       .from(variants)
       .where(and(eq(variants.productId, product.id), eq(variants.active, true)))
@@ -288,7 +292,12 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
       .from(products)
       .where(inArray(products.id, productIds));
     const cards = await toCards(rows, db);
-    const prices = cards.flatMap((c) => c.prices);
+    // Dog products (bandanas) cost far less than the pajamas, so they would make every print look cheap.
+    const from = lowestPoint(
+      cards.flatMap((c) =>
+        taxonomy.productAudiences.get(c.id)?.includes("dog") || !c.lowest ? [] : [c.lowest],
+      ),
+    );
     const audiences = AUDIENCES.filter((a) =>
       productIds.some((id) => taxonomy.productAudiences.get(id)?.includes(a.slug)),
     ).map((a) => ({ slug: a.slug, label: a.label }));
@@ -297,7 +306,7 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
       slug,
       name: collection.name,
       description: collection.description,
-      fromCents: prices.length > 0 ? Math.min(...prices) : null,
+      from,
       image: cards.find((c) => c.image)?.image ?? null,
       audiences,
     });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ProductGrid } from "@/components/product-grid";
 import { ProductImage } from "@/components/product-image";
+import { Price } from "@/components/price";
 import { formatPriceShort } from "@/lib/catalog/format";
 import type { PrintSummary, ProductCardData } from "@/lib/catalog/types";
 
@@ -26,8 +27,10 @@ function PrintCard({ print }: { print: PrintSummary }) {
         </div>
         <div className="mt-[18px] flex items-baseline justify-between gap-3">
           <h3 className="font-display text-[28px] font-medium leading-tight text-olive">{print.name}</h3>
-          {print.fromCents !== null ? (
-            <span className="shrink-0 text-small text-stone">From {formatPriceShort(print.fromCents)}</span>
+          {print.from ? (
+            <span className="shrink-0 text-small text-stone">
+              <Price point={print.from} from format={formatPriceShort} />
+            </span>
           ) : null}
         </div>
       </Link>

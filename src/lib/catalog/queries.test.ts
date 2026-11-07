@@ -325,7 +325,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
       await inRollback(async (tx) => {
         await seedShop(tx);
         const blossom = (await getPrintSummaries(tx)).find((p) => p.slug === "blossom")!;
-        expect(blossom.fromCents).toBeLessThanOrEqual(4000);
+        expect(blossom.from!.priceCents).toBeLessThanOrEqual(4000);
         const audiences = blossom.audiences.map((a) => a.slug);
         expect(audiences).toContain("women");
         expect(audiences).toContain("men");

@@ -108,7 +108,10 @@ export const collectionSchema = z.object({
   kind: z.enum(["print", "other"], { error: "Choose Print or Other group." }).optional(),
 });
 
-export const variantSchema = z.object({
+/** Shown when the original price isn't higher than the price charged. */
+export const COMPARE_AT_MESSAGE = "The original price must be higher than the price.";
+
+const variantObjectSchema = z.object({
   size: text("a size", 40),
   color: text("a color", 40),
   sku: z
@@ -128,6 +131,19 @@ export const variantSchema = z.object({
     }
     return cents;
   }),
+  /** "Original price (optional)": blank means not on sale. */
+  compareAt: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined || value.trim() === "") return null;
+      const cents = parseDollarsToCents(value);
+      if (cents === null) {
+        ctx.addIssue({ code: "custom", message: "Enter a price like 40.00, or leave this blank." });
+        return z.NEVER;
+      }
+      return cents;
+    }),
   stock: z.string().transform((value, ctx) => {
     const units = parseStock(value);
     if (units === null) {
@@ -146,6 +162,11 @@ export const variantSchema = z.object({
     .optional()
     .transform((v) => (v !== undefined && /^\d+$/.test(v.trim()) ? Number(v) : undefined)),
 });
+
+export const variantSchema = variantObjectSchema.refine(
+  (v) => v.compareAt === null || v.compareAt > v.price,
+  { message: COMPARE_AT_MESSAGE, path: ["compareAt"] },
+);
 
 /** A photo's description for people who can't see it. Required, so no photo is left unnamed. */
 export const imageAltSchema = z

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ProductImage } from "@/components/product-image";
+import { Price } from "@/components/price";
 import { formatPriceShort } from "@/lib/catalog/format";
 import type { PrintSummary, ProductCardData } from "@/lib/catalog/types";
 import { Prints } from "./prints";
@@ -37,8 +38,10 @@ function PrintBand({ print, index }: { print: PrintSummary; index: number }) {
               {print.name}
             </Link>
           </h2>
-          {print.fromCents !== null ? (
-            <p className={`mt-4 text-lead ${tone.price}`}>From {formatPriceShort(print.fromCents)}</p>
+          {print.from ? (
+            <p className={`mt-4 text-lead ${tone.price}`}>
+              <Price point={print.from} from format={formatPriceShort} />
+            </p>
           ) : null}
           {print.audiences.length > 0 ? (
             <ul aria-label={`${print.name} comes in`} className="mt-8 flex flex-wrap gap-2.5">

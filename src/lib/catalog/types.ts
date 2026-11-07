@@ -1,3 +1,5 @@
+import type { PricePoint } from "./price";
+
 export type CatalogImage = {
   id: number;
   /** Set for color-specific images; null applies to every color. */
@@ -16,6 +18,8 @@ export type CatalogVariant = {
   size: string;
   color: string;
   priceCents: number;
+  /** The crossed-out original price; null when not on sale. */
+  compareAtCents: number | null;
   /** Units a shopper can buy right now (stock minus active holds, never below 0). */
   available: number;
 };
@@ -27,6 +31,8 @@ export type ProductCardData = {
   image: CatalogImage | null;
   /** Prices of active variants. */
   prices: number[];
+  /** The cheapest active variant with its original price, or null when there are no variants. */
+  lowest: PricePoint | null;
   soldOut: boolean;
 };
 
@@ -51,8 +57,11 @@ export type PrintSummary = {
   slug: string;
   name: string;
   description: string;
-  /** Lowest active variant price across the print's products, or null if none have prices. */
-  fromCents: number | null;
+  /**
+   * Lowest active variant price across the print's products (dog products left out, so a bandana
+   * doesn't set the "From"), or null if none have prices.
+   */
+  from: PricePoint | null;
   image: CatalogImage | null;
   /** The audiences (Women, Men, Kids, Baby) this print comes in, in header order. */
   audiences: { slug: string; label: string }[];

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ProductImage } from "@/components/product-image";
-import { formatPriceShort, priceLabel } from "@/lib/catalog/format";
+import { Price } from "@/components/price";
+import { formatPriceShort } from "@/lib/catalog/format";
+import { pricesDiffer } from "@/lib/catalog/price";
 import type { ProductCardData } from "@/lib/catalog/types";
 
 const MAX_ROWS = 4;
@@ -18,7 +20,6 @@ export function FamilySet({ products }: { products: ProductCardData[] }) {
       </h2>
       <ul className="mt-4 divide-y divide-line border-y border-line">
         {products.slice(0, MAX_ROWS).map((product) => {
-          const price = priceLabel(product.prices, formatPriceShort);
           return (
             <li key={product.id}>
               <Link
@@ -38,7 +39,11 @@ export function FamilySet({ products }: { products: ProductCardData[] }) {
                 <span className="min-w-0 flex-1 font-display text-[22px] font-medium leading-tight text-olive group-hover:underline">
                   {product.name}
                 </span>
-                {price ? <span className="shrink-0 text-small text-stone">{price}</span> : null}
+                {product.lowest ? (
+                  <span className="shrink-0 text-small text-stone">
+                    <Price point={product.lowest} from={pricesDiffer(product.prices)} format={formatPriceShort} />
+                  </span>
+                ) : null}
               </Link>
             </li>
           );

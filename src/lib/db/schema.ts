@@ -88,7 +88,10 @@ export const variants = pgTable(
     sku: text("sku").notNull().unique(),
     size: text("size").notNull(),
     color: text("color").notNull(),
+    /** What is charged. */
     priceCents: integer("price_cents").notNull(),
+    /** The "original price" shown crossed out. Set means the variant is on sale; null means full price. */
+    compareAtCents: integer("compare_at_cents"),
     /** On-hand units not yet sold. Holds are tracked separately in stock_holds. */
     stock: integer("stock").notNull().default(0),
     position: integer("position").notNull().default(0),
@@ -98,6 +101,10 @@ export const variants = pgTable(
     index("variants_product_id_idx").on(t.productId),
     check("variants_stock_nonnegative", sql`${t.stock} >= 0`),
     check("variants_price_nonnegative", sql`${t.priceCents} >= 0`),
+    check(
+      "variants_compare_at_above_price",
+      sql`${t.compareAtCents} is null or ${t.compareAtCents} > ${t.priceCents}`,
+    ),
   ],
 );
 
@@ -321,6 +328,11 @@ export const orderItems = pgTable(
     sku: text("sku").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     quantity: integer("quantity").notNull(),
+    /**
+     * False for a sale item on an order whose discount code skipped sale items, so the order's
+     * discount is shared only between the lines where this is true (src/lib/returns/amounts.ts).
+     */
+    discountApplies: boolean("discount_applies").notNull().default(true),
   },
   (t) => [
     index("order_items_order_id_idx").on(t.orderId),

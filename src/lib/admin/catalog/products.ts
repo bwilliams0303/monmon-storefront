@@ -88,6 +88,8 @@ export type AdminVariant = {
   size: string;
   color: string;
   priceCents: number;
+  /** The crossed-out "original price"; null when the variant is not on sale. */
+  compareAtCents: number | null;
   position: number;
   active: boolean;
   /** Units on the shelf. */
@@ -131,6 +133,7 @@ export async function variantsWithHolds(
       size: row.size,
       color: row.color,
       priceCents: row.priceCents,
+      compareAtCents: row.compareAtCents,
       position: row.position,
       active: row.active,
       onHand: row.stock,

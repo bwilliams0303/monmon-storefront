@@ -196,6 +196,61 @@ describe.skipIf(!databaseUrl)("admin catalog (database)", () => {
       });
     });
 
+    it("saves, shows and clears an original price (a sale)", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const { id } = await newProduct(db);
+        await addVariant(db, id, variantInput({ price: "91.80", compareAt: "108.00" }));
+        const [v] = (await getProductForAdmin(db, id))!.variants;
+        expect(v).toMatchObject({ priceCents: 9180, compareAtCents: 10800 });
+
+        await updateVariant(db, v.id, { ...variantInput({ price: "91.80", compareAt: "" }), sku: v.sku });
+        expect((await getProductForAdmin(db, id))!.variants[0].compareAtCents).toBeNull();
+      });
+    });
+
+    it("refuses an original price that is not higher than the price, with a plain error", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const { id } = await newProduct(db);
+        const bad = { ...variantInput(), compareAt: 2800 }; // price is 2800 too
+
+        const added = await addVariant(db, id, bad);
+        expect(added).toMatchObject({
+          status: "error",
+          fieldErrors: { compareAt: "The original price must be higher than the price." },
+        });
+        expect((await getProductForAdmin(db, id))!.variants).toHaveLength(0);
+
+        await addVariant(db, id, variantInput());
+        const [v] = (await getProductForAdmin(db, id))!.variants;
+        const updated = await updateVariant(db, v.id, { ...bad, sku: v.sku });
+        expect(updated.status).toBe("error");
+        expect((await getProductForAdmin(db, id))!.variants[0].compareAtCents).toBeNull();
+      });
+    });
+
+    it("the database itself refuses an original price that is not higher than the price", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const { id } = await newProduct(db);
+        await addVariant(db, id, variantInput());
+        const [v] = (await getProductForAdmin(db, id))!.variants;
+        const { variants } = await import("@/lib/db");
+        for (const compareAt of [2800, 2000]) {
+          const error = await tx
+            .transaction(async (savepoint) => {
+              await savepoint.update(variants).set({ compareAtCents: compareAt }).where(eq(variants.id, v.id));
+            })
+            .then(() => null, (e: unknown) => e as { cause?: { constraint?: string } });
+          expect(error?.cause?.constraint).toBe("variants_compare_at_above_price");
+        }
+        // Higher is fine, and so is none.
+        await tx.update(variants).set({ compareAtCents: 2801 }).where(eq(variants.id, v.id));
+        await tx.update(variants).set({ compareAtCents: null }).where(eq(variants.id, v.id));
+      });
+    });
+
     it("hides and restores a variant, but not the last one of a live product", async () => {
       await inRollback(async (tx) => {
         const db = asDb(tx);

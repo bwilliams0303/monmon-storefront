@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { formatPrice, priceLabel } from "@/lib/catalog/format";
+import { lowestPoint, pricesDiffer } from "@/lib/catalog/price";
 import {
   findVariant,
   imagesForColor,
@@ -15,6 +15,7 @@ import type { CatalogImage, CatalogVariant } from "@/lib/catalog/types";
 import type { SizeChartKey } from "@/lib/catalog/size-charts";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { CartAddButton } from "./cart-add-button";
+import { Price } from "./price";
 import { ProductGallery } from "./product/gallery";
 import { SizeGuideDialog } from "./size-guide-dialog";
 
@@ -100,6 +101,8 @@ export function ProductPurchase({
     availabilityText = "In stock";
   }
 
+  const cheapest = lowestPoint(variants);
+
   const buttonLabel = !variant
     ? "Select a size"
     : available <= 0
@@ -121,9 +124,11 @@ export function ProductPurchase({
         {eyebrow ? <p className="label-caps">{eyebrow}</p> : null}
         <h1 className="heading-serif mt-2 text-[40px] sm:text-[44px]">{name}</h1>
         <p className="mt-3 text-lead text-stone">
-          {variant
-            ? formatPrice(variant.priceCents)
-            : priceLabel(variants.map((v) => v.priceCents))}
+          {variant ? (
+            <Price point={variant} />
+          ) : cheapest ? (
+            <Price point={cheapest} from={pricesDiffer(variants.map((v) => v.priceCents))} />
+          ) : null}
         </p>
         {afterPrice}
 
