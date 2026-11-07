@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Details } from "@/components/home/details";
 import { HolidayHero } from "@/components/home/holiday-hero";
-import { MorningClose } from "@/components/home/morning-close";
 import { PrintBands } from "@/components/home/print-bands";
+import { StoryTeaser } from "@/components/home/story-teaser";
 import { getActiveProducts, getPrintSummaries } from "@/lib/catalog/queries";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
@@ -28,7 +28,7 @@ export default async function HomePage() {
       <HolidayHero />
       <PrintBands prints={prints} favorites={favorites} />
       <Details />
-      <MorningClose />
+      <StoryTeaser />
     </>
   );
 }
