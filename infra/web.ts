@@ -30,6 +30,15 @@ export const site = new sst.aws.Nextjs("Web", {
   // CloudFront Functions at the edge: the origin lock, the trusted client IP, nosniff/HSTS on static
   // files, and on staging the team's username and password (infra/edge.ts).
   edge: siteEdge,
+  server: {
+    // sharp is a native module (product photos, email images); SST installs it for the function's
+    // architecture, since the bundle would otherwise lack the Linux binary.
+    install: ["sharp"],
+    // Default is 20 s. The Shippo calls abort at 10 s (rates) and 20 s (purchase), so a label
+    // purchase always finishes or aborts first (src/lib/shipping/shippo.ts). CloudFront's origin
+    // read timeout follows this value. Billed per use only, so a longer limit costs nothing extra.
+    timeout: "45 seconds",
+  },
   permissions: [
     // Product photo uploads and deletes (src/lib/images/storage.ts). Deliberately not
     // `link: [imagesBucket]`, which would grant s3:* on the bucket, including changing its policy.
