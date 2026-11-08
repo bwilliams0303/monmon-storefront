@@ -16,7 +16,7 @@ import { CHECKOUT_START_LIMIT } from "@/lib/rate-limit/limits";
 import { getStripe } from "@/lib/stripe";
 import { isAdminSession } from "@/lib/auth/session";
 import { checkoutAllowedFor } from "./access";
-import { mayLookUpCheckoutSession } from "./known-session";
+import { isKnownCheckoutSession, mayLookUpCheckoutSession } from "./known-session";
 import {
   clearPendingSessionId,
   parseSessionId,
@@ -64,7 +64,10 @@ export async function checkoutAction(): Promise<CheckoutState> {
   // Clicking Checkout twice (or coming back from Stripe) must not leave the
   // earlier holds counting against this shopper.
   const previous = await readPendingSessionId();
-  if (previous) await abandonCheckoutSession(previous, { db, stripe });
+  // The cookie is client-controlled: only a session id this store issued is ever sent to Stripe.
+  if (previous && (await isKnownCheckoutSession(db, previous))) {
+    await abandonCheckoutSession(previous, { db, stripe });
+  }
 
   // Signed in: prefill the email and tie the order to the account. Guests are fine too.
   const customer = session
