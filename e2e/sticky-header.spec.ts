@@ -18,6 +18,10 @@ async function scrollFarDown(page: Page) {
 /** The bottom edge of the pinned stack (the header is its last child). */
 const barsBottom = (page: Page) => page.evaluate(() => document.querySelector("header")!.getBoundingClientRect().bottom);
 
+/** Height of the signed-out visitors' account-offer banner in the stack, or 0 when it isn't shown. */
+const offerBannerHeight = (page: Page) =>
+  page.evaluate(() => document.querySelector('[role="region"][aria-label="Account offer"]')?.getBoundingClientRect().height ?? 0);
+
 async function expectNoHorizontalScroll(page: Page) {
   const { scroll, client } = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
@@ -39,11 +43,12 @@ for (const [name, viewport] of [
     await expect(header.getByRole("link", { name: /^Cart/ })).toBeInViewport({ ratio: 1 });
     if (name === "desktop") {
       await expect(header.getByRole("navigation", { name: "Shop" }).getByRole("link", { name: "Shop all" })).toBeInViewport({ ratio: 1 });
-      // About 136px of announcement + navbar on a laptop, never more than 150.
-      expect(await barsBottom(page)).toBeLessThanOrEqual(150);
+      // About 136px of announcement + navbar on a laptop, never more than 150 (plus the offer banner
+      // that signed-out visitors see).
+      expect((await barsBottom(page)) - (await offerBannerHeight(page))).toBeLessThanOrEqual(150);
     } else {
       await expect(header.getByRole("button", { name: "Open menu" })).toBeInViewport({ ratio: 1 });
-      expect(await barsBottom(page)).toBeLessThanOrEqual(110);
+      expect((await barsBottom(page)) - (await offerBannerHeight(page))).toBeLessThanOrEqual(110);
     }
     // The header is opaque and the announcement bar is above it, both pinned to the top.
     expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
