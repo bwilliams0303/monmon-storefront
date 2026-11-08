@@ -1,0 +1,2 @@
+ALTER TABLE "orders" ADD COLUMN "shipping_service" text DEFAULT 'standard' NOT NULL;--> statement-breakpoint
+ALTER TABLE "orders" ADD CONSTRAINT "orders_shipping_service_valid" CHECK ("orders"."shipping_service" IN ('standard', 'express'));

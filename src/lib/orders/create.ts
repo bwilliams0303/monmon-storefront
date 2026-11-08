@@ -72,6 +72,7 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         currency: draft.currency,
         shippingAddress: draft.shippingAddress,
         shippingRateName: draft.shippingRateName,
+        shippingService: draft.shippingService,
       })
       .onConflictDoNothing({ target: orders.stripeCheckoutSessionId })
       .returning({ id: orders.id });

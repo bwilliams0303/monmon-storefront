@@ -120,6 +120,13 @@
       "when": 1794070273284,
       "tag": "0016_sale_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794102227696,
+      "tag": "0017_shipping_service",
+      "breakpoints": true
     }
   ]
 }

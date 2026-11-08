@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { plainVariantLabel } from "@/lib/cart/free-bandana";
+import { parseShippingService, type ShippingService } from "@/lib/shipping/service";
 import type { ShippingAddress } from "@/lib/db/schema";
 import type { AppStage } from "@/lib/stage";
 
@@ -32,7 +33,13 @@ const sessionSchema = z.object({
     .object({
       amount_subtotal: z.number().int(),
       shipping_rate: z
-        .union([z.string(), z.object({ display_name: z.string().nullish() })])
+        .union([
+          z.string(),
+          z.object({
+            display_name: z.string().nullish(),
+            metadata: z.record(z.string(), z.string()).nullish(),
+          }),
+        ])
         .nullish(),
     })
     .nullish(),
@@ -100,6 +107,8 @@ export type OrderDraft = {
   totalCents: number;
   shippingAddress: ShippingAddress | null;
   shippingRateName: string | null;
+  /** From the shipping rate's metadata (set at checkout); standard when missing. */
+  shippingService: ShippingService;
   lines: OrderDraftLine[];
 };
 
@@ -237,6 +246,7 @@ export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unkn
         }
       : null,
     shippingRateName: typeof rate === "object" && rate !== null ? (rate.display_name ?? null) : null,
+    shippingService: parseShippingService(typeof rate === "object" && rate !== null ? rate.metadata?.service : undefined),
     lines,
   };
 }

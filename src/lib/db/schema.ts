@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "../orders/status.ts";
 import { RETURN_REASONS, RETURN_RESOLUTIONS } from "../returns/reasons.ts";
+import type { ShippingService } from "../shipping/service.ts";
 
 /**
  * Stripe product tax code for clothing ("Clothing and footwear - General").
@@ -230,6 +231,8 @@ export const orders = pgTable(
     currency: text("currency").notNull().default("usd"),
     shippingAddress: jsonb("shipping_address").$type<ShippingAddress>(),
     shippingRateName: text("shipping_rate_name"),
+    /** Which shipping service the customer paid for; decides which Shippo rate the label uses. */
+    shippingService: text("shipping_service").$type<ShippingService>().notNull().default("standard"),
     trackingNumber: text("tracking_number"),
     trackingUrl: text("tracking_url"),
     labelUrl: text("label_url"),
@@ -284,6 +287,7 @@ export const orders = pgTable(
     index("orders_needs_attention_idx")
       .on(t.needsAttention)
       .where(sql`${t.needsAttention}`),
+    check("orders_shipping_service_valid", sql`${t.shippingService} IN ('standard', 'express')`),
   ],
 );
 
