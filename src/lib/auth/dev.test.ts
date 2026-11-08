@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEV_SIGNED_OUT_COOKIE, devAuthEnabled, devSession, resetDevWarning } from "./dev";
+import { DEV_NOT_ADMIN_COOKIE, DEV_SIGNED_OUT_COOKIE, devAuthEnabled, devSession, resetDevWarning } from "./dev";
 
 const noCookies = { has: () => false };
 const signedOut = { has: (name: string) => name === DEV_SIGNED_OUT_COOKIE };
@@ -53,6 +53,44 @@ describe("devSession (dev-only auth override)", () => {
       vi.stubEnv("NODE_ENV", nodeEnv);
       expect(devSession(noCookies), nodeEnv).toBeNull();
     }
+  });
+
+  it("is ignored on a deployed stage, even under NODE_ENV=development on a localhost URL", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DEV_AUTH_ADMIN", "true");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const stage of ["staging", "production"]) {
+      vi.stubEnv("APP_STAGE", stage);
+      expect(devSession(noCookies), stage).toBeNull();
+      expect(devAuthEnabled(), stage).toBe(false);
+    }
+    expect(warn).not.toHaveBeenCalled();
+    vi.stubEnv("APP_STAGE", "development");
+    expect(devSession(noCookies)).not.toBeNull();
+  });
+
+  it("is never active in a production build whatever the stage, site URL or admin flag", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DEV_AUTH_ADMIN", "true");
+    for (const stage of ["development", "staging", "production", ""]) {
+      vi.stubEnv("APP_STAGE", stage);
+      for (const url of ["http://localhost:3000", "https://wearmonmon.com", "https://staging.wearmonmon.com"]) {
+        vi.stubEnv("NEXT_PUBLIC_SITE_URL", url);
+        expect(devSession(noCookies), `${stage} ${url}`).toBeNull();
+        expect(devAuthEnabled()).toBe(false);
+      }
+    }
+  });
+
+  it("the not-admin cookie only removes privileges: native sign-in, no groups, same email", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DEV_AUTH_ADMIN", "true");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const notAdmin = { has: (name: string) => name === DEV_NOT_ADMIN_COOKIE };
+    expect(devSession(notAdmin)).toMatchObject({ email: "dev@example.invalid", groups: [], identityProvider: "Cognito" });
+    // ...and it grants nothing when the override is off.
+    vi.stubEnv("DEV_AUTH_USER", "");
+    expect(devSession(notAdmin)).toBeNull();
   });
 
   it("is ignored without DEV_AUTH_USER or with an invalid one", () => {
