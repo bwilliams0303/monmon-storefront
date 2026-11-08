@@ -10,7 +10,7 @@ export function Assurances() {
     <ul className="mt-8 space-y-3 text-small text-moss">
       <li className="flex items-center gap-3">
         <TruckIcon className="shrink-0 text-sage" />
-        Free shipping on orders over {threshold}
+        Free standard shipping on orders over {threshold}
       </li>
       <li className="flex items-center gap-3">
         <ExchangeIcon size={22} className="shrink-0 text-sage" />

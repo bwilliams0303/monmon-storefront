@@ -72,13 +72,15 @@ export default function TermsPage() {
         <PolicyList>
           <li>
             Prices are in US dollars. Sales tax is worked out at checkout from your shipping address, and
-            shipping is shown before you pay.
+            the cost of each shipping option is shown before you pay.
           </li>
           <li>
-            Free shipping applies when your order&apos;s items total, after any discount or store-credit code
-            and before tax and shipping, is {formatPrice(STORE_CONFIG.freeShippingThresholdCents)} or more. If
-            a discount brings your items total under {formatPrice(STORE_CONFIG.freeShippingThresholdCents)},
-            standard shipping applies.
+            Standard shipping (USPS Ground Advantage) is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, and
+            free when your order&apos;s items total, after any discount or store-credit code and before tax
+            and shipping, is {formatPrice(STORE_CONFIG.freeShippingThresholdCents)} or more. If a discount
+            brings your items total under {formatPrice(STORE_CONFIG.freeShippingThresholdCents)}, standard
+            shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}. Express shipping (USPS Priority
+            Mail) is always {formatPrice(STORE_CONFIG.expressShippingRateCents)}.
           </li>
           <li>
             We try hard to get prices, photos and descriptions right. If we make a mistake, for example a
@@ -112,7 +114,9 @@ export default function TermsPage() {
           We ship within {BUSINESS_FACTS.processingTime} of purchase, as explained in our{" "}
           <Link href="/policies/shipping">shipping policy</Link>. If we can&apos;t ship in that time,
           we will email you with a new date. You can then agree to wait, or cancel the order for a full
-          refund. Delivery times after shipping are estimates, because carriers set them.
+          refund. Standard shipping usually arrives in {BUSINESS_FACTS.standardTransitTime} after we ship it and
+          express shipping in {BUSINESS_FACTS.expressTransitTime}. Delivery times are estimates, not
+          guarantees, because carriers set them.
         </p>
       </PolicySection>
 

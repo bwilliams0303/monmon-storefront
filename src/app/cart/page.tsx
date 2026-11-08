@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
 import { FreeBandanaMessages, type FreeBandanaView } from "@/components/cart-free-bandana";
 import { CartDiscount, type AppliedDiscount } from "@/components/cart-discount";
+import { HolidayShippingNote } from "@/components/holiday-shipping-note";
 import { Price } from "@/components/price";
 import { ProductImage } from "@/components/product-image";
 import { getSession } from "@/lib/auth/dal";
@@ -301,7 +302,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
             ) : null}
             <div className="flex justify-between">
               <dt>Shipping</dt>
-              <dd>{shipsFree ? "Free" : formatPrice(STORE_CONFIG.shippingFlatRateCents)}</dd>
+              <dd>Chosen at checkout</dd>
             </div>
             <div className="flex justify-between">
               <dt>Sales tax</dt>
@@ -321,9 +322,12 @@ export default async function CartPage(props: PageProps<"/cart">) {
               <div className="h-full bg-olive" style={{ width: `${progress}%` }} />
             </div>
             <p className="mt-3 text-small text-stone">
-              Shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your items total
-              is {formatPrice(threshold)} or more after any discount code, before tax. US shipping only.
+              {shipsFree
+                ? "Standard shipping is free on this order."
+                : `Standard shipping is ${formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your items total is ${formatPrice(threshold)} or more after any discount code, before tax.`}{" "}
+              Express is {formatPrice(STORE_CONFIG.expressShippingRateCents)}. You choose at checkout. US shipping only.
             </p>
+            <HolidayShippingNote className="mt-3" />
           </div>
 
           <div className="mt-6">

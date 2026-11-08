@@ -21,8 +21,9 @@ export function isPlaceholder(value: string): boolean {
  * 2026-11-07. Values still wrapped in [square brackets] are the owner's open decisions and are
  * visibly unfinished on the live pages on purpose, so they cannot be missed.
  *
- * Shipping price and free-shipping threshold are NOT here: they live in
- * src/lib/store-config.ts and the shipping page reads them from there.
+ * Shipping prices and the free-standard-shipping threshold are NOT here: they live in
+ * src/lib/store-config.ts and the policy pages read them from there. The Christmas order-by
+ * dates are in src/lib/holiday-shipping.ts.
  */
 export const BUSINESS_FACTS = {
   /** Shown as the name of the shop. */
@@ -39,8 +40,13 @@ export const BUSINESS_FACTS = {
   finalSaleItems: "[Decide which items, if any, are final sale (for example custom or made-to-order items).]",
   /** How long after purchase an order ships (orders enter our packing queue within 24 hours). Counted from the time of purchase. */
   processingTime: "2 to 3 business days",
-  /** Rough carrier time after shipping (set when the carrier and service are final). */
-  transitTime: "[2 to 7 business days]",
+  /** Carrier time after shipping, standard (USPS Ground Advantage). Owner, 2026-11-07. */
+  standardTransitTime: "2 to 5 business days",
+  /** Carrier time after shipping, express (USPS Priority Mail). Owner, 2026-11-07. */
+  expressTransitTime: "1 to 3 business days",
+  /** Typical total, purchase to door: processing plus transit. Keep in step with the two lines above and processingTime (also the delivery estimate Stripe shows, session-params.ts). */
+  standardDeliveryTime: "4 to 8 business days",
+  expressDeliveryTime: "3 to 6 business days",
   /** Returns and refunds are handled case by case and resolved within this long of us receiving the return (or the damaged or wrong item). */
   returnProcessingTime: "10 business days",
   /** How long a refund to the card takes to show up after we send it (damaged or wrong items only; other returns get store credit). */
