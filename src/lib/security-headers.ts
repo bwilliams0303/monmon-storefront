@@ -31,8 +31,14 @@ const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 /** Stripe hosted Checkout: the checkout form redirects there if it posts before JavaScript loads. */
 const STRIPE_CHECKOUT_ORIGIN = "https://checkout.stripe.com";
 
-/** HSTS lifetime: one year. No `preload`, which is hard to undo. */
-const HSTS_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
+/**
+ * HSTS lifetime: one year. No `preload`, which is hard to undo. No `includeSubDomains` either:
+ * wearmonmon.com's subdomains include send.wearmonmon.com (Klaviyo's email sending and click
+ * tracking domain, run by Klaviyo, not us) and Google Workspace records, and we cannot prove all
+ * of them answer over https. Forcing https on them could break links in customer emails.
+ * Revisit before adding it (docs/DEPLOYMENT.md, "HTTPS everywhere").
+ */
+export const HSTS_VALUE = `max-age=${60 * 60 * 24 * 365}`;
 
 function originOf(url: string | undefined): string | undefined {
   if (!url) return undefined;
@@ -106,7 +112,7 @@ export function securityHeaders(env: SecurityHeaderEnv): Header[] {
   if (isHttpsSite(env)) {
     headers.push({
       key: "Strict-Transport-Security",
-      value: `max-age=${HSTS_MAX_AGE_SECONDS}; includeSubDomains`,
+      value: HSTS_VALUE,
     });
   }
   return headers;
