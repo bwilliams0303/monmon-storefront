@@ -3,8 +3,8 @@ import { eq, like } from "drizzle-orm";
 import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/orders/status";
-import { buyLabel, resendShippedEmail } from "./buy-label";
-import { ShippoError, type ShippoClient, type ShippoPurchase } from "./shippo";
+import { LABEL_UNCERTAIN_REASON_PREFIX, buyLabel, resendShippedEmail } from "./buy-label";
+import { ShippoError, ShippoUnknownOutcomeError, type ShippoClient, type ShippoPurchase } from "./shippo";
 import type { ShippoRate } from "./rates";
 
 const RATES: ShippoRate[] = [
@@ -82,6 +82,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     ratesError?: Error;
     rates?: ShippoRate[];
     purchase?: Partial<ShippoPurchase>;
+    purchaseError?: Error;
     delayMs?: number;
   };
 
@@ -107,6 +108,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
         void rateId;
         void metadata;
         await new Promise((resolve) => setTimeout(resolve, options.delayMs ?? 0));
+        if (options.purchaseError) throw options.purchaseError;
         return success(`tx_${run}_new${++counter}`);
       }),
       getTransaction: vi.fn(async (id: string) => success(id)),
@@ -271,6 +273,60 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     const working = setup();
     expect((await buyLabel(order.id, preset.id, working.deps)).ok).toBe(true);
+  });
+
+  it("flags the order and never buys again when Shippo does not answer the purchase", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const silent = setup({ purchaseError: new ShippoUnknownOutcomeError("Could not reach Shippo.") });
+
+    const result = await buyLabel(order.id, preset.id, silent.deps);
+
+    expect(result.ok ? "" : result.error).toMatch(/Do not click Buy label again/);
+    expect(await reload(order.id)).toMatchObject({
+      fulfillmentStatus: "unfulfilled",
+      shippoTransactionId: null,
+      needsAttention: true,
+    });
+    expect((await reload(order.id)).attentionReason).toContain(LABEL_UNCERTAIN_REASON_PREFIX);
+
+    // Even long after the claim would have timed out, a retry buys nothing until an admin resolves it.
+    await testDb
+      .update(orders)
+      .set({ labelClaimedAt: new Date(Date.now() - 60 * 60 * 1000) })
+      .where(eq(orders.id, order.id));
+    const retry = setup();
+    const blocked = await buyLabel(order.id, preset.id, retry.deps);
+    expect(blocked.ok ? "" : blocked.error).toMatch(/Check Shippo first/);
+    expect(retry.shippo.getRates).not.toHaveBeenCalled();
+    expect(retry.shippo.buyLabel).not.toHaveBeenCalled();
+
+    // Resolving the flag (what "Mark as resolved" does) lets the admin buy again.
+    await testDb.update(orders).set({ needsAttention: false }).where(eq(orders.id, order.id));
+    expect((await buyLabel(order.id, preset.id, retry.deps)).ok).toBe(true);
+    expect(retry.shippo.buyLabel).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an earlier attention reason when it flags an uncertain purchase", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ needsAttention: true, attentionReason: "Price check: mismatch." });
+    const silent = setup({ purchaseError: new ShippoUnknownOutcomeError("Could not reach Shippo.") });
+
+    await buyLabel(order.id, preset.id, silent.deps);
+
+    const reason = (await reload(order.id)).attentionReason ?? "";
+    expect(reason).toMatch(/^Price check: mismatch\. Label purchase uncertain/);
+  });
+
+  it("treats a plain Shippo refusal of the purchase as safe to retry", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const refused = setup({ purchaseError: new ShippoError("Shippo returned an error (400).") });
+
+    const result = await buyLabel(order.id, preset.id, refused.deps);
+
+    expect(result.ok ? "" : result.error).toContain("Nothing was saved");
+    expect(await reload(order.id)).toMatchObject({ needsAttention: false, labelClaimedAt: null });
   });
 
   it("saves no tracking link that is off the carrier allow-list, but still ships", async () => {
