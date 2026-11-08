@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The seed gives Blossom (Women, Kids), Alpine Deer (Women, Men, Dog) and Pine & Ornament (all five
-// cuts) photos in more than one cut, so the carousels have something to flip through.
+// The seed gives every print all five cuts. Blossom's photos are Women, Women, Men, Kids, Kids, Baby,
+// Dog; only Pine & Ornament is on sale.
 
 const blossom = (page: Page) => page.locator('section[aria-labelledby="print-blossom"]');
 const activeChip = (band: ReturnType<typeof blossom>) => band.locator('ul a[aria-current="true"]');
@@ -95,8 +95,9 @@ test("a cut with no sale shows a plain price, and the price line keeps its heigh
   await expect(priceLine(band).locator("s")).toHaveCount(0);
   await band.getByRole("button", { name: "Next photo" }).click();
   await band.getByRole("button", { name: "Next photo" }).click();
-  await expect(activeChip(band)).toHaveText("Kids");
-  await expect(priceLine(band)).toContainText("From $38");
+  await expect(activeChip(band)).toHaveText("Men");
+  await expect(priceLine(band)).toContainText("From $108");
+  await expect(priceLine(band).locator("s")).toHaveCount(0);
   expect((await box.boundingBox())!.height).toBe(before);
 });
 
@@ -107,7 +108,7 @@ test("autoplay moves the price along with the photo without announcing it", asyn
   await band.scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
   await expect(priceLine(band)).toContainText("From $32");
-  await advance(page, 2);
+  await advance(page, 3);
   await expect(activeChip(band)).toHaveText("Kids");
   await expect(priceLine(band)).toContainText("From $38");
   await expect(band.getByRole("status")).toHaveText("");
@@ -130,19 +131,21 @@ test("next and previous flip through the photos and move the chip from cut to cu
   const next = band.getByRole("button", { name: "Next photo" });
   await expect(activeChip(band)).toHaveText("Women");
 
-  // Blossom has two Women photos, then the Kids photos.
+  // Blossom has two Women photos, then one Men photo, then the Kids photos.
   await next.click();
   await expect(activeChip(band)).toHaveText("Women");
+  await next.click();
+  await expect(activeChip(band)).toHaveText("Men");
   await next.click();
   await expect(activeChip(band)).toHaveText("Kids");
   await expect(band.getByRole("link", { name: "Shop Blossom for Kids" })).toHaveAttribute(
     "href",
     "/collections/kids?print=blossom",
   );
-  await expect(band.getByRole("status")).toHaveText(/Photo 3 of \d, Kids/);
+  await expect(band.getByRole("status")).toHaveText(/Photo 4 of \d, Kids/);
 
   await band.getByRole("button", { name: "Previous photo" }).click();
-  await expect(activeChip(band)).toHaveText("Women");
+  await expect(activeChip(band)).toHaveText("Men");
 });
 
 test("hovering a chip jumps to that cut", async ({ page }) => {
@@ -179,22 +182,22 @@ test("it plays by itself, the pause button stops it and play starts it again", a
   expect(box.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeGreaterThanOrEqual(44);
 
-  // Blossom's photos are Women, Women, Kids, Kids.
+  // Blossom's photos are Women, Women, Men, Kids, Kids, Baby, Dog.
   await expect(activeChip(band)).toHaveText("Women");
   await advance(page, 2);
-  await expect(activeChip(band)).toHaveText("Kids");
+  await expect(activeChip(band)).toHaveText("Men");
 
   await pause.click();
   const play = band.getByRole("button", { name: "Play photos" });
   await expect(play).toBeVisible();
   await leave(page);
   await advance(page, 3);
-  await expect(activeChip(band)).toHaveText("Kids");
+  await expect(activeChip(band)).toHaveText("Men");
 
   await play.click();
   await leave(page);
-  await advance(page, 2);
-  await expect(activeChip(band)).toHaveText("Women");
+  await advance(page, 3);
+  await expect(activeChip(band)).toHaveText("Baby");
 });
 
 test("hovering the photo holds the autoplay", async ({ page }) => {
@@ -221,7 +224,7 @@ test("with reduced motion nothing plays by itself, there is no pause button, and
 
   await band.getByRole("button", { name: "Next photo" }).click();
   await band.getByRole("button", { name: "Next photo" }).click();
-  await expect(activeChip(band)).toHaveText("Kids");
+  await expect(activeChip(band)).toHaveText("Men");
 });
 
 test("only the photo on show and its neighbours are in the page", async ({ page }) => {

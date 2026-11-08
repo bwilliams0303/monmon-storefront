@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 // Seed data (scripts/seed.ts): Women = Pocket Tee ($32, Blossom), Crewneck Sweatshirt ($54,
 // Alpine Deer) and the Pine & Ornament Women's Set ($91.80, on sale); Men = Everyday Hoodie,
-// Notch Collar Set and the Pine & Ornament Men's Set; adult sizes S, M, L, XL.
-// Kids = Little Lounge Set and the Pine & Ornament Kids Set in 2T–5T; Baby = Zip Romper and
-// the Pine & Ornament Baby Romper in Newborn–24M. Dog = the Alpine Deer and Pine & Ornament Dog Bandanas
-// (one size). 13 active products in all.
+// Notch Collar Set, the Blossom Men's Set and the Pine & Ornament Men's Set; adult sizes S, M, L, XL.
+// Kids = Little Lounge Set and the Alpine Deer and Pine & Ornament Kids Sets in 2T–5T; Baby = Zip
+// Romper and the Blossom, Alpine Deer and Pine & Ornament Baby Rompers in Newborn–24M. Dog = a
+// bandana in each print (one size). 18 active products in all.
 
 test("a print chip filters the audience page", async ({ page }) => {
   await page.goto("/collections/women");
@@ -37,7 +37,8 @@ test("Shop all supports ?print=, audience chips and an empty result", async ({ p
   await expect(page).toHaveURL(/for=men/);
   await expect(page.getByRole("link", { name: /Crewneck Sweatshirt/ })).toHaveCount(0);
 
-  await page.goto("/collections/all?print=blossom&for=men");
+  // Every print comes in every cut, so empty it with a size: the bandanas are one size.
+  await page.goto("/collections/all?for=dog&size=XL");
   await expect(page.getByText("Nothing matches those filters.")).toBeVisible();
   await page.getByRole("link", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(/\/collections\/all$/);
@@ -69,13 +70,13 @@ test("the Size menu filters to products with that size", async ({ page }) => {
   await page.getByRole("link", { name: "XL", exact: true }).click();
   await expect(page).toHaveURL(/size=XL/);
   await expect(page.getByText("Size: XL")).toBeVisible();
-  // Every adult product comes in XL (7); the two kids sets, the two baby rompers and the two bandanas don't.
-  await expect(page.getByText("7 items")).toBeVisible();
+  // Every adult product comes in XL (8); the kids sets, baby rompers and bandanas don't.
+  await expect(page.getByText("8 items")).toBeVisible();
 
   // A size no product has is ignored.
   await page.goto("/collections/all?size=XXXL");
   await expect(page.getByText("Size: XXXL")).toHaveCount(0);
-  await expect(page.getByText("13 items")).toBeVisible();
+  await expect(page.getByText("18 items")).toBeVisible();
 });
 
 test("an audience page has Fit & fabric and links to the other audiences", async ({ page }) => {
