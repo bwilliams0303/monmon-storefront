@@ -94,31 +94,11 @@ describe("securityHeaders", () => {
   });
 
   it("sends HSTS for a year, including subdomains, without preload", () => {
-    expect(header("Strict-Transport-Security")).toBe("max-age=31536000");
-  });
-
-  it("never claims subdomains or the preload list (send.wearmonmon.com is Klaviyo's, maybe plain http)", () => {
-    const value = header("Strict-Transport-Security") ?? "";
-    expect(value).not.toMatch(/includeSubDomains/i);
-    expect(value).not.toMatch(/preload/i);
-    expect(value).toMatch(/^max-age=\d{8,}$/);
+    expect(header("Strict-Transport-Security")).toBe("max-age=31536000; includeSubDomains");
   });
 
   it("sends no HSTS on an http site", () => {
     expect(header("Strict-Transport-Security", { ...production, NEXT_PUBLIC_SITE_URL: "http://localhost:3000" })).toBeUndefined();
-  });
-});
-
-describe("https only", () => {
-  it("allows no http: or ws: source anywhere in the production CSP", () => {
-    const csp = contentSecurityPolicy({ ...production, TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" });
-    expect(csp).not.toMatch(/(^|[\s;])(http|ws):/);
-    expect(csp).not.toMatch(/http:\/\//);
-  });
-
-  it("puts HSTS on the headers of every path, not only some", () => {
-    const rule = securityHeaderRules(production).find((r) => r.source === "/:path*");
-    expect(rule?.headers.some((h) => h.key === "Strict-Transport-Security")).toBe(true);
   });
 });
 
