@@ -194,7 +194,14 @@ export function OrdersTable({ rows, presets }: { rows: ListRow[]; presets: Prese
                     </span>
                   ) : null}
                 </td>
-                <td className="py-3 pr-4 align-top text-ink-600">{row.shipping ?? "Not recorded"}</td>
+                <td className="py-3 pr-4 align-top text-ink-600">
+                  {row.express ? (
+                    <span className="mb-1 block w-fit rounded bg-lemon-soft px-2 py-0.5 text-xs font-semibold text-ink-900">
+                      Express
+                    </span>
+                  ) : null}
+                  {row.shipping ?? "Not recorded"}
+                </td>
                 <td className="py-3 align-top">
                   <PackageCell row={row} presets={presets} />
                 </td>

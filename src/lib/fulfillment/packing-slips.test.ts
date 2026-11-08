@@ -19,6 +19,7 @@ const order = (id: number, items: PrintableItem[], extra: Partial<PrintableOrder
     country: "US",
   },
   shippingRateName: "Standard shipping",
+  shippingService: "standard",
   fulfillmentStatus: "unfulfilled",
   labelUrl: null,
   items,
@@ -33,6 +34,20 @@ const tee = (n: number): PrintableItem => ({
 });
 
 describe("renderPackingSlips", () => {
+  it("marks an express order EXPRESS and leaves a standard order unmarked", async () => {
+    const pdf = (await renderPackingSlips(
+      [
+        order(1500, [tee(1)], { shippingService: "express", shippingRateName: "Express shipping" }),
+        order(1501, [tee(2)]),
+      ],
+      options(),
+    ))!;
+    const texts = await pageTexts(pdf);
+    expect(texts[1]).toContain("EXPRESS");
+    expect(texts[1]).toContain("Express shipping");
+    expect(texts[2]).not.toContain("EXPRESS");
+  });
+
   it("shows a variant that is on two order lines once, with the quantities added up", async () => {
     const bandana: PrintableItem = {
       productName: "Alpine Deer Dog Bandana",

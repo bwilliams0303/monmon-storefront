@@ -125,6 +125,9 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         <span className="rounded-full border border-line px-3 py-0.5 text-ink-900">
           Fulfillment: {FULFILLMENT_STATUS_LABELS[order.fulfillmentStatus]}
         </span>
+        {order.shippingService === "express" ? (
+          <span className="rounded-full bg-lemon-soft px-3 py-0.5 font-semibold text-ink-900">Express</span>
+        ) : null}
       </p>
 
       {order.attentionReason ? (
@@ -163,8 +166,9 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
               </p>
             ) : (
               <p className="mt-2 text-sm text-ink-900">
-                Customer chose: {order.shippingRateName ?? "standard shipping"}. The cheapest USPS
-                label is bought automatically (UPS only if USPS has no rate).
+                {order.shippingService === "express"
+                  ? `Customer paid for express shipping (${order.shippingRateName ?? "Express shipping"}). A USPS Priority Mail label is bought automatically; if Priority Mail is not available the label is not bought.`
+                  : `Customer chose: ${order.shippingRateName ?? "standard shipping"}. A USPS Ground Advantage label is bought automatically (the cheapest USPS label if Ground Advantage is not available).`}
               </p>
             )}
             {labelAlreadyBought ? null : (

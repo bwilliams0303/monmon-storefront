@@ -16,6 +16,7 @@ export async function loadOrdersForPrint(db: Db, ids: number[]): Promise<Printab
       customerName: orders.customerName,
       shippingAddress: orders.shippingAddress,
       shippingRateName: orders.shippingRateName,
+      shippingService: orders.shippingService,
       fulfillmentStatus: orders.fulfillmentStatus,
       labelUrl: orders.labelUrl,
     })

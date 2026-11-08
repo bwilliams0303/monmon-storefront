@@ -195,7 +195,8 @@ function drawSlip(w: Writer, order: PrintableOrder, options: SlipOptions) {
   w.text("Ship to", { bold: true });
   for (const line of addressLines(order)) w.text(line);
   w.gap(base * 0.8);
-  w.text(`Shipping method: ${order.shippingRateName ?? "Standard shipping"}`);
+  if (order.shippingService === "express") w.text("EXPRESS", { size: base * 1.3, bold: true });
+  w.text(`Shipping method: ${order.shippingRateName ?? (order.shippingService === "express" ? "Express shipping" : "Standard shipping")}`);
   w.gap(base * 0.8);
   w.rule();
 

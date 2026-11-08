@@ -138,8 +138,14 @@ export async function buyLabel(
           weightOz: preset.weightOz,
         },
       });
-      const rate = pickRate(rates);
-      if (!rate) return fail("Shippo returned no USPS or UPS rates for this package.");
+      const rate = pickRate(rates, claimed.shippingService);
+      if (!rate) {
+        return fail(
+          claimed.shippingService === "express"
+            ? "This customer paid for express shipping, but Shippo returned no USPS Priority Mail rate for this package and address. No label was bought. Try a different package, or buy the label in Shippo."
+            : "Shippo returned no USPS or UPS rates for this package.",
+        );
+      }
 
       purchase = await shippo.buyLabel(rate.id, orderNumber(claimed));
       if (purchase.status === "ERROR") {
