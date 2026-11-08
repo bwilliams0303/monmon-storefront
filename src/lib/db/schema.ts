@@ -591,9 +591,26 @@ export const stockHolds = pgTable(
      * hold at once (see reserveStock).
      */
     clientKeyHash: text("client_key_hash"),
+    /**
+     * The discount code this checkout reserved (set on ONE hold of the checkout, never all of them).
+     * It lives and dies with the hold: released or expired holds give the use back, and creating the
+     * order copies it onto the order. Nullable: no code, or holds made before this column existed.
+     */
+    discountCodeId: integer("discount_code_id").references((): AnyPgColumn => discountCodes.id, {
+      onDelete: "set null",
+    }),
+    /**
+     * What one reservation is unique on: "<code id>:<customer id>" for a once-per-account promo code,
+     * "<code id>" for a code that works once in total. See reserveStock.
+     */
+    discountReservationKey: text("discount_reservation_key"),
     createdAt: createdAt(),
   },
   (t) => [
+    // Backstop for "only one live checkout may hold this once-only use" (reserveStock checks first).
+    uniqueIndex("stock_holds_discount_reservation_idx")
+      .on(t.discountReservationKey)
+      .where(sql`${t.discountReservationKey} IS NOT NULL AND ${t.status} = 'active'`),
     // Supports: available = stock - sum(quantity) where status = 'active' and expires_at > now()
     index("stock_holds_availability_idx").on(t.variantId, t.status, t.expiresAt),
     index("stock_holds_session_idx").on(t.stripeCheckoutSessionId),

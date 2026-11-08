@@ -1,7 +1,7 @@
 import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
-import { customers, discountCodes, orderItems, orders, type Db } from "@/lib/db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, stockHolds, tag, variants } from "@/lib/catalog/test-db";
+import { creditLeftovers, customers, discountCodes, orderItems, orders, type Db } from "@/lib/db";
 import type { DiscountKind } from "@/lib/db/schema";
 import { createOrder } from "./create";
 import { PROMO_CODE_REUSED_REASON, PROMO_CODE_WITHOUT_ACCOUNT_REASON, recordOrderDiscount } from "./discount";
@@ -392,6 +392,62 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
       const { order } = await pay([{ promotion_code: { id: `promo_${run}_dash2`, code: "DASHONLY" } }], db, await makeCustomer());
       expect(order).toMatchObject({ discountCodeId: null, discountCode: "DASHONLY" });
       expect(order.attentionReason ?? "").not.toMatch(PROMO_FLAGGED);
+    });
+  });
+
+  describe("a code reserved by checkout whose reservation lapsed, so two orders were created with it", () => {
+    /** A paid session whose hold carries the reservation, as createOrder will see it. */
+    async function payReserved(code: { id: number; stripePromotionCodeId: string | null }) {
+      const variant = await makeVariant();
+      const sessionId = `${sessionPrefix}${++counter}`;
+      const [hold] = await testDb
+        .insert(stockHolds)
+        .values({
+          variantId: variant.id,
+          quantity: 1,
+          stripeCheckoutSessionId: sessionId,
+          expiresAt: new Date(Date.now() + 60_000),
+          discountCodeId: code.id,
+        })
+        .returning();
+      const fake = fakeCheckoutSession({
+        id: sessionId,
+        holdIds: [hold.id],
+        lines: [{ variantId: variant.id, quantity: 1 }],
+      });
+      const session = { ...fake.session, discounts: [{ promotion_code: code.stripePromotionCodeId }] };
+      const stripe = fakeOrdersStripe([{ ...fake, session }]);
+      const sendEmail = vi.fn(async (message: unknown) => void message);
+      const result = await processCheckoutSession(sessionId, { db, stripe: stripe.stripe, sendEmail, stage });
+      if (!("orderId" in result)) throw new Error(`Expected an order, got ${result.outcome}`);
+      const [order] = await testDb.select().from(orders).where(eq(orders.id, result.orderId));
+      return order;
+    }
+
+    it("links exactly one order and flags the other, unlinked and with no leftover credit", async () => {
+      const [code] = await testDb
+        .insert(discountCodes)
+        .values({
+          code: `DISC${run.toUpperCase()}${++counter}`,
+          kind: "store_credit",
+          stripePromotionCodeId: `promo_${run}_${counter}`,
+          stripeCouponId: `coupon_${run}_${counter}`,
+          amountOffCents: 100_000, // far more than the order, so a linked order would earn leftover credit
+          maxRedemptions: 1,
+        })
+        .returning();
+      const first = await payReserved(code);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const second = await payReserved(code);
+      logged.mockRestore();
+
+      expect(first.discountCodeId).toBe(code.id);
+      expect(first.attentionReason ?? "").not.toMatch(REUSED);
+      expect(second).toMatchObject({ discountCodeId: null, discountCode: code.code, needsAttention: true });
+      expect(second.attentionReason).toMatch(REUSED);
+      const linked = await testDb.select({ id: orders.id }).from(orders).where(eq(orders.discountCodeId, code.id));
+      expect(linked.map((o) => o.id)).toEqual([first.id]);
+      expect(await testDb.select().from(creditLeftovers).where(eq(creditLeftovers.orderId, second.id))).toHaveLength(0);
     });
   });
 

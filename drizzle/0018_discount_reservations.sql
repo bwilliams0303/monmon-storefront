@@ -1,0 +1,4 @@
+ALTER TABLE "stock_holds" ADD COLUMN "discount_code_id" integer;--> statement-breakpoint
+ALTER TABLE "stock_holds" ADD COLUMN "discount_reservation_key" text;--> statement-breakpoint
+ALTER TABLE "stock_holds" ADD CONSTRAINT "stock_holds_discount_code_id_discount_codes_id_fk" FOREIGN KEY ("discount_code_id") REFERENCES "public"."discount_codes"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "stock_holds_discount_reservation_idx" ON "stock_holds" USING btree ("discount_reservation_key") WHERE "stock_holds"."discount_reservation_key" IS NOT NULL AND "stock_holds"."status" = 'active';

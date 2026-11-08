@@ -45,7 +45,12 @@ export type OutboxResult = { sent: number; retryLater: number; gaveUp: number };
  * again later with a growing wait. A permanent refusal, or the 10th failed try, is reported once
  * (the status only, never the address) and the row is kept for a person to look at.
  */
-export async function processOutbox(db: Db, client: NewsletterClient): Promise<OutboxResult> {
+export async function processOutbox(
+  db: Db,
+  client: NewsletterClient,
+  /** Epoch ms. Once passed, no new request is started; the rest wait for the next run. */
+  deadline?: number,
+): Promise<OutboxResult> {
   const due = await db
     .select()
     .from(klaviyoOutbox)
@@ -55,6 +60,7 @@ export async function processOutbox(db: Db, client: NewsletterClient): Promise<O
 
   const result: OutboxResult = { sent: 0, retryLater: 0, gaveUp: 0 };
   for (const row of due) {
+    if (deadline !== undefined && Date.now() >= deadline) break;
     try {
       if (row.action === "subscribe") await client.subscribe(row.email, row.source as NewsletterSource);
       else await client.unsubscribe(row.email);

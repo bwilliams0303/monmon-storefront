@@ -11,9 +11,11 @@ import {
   DISCOUNT_SALE_MESSAGE,
   reachesSomeLines,
 } from "@/lib/discounts/sale";
+import { DISCOUNT_INVALID_MESSAGE } from "@/lib/discounts/code";
 import { validateDiscountCode } from "@/lib/discounts/validate";
 import { reportError } from "@/lib/monitoring";
 import {
+  type DiscountReservation,
   type HoldClient,
   releaseHoldsByIds,
   releaseHoldsBySession,
@@ -69,6 +71,7 @@ export async function startCheckout(
 
   let discount: Parameters<typeof buildSessionParams>[0]["discount"];
   let codeText = "Discount";
+  let reservation: DiscountReservation | undefined;
   if (deps.discountCode) {
     // The cart as it is now: a code does nothing on an all-sale cart, and says so rather than
     // quietly charging a different amount than the shopper saw.
@@ -79,6 +82,7 @@ export async function startCheckout(
     });
     if (!check.ok) return { ok: false, reason: "discount", message: check.message };
     codeText = check.discount.code;
+    reservation = { id: check.discount.id, kind: check.discount.kind, customerId: deps.customer?.id ?? null };
     discount = {
       id: check.discount.id,
       kind: check.discount.kind,
@@ -88,8 +92,17 @@ export async function startCheckout(
     };
   }
 
-  const reserved = await reserveStock(cart, deps.db, deps.client);
+  const reserved = await reserveStock(
+    cart,
+    deps.db,
+    deps.client,
+    reservation,
+  );
   if (!reserved.ok && "limited" in reserved) return { ok: false, reason: "limit" };
+  // A second checkout holding the same once-only use: the same generic message as any unusable code.
+  if (!reserved.ok && "discountTaken" in reserved) {
+    return { ok: false, reason: "discount", message: DISCOUNT_INVALID_MESSAGE };
+  }
   if (!reserved.ok) return { ok: false, reason: "stock", problems: reserved.problems };
 
   const holdIds = reserved.holds.map((hold) => hold.id);

@@ -12,7 +12,7 @@ import {
   tag,
   variants,
 } from "@/lib/catalog/test-db";
-import { customers, orderItems, orders, type Db } from "@/lib/db";
+import { customers, discountCodes, orderItems, orders, type Db } from "@/lib/db";
 import { PRICE_CHECK_REASON_PREFIX } from "./create";
 import { handleStripeEvent } from "./events";
 import { processCheckoutSession } from "./process";
@@ -37,6 +37,7 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
 
   afterAll(async () => {
     await testDb.delete(orders).where(like(orders.stripeCheckoutSessionId, `${sessionPrefix}%`));
+    await testDb.delete(discountCodes).where(like(discountCodes.code, `ORD${run.toUpperCase()}%`));
     await testDb.delete(products).where(like(products.slug, `${slugPrefix}%`));
     await testDb.delete(customers).where(like(customers.cognitoSub, `${slugPrefix}%`));
     await pool.end();
@@ -287,6 +288,36 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
       expect(order.needsAttention).toBe(false);
       expect(order.attentionReason).toBeNull();
     });
+  });
+
+  it("turns the discount code a checkout reserved into the order's use, and frees the reservation", async () => {
+    const variant = await makeVariant(5);
+    const [code] = await testDb
+      .insert(discountCodes)
+      .values({
+        code: `ORD${run.toUpperCase()}1`,
+        kind: "thank_you",
+        stripePromotionCodeId: `promo_ord_${run}`,
+        stripeCouponId: `coupon_ord_${run}`,
+        percentOff: 10,
+      })
+      .returning();
+    const sessionId = nextSession();
+    const hold = await makeHold(variant.id, 1, sessionId);
+    await testDb
+      .update(stockHolds)
+      .set({ discountCodeId: code.id, discountReservationKey: String(code.id) })
+      .where(eq(stockHolds.id, hold.id));
+    const { deps } = setup([
+      fakeCheckoutSession({ id: sessionId, holdIds: [hold.id], lines: [{ variantId: variant.id, quantity: 1, unitPriceCents: 2500 }] }),
+    ]);
+
+    expect((await processCheckoutSession(sessionId, deps)).outcome).toBe("created");
+
+    const [order] = await ordersFor(sessionId);
+    expect(order.discountCodeId).toBe(code.id);
+    const [after] = await testDb.select().from(stockHolds).where(eq(stockHolds.id, hold.id));
+    expect(after.status).toBe("converted");
   });
 
   describe("the free bandana", () => {

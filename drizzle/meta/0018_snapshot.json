@@ -1,5 +1,5 @@
 {
-  "id": "98488fa3-b006-4785-8eb4-a74165b93cc8",
+  "id": "853ec3ad-90f2-4f15-a95f-0c796d95ca97",
   "prevId": "1a95625b-4573-44e4-a9b8-1d23e5e17d40",
   "version": "7",
   "dialect": "postgresql",
@@ -63,7 +63,7 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.credit_leftovers": {
       "name": "credit_leftovers",
@@ -128,7 +128,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.customers": {
       "name": "customers",
@@ -196,7 +196,7 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.discount_codes": {
       "name": "discount_codes",
@@ -399,7 +399,7 @@
           "value": "\"discount_codes\".\"amount_off_cents\" IS NULL OR \"discount_codes\".\"amount_off_cents\" > 0"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.images": {
       "name": "images",
@@ -532,7 +532,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.klaviyo_outbox": {
       "name": "klaviyo_outbox",
@@ -612,7 +612,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.newsletter_signups": {
       "name": "newsletter_signups",
@@ -658,7 +658,7 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.order_items": {
       "name": "order_items",
@@ -789,7 +789,7 @@
           "value": "\"order_items\".\"quantity\" > 0"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.orders": {
       "name": "orders",
@@ -1276,7 +1276,7 @@
           "value": "\"orders\".\"shipping_service\" IN ('standard', 'express')"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.package_presets": {
       "name": "package_presets",
@@ -1368,7 +1368,7 @@
           "value": "\"package_presets\".\"length_in\" > 0 AND \"package_presets\".\"width_in\" > 0 AND \"package_presets\".\"height_in\" > 0 AND \"package_presets\".\"weight_oz\" > 0"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.password_reset_codes": {
       "name": "password_reset_codes",
@@ -1447,7 +1447,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.product_collections": {
       "name": "product_collections",
@@ -1530,7 +1530,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.products": {
       "name": "products",
@@ -1605,7 +1605,7 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.rate_limit_hits": {
       "name": "rate_limit_hits",
@@ -1653,7 +1653,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.return_items": {
       "name": "return_items",
@@ -1759,7 +1759,7 @@
           "value": "\"return_items\".\"quantity\" > 0"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.return_labels": {
       "name": "return_labels",
@@ -1902,7 +1902,7 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.returns": {
       "name": "returns",
@@ -2129,7 +2129,7 @@
           "value": "NOT (\"returns\".\"discount_code_id\" IS NOT NULL AND \"returns\".\"stripe_refund_id\" IS NOT NULL)"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.reviews": {
       "name": "reviews",
@@ -2289,7 +2289,7 @@
           "value": "\"reviews\".\"rating\" BETWEEN 1 AND 5"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.stock_holds": {
       "name": "stock_holds",
@@ -2339,6 +2339,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "discount_code_id": {
+          "name": "discount_code_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "discount_reservation_key": {
+          "name": "discount_reservation_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2348,6 +2360,22 @@
         }
       },
       "indexes": {
+        "stock_holds_discount_reservation_idx": {
+          "name": "stock_holds_discount_reservation_idx",
+          "columns": [
+            {
+              "expression": "discount_reservation_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"stock_holds\".\"discount_reservation_key\" IS NOT NULL AND \"stock_holds\".\"status\" = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "stock_holds_availability_idx": {
           "name": "stock_holds_availability_idx",
           "columns": [
@@ -2431,6 +2459,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "stock_holds_discount_code_id_discount_codes_id_fk": {
+          "name": "stock_holds_discount_code_id_discount_codes_id_fk",
+          "tableFrom": "stock_holds",
+          "tableTo": "discount_codes",
+          "columnsFrom": [
+            "discount_code_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2442,7 +2483,7 @@
           "value": "\"stock_holds\".\"quantity\" > 0"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.thank_you_offer": {
       "name": "thank_you_offer",
@@ -2522,7 +2563,7 @@
           "value": "\"thank_you_offer\".\"valid_days\" BETWEEN 1 AND 3650"
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.variants": {
       "name": "variants",
@@ -2649,7 +2690,7 @@
           "value": "\"variants\".\"compare_at_cents\" is null or \"variants\".\"compare_at_cents\" > \"variants\".\"price_cents\""
         }
       },
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     },
     "public.welcome_offer_claims": {
       "name": "welcome_offer_claims",
@@ -2709,7 +2750,7 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": true
+      "isRLSEnabled": false
     }
   },
   "enums": {

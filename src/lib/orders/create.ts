@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gt, inArray, sql, sum } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, sql, sum } from "drizzle-orm";
 import { legitimateFreeUnitIndex } from "@/lib/cart/free-bandana";
 import { getVariantRoles } from "@/lib/cart/free-bandana-data";
 import {
@@ -182,6 +182,22 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         .update(variants)
         .set({ stock: sql`${variants.stock} - ${quantity}` })
         .where(eq(variants.id, variantId));
+    }
+    // The discount code this checkout reserved becomes the order's real use, in the same transaction
+    // that frees the reservation, so there is no moment when neither holds it. The webhook's
+    // recordOrderDiscount still adds the code text and checks it as a backstop.
+    const [reserved] = await tx
+      .select({ codeId: stockHolds.discountCodeId })
+      .from(stockHolds)
+      .where(
+        and(
+          eq(stockHolds.stripeCheckoutSessionId, draft.sessionId),
+          isNotNull(stockHolds.discountCodeId),
+        ),
+      )
+      .limit(1);
+    if (reserved?.codeId && draft.discountCents > 0) {
+      await tx.update(orders).set({ discountCodeId: reserved.codeId }).where(eq(orders.id, orderId));
     }
     await tx
       .update(stockHolds)
