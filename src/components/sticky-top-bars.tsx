@@ -19,7 +19,16 @@ export function StickyTopBars({ children }: { children: ReactNode }) {
     const bars = ref.current;
     if (!bars) return;
     const root = document.documentElement;
-    const update = () => root.style.setProperty("--top-bars-height", `${bars.offsetHeight}px`);
+    const update = () => {
+      const height = bars.offsetHeight;
+      root.style.setProperty("--top-bars-height", `${height}px`);
+      // The browser jumps to a #hash (e.g. /details#fabric) before the offer banner shows. If the
+      // bars then grow over the target, jump again so it lands below them.
+      const id = decodeURIComponent(location.hash.slice(1));
+      const target = id ? document.getElementById(id) : null;
+      const top = target?.getBoundingClientRect().top;
+      if (target && top !== undefined && top >= 0 && top < height - 1) target.scrollIntoView();
+    };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(bars);
