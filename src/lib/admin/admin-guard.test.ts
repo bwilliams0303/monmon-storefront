@@ -69,24 +69,48 @@ function exportedFunctions(source: ts.SourceFile): ExportedFunction[] {
 // Pages may read their route params first (the returnTo path needs the id); nothing else.
 const ROUTE_PROPS = /^(\w+\.)?(params|searchParams)$/;
 
-/** The text of the first `await` in source order, e.g. "requireAdmin()", skipping route params. */
-function firstAwait(body: ts.Node | undefined): string | null {
-  if (!body) return null;
-  let result: string | null = null;
-  const visit = (node: ts.Node) => {
-    if (result !== null) return;
-    if (ts.isAwaitExpression(node) && !ROUTE_PROPS.test(node.expression.getText())) {
-      result = node.expression.getText();
+/** True if the subtree does work: any call, `new`, tagged template or await other than reading route params. */
+function doesWork(node: ts.Node): boolean {
+  let found = false;
+  const visit = (n: ts.Node) => {
+    if (found) return;
+    if (ts.isAwaitExpression(n) && ROUTE_PROPS.test(n.expression.getText())) return;
+    if (ts.isAwaitExpression(n) || ts.isCallExpression(n) || ts.isNewExpression(n) || ts.isTaggedTemplateExpression(n)) {
+      found = true;
       return;
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(n, visit);
   };
-  visit(body);
-  return result;
+  visit(node);
+  return found;
 }
 
+function isRequireAdminAwait(node: ts.Node | undefined): boolean {
+  return (
+    !!node &&
+    ts.isAwaitExpression(node) &&
+    ts.isCallExpression(node.expression) &&
+    node.expression.expression.getText() === "requireAdmin"
+  );
+}
+
+/**
+ * Strict form of "starts with requireAdmin()": the first statement of the function body that does
+ * any work is a top-level `await requireAdmin(...)` (or `const x = await requireAdmin(...)`). Not
+ * inside an `if`, not after a parse, a DB read or any other call. Reading route params first is fine.
+ */
 function startsWithRequireAdmin(body: ts.Node | undefined): boolean {
-  return /^requireAdmin\(/.test(firstAwait(body) ?? "");
+  if (!body || !ts.isBlock(body)) return false;
+  for (const statement of body.statements) {
+    if (!doesWork(statement)) continue;
+    if (ts.isExpressionStatement(statement)) return isRequireAdminAwait(statement.expression);
+    if (ts.isVariableStatement(statement)) {
+      const declarations = statement.declarationList.declarations;
+      return declarations.length === 1 && isRequireAdminAwait(declarations[0].initializer);
+    }
+    return false;
+  }
+  return false;
 }
 
 const rel = (path: string) => relative(ROOT, path).split(sep).join("/");
@@ -189,5 +213,162 @@ describe("every server action module and route handler is admin-guarded or delib
       expect(files.has(file), `${file} is on the allow-list but is not a server-action module or route`).toBe(true);
       expect(file, "admin modules must call requireAdmin, not be allow-listed").not.toMatch(/\/admin\//);
     }
+  });
+});
+
+// ---- Gaps the checks above would not see on their own ----
+
+/** Every export of a module, so unexpected shapes (re-exports, wrapped handlers) are visible. */
+function exportShapes(source: ts.SourceFile): { name: string; ok: boolean }[] {
+  const shapes: { name: string; ok: boolean }[] = [];
+  for (const statement of source.statements) {
+    if (ts.isExportDeclaration(statement)) {
+      // `export type { X }` is harmless; `export { a }`, `export { a } from`, `export *` are not seen by the guard.
+      shapes.push({ name: statement.getText(source).slice(0, 60), ok: statement.isTypeOnly });
+    } else if (ts.isExportAssignment(statement)) {
+      shapes.push({ name: "export =/default expression", ok: false });
+    } else if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+      if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) continue;
+      if (ts.isFunctionDeclaration(statement)) shapes.push({ name: statement.name?.text ?? "default", ok: true });
+      else if (ts.isVariableStatement(statement)) {
+        for (const d of statement.declarationList.declarations) {
+          const init = d.initializer;
+          shapes.push({
+            name: d.name.getText(source),
+            ok: !!init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)),
+          });
+        }
+      } else shapes.push({ name: statement.getText(source).slice(0, 60), ok: false });
+    }
+  }
+  return shapes;
+}
+
+function entryFilesUnderAdmin() {
+  return walk(ADMIN_APP).filter((path) => NEXT_ENTRY_FILES.has(path.split(sep).pop()!));
+}
+
+// Next's own config exports (not entry points).
+const NEXT_CONFIG_EXPORTS =
+  /^(metadata|generateMetadata|dynamic|revalidate|viewport|runtime|maxDuration|preferredRegion|fetchCache|dynamicParams)$/;
+
+describe("the guard cannot be sidestepped by how a module is written", () => {
+  it("only TypeScript sources live under src/ (the scans only read .ts and .tsx)", () => {
+    const stray: string[] = [];
+    const scan = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) scan(path);
+        else if (/\.(jsx?|mjs|cjs)$/.test(name)) stray.push(rel(path));
+      }
+    };
+    scan(SRC);
+    expect(stray).toEqual([]);
+  });
+
+  it("admin pages, layouts and routes export only plain functions (no re-exports or wrapped handlers)", () => {
+    const bad = entryFilesUnderAdmin().flatMap((path) =>
+      exportShapes(parse(path))
+        .filter((shape) => !shape.ok && !NEXT_CONFIG_EXPORTS.test(shape.name))
+        .map((shape) => `${rel(path)}: ${shape.name}`),
+    );
+    expect(bad).toEqual([]);
+  });
+
+  it("every admin route.ts exports only HTTP method handlers (a stray helper export is a surprise)", () => {
+    const routes = entryFilesUnderAdmin().filter((p) => p.endsWith(`${sep}route.ts`));
+    expect(routes.length).toBeGreaterThanOrEqual(2);
+    for (const path of routes) {
+      const names = exportShapes(parse(path)).map((shape) => shape.name);
+      expect(names.length, rel(path)).toBeGreaterThan(0);
+      for (const name of names) {
+        expect(HTTP_METHODS.has(name) || NEXT_CONFIG_EXPORTS.test(name), `${rel(path)} exports ${name}`).toBe(true);
+      }
+    }
+  });
+
+  it("every export of a server-action module is a plain async function (the guard only sees those)", () => {
+    const bad = walk(SRC).flatMap((path) => {
+      const source = parse(path);
+      if (!isUseServerModule(source)) return [];
+      return exportShapes(source)
+        .filter((shape) => !shape.ok)
+        .map((shape) => `${rel(path)}: ${shape.name}`);
+    });
+    expect(bad).toEqual([]);
+  });
+
+  it('has no inline "use server" function anywhere (the module-level scan would miss it)', () => {
+    const inline: string[] = [];
+    for (const path of walk(SRC)) {
+      const source = parse(path);
+      const visit = (node: ts.Node) => {
+        if (
+          ts.isExpressionStatement(node) &&
+          ts.isStringLiteral(node.expression) &&
+          node.expression.text === "use server" &&
+          node.parent !== source
+        ) {
+          inline.push(rel(path));
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+    }
+    expect(inline).toEqual([]);
+  });
+
+  it("every requireAdmin the app calls is the real one from @/lib/auth/dal, not a local look-alike", () => {
+    const bad: string[] = [];
+    for (const path of walk(SRC)) {
+      if (rel(path) === "src/lib/auth/dal.ts") continue;
+      const source = parse(path);
+      if (!callsRequireAdmin(source)) continue;
+      const imported = source.statements.some(
+        (statement) =>
+          ts.isImportDeclaration(statement) &&
+          ts.isStringLiteral(statement.moduleSpecifier) &&
+          statement.moduleSpecifier.text === "@/lib/auth/dal" &&
+          /\brequireAdmin\b/.test(statement.importClause?.getText(source) ?? ""),
+      );
+      if (!imported) bad.push(rel(path));
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("no route handler outside src/app/admin has admin in its path (admin data is served only from /admin)", () => {
+    const routesOutside = walk(SRC)
+      .filter((path) => path.endsWith(`${sep}route.ts`) && !path.startsWith(ADMIN_APP))
+      .map(rel)
+      .filter((file) => /admin/i.test(file));
+    expect(routesOutside).toEqual([]);
+  });
+});
+
+describe("the checker itself rejects the unsafe shapes (so a loosened rule fails here)", () => {
+  const bodyOf = (code: string) => {
+    const source = ts.createSourceFile("x.ts", code, ts.ScriptTarget.Latest, true);
+    return (source.statements[0] as ts.FunctionDeclaration).body;
+  };
+
+  it("accepts: params read first, then the guard", () => {
+    expect(
+      startsWithRequireAdmin(bodyOf("async function f(p){ const { id } = await p.params; await requireAdmin(`/a/${id}`); work(); }")),
+    ).toBe(true);
+    expect(startsWithRequireAdmin(bodyOf("async function f(){ const s = await requireAdmin(); work(s); }"))).toBe(true);
+  });
+
+  it("rejects: parsing or a DB call before the guard", () => {
+    expect(startsWithRequireAdmin(bodyOf("async function f(d){ const x = schema.parse(d); await requireAdmin(); }"))).toBe(false);
+    expect(startsWithRequireAdmin(bodyOf("async function f(){ const r = getDb(); await requireAdmin(); }"))).toBe(false);
+    expect(startsWithRequireAdmin(bodyOf("async function f(){ await load(); await requireAdmin(); }"))).toBe(false);
+  });
+
+  it("rejects: a conditional, un-awaited, missing or shadowed guard", () => {
+    expect(startsWithRequireAdmin(bodyOf("async function f(x){ if (x) { await requireAdmin(); } work(); }"))).toBe(false);
+    expect(startsWithRequireAdmin(bodyOf("async function f(){ requireAdmin(); work(); }"))).toBe(false);
+    expect(startsWithRequireAdmin(bodyOf("async function f(){ work(); }"))).toBe(false);
+    expect(startsWithRequireAdmin(bodyOf("async function f(){ await other.requireAdmin(); }"))).toBe(false);
+    expect(startsWithRequireAdmin(bodyOf("async function f(){ await Promise.all([requireAdmin(), work()]); }"))).toBe(false);
   });
 });
