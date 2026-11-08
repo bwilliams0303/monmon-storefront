@@ -9,11 +9,13 @@ import {
   variants,
 } from "@/lib/db";
 import { getVariantAvailability, type Queryable } from "./availability";
-import { AUDIENCES, PRINT_SLUGS } from "./shop";
+import { lowestPoint } from "./price";
+import { AUDIENCES, orderPrints } from "./shop";
 import type {
   CatalogImage,
   CatalogVariant,
   CollectionSummary,
+  PrintSlide,
   PrintSummary,
   ProductCardData,
   ProductDetail,
@@ -64,6 +66,7 @@ async function toCards(
         id: variants.id,
         productId: variants.productId,
         priceCents: variants.priceCents,
+        compareAtCents: variants.compareAtCents,
       })
       .from(variants)
       .where(and(inArray(variants.productId, ids), eq(variants.active, true))),
@@ -87,6 +90,7 @@ async function toCards(
       name: row.name,
       image: image ? toImage(image) : null,
       prices: own.map((v) => v.priceCents),
+      lowest: lowestPoint(own),
       soldOut: !own.some((v) => (availability.get(v.id) ?? 0) > 0),
     };
   });
@@ -182,6 +186,7 @@ export async function getProductBySlug(
         size: variants.size,
         color: variants.color,
         priceCents: variants.priceCents,
+        compareAtCents: variants.compareAtCents,
       })
       .from(variants)
       .where(and(eq(variants.productId, product.id), eq(variants.active, true)))
@@ -209,13 +214,13 @@ export async function getProductBySlug(
 }
 
 /**
- * Which print and audience collections (src/lib/catalog/shop.ts) each active product is in.
- * Collections that don't exist yet are left out of `collections`.
+ * Which print and audience collections each active product is in. Prints are the collections whose
+ * kind is "print" (managed in the admin); audiences are the fixed list in src/lib/catalog/shop.ts.
+ * Audiences that don't exist yet are left out of `collections`.
  */
 export async function getShopTaxonomy(db: Queryable = getDb()): Promise<ShopTaxonomy> {
-  const printSlugs: readonly string[] = PRINT_SLUGS;
   const audienceSlugs: readonly string[] = AUDIENCES.map((a) => a.slug);
-  const slugs = [...printSlugs, ...audienceSlugs];
+  const isShopCollection = or(eq(collections.kind, "print"), inArray(collections.slug, [...audienceSlugs]));
 
   const [collectionRows, memberRows] = await Promise.all([
     db
@@ -224,26 +229,34 @@ export async function getShopTaxonomy(db: Queryable = getDb()): Promise<ShopTaxo
         slug: collections.slug,
         name: collections.name,
         description: collections.description,
+        kind: collections.kind,
       })
       .from(collections)
-      .where(inArray(collections.slug, slugs)),
+      .where(isShopCollection)
+      .orderBy(asc(collections.id)),
     db
-      .select({ productId: productCollections.productId, slug: collections.slug })
+      .select({ productId: productCollections.productId, slug: collections.slug, kind: collections.kind })
       .from(productCollections)
       .innerJoin(collections, eq(collections.id, productCollections.collectionId))
       .innerJoin(products, eq(products.id, productCollections.productId))
-      .where(and(inArray(collections.slug, slugs), eq(products.status, "active")))
+      .where(and(isShopCollection, eq(products.status, "active")))
       .orderBy(asc(productCollections.position), asc(products.id)),
   ]);
 
   const productPrints = new Map<number, string[]>();
   const productAudiences = new Map<number, string[]>();
   for (const row of memberRows) {
-    const target = printSlugs.includes(row.slug) ? productPrints : productAudiences;
+    // A collection that is an audience slug is always an audience, whatever its kind says.
+    const target = audienceSlugs.includes(row.slug) ? productAudiences : productPrints;
     target.set(row.productId, [...(target.get(row.productId) ?? []), row.slug]);
   }
   return {
-    collections: new Map(collectionRows.map((c) => [c.slug, c])),
+    collections: new Map(
+      collectionRows.map((c) => [c.slug, { id: c.id, slug: c.slug, name: c.name, description: c.description }]),
+    ),
+    printSlugs: orderPrints(collectionRows)
+      .filter((c) => c.kind === "print" && !audienceSlugs.includes(c.slug))
+      .map((c) => c.slug),
     productPrints,
     productAudiences,
   };
@@ -259,15 +272,31 @@ export async function getProductCollectionSlugs(productId: number, db: Queryable
   return rows.map((r) => r.slug);
 }
 
+/** Carousel limits (see PrintSummary.slides). */
+export const PRINT_SLIDES_PER_AUDIENCE = 4;
+export const PRINT_SLIDES_PER_PRINT = 16;
+
 /**
- * This season's prints for the home page, in PRINT_SLUGS order: each with its lowest price, the
+ * The prints for the home page, oldest first: each with its lowest price, the
  * first product photo, and which audiences it comes in. Prints without active products are skipped.
  */
 export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintSummary[]> {
   const taxonomy = await getShopTaxonomy(db);
   const summaries: PrintSummary[] = [];
 
-  for (const slug of PRINT_SLUGS) {
+  // One read of the photos of every product that is in a print, by position, so each product's
+  // first photo comes before any product's second. Taxonomy only holds active products.
+  const printProductIds = [...taxonomy.productPrints].filter(([, prints]) => prints.length > 0).map(([id]) => id);
+  const photoRows =
+    printProductIds.length === 0
+      ? []
+      : await db
+          .select(imageColumns)
+          .from(images)
+          .where(inArray(images.productId, printProductIds))
+          .orderBy(asc(images.position), asc(images.productId), asc(images.id));
+
+  for (const slug of taxonomy.printSlugs) {
     const collection = taxonomy.collections.get(slug);
     if (!collection) continue;
     const productIds = [...taxonomy.productPrints]
@@ -280,18 +309,42 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
       .from(products)
       .where(inArray(products.id, productIds));
     const cards = await toCards(rows, db);
-    const prices = cards.flatMap((c) => c.prices);
+    // Dog products (bandanas) cost far less than the pajamas, so they would make every print look cheap.
+    const from = lowestPoint(
+      cards.flatMap((c) =>
+        taxonomy.productAudiences.get(c.id)?.includes("dog") || !c.lowest ? [] : [c.lowest],
+      ),
+    );
     const audiences = AUDIENCES.filter((a) =>
       productIds.some((id) => taxonomy.productAudiences.get(id)?.includes(a.slug)),
     ).map((a) => ({ slug: a.slug, label: a.label }));
+
+    const printPhotos = photoRows.filter((r) => productIds.includes(r.productId));
+    const slides: PrintSlide[] = [];
+    for (const audience of audiences) {
+      // This cut's own lowest price: only products in both the print and this cut (Dog included).
+      const cutFrom = lowestPoint(
+        cards.flatMap((c) => (taxonomy.productAudiences.get(c.id)?.includes(audience.slug) && c.lowest ? [c.lowest] : [])),
+      );
+      const urls = new Set<string>();
+      for (const row of printPhotos) {
+        if (urls.size >= PRINT_SLIDES_PER_AUDIENCE) break;
+        if (!taxonomy.productAudiences.get(row.productId)?.includes(audience.slug) || urls.has(row.url800)) continue;
+        urls.add(row.url800);
+        slides.push({ audience, image: toImage(row), from: cutFrom });
+      }
+    }
+    const image = cards.find((c) => c.image)?.image ?? null;
+    if (slides.length === 0 && image) slides.push({ audience: null, image, from });
 
     summaries.push({
       slug,
       name: collection.name,
       description: collection.description,
-      fromCents: prices.length > 0 ? Math.min(...prices) : null,
-      image: cards.find((c) => c.image)?.image ?? null,
+      from,
+      image,
       audiences,
+      slides: slides.slice(0, PRINT_SLIDES_PER_PRINT),
     });
   }
   return summaries;

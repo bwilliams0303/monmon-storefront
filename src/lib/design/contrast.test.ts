@@ -44,11 +44,28 @@ const textPairs: Pair[] = [
   // Buttons and bands on Olive.
   { fg: "warm-white", bg: "olive", min: 4.5, note: "btn-primary, announcement bar, active chip" },
   { fg: "warm-white", bg: "olive-deep", min: 4.5, note: "btn-primary hover" },
-  { fg: "on-olive", bg: "olive", min: 4.5, note: "join band text" },
-  { fg: "on-olive-muted", bg: "olive", min: 4.5, note: "join band small print" },
-  { fg: "olive", bg: "warm-white", min: 4.5, note: "btn-secondary, btn-light" },
+  { fg: "on-olive", bg: "olive", min: 4.5, note: "join band text; home print band name and chips" },
+  { fg: "warm-white", bg: "olive-deep", min: 4.5, note: "home night hero: headline, line, button focus" },
+  { fg: "on-olive-muted", bg: "olive", min: 4.5, note: "join band small print; /details comparison labels and note" },
+  { fg: "on-olive", bg: "olive-deep", min: 4.5, note: "/details comparison: the viscose from bamboo column" },
+  { fg: "on-olive-muted", bg: "olive-deep", min: 4.5, note: "/details hero eyebrow; comparison labels in the highlighted column" },
+  { fg: "olive", bg: "warm-white", min: 4.5, note: "btn-secondary, btn-light, the home carousel's selected chip on an Olive band and its buttons" },
+  { fg: "olive", bg: "linen", min: 4.5, note: "home carousel buttons on hover" },
   { fg: "olive", bg: "linen", min: 4.5, note: "btn-secondary and btn-light hover" },
   { fg: "olive-deep", bg: "linen", min: 4.5, note: "link-caps hover" },
+  { fg: "stone", bg: "oat", min: 4.5, note: "disabled btn-primary (Stone on Oat)" },
+  // The temporary Gift Guide link (header on Linen, phone menu on Linen); Christmas Red is only for it.
+  { fg: "christmas-red", bg: "linen", min: 4.5, note: "Gift Guide link in the header and the phone menu" },
+  { fg: "christmas-red", bg: "warm-white", min: 4.5, note: "Gift Guide link, if the bar is ever on Warm White" },
+  // Sale prices: the price charged in Christmas Red, the original crossed out in Stone, on whatever
+  // light surface the price sits on (cards on Warm White, the cart's Cream and Linen panels, family
+  // set tiles, search, and the Warm White pill that holds the price on the home Olive band).
+  ...pageSurfaces.flatMap((bg) => [
+    { fg: "christmas-red", bg, min: 4.5, note: "sale price (price.tsx)" },
+    { fg: "stone", bg, min: 4.5, note: "crossed-out original price (price.tsx)" },
+  ]),
+  { fg: "christmas-red", bg: "warm-white", min: 4.5, note: "sale price in the Warm White pill on the home Olive band" },
+  { fg: "stone", bg: "warm-white", min: 4.5, note: "'From' and the original price in that pill" },
   // Badges and notices.
   { fg: "moss", bg: "lemon-soft", min: 4.5, note: "badge, notices" },
   // Form fields.
@@ -121,8 +138,24 @@ describe("non-text (3:1): icons, field borders, focus indicators", () => {
   it("focus outline (warm-white) on olive", () => {
     expect(contrastRatio(c("warm-white"), c("olive"))).toBeGreaterThanOrEqual(3);
   });
+  it("focus outline (warm-white) on olive-deep (home night hero)", () => {
+    expect(contrastRatio(c("warm-white"), c("olive-deep"))).toBeGreaterThanOrEqual(3);
+  });
+  it("chip outline on the home Olive band (on-olive-line) on olive", () => {
+    expect(contrastRatio(c("on-olive-line"), c("olive"))).toBeGreaterThanOrEqual(3);
+  });
   it("field border on the join band (on-olive-line) on olive", () => {
     expect(contrastRatio(c("on-olive-line"), c("olive"))).toBeGreaterThanOrEqual(3);
+  });
+  it("selected chip on the home Olive band (warm-white fill) against the band", () => {
+    expect(contrastRatio(c("warm-white"), c("olive"))).toBeGreaterThanOrEqual(3);
+  });
+  it("selected chip on the home Linen and Warm White bands (olive fill) against the band", () => {
+    expect(contrastRatio(c("olive"), c("linen"))).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(c("olive"), c("warm-white"))).toBeGreaterThanOrEqual(3);
+  });
+  it("carousel button icon (olive) on its warm-white fill", () => {
+    expect(contrastRatio(c("olive"), c("warm-white"))).toBeGreaterThanOrEqual(3);
   });
   it("selected chip (olive fill) against the page", () => {
     expect(contrastRatio(c("olive"), c("warm-white"))).toBeGreaterThanOrEqual(3);

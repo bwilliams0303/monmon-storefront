@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: UPLOAD_BODY_LIMIT,
   },
   poweredByHeader: false,
+  // Native module: loaded from node_modules at runtime, never bundled (infra/web.ts installs it for Lambda).
+  serverExternalPackages: ["sharp"],
   // CSP, HSTS, anti-framing and the rest: see src/lib/security-headers.ts. Read at build time.
   async headers() {
     return securityHeaderRules(process.env);

@@ -47,6 +47,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
     paymentStatus: order.paymentStatus,
     fulfillmentStatus: order.fulfillmentStatus,
     shipping: order.shippingRateName,
+    express: order.shippingService === "express",
     packagePresetId: order.packagePresetId,
     packageName: order.packageName,
     hasLabel: order.hasLabel,

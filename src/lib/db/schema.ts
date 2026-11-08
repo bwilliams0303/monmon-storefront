@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "../orders/status.ts";
 import { RETURN_REASONS, RETURN_RESOLUTIONS } from "../returns/reasons.ts";
+import type { ShippingService } from "../shipping/service.ts";
 
 /**
  * Stripe product tax code for clothing ("Clothing and footwear - General").
@@ -76,7 +77,7 @@ export const products = pgTable("products", {
   stripeTaxCode: text("stripe_tax_code").notNull().default(DEFAULT_STRIPE_TAX_CODE),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-});
+}).enableRLS();
 
 export const variants = pgTable(
   "variants",
@@ -88,7 +89,10 @@ export const variants = pgTable(
     sku: text("sku").notNull().unique(),
     size: text("size").notNull(),
     color: text("color").notNull(),
+    /** What is charged. */
     priceCents: integer("price_cents").notNull(),
+    /** The "original price" shown crossed out. Set means the variant is on sale; null means full price. */
+    compareAtCents: integer("compare_at_cents"),
     /** On-hand units not yet sold. Holds are tracked separately in stock_holds. */
     stock: integer("stock").notNull().default(0),
     position: integer("position").notNull().default(0),
@@ -98,8 +102,12 @@ export const variants = pgTable(
     index("variants_product_id_idx").on(t.productId),
     check("variants_stock_nonnegative", sql`${t.stock} >= 0`),
     check("variants_price_nonnegative", sql`${t.priceCents} >= 0`),
+    check(
+      "variants_compare_at_above_price",
+      sql`${t.compareAtCents} is null or ${t.compareAtCents} > ${t.priceCents}`,
+    ),
   ],
-);
+).enableRLS();
 
 export const images = pgTable(
   "images",
@@ -124,15 +132,25 @@ export const images = pgTable(
     index("images_product_id_idx").on(t.productId),
     index("images_variant_id_idx").on(t.variantId),
   ],
-);
+).enableRLS();
+
+/**
+ * What a collection is for. A print is a fabric pattern (Alpine Deer), a cut is who it is made for
+ * (Men, Baby; the fixed list in src/lib/catalog/shop.ts), and anything else is a plain group
+ * (Essentials, New Arrivals).
+ */
+export const COLLECTION_KINDS = ["print", "cut", "other"] as const;
+export type CollectionKind = (typeof COLLECTION_KINDS)[number];
+export const collectionKind = pgEnum("collection_kind", COLLECTION_KINDS);
 
 export const collections = pgTable("collections", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
+  kind: collectionKind("kind").notNull().default("other"),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const productCollections = pgTable(
   "product_collections",
@@ -149,7 +167,7 @@ export const productCollections = pgTable(
     primaryKey({ columns: [t.productId, t.collectionId] }),
     index("product_collections_collection_id_idx").on(t.collectionId),
   ],
-);
+).enableRLS();
 
 export const customers = pgTable(
   "customers",
@@ -161,7 +179,7 @@ export const customers = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("customers_email_idx").on(t.email)],
-);
+).enableRLS();
 
 export type ShippingAddress = {
   name?: string;
@@ -213,6 +231,8 @@ export const orders = pgTable(
     currency: text("currency").notNull().default("usd"),
     shippingAddress: jsonb("shipping_address").$type<ShippingAddress>(),
     shippingRateName: text("shipping_rate_name"),
+    /** Which shipping service the customer paid for; decides which Shippo rate the label uses. */
+    shippingService: text("shipping_service").$type<ShippingService>().notNull().default("standard"),
     trackingNumber: text("tracking_number"),
     trackingUrl: text("tracking_url"),
     labelUrl: text("label_url"),
@@ -267,8 +287,9 @@ export const orders = pgTable(
     index("orders_needs_attention_idx")
       .on(t.needsAttention)
       .where(sql`${t.needsAttention}`),
+    check("orders_shipping_service_valid", sql`${t.shippingService} IN ('standard', 'express')`),
   ],
-);
+).enableRLS();
 
 /** Box sizes an admin picks from when buying a label. At most one default. */
 export const packagePresets = pgTable(
@@ -293,7 +314,7 @@ export const packagePresets = pgTable(
       sql`${t.lengthIn} > 0 AND ${t.widthIn} > 0 AND ${t.heightIn} > 0 AND ${t.weightOz} > 0`,
     ),
   ],
-);
+).enableRLS();
 
 export const orderItems = pgTable(
   "order_items",
@@ -311,13 +332,18 @@ export const orderItems = pgTable(
     sku: text("sku").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     quantity: integer("quantity").notNull(),
+    /**
+     * False for a sale item on an order whose discount code skipped sale items, so the order's
+     * discount is shared only between the lines where this is true (src/lib/returns/amounts.ts).
+     */
+    discountApplies: boolean("discount_applies").notNull().default(true),
   },
   (t) => [
     index("order_items_order_id_idx").on(t.orderId),
     index("order_items_variant_id_idx").on(t.variantId),
     check("order_items_quantity_positive", sql`${t.quantity} > 0`),
   ],
-);
+).enableRLS();
 
 export const reviews = pgTable(
   "reviews",
@@ -344,7 +370,7 @@ export const reviews = pgTable(
     index("reviews_product_status_idx").on(t.productId, t.status),
     check("reviews_rating_range", sql`${t.rating} BETWEEN 1 AND 5`),
   ],
-);
+).enableRLS();
 
 /** Mirror of Stripe promotion codes for the admin UI; Stripe is the source of truth. */
 export const discountCodes = pgTable(
@@ -395,7 +421,7 @@ export const discountCodes = pgTable(
       sql`${t.amountOffCents} IS NULL OR ${t.amountOffCents} > 0`,
     ),
   ],
-);
+).enableRLS();
 
 /**
  * The thank-you code offered in every order confirmation email. A single row (id is
@@ -423,7 +449,7 @@ export const thankYouOffer = pgTable(
     check("thank_you_offer_amount_positive", sql`${t.amountOffCents} IS NULL OR ${t.amountOffCents} > 0`),
     check("thank_you_offer_valid_days_range", sql`${t.validDays} BETWEEN 1 AND 3650`),
   ],
-);
+).enableRLS();
 
 /**
  * A return recorded by an admin: items back from the customer, paid back as store credit (a code in
@@ -476,7 +502,7 @@ export const returns = pgTable(
       sql`NOT (${t.discountCodeId} IS NOT NULL AND ${t.stripeRefundId} IS NOT NULL)`,
     ),
   ],
-);
+).enableRLS();
 
 /** The items of a return. Each order item appears once per return. */
 export const returnItems = pgTable(
@@ -496,7 +522,7 @@ export const returnItems = pgTable(
     index("return_items_order_item_id_idx").on(t.orderItemId),
     check("return_items_quantity_positive", sql`${t.quantity} > 0`),
   ],
-);
+).enableRLS();
 
 /**
  * A prepaid Shippo return label bought for an order, for any return the owner has approved (the
@@ -526,7 +552,7 @@ export const returnLabels = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("return_labels_order_id_idx").on(t.orderId)],
-);
+).enableRLS();
 
 /**
  * One row per order that used a store-credit code worth more than Stripe could take off (the code
@@ -542,7 +568,7 @@ export const creditLeftovers = pgTable("credit_leftovers", {
   }),
   emailedAt: timestamp("emailed_at", { withTimezone: true }),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const stockHolds = pgTable(
   "stock_holds",
@@ -565,16 +591,33 @@ export const stockHolds = pgTable(
      * hold at once (see reserveStock).
      */
     clientKeyHash: text("client_key_hash"),
+    /**
+     * The discount code this checkout reserved (set on ONE hold of the checkout, never all of them).
+     * It lives and dies with the hold: released or expired holds give the use back, and creating the
+     * order copies it onto the order. Nullable: no code, or holds made before this column existed.
+     */
+    discountCodeId: integer("discount_code_id").references((): AnyPgColumn => discountCodes.id, {
+      onDelete: "set null",
+    }),
+    /**
+     * What one reservation is unique on: "<code id>:<customer id>" for a once-per-account promo code,
+     * "<code id>" for a code that works once in total. See reserveStock.
+     */
+    discountReservationKey: text("discount_reservation_key"),
     createdAt: createdAt(),
   },
   (t) => [
+    // Backstop for "only one live checkout may hold this once-only use" (reserveStock checks first).
+    uniqueIndex("stock_holds_discount_reservation_idx")
+      .on(t.discountReservationKey)
+      .where(sql`${t.discountReservationKey} IS NOT NULL AND ${t.status} = 'active'`),
     // Supports: available = stock - sum(quantity) where status = 'active' and expires_at > now()
     index("stock_holds_availability_idx").on(t.variantId, t.status, t.expiresAt),
     index("stock_holds_session_idx").on(t.stripeCheckoutSessionId),
     index("stock_holds_client_idx").on(t.clientKeyHash, t.status, t.expiresAt),
     check("stock_holds_quantity_positive", sql`${t.quantity} > 0`),
   ],
-);
+).enableRLS();
 
 /**
  * One row per password-reset email we sent (see src/lib/auth/password-reset). Only an HMAC of
@@ -594,7 +637,7 @@ export const passwordResetCodes = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("password_reset_codes_email_created_idx").on(t.email, t.createdAt)],
-);
+).enableRLS();
 
 /**
  * One row per allowed attempt, for the DB-backed rate limiter (src/lib/rate-limit). `key` is an
@@ -607,7 +650,7 @@ export const rateLimitHits = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("rate_limit_hits_key_created_idx").on(t.key, t.createdAt)],
-);
+).enableRLS();
 
 /**
  * "Join the list" sign-ups. Addresses are stored lowercased and trimmed; the unique index makes a repeat
@@ -619,7 +662,7 @@ export const newsletterSignups = pgTable("newsletter_signups", {
   /** The page path the form was on (for example "/"), or null. */
   source: text("source"),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 /**
  * Newsletter requests that Klaviyo did not accept yet (src/lib/newsletter/outbox.ts). Klaviyo holds the
@@ -640,7 +683,7 @@ export const klaviyoOutbox = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("klaviyo_outbox_due_idx").on(t.nextAttemptAt)],
-);
+).enableRLS();
 
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
@@ -686,4 +729,4 @@ export const welcomeOfferClaims = pgTable("welcome_offer_claims", {
   discountCodeId: integer("discount_code_id").references((): AnyPgColumn => discountCodes.id, {
     onDelete: "set null",
   }),
-});
+}).enableRLS();

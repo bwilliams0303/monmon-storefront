@@ -15,6 +15,7 @@ import { redactText, reportError } from "../lib/monitoring";
 import { createKlaviyoClient, type NewsletterClient } from "../lib/newsletter/klaviyo";
 import { processOutbox, type OutboxResult } from "../lib/newsletter/outbox";
 import { appStageSchema, checkKeyForStage, paymentsTestModeSchema } from "../lib/stage";
+import { cleanupDeadRows, type CleanupResult } from "./cleanup";
 
 /** The slice of the Stripe client the job uses (easy to fake in tests). */
 export type ExpireStripe = {
@@ -30,6 +31,8 @@ export type ExpireHoldsResult = {
   completed: string[];
   /** Sessions that could not be processed this run; they are retried next minute. */
   failed: string[];
+  /** Lapsed sessions left for the next minute because this run's time budget was used up. */
+  deferred: number;
 };
 
 /** Most sessions handled per run, so one run stays well inside the Lambda timeout. */
@@ -45,6 +48,8 @@ const BATCH_SIZE = 50;
 export async function expireLapsedHolds(deps: {
   db: Db;
   stripe: ExpireStripe;
+  /** Epoch ms. Once passed, no new session is started; the rest are picked up by the next run. */
+  deadline?: number;
 }): Promise<ExpireHoldsResult> {
   const { db, stripe } = deps;
   const lapsed = await db
@@ -59,9 +64,13 @@ export async function expireLapsedHolds(deps: {
     )
     .limit(BATCH_SIZE);
 
-  const result: ExpireHoldsResult = { released: [], completed: [], failed: [] };
-  for (const { sessionId } of lapsed) {
+  const result: ExpireHoldsResult = { released: [], completed: [], failed: [], deferred: 0 };
+  for (const [index, { sessionId }] of lapsed.entries()) {
     if (!sessionId) continue;
+    if (deps.deadline !== undefined && Date.now() >= deps.deadline) {
+      result.deferred = lapsed.length - index;
+      break;
+    }
     try {
       let session = await stripe.checkout.sessions.retrieve(sessionId);
       if (session.status === "open") {
@@ -114,75 +123,123 @@ export const jobEnv = z
     );
   });
 
+
 export type MinuteJobResult = {
   expireHolds: ExpireHoldsResult | { error: string };
   activateCodes: ActivateResult | { error: string };
   /** Newsletter requests Klaviyo had not accepted yet. "skipped" when no Klaviyo key is configured. */
   retryNewsletter: OutboxResult | { error: string } | "skipped";
+  /** Dead rows deleted. "skipped" except in the first minute of each hour. */
+  cleanup: CleanupResult | { error: string } | "skipped";
 };
 
 const errorText = (error: unknown) => redactText(error instanceof Error ? error.message : String(error));
 
 /**
+ * How much of the Lambda's time the steps may use: the timeout (infra/cron.ts) minus a margin for
+ * connecting, a Stripe call already under way when time runs out, and logging. Used when the Lambda
+ * context doesn't say how much time is left (running from a laptop).
+ */
+const DEFAULT_BUDGET_MS = 40_000;
+const SAFETY_MARGIN_MS = 10_000;
+
+/**
+ * Where each step must stop starting new work, as a share of the budget. Expiring holds is the
+ * slow step (up to 3 Stripe calls a session), so it gets half; the later steps get their own slices,
+ * and a step that finishes early leaves its slack to the next one.
+ */
+const STEP_DEADLINE_SHARE = { expireHolds: 0.5, activateCodes: 0.7, retryNewsletter: 0.9, cleanup: 1 };
+
+/**
  * Everything the per-minute job does, in order: expire lapsed checkout holds, switch on
  * discount codes whose start time has passed (thank-you codes start when the customer's cancel
- * window ends), then retry newsletter requests Klaviyo had not accepted. Each step runs even if the other threw, so a Stripe problem in one never stops
- * the other. Returns what each step did; a step that threw reports its error instead.
+ * window ends), retry newsletter requests Klaviyo had not accepted, and, once an hour, delete dead
+ * rows. Each step runs even if another threw, so a Stripe problem in one never stops the others.
+ * Returns what each step did; a step that threw reports its error instead.
+ *
+ * Each step has a deadline inside `budgetMs`: past it, it stops starting new work and leaves the rest
+ * for the next minute, so a backlog of Stripe sessions can't starve the steps after it.
  */
 export async function runMinuteJob(deps: {
   db: Db;
   stripe: ExpireStripe & OneTimeStripe;
   /** Null or missing when there is no Klaviyo key (local development). */
   newsletter?: NewsletterClient | null;
+  /** Milliseconds all the steps may take together. Default: DEFAULT_BUDGET_MS. */
+  budgetMs?: number;
+  /** The current time (tests set it); the cleanup runs when its minute is 0. */
+  now?: Date;
 }): Promise<MinuteJobResult> {
+  const startedAt = Date.now();
+  const budgetMs = deps.budgetMs ?? DEFAULT_BUDGET_MS;
+  const deadline = (step: keyof typeof STEP_DEADLINE_SHARE) =>
+    startedAt + budgetMs * STEP_DEADLINE_SHARE[step];
+  const now = deps.now ?? new Date();
+
   const result: MinuteJobResult = {
     expireHolds: { error: "not run" },
     activateCodes: { error: "not run" },
     retryNewsletter: "skipped",
+    cleanup: "skipped",
   };
   try {
-    result.expireHolds = await expireLapsedHolds(deps);
+    result.expireHolds = await expireLapsedHolds({ ...deps, deadline: deadline("expireHolds") });
   } catch (error) {
     reportError(error, { label: "Expiring lapsed holds failed" });
     result.expireHolds = { error: errorText(error) };
   }
   try {
-    result.activateCodes = await activateDueCodes(deps);
+    result.activateCodes = await activateDueCodes(deps, now, deadline("activateCodes"));
   } catch (error) {
     reportError(error, { label: "Switching on due discount codes failed" });
     result.activateCodes = { error: errorText(error) };
   }
   if (deps.newsletter) {
     try {
-      result.retryNewsletter = await processOutbox(deps.db, deps.newsletter);
+      result.retryNewsletter = await processOutbox(deps.db, deps.newsletter, deadline("retryNewsletter"));
     } catch (error) {
       reportError(error, { label: "Retrying newsletter requests failed" });
       result.retryNewsletter = { error: errorText(error) };
     }
   }
+  if (now.getUTCMinutes() === 0 && Date.now() < deadline("cleanup")) {
+    try {
+      result.cleanup = await cleanupDeadRows(deps.db, now);
+    } catch (error) {
+      reportError(error, { label: "Cleaning up dead rows failed" });
+      result.cleanup = { error: errorText(error) };
+    }
+  }
   return result;
 }
 
+/** The part of the Lambda context the job uses. */
+type LambdaContext = { getRemainingTimeInMillis?: () => number };
+
 /**
- * Lambda entry point, invoked every minute by EventBridge. Throws after both steps have run if
- * either failed, so the failure shows up in the Lambda's error metrics.
+ * Lambda entry point, invoked every minute by EventBridge. Throws after all steps have run if
+ * any failed, so the failure shows up in the Lambda's error metrics.
  */
-export async function handler(): Promise<MinuteJobResult> {
+export async function handler(_event?: unknown, context?: LambdaContext): Promise<MinuteJobResult> {
   const config = jobEnv.parse(process.env);
   const pool = createPool(config.DATABASE_URL);
   try {
     const db = drizzle({ client: pool, schema });
-    const stripe = new Stripe(config.STRIPE_SECRET_KEY, { maxNetworkRetries: 2 });
+    // A short timeout, so one slow Stripe call can't outlast the Lambda (the default is 80 seconds).
+    const stripe = new Stripe(config.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 8_000 });
     const newsletter =
       config.KLAVIYO_PRIVATE_KEY && config.KLAVIYO_LIST_ID
         ? createKlaviyoClient({ apiKey: config.KLAVIYO_PRIVATE_KEY, listId: config.KLAVIYO_LIST_ID })
         : null;
-    const result = await runMinuteJob({ db, stripe, newsletter });
+    const remaining = context?.getRemainingTimeInMillis?.();
+    const budgetMs = remaining === undefined ? undefined : Math.max(remaining - SAFETY_MARGIN_MS, 0);
+    const result = await runMinuteJob({ db, stripe, newsletter, budgetMs });
     console.info(JSON.stringify({ job: "minute", ...result }));
     if (
       "error" in result.expireHolds ||
       "error" in result.activateCodes ||
-      (typeof result.retryNewsletter === "object" && "error" in result.retryNewsletter)
+      (typeof result.retryNewsletter === "object" && "error" in result.retryNewsletter) ||
+      (typeof result.cleanup === "object" && "error" in result.cleanup)
     ) {
       throw new Error("A step of the per-minute job failed (see the log above)");
     }

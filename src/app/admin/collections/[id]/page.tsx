@@ -26,6 +26,8 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
   if (!detail) notFound();
   const { collection, products, others } = detail;
   const created = (await props.searchParams).created;
+  const isCut = collection.kind === "cut";
+  const kindLabel = { print: "Print", cut: "Cut", other: "Other group" }[collection.kind];
 
   return (
     <div className="max-w-3xl space-y-10">
@@ -34,6 +36,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
           Back to collections
         </Link>
         <h1 className="mt-3 heading-serif text-3xl">{collection.name}</h1>
+        <p className="mt-1 text-sm text-ink-600">{kindLabel}</p>
         <p className="mt-1 text-sm">
           <Link href={`/collections/${collection.slug}`} className={linkClass}>
             View in the store
@@ -52,13 +55,40 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
         </h2>
         <ActionForm action={updateCollectionAction} className={`${cardClass} space-y-4`}>
           <input type="hidden" name="collectionId" value={collection.id} />
-          <NameSlugFields
-            nameLabel="Collection name"
-            initialName={collection.name}
-            initialSlug={collection.slug}
-            pathPrefix="/collections/"
-            autoSlug={false}
-          />
+          {isCut ? (
+            <>
+              <input type="hidden" name="name" value={collection.name} />
+              <input type="hidden" name="slug" value={collection.slug} />
+              <p className="text-sm text-ink-600">
+                {collection.name} is one of the store&apos;s fixed cuts. It runs the store&apos;s menu, so its
+                name and web address (/collections/{collection.slug}) can&apos;t change. You can
+                edit the description.
+              </p>
+            </>
+          ) : (
+            <>
+              <fieldset>
+                <legend className="text-sm font-medium text-ink-900">What is it?</legend>
+                <div className="mt-2 space-y-1">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="radio" name="kind" value="print" defaultChecked={collection.kind === "print"} />
+                    Print (a fabric pattern, like Alpine Deer)
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="radio" name="kind" value="other" defaultChecked={collection.kind === "other"} />
+                    Other group (like New arrivals)
+                  </label>
+                </div>
+              </fieldset>
+              <NameSlugFields
+                nameLabel="Name"
+                initialName={collection.name}
+                initialSlug={collection.slug}
+                pathPrefix="/collections/"
+                autoSlug={false}
+              />
+            </>
+          )}
           <Field label="Description (optional)" name="description">
             <textarea
               name="description"
@@ -139,6 +169,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
         ) : null}
       </section>
 
+      {isCut ? null : (
       <section aria-labelledby="remove-heading" className={cardClass}>
         <h2 id="remove-heading" className="mb-2 text-lg font-semibold text-ink-900">
           Delete this collection
@@ -157,6 +188,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
           </SubmitButton>
         </ActionForm>
       </section>
+      )}
     </div>
   );
 }

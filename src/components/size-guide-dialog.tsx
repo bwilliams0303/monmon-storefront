@@ -15,7 +15,8 @@ export function SizeGuideDialog({ chartKey }: { chartKey: SizeChartKey }) {
       <button
         type="button"
         onClick={() => dialogRef.current?.showModal()}
-        className="absolute right-0 top-0 text-small text-olive underline underline-offset-4 hover:text-olive-deep"
+        // Lifted onto the legend's line (the legend straddles the top edge of the fieldset).
+        className="absolute -top-7 right-0 py-[9px] text-small text-olive underline underline-offset-4 hover:text-olive-deep"
       >
         Size guide
       </button>

@@ -2,7 +2,7 @@
 // same number the server will charge, and so the rounding rules can be tested to death.
 //
 // The idea: what the customer paid for an item is its price, minus its share of the order's
-// discount, plus its share of the order's tax. Shipping is never part of it, unless an admin
+// discount (none for a sale item the code skipped), plus its share of the order's tax. Shipping is never part of it, unless an admin
 // asks for it on a card refund for our own mistake.
 //
 // Every share is handed out in whole cents with the "largest remainder" method, so the shares of
@@ -31,6 +31,11 @@ export type AmountLine = {
   quantity: number;
   /** Units of this line already in an earlier return. */
   alreadyReturned: number;
+  /**
+   * False for a sale item on an order whose code skipped sale items: the order's discount is not
+   * shared with it, so returning it gives back its full price. Absent means true.
+   */
+  discountApplies?: boolean;
 };
 
 export type ReturnAmountInput = {
@@ -115,9 +120,12 @@ export function computeReturnAmounts(input: ReturnAmountInput): ReturnAmounts {
     }
   }
 
-  // 1. The order's discount, shared between all lines by what each line cost.
+  // 1. The order's discount, shared between the lines it covered by what each line cost.
   const lineTotals = lines.map((l) => l.unitPriceCents * l.quantity);
-  const discountShares = allocate(order.discountCents, lineTotals);
+  const discountShares = allocate(
+    order.discountCents,
+    lineTotals.map((total, i) => (lines[i].discountApplies === false ? 0 : total)),
+  );
   const netTotals = lineTotals.map((total, i) => total - discountShares[i]);
 
   // 2. The order's tax covers the items AND the shipping. We only know the total, so the part that

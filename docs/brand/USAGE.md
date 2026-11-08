@@ -11,6 +11,13 @@ mockup and, where the mockup is silent, from cozyearth.com: calm, image-led, lot
    small accent fill (a badge wash, the lemon mark), never as text.
 3. **Two fonts, no tricks.** No italics, no script, no drop shadows, no gradients.
 
+**Deliberate exceptions on the home page (owner approved 2026-11-07).** The home page opens "lights
+down": a full-width Olive Deep hero with a huge Cormorant headline and a very large lemon (cropped by
+the panel edge), then one band per print that gets lighter (Olive, Linen, Warm White), then Warm
+White for the close. That breaks the 80/15/5 balance, the "small lemon" rule and the usual type
+sizes (headline up to 120px, print names up to 112px) on purpose. It applies to the home page and `/details`, which
+uses the same dark-to-light bands (Olive Deep opening, no lemon; headline up to 120px, section headings and closing line up to 88px).
+
 Also:
 
 - Warm White is the page. Linen separates the chrome (header, footer) and the odd band; Cream and
@@ -41,6 +48,7 @@ Use as `bg-*`, `text-*`, `border-*`.
 | `stone` | #6b6550 | Muted text: captions, prices, eyebrows, placeholders |
 | `lemon` | #eed084 | One small accent fill per layout, never text |
 | `lemon-soft` | #f4e5c0 | Badges ("Limited run", "New"), notices; Moss text |
+| `christmas-red` | #a5282b | **Only** the temporary "Gift Guide - 15% Off" nav link (header and phone menu) and the price charged on a sale (`<Price>`, the cart's free-bandana line), as text on a light surface (Warm White, Cream, Linen, Oat, Photo). Never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill. Remove the Gift Guide link, with `GIFT_GUIDE_LINK` in `src/lib/nav.ts`, after the holidays |
 | `line` | #e6dfd0 | Hairlines (decoration only) |
 | `line-strong` | #d9d1bf | Tag and chip outlines (decoration only; never the only edge of a field) |
 | `on-olive`, `on-olive-muted`, `on-olive-line` | #fbf8f1, #e6dfd0, #b4bba3 | Text, muted text and field borders on Olive |
@@ -75,9 +83,10 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 | `.link-caps` | Quiet underlined text link in capitals ("Our story", "Shop this look", "Size guide") |
 | `.btn-primary` | Olive fill, Warm White text, 4px corners, 48px tall |
 | `.btn-secondary` | Olive outline and text |
-| `.btn-light` | Warm White fill on the Olive band |
-| `.tag` | Pill outline (sizes, "Women", "Matches" items) |
-| `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current` |
+| `.btn-light` | Warm White fill on the Olive band. Add `.btn-xl` for the hero button (64px tall, 280px wide from `sm`, full width on phones, 19px text) |
+| `.carousel-btn` | 44px round button (Warm White, Olive icon) on a home carousel photo: previous, pause or play, next |
+| `.tag` | Pill outline (sizes, "Women", "Also in" items) |
+| `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current`. With `.chip-on-olive` (home Olive band) the selected chip is a Warm White fill with Olive text |
 | `.badge` | Lemon Soft pill in small capitals, on a photo's top-left corner |
 | `.input` | Cream field, `line-strong` border, 4px corners, 48px tall |
 | `.card` | Linen panel with a hairline |
@@ -98,6 +107,28 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 - Shop structure: `src/lib/catalog/shop.ts` lists the audience collections (Women, Men, Kids,
   Baby) and this season's print collections. `getShopTaxonomy()` and `getPrintSummaries()` in
   `src/lib/catalog/queries.ts` read them.
+
+## Home page
+
+Order: hero, one print band per print, "In the details", "Our story", then the shop chrome
+(`src/app/page.tsx`).
+
+- **Hero.** `HolidayHero` (`src/components/home/holiday-hero.tsx`) is on the page until the end of
+  December. It is compact (about 520px at 1440 wide, 480px at 1024, about 580px on a phone; no viewport-height minimum), and the bough, string and lemon are one box that scales together and is cropped by the panel: the lemon hangs from a string under a small evergreen bough, with a few small stars, all
+  flat shapes in Sage, Warm White and Lemon and all `aria-hidden`. No snow, no gradients, no face on
+  the lemon. **To go back to the everyday hero, change one line in `src/app/page.tsx`: import and render
+  `NightHero` instead, then delete `holiday-hero.tsx`.** Both heroes say only the headline and one
+  "Shop Now" button (`.btn-light.btn-xl`, to `/collections/all`); there is no subheading.
+- **Print bands** (`print-bands.tsx`, `print-carousel.tsx`). The prints come in the order of `PRINT_ORDER` in `src/lib/catalog/shop.ts` (Pine & Ornament, Alpine Deer, Blossom; any other print follows by id), which also orders the shop's filter chips. Each print gets a band, lighter than the
+  one before. **The price follows the photo:** each cut has its own lowest price (`PrintSlide.from`, products in both the print and the cut; Dog shows the bandana price), shown as "From <price>" in the band's text column; a print-wide From (without Dog) is used for a slide with no cut. It changes with autoplay, previous and next, swipe and chip hover, and is announced only when previous or next is pressed. The line's height is reserved, so nothing jumps. On the Olive band a sale price sits in a Warm White pill, since red and Stone do not read on Olive. The photo is a carousel of the photos of active products in that print, cut by cut in
+  header order (max 4 per cut, 16 per print, `getPrintSummaries().slides`). Uploading a photo on a
+  product adds it automatically. The chip of the cut on show is marked (`aria-current`); hovering or
+  focusing a chip jumps to that cut. It plays only while on screen and the tab is visible, pauses on
+  hover and focus, can be paused with the 44px button, swipes on phones, and does not play with
+  `prefers-reduced-motion`. Without JavaScript it shows the first photo.
+- **In the details** (`details.tsx`): three cards linking to `/details#collar`, `#fabric` and `#romper`.
+- **/details** (`src/app/details/page.tsx`, copy in `src/lib/details-content.ts`): the page the three cards link to (`#fabric`, `#collar`, `#romper`). `details-content.test.ts` bans forbidden words from its copy.
+- **Our story** (`story-teaser.tsx`): the close of the page, on Warm White: a small picture (the About page's `about` photo slot, 320px wide from `sm`, stacked above the words on phones), the label "Our story", "It started with our daughter." and two sentences from the About page, then a "Learn more" link to `/about`.
 
 ## Layout patterns from the mockup
 
@@ -134,6 +165,8 @@ The target is WCAG 2.1 level AA. Three automated checks guard it, so a change th
 | Olive on Warm White / Linen / Photo | 6.4 / 5.8 / 5.4 | Headings, links, secondary buttons |
 | Stone on Warm White / Cream / Linen / Oat / Photo | 5.5 / 5.3 / 5.0 / 4.9 / 4.7 | Captions, prices, placeholders |
 | Stone on Lemon Soft | 4.7 | Badges (Moss is 6.6) |
+| Christmas Red on Linen / Warm White | 6.2 / 6.7 | Gift Guide nav link in the header and the phone menu; sale prices (also on Cream, Oat and Photo, all above 4.5) |
+| Stone on Warm White (the home Olive band's price pill) | 5.5 | "From" and the crossed-out original price inside the pill |
 | Warm White on Olive / Olive Deep | 6.4 / 9.2 | Primary button, announcement bar, active chip |
 | On-olive-muted on Olive | 5.1 | Join band small print |
 | Sage on Warm White / Cream / Linen / Oat | 3.8 / 3.7 / 3.5 / 3.4 | Icons, field borders, 24px+ text only (never small text) |

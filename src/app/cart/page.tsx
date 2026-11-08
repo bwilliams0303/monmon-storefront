@@ -2,18 +2,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
+import { FreeBandanaMessages, type FreeBandanaView } from "@/components/cart-free-bandana";
 import { CartDiscount, type AppliedDiscount } from "@/components/cart-discount";
+import { HolidayShippingNote } from "@/components/holiday-shipping-note";
+import { Price } from "@/components/price";
 import { ProductImage } from "@/components/product-image";
 import { getSession } from "@/lib/auth/dal";
 import { removeFromCartAction, setQuantityAction } from "@/lib/cart/actions";
-import { getCartDetail, type CartLineDetail } from "@/lib/cart/queries";
+import { earnsFreeBandana, FREE_BANDANA_LABEL, setUnits } from "@/lib/cart/free-bandana";
+import { getBandanaOptions } from "@/lib/cart/free-bandana-data";
+import { cartDiscountLines, cartRuleLines, getCartDetail, type CartDetail, type CartLineDetail } from "@/lib/cart/queries";
 import { cartNotice } from "@/lib/cart/notices";
-import { readCart, readDiscountCode } from "@/lib/cart/store";
+import { readCart, readDiscountCode, readFreeBandanaVariant } from "@/lib/cart/store";
 import { formatPrice } from "@/lib/catalog/format";
+import { AUDIENCES } from "@/lib/catalog/shop";
 import { checkoutAllowedFor } from "@/lib/checkout/access";
-import { freeShippingMessage, itemsTotalAfterDiscount, type DiscountAmount } from "@/lib/checkout/free-shipping";
+import { freeShippingMessage } from "@/lib/checkout/free-shipping";
 import { getDb } from "@/lib/db";
 import { discountDisplay } from "@/lib/discounts/display";
+import {
+  discountOffCents,
+  itemsTotalAfterCode,
+  reachedLines,
+  reachesSomeLines,
+  type DiscountLine,
+  type DiscountTerms,
+} from "@/lib/discounts/sale";
 import { validateDiscountCode } from "@/lib/discounts/validate";
 import { currentCustomerId } from "@/lib/discounts/viewer";
 import { isStoreClosed } from "@/lib/stage";
@@ -37,22 +51,64 @@ function lineWarning(line: CartLineDetail): string | null {
   }
 }
 
-/** The code in the cookie, checked again for whoever is looking at the cart right now. */
+/**
+ * The code in the cookie, checked again for whoever is looking at the cart right now, and against
+ * the cart as it is now (an all-sale cart no longer qualifies). `terms` is set only for a code that
+ * works; `offCents` is what it takes off (sale items left out, except for store credit).
+ */
 async function appliedDiscount(
-  subtotalCents: number,
-): Promise<{ view: AppliedDiscount; amount: DiscountAmount | null } | null> {
+  lines: readonly DiscountLine[],
+): Promise<{ view: AppliedDiscount; terms: DiscountTerms | null; offCents: number } | null> {
   const code = await readDiscountCode();
   if (!code) return null;
   const db = getDb();
-  const check = await validateDiscountCode(db, code, { customerId: await currentCustomerId(db) });
+  const check = await validateDiscountCode(db, code, { customerId: await currentCustomerId(db), lines });
   if (check.ok) {
+    const reachedSubtotal = reachedLines(lines, check.discount.kind).reduce((sum, line) => sum + line.totalCents, 0);
     return {
-      view: { code: check.discount.code, ...discountDisplay(check.discount, subtotalCents), problem: null },
-      amount: check.discount,
+      view: {
+        code: check.discount.code,
+        ...discountDisplay(check.discount, reachedSubtotal, {
+          saleItemsLeftOut: reachesSomeLines(lines, check.discount.kind),
+        }),
+        problem: null,
+      },
+      terms: check.discount,
+      offCents: discountOffCents(lines, check.discount),
     };
   }
   // A code that can't be used right now changes nothing: checkout stops until it is removed.
-  return { view: { code, worth: "", problem: check.message, signIn: check.reason === "sign_in" }, amount: null };
+  return {
+    view: { code, worth: "", problem: check.message, signIn: check.reason === "sign_in" },
+    terms: null,
+    offCents: 0,
+  };
+}
+
+/**
+ * What the cart says about the free bandana offer, from the database's view of the cart. The
+ * "no longer free" notice also needs the cookie that remembers which bandana was free; the cookie
+ * only decides whether the notice shows, never a price.
+ */
+async function freeBandanaView(detail: CartDetail): Promise<FreeBandanaView> {
+  const rules = cartRuleLines(detail.lines);
+  const sets = setUnits(rules);
+  const qualifies = earnsFreeBandana(rules);
+  const hasBandana = detail.lines.some((line) => line.role === "bandana" && line.status !== "unavailable");
+  const options = (qualifies && !hasBandana) || sets === 1 ? await getBandanaOptions() : [];
+
+  const remembered = qualifies ? undefined : await readFreeBandanaVariant();
+  const lostLine =
+    remembered === undefined
+      ? undefined
+      : detail.lines.find((line) => line.variantId === remembered && line.role === "bandana" && line.status !== "unavailable");
+  return {
+    invite: qualifies && !hasBandana ? options : [],
+    oneMoreSet: sets === 1 && (hasBandana || options.length > 0),
+    lost: lostLine
+      ? { variantId: lostLine.variantId, priceCents: lostLine.unitPriceCents, quantity: lostLine.quantity }
+      : null,
+  };
 }
 
 export default async function CartPage(props: PageProps<"/cart">) {
@@ -68,6 +124,13 @@ export default async function CartPage(props: PageProps<"/cart">) {
           {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
           <h1 className="heading-serif text-[40px] sm:text-[52px]">Your cart is empty</h1>
           <p className="mt-4 text-stone">Add something you love and it will show up here.</p>
+          <nav aria-label="Shop by who it's for" className="mt-6 flex flex-wrap justify-center gap-2">
+            {AUDIENCES.map((audience) => (
+              <Link key={audience.slug} href={`/collections/${audience.slug}`} className="chip">
+                {audience.label}
+              </Link>
+            ))}
+          </nav>
           <Link href="/collections/all" className="btn-primary mt-8">
             Keep shopping
           </Link>
@@ -81,14 +144,13 @@ export default async function CartPage(props: PageProps<"/cart">) {
   const storeClosed = isStoreClosed();
   const canStartCheckout = !storeClosed || checkoutAllowedFor(await getSession());
 
-  const discount = await appliedDiscount(detail.subtotalCents);
+  const bandanaView = await freeBandanaView(detail);
+  const discountLines = cartDiscountLines(detail.lines);
+  const discount = await appliedDiscount(discountLines);
 
   // Free shipping counts the items total AFTER the discount code and before tax (see free-shipping.ts).
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
-  const itemsAfterDiscount = itemsTotalAfterDiscount(
-    detail.lines.map((line) => line.lineTotalCents),
-    discount?.amount,
-  );
+  const itemsAfterDiscount = itemsTotalAfterCode(discountLines, discount?.terms);
   const shipsFree = itemsAfterDiscount >= threshold;
   const progress = Math.max(0, Math.min(100, Math.round((itemsAfterDiscount / threshold) * 100)));
 
@@ -98,107 +160,129 @@ export default async function CartPage(props: PageProps<"/cart">) {
       {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
 
       <div className="mt-8 grid gap-10 sm:mt-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
-        <ul className="divide-y divide-line border-y border-line">
-          {detail.lines.map((line) => {
-            const warning = lineWarning(line);
-            const unavailable = line.status === "unavailable";
-            // Screen-reader name that tells variants of one product apart.
-            const itemName = [line.productName ?? "item", line.variantLabel].filter(Boolean).join(", ");
-            return (
-              <li key={line.variantId} className="flex gap-4 py-6 sm:gap-6">
-                <div className="aspect-4/5 w-24 shrink-0 overflow-hidden bg-photo sm:w-32">
-                  {line.image ? (
-                    <ProductImage
-                      image={line.image}
-                      sizes="128px"
-                      alt="" // the product name beside it names the item
-                      className="h-full w-full object-cover"
-                    />
-                  ) : null}
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-3">
-                  <div className="flex justify-between gap-4">
-                    <div>
-                      <p className="heading-serif text-[22px] sm:text-[26px]">
-                        {line.productSlug ? (
-                          <Link href={`/products/${line.productSlug}`} className="hover:underline">
-                            {line.productName}
-                          </Link>
-                        ) : (
-                          "Unavailable item"
-                        )}
-                      </p>
-                      {line.variantLabel ? (
-                        <p className="mt-1 text-small text-stone">{line.variantLabel}</p>
-                      ) : null}
-                      {unavailable ? null : (
-                        <p className="text-small text-stone">
-                          {formatPrice(line.unitPriceCents)} each
+        {/* self-start: don't stretch to the summary's height, or the bottom hairline floats far below the last item. */}
+        <div className="self-start">
+          <FreeBandanaMessages view={bandanaView} />
+          <ul className="divide-y divide-line border-y border-line">
+            {detail.lines.map((line) => {
+              const warning = lineWarning(line);
+              const unavailable = line.status === "unavailable";
+              // Screen-reader name that tells variants of one product apart.
+              const itemName = [line.productName ?? "item", line.variantLabel].filter(Boolean).join(", ");
+              return (
+                <li key={line.variantId} className="flex gap-4 py-6 sm:gap-6">
+                  <div className="aspect-4/5 w-24 shrink-0 overflow-hidden bg-photo sm:w-32">
+                    {line.image ? (
+                      <ProductImage
+                        image={line.image}
+                        sizes="128px"
+                        alt="" // the product name beside it names the item
+                        className="h-full w-full object-cover"
+                      />
+                    ) : null}
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-3">
+                    <div className="flex justify-between gap-4">
+                      <div>
+                        <p className="heading-serif text-[22px] sm:text-[26px]">
+                          {line.productSlug ? (
+                            <Link href={`/products/${line.productSlug}`} className="hover:underline">
+                              {line.productName}
+                            </Link>
+                          ) : (
+                            "Unavailable item"
+                          )}
                         </p>
+                        {line.variantLabel ? (
+                          <p className="mt-1 text-small text-stone">{line.variantLabel}</p>
+                        ) : null}
+                        {unavailable ? null : line.freeUnits ? (
+                          <div className="mt-1 text-small text-stone">
+                            <p className="font-medium text-olive">{FREE_BANDANA_LABEL}</p>
+                            <p>
+                              1 at{" "}
+                              <span className="text-christmas-red">
+                                <span className="sr-only">Free: </span>
+                                {formatPrice(0)}
+                              </span>{" "}
+                              <s className="decoration-1"><span className="sr-only">Regular price </span>{formatPrice(line.unitPriceCents)}</s>
+                            </p>
+                            {line.quantity > 1 ? (
+                              <p>
+                                {line.quantity - 1} at{" "}
+                                <Price point={{ priceCents: line.unitPriceCents, compareAtCents: line.compareAtCents }} /> each
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <p className="text-small text-stone">
+                            <Price point={{ priceCents: line.unitPriceCents, compareAtCents: line.compareAtCents }} /> each
+                          </p>
+                        )}
+                      </div>
+                      {unavailable ? null : (
+                        <p className="text-moss">{formatPrice(line.lineTotalCents)}</p>
                       )}
                     </div>
-                    {unavailable ? null : (
-                      <p className="text-moss">{formatPrice(line.lineTotalCents)}</p>
-                    )}
-                  </div>
 
-                  {warning ? (
-                    <p role="alert" className="bg-lemon-soft px-3 py-2 text-small text-moss">
-                      {warning}
-                    </p>
-                  ) : null}
+                    {warning ? (
+                      <p role="alert" className="bg-lemon-soft px-3 py-2 text-small text-moss">
+                        {warning}
+                      </p>
+                    ) : null}
 
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-                    {unavailable ? null : (
-                      <form
-                        // Remount when the quantity changes so the select shows the saved value
-                        // (React resets uncontrolled fields after an action).
-                        key={`${line.variantId}-${line.quantity}`}
-                        action={setQuantityAction}
-                        className="flex items-center gap-2"
-                      >
-                        <input type="hidden" name="variantId" value={line.variantId} />
-                        <label htmlFor={`qty-${line.variantId}`} className="label-caps">
-                          Quantity
-                          <span className="sr-only"> for {itemName}</span>
-                        </label>
-                        <select
-                          id={`qty-${line.variantId}`}
-                          name="quantity"
-                          defaultValue={line.quantity}
-                          className="input min-h-11 w-20 py-1"
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                      {unavailable ? null : (
+                        <form
+                          // Remount when the quantity changes so the select shows the saved value
+                          // (React resets uncontrolled fields after an action).
+                          key={`${line.variantId}-${line.quantity}`}
+                          action={setQuantityAction}
+                          className="flex items-center gap-2"
                         >
-                          {Array.from(
-                            { length: STORE_CONFIG.maxQuantityPerLine },
-                            (_, i) => i + 1,
-                          ).map((n) => (
-                            <option key={n} value={n}>
-                              {n}
-                            </option>
-                          ))}
-                        </select>
-                        <button type="submit" className="link-caps inline-flex min-h-11 items-center px-1">
-                          Update
-                          <span className="sr-only"> quantity for {itemName}</span>
+                          <input type="hidden" name="variantId" value={line.variantId} />
+                          <label htmlFor={`qty-${line.variantId}`} className="label-caps">
+                            Quantity
+                            <span className="sr-only"> for {itemName}</span>
+                          </label>
+                          <select
+                            id={`qty-${line.variantId}`}
+                            name="quantity"
+                            defaultValue={line.quantity}
+                            className="input min-h-11 w-20 py-1"
+                          >
+                            {Array.from(
+                              { length: STORE_CONFIG.maxQuantityPerLine },
+                              (_, i) => i + 1,
+                            ).map((n) => (
+                              <option key={n} value={n}>
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                          <button type="submit" className="link-caps inline-flex min-h-11 items-center px-1">
+                            Update
+                            <span className="sr-only"> quantity for {itemName}</span>
+                          </button>
+                        </form>
+                      )}
+                      <form action={removeFromCartAction}>
+                        <input type="hidden" name="variantId" value={line.variantId} />
+                        <button
+                          type="submit"
+                          className="link-caps inline-flex min-h-11 items-center pr-1 text-stone"
+                        >
+                          Remove
+                          <span className="sr-only"> {itemName}</span>
                         </button>
                       </form>
-                    )}
-                    <form action={removeFromCartAction}>
-                      <input type="hidden" name="variantId" value={line.variantId} />
-                      <button
-                        type="submit"
-                        className="link-caps inline-flex min-h-11 items-center px-1 text-stone"
-                      >
-                        Remove
-                        <span className="sr-only"> {itemName}</span>
-                      </button>
-                    </form>
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
 
         <aside aria-labelledby="summary-heading" className="card h-fit lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)]">
           <h2 id="summary-heading" className="heading-serif text-h4">
@@ -210,9 +294,15 @@ export default async function CartPage(props: PageProps<"/cart">) {
               <dt>Subtotal</dt>
               <dd>{formatPrice(detail.subtotalCents)}</dd>
             </div>
+            {discount?.terms && discount.offCents > 0 ? (
+              <div className="flex justify-between">
+                <dt>Discount</dt>
+                <dd>-{formatPrice(discount.offCents)}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <dt>Shipping</dt>
-              <dd>{shipsFree ? "Free" : formatPrice(STORE_CONFIG.shippingFlatRateCents)}</dd>
+              <dd>Chosen at checkout</dd>
             </div>
             <div className="flex justify-between">
               <dt>Sales tax</dt>
@@ -226,15 +316,18 @@ export default async function CartPage(props: PageProps<"/cart">) {
 
           <div className="mt-5 border-t border-line pt-5">
             <p className="text-small text-moss">
-              {freeShippingMessage(itemsAfterDiscount, discount?.amount != null)}
+              {freeShippingMessage(itemsAfterDiscount, discount?.terms != null)}
             </p>
             <div aria-hidden="true" className="mt-3 h-1 w-full bg-line-strong">
               <div className="h-full bg-olive" style={{ width: `${progress}%` }} />
             </div>
             <p className="mt-3 text-small text-stone">
-              Shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your items total
-              is {formatPrice(threshold)} or more after any discount code, before tax. US shipping only.
+              {shipsFree
+                ? "Standard shipping is free on this order."
+                : `Standard shipping is ${formatPrice(STORE_CONFIG.shippingFlatRateCents)}, free when your items total is ${formatPrice(threshold)} or more after any discount code, before tax.`}{" "}
+              Express is {formatPrice(STORE_CONFIG.expressShippingRateCents)}. You choose at checkout. US shipping only.
             </p>
+            <HolidayShippingNote className="mt-3" />
           </div>
 
           <div className="mt-6">

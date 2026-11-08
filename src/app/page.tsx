@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import { Benefits } from "@/components/home/benefits";
-import { BrandNote } from "@/components/home/brand-note";
 import { Details } from "@/components/home/details";
-import { Hero } from "@/components/home/hero";
-import { MadeToMatch } from "@/components/home/made-to-match";
-import { Prints } from "@/components/home/prints";
+import { HolidayHero } from "@/components/home/holiday-hero";
+import { PrintBands } from "@/components/home/print-bands";
+import { StoryTeaser } from "@/components/home/story-teaser";
 import { getActiveProducts, getPrintSummaries } from "@/lib/catalog/queries";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 
@@ -17,6 +15,9 @@ export const metadata: Metadata = {
 
 const FAVORITES_COUNT = 3;
 
+// Holiday hero until the end of December. Afterwards swap it for the everyday one in one line:
+// import { NightHero } from "@/components/home/night-hero"; and render <NightHero /> instead.
+
 export default async function HomePage() {
   const prints = await getPrintSummaries();
   // Only needed when no prints are set up, so the section is never empty.
@@ -24,12 +25,10 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero />
-      <Benefits />
-      <Prints prints={prints} favorites={favorites} />
+      <HolidayHero />
+      <PrintBands prints={prints} favorites={favorites} />
       <Details />
-      <MadeToMatch prints={prints} />
-      <BrandNote />
+      <StoryTeaser />
     </>
   );
 }

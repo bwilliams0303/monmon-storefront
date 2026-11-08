@@ -76,7 +76,38 @@ const fields = z.object({
   NEXT_PUBLIC_SITE_URL: z.url(),
 });
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Deployed stages (staging, production) talk https only: refuse a plain-http or local setting. */
+function checkHttpsForDeployedStage(value: z.infer<typeof fields>, ctx: z.RefinementCtx) {
+  if (value.APP_STAGE === "development") return;
+  const issue = (path: string, message: string) =>
+    ctx.addIssue({ code: "custom", path: [path], message: `${message} when APP_STAGE is ${value.APP_STAGE}` });
+
+  for (const name of ["NEXT_PUBLIC_SITE_URL", "IMAGES_CDN_URL"] as const) {
+    if (!value[name].startsWith("https://")) issue(name, "must be an https:// URL");
+  }
+  // infra/auth.ts passes Cognito's full hosted UI URL.
+  if (!value.COGNITO_DOMAIN.startsWith("https://")) issue("COGNITO_DOMAIN", "must be an https:// URL");
+  // The local S3 emulator is plain http; real AWS needs no override.
+  if (value.S3_ENDPOINT) issue("S3_ENDPOINT", "must not be set (it is only for the local S3 emulator)");
+
+  // Neon URLs carry sslmode=require, but the driver encrypts through a wss tunnel whatever the
+  // URL says, so only an explicit opt-out or a local host is refused (src/lib/db/connect.ts).
+  try {
+    const url = new URL(value.DATABASE_URL);
+    if (LOCAL_HOSTS.has(url.hostname)) issue("DATABASE_URL", "must not point at a local database");
+    const sslmode = url.searchParams.get("sslmode");
+    if (sslmode && ["disable", "allow", "prefer"].includes(sslmode)) {
+      issue("DATABASE_URL", `must not use sslmode=${sslmode}`);
+    }
+  } catch {
+    issue("DATABASE_URL", "must be a valid connection URL");
+  }
+}
+
 const schema = fields.superRefine((value, ctx) => {
+  checkHttpsForDeployedStage(value, ctx);
   const testMode = value.PAYMENTS_TEST_MODE;
   checkKeyForStage(ctx, value.APP_STAGE, "stripe", "STRIPE_SECRET_KEY", value.STRIPE_SECRET_KEY, testMode);
   checkKeyForStage(ctx, value.APP_STAGE, "shippo", "SHIPPO_API_TOKEN", value.SHIPPO_API_TOKEN, testMode);

@@ -8,6 +8,10 @@ export type FakeLine = {
   unitPriceCents?: number;
   name?: string;
   label?: string;
+  /** Checkout marks a sale item's product with onSale: "1". */
+  onSale?: boolean;
+  /** Checkout marks the free bandana's $0 line with freeBandana: "1" and a note in the description. */
+  freeBandana?: boolean;
 };
 
 export type FakeSessionOptions = {
@@ -18,6 +22,8 @@ export type FakeSessionOptions = {
   holdIds?: number[];
   /** Raw `customerId` metadata, as checkout stores it for a signed-in shopper. */
   customerId?: string;
+  /** Raw `discountCodeId` metadata, set when checkout used a one-off coupon (a cart with sale items and a code). */
+  discountCodeId?: string;
   /** The `stage` metadata checkout stamps on every session; defaults to development. */
   stage?: string;
 };
@@ -30,8 +36,14 @@ export function fakeCheckoutSession(options: FakeSessionOptions) {
       unit_amount: line.unitPriceCents ?? 2500,
       product: {
         name: line.name ?? "Test Tee",
-        description: line.label ?? "Black / M",
-        metadata: { variantId: String(line.variantId) },
+        description: line.freeBandana
+          ? `${line.label ?? "Black / M"} (free with two sets)`
+          : (line.label ?? "Black / M"),
+        metadata: {
+          variantId: String(line.variantId),
+          ...(line.onSale ? { onSale: "1" } : {}),
+          ...(line.freeBandana ? { freeBandana: "1" } : {}),
+        },
       },
     },
   }));
@@ -45,6 +57,7 @@ export function fakeCheckoutSession(options: FakeSessionOptions) {
       holdIds: (options.holdIds ?? []).join(","),
       stage: options.stage ?? "development",
       ...(options.customerId !== undefined ? { customerId: options.customerId } : {}),
+      ...(options.discountCodeId !== undefined ? { discountCodeId: options.discountCodeId } : {}),
     },
     payment_intent: `pi_test_${options.id}`,
     amount_subtotal: subtotal,

@@ -64,7 +64,7 @@ export const SIZE_CHARTS: Record<SizeChartKey, SizeChart> = {
       row("Hip", ["26″", "66 cm"], ["29¼″", "74 cm"], ["31½″", "80 cm"], ["33″", "84 cm"]),
       row("Pant length", ["21¼″", "54 cm"], ["22¾″", "58 cm"], ["24½″", "62 cm"], ["26″", "66 cm"]),
     ],
-    note: "Height and weight are a guide. Our kids' sets are flame resistant and have a relaxed fit.",
+    note: "Height and weight are a guide.",
   },
   baby: {
     key: "baby",

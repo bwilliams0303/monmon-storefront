@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ProductGrid } from "@/components/product-grid";
 import { ProductImage } from "@/components/product-image";
+import { Price } from "@/components/price";
 import { formatPriceShort } from "@/lib/catalog/format";
-import { SEASON_LABEL } from "@/lib/catalog/shop";
 import type { PrintSummary, ProductCardData } from "@/lib/catalog/types";
 
 const NUMBER_WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six"];
@@ -27,8 +27,10 @@ function PrintCard({ print }: { print: PrintSummary }) {
         </div>
         <div className="mt-[18px] flex items-baseline justify-between gap-3">
           <h3 className="font-display text-[28px] font-medium leading-tight text-olive">{print.name}</h3>
-          {print.fromCents !== null ? (
-            <span className="shrink-0 text-small text-stone">From {formatPriceShort(print.fromCents)}</span>
+          {print.from ? (
+            <span className="shrink-0 text-small text-stone">
+              <Price point={print.from} from format={formatPriceShort} />
+            </span>
           ) : null}
         </div>
       </Link>
@@ -79,8 +81,7 @@ export function Prints({
   return (
     <section aria-labelledby="prints-heading" className="container-page pt-16 sm:pt-24">
       <div className="text-center">
-        <p className="label-caps">{SEASON_LABEL}</p>
-        <h2 id="prints-heading" className="heading-serif mt-2.5 text-[32px] sm:text-[40px]">
+        <h2 id="prints-heading" className="heading-serif text-[32px] sm:text-[40px]">
           {headingFor(prints.length)}
         </h2>
         <p className="mx-auto mt-2.5 max-w-[520px] text-stone">

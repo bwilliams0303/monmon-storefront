@@ -8,6 +8,7 @@ const order = (id: number, items: PrintableItem[], extra: Partial<PrintableOrder
   customerName: "Test",
   shippingAddress: null,
   shippingRateName: null,
+  shippingService: "standard",
   fulfillmentStatus: "unfulfilled",
   labelUrl: null,
   items,

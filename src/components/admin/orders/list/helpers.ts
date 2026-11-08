@@ -15,6 +15,8 @@ export type ListRow = {
   fulfillmentStatus: FulfillmentStatus;
   /** The shipping option the customer chose at checkout. */
   shipping: string | null;
+  /** The customer paid for express shipping; the list marks these so they are packed first. */
+  express: boolean;
   /** The package saved on the order; null means "use the default". */
   packagePresetId: number | null;
   /** The package that would be used (saved one, else the default); null when none exist. */

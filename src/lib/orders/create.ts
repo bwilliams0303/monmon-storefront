@@ -1,5 +1,7 @@
 import "server-only";
-import { and, asc, eq, gt, inArray, sql, sum } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, sql, sum } from "drizzle-orm";
+import { legitimateFreeUnitIndex } from "@/lib/cart/free-bandana";
+import { getVariantRoles } from "@/lib/cart/free-bandana-data";
 import {
   customers,
   orderItems,
@@ -70,6 +72,7 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         currency: draft.currency,
         shippingAddress: draft.shippingAddress,
         shippingRateName: draft.shippingRateName,
+        shippingService: draft.shippingService,
       })
       .onConflictDoNothing({ target: orders.stripeCheckoutSessionId })
       .returning({ id: orders.id });
@@ -135,6 +138,7 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         sku: byId.get(line.variantId)?.sku ?? "unknown",
         unitPriceCents: line.unitPriceCents,
         quantity: line.quantity,
+        discountApplies: line.discountApplies,
       })),
     );
 
@@ -179,6 +183,22 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         .set({ stock: sql`${variants.stock} - ${quantity}` })
         .where(eq(variants.id, variantId));
     }
+    // The discount code this checkout reserved becomes the order's real use, in the same transaction
+    // that frees the reservation, so there is no moment when neither holds it. The webhook's
+    // recordOrderDiscount still adds the code text and checks it as a backstop.
+    const [reserved] = await tx
+      .select({ codeId: stockHolds.discountCodeId })
+      .from(stockHolds)
+      .where(
+        and(
+          eq(stockHolds.stripeCheckoutSessionId, draft.sessionId),
+          isNotNull(stockHolds.discountCodeId),
+        ),
+      )
+      .limit(1);
+    if (reserved?.codeId && draft.discountCents > 0) {
+      await tx.update(orders).set({ discountCodeId: reserved.codeId }).where(eq(orders.id, orderId));
+    }
     await tx
       .update(stockHolds)
       .set({ status: "converted" })
@@ -198,6 +218,11 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * Differences between the paid session and our records: unit prices that are not
  * the variant's database price, and variants or quantities that differ from the
  * holds stamped with this session. Empty when everything matches.
+ *
+ * The one allowed exception to the price rule is the free bandana: exactly one $0 unit of a bandana
+ * when the charged lines hold two paid sets (rules in cart/free-bandana.ts, run here again on what
+ * Stripe actually charged). A $0 line on anything else, a second free unit, or a free unit without
+ * two sets is a price mismatch like any other.
  */
 async function findChargeMismatches(
   tx: Tx,
@@ -206,7 +231,19 @@ async function findChargeMismatches(
   wanted: ReadonlyMap<number, number>,
 ): Promise<string[]> {
   const mismatches: string[] = [];
-  for (const line of draft.lines) {
+  const roles = await getVariantRoles(
+    draft.lines.map((line) => line.variantId),
+    tx,
+  );
+  const freeIndex = legitimateFreeUnitIndex(
+    draft.lines.map((line) => ({
+      role: roles.get(line.variantId) ?? "other",
+      unitPriceCents: line.unitPriceCents,
+      quantity: line.quantity,
+    })),
+  );
+  for (const [index, line] of draft.lines.entries()) {
+    if (index === freeIndex) continue;
     const price = variantsById.get(line.variantId)?.priceCents;
     if (price !== undefined && price !== line.unitPriceCents) {
       mismatches.push(

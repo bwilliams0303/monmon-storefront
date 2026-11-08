@@ -31,7 +31,7 @@ export function itemsTotalAfterDiscount(
   return subtotal - Math.min(discount.amountOffCents ?? 0, subtotal);
 }
 
-/** Free shipping when the items total after discounts is at or above the threshold. */
+/** Free standard shipping when the items total after discounts is at or above the threshold. Express is always charged. */
 export function freeShippingEligible(
   lineTotalsCents: readonly number[],
   discount?: DiscountAmount | null,
@@ -40,15 +40,15 @@ export function freeShippingEligible(
 }
 
 /**
- * The cart's free-shipping line. `itemsTotalCents` is already after the discount; with a code
+ * The cart's free-standard-shipping line. `itemsTotalCents` is already after the discount; with a code
  * applied the wording says the threshold counts after discounts, so a shopper whose code took them
  * under it understands why.
  */
 export function freeShippingMessage(itemsTotalCents: number, hasDiscount: boolean): string {
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
-  if (itemsTotalCents >= threshold) return "Your order ships free.";
+  if (itemsTotalCents >= threshold) return "Your order qualifies for free standard shipping.";
   const away = formatPrice(threshold - itemsTotalCents);
   return hasDiscount
-    ? `Free shipping starts at ${formatPrice(threshold)} after discounts. You're ${away} away.`
-    : `Add ${away} more for free shipping.`;
+    ? `Free standard shipping starts at ${formatPrice(threshold)} after discounts. You're ${away} away.`
+    : `Add ${away} more for free standard shipping.`;
 }

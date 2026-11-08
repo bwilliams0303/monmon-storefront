@@ -4,6 +4,7 @@ const readCart = vi.fn();
 const consumeRateLimit = vi.fn();
 const startCheckout = vi.fn();
 const abandonCheckoutSession = vi.fn();
+const isKnownCheckoutSession = vi.fn();
 const readPendingSessionId = vi.fn();
 const getSession = vi.fn();
 const mayLookUpCheckoutSession = vi.fn();
@@ -37,6 +38,7 @@ vi.mock("@/lib/stripe", () => ({
   getStripe: () => ({ checkout: { sessions: { retrieve: (...args: unknown[]) => retrieveSession(...args) } } }),
 }));
 vi.mock("./known-session", () => ({
+  isKnownCheckoutSession: (...args: unknown[]) => isKnownCheckoutSession(...args),
   mayLookUpCheckoutSession: (...args: unknown[]) => mayLookUpCheckoutSession(...args),
 }));
 vi.mock("@/lib/rate-limit/client-ip", () => ({ getClientIp: async () => "203.0.113.9" }));
@@ -64,6 +66,28 @@ beforeEach(() => {
   readPendingSessionId.mockResolvedValue("cs_test_previous");
   getSession.mockResolvedValue(null);
   readDiscountCode.mockResolvedValue(undefined);
+  isKnownCheckoutSession.mockResolvedValue(true);
+});
+
+describe("checkoutAction and the pending-session cookie", () => {
+  beforeEach(() => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    startCheckout.mockResolvedValue({ ok: false, reason: "payment" });
+  });
+
+  it("abandons the previous session when it is one this store issued", async () => {
+    await checkoutAction();
+    expect(isKnownCheckoutSession).toHaveBeenCalledWith(expect.anything(), "cs_test_previous");
+    expect(abandonCheckoutSession).toHaveBeenCalledTimes(1);
+    expect(abandonCheckoutSession.mock.calls[0][0]).toBe("cs_test_previous");
+  });
+
+  it("never sends an id the store did not issue to Stripe, but still starts checkout", async () => {
+    isKnownCheckoutSession.mockResolvedValue(false);
+    await checkoutAction();
+    expect(abandonCheckoutSession).not.toHaveBeenCalled();
+    expect(startCheckout).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("checkoutAction rate limit", () => {

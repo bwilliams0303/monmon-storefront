@@ -2,8 +2,10 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq, inArray, like } from "drizzle-orm";
 import {
   CONCURRENT_TEST_TIMEOUT_MS,
+  collections,
   createTestDb,
   databaseUrl,
+  productCollections,
   products,
   stockHolds,
   tag,
@@ -11,6 +13,7 @@ import {
 } from "@/lib/catalog/test-db";
 import { customers, discountCodes, orders, type Db } from "@/lib/db";
 import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE } from "@/lib/discounts/code";
+import { DISCOUNT_SALE_MESSAGE } from "@/lib/discounts/sale";
 import { MAX_HELD_UNITS_PER_CLIENT } from "@/lib/rate-limit/limits";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { reserveStock } from "./holds";
@@ -39,6 +42,10 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     priceCents?: number;
     taxCode?: string;
     active?: boolean;
+    /** Makes the variant a sale item: priceCents is the sale price. */
+    compareAtCents?: number;
+    /** Puts the product in the Women cut (a set) or the Dog cut (a bandana) for the free bandana offer. */
+    cut?: "women" | "dog";
   }) {
     const n = ++counter;
     const [product] = await testDb
@@ -50,6 +57,10 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         ...(options.taxCode ? { stripeTaxCode: options.taxCode } : {}),
       })
       .returning();
+    if (options.cut) {
+      const [cut] = await testDb.select().from(collections).where(eq(collections.slug, options.cut));
+      await testDb.insert(productCollections).values({ productId: product.id, collectionId: cut.id });
+    }
     const [variant] = await testDb
       .insert(variants)
       .values({
@@ -58,6 +69,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         size: "M",
         color: "Black",
         priceCents: options.priceCents ?? 2500,
+        compareAtCents: options.compareAtCents ?? null,
         stock: options.stock,
         active: options.active ?? true,
       })
@@ -79,8 +91,16 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     });
     const retrieve = vi.fn(async () => ({ status: options.status ?? "open" }));
     const expire = vi.fn(async () => ({ status: "expired" }));
-    const stripe = { checkout: { sessions: { create, retrieve, expire } } };
-    return { stripe: stripe as unknown as CheckoutStripe, create, retrieve, expire };
+    const couponCreate = vi.fn(async (params: unknown) => {
+      void params;
+      return { id: `co_test_${tag()}` };
+    });
+    const couponDel = vi.fn(async (id: string) => ({ id, deleted: true }));
+    const stripe = {
+      checkout: { sessions: { create, retrieve, expire } },
+      coupons: { create: couponCreate, del: couponDel },
+    };
+    return { stripe: stripe as unknown as CheckoutStripe, create, retrieve, expire, couponCreate, couponDel };
   }
 
   it("creates one active hold per line and stamps the session id", async () => {
@@ -133,6 +153,238 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     };
     expect(params.customer_email).toBe("pat@example.com");
     expect(params.metadata.customerId).toBe("77");
+  });
+
+  describe("the free bandana", () => {
+    type Params = {
+      line_items: {
+        quantity: number;
+        price_data: {
+          unit_amount: number;
+          product_data: { description: string; metadata: Record<string, string> };
+        };
+      }[];
+      discounts?: unknown;
+      shipping_options: { shipping_rate_data: { fixed_amount: { amount: number } } }[];
+    };
+    const paramsOf = (create: ReturnType<typeof fakeStripe>["create"]) => create.mock.calls[0][0] as Params;
+    const set = (stock = 5, priceCents = 6800, compareAtCents?: number) =>
+      makeVariant({ stock, priceCents, compareAtCents, cut: "women" });
+    const bandana = (stock = 5, priceCents = 1800, compareAtCents?: number) =>
+      makeVariant({ stock, priceCents, compareAtCents, cut: "dog" });
+
+    it("splits one bandana off into a $0 line and keeps the rest at the regular price, and holds the whole quantity", async () => {
+      const a = await set();
+      const b = await bandana();
+      const { stripe, create } = fakeStripe();
+
+      const result = await startCheckout(
+        [
+          { variantId: a.id, quantity: 2 },
+          { variantId: b.id, quantity: 3 },
+        ],
+        { db, stripe, baseUrl, stage: "development" },
+      );
+
+      expect(result.ok).toBe(true);
+      const lines = paramsOf(create).line_items;
+      expect(lines.map((l) => [l.quantity, l.price_data.unit_amount])).toEqual([
+        [2, 6800],
+        [1, 0],
+        [2, 1800],
+      ]);
+      expect(lines[1].price_data.product_data).toMatchObject({
+        description: "Black / M (free with two sets)",
+        metadata: { variantId: String(b.id), freeBandana: "1" },
+      });
+      expect(lines[2].price_data.product_data.metadata).toEqual({ variantId: String(b.id) });
+      // Stock is held for all three bandanas, not two.
+      const holds = await holdsFor([a.id, b.id]);
+      expect(holds).toHaveLength(2);
+      expect(holds.find((h) => h.variantId === b.id)?.quantity).toBe(3);
+      expect(holds.find((h) => h.variantId === a.id)?.quantity).toBe(2);
+    });
+
+    it("gives one free bandana, not two, for four sets", async () => {
+      const a = await set();
+      const b = await bandana();
+      const { stripe, create } = fakeStripe();
+      await startCheckout(
+        [
+          { variantId: a.id, quantity: 4 },
+          { variantId: b.id, quantity: 1 },
+        ],
+        { db, stripe, baseUrl, stage: "development" },
+      );
+      expect(paramsOf(create).line_items.map((l) => [l.quantity, l.price_data.unit_amount])).toEqual([
+        [4, 6800],
+        [1, 0],
+      ]);
+    });
+
+    it("charges the regular price with one set, or with bandanas alone", async () => {
+      const a = await set();
+      const b = await bandana();
+      const one = fakeStripe();
+      await startCheckout(
+        [
+          { variantId: a.id, quantity: 1 },
+          { variantId: b.id, quantity: 1 },
+        ],
+        { db, stripe: one.stripe, baseUrl, stage: "development" },
+      );
+      expect(paramsOf(one.create).line_items.map((l) => l.price_data.unit_amount)).toEqual([6800, 1800]);
+
+      const alone = fakeStripe();
+      await startCheckout([{ variantId: b.id, quantity: 2 }], {
+        db,
+        stripe: alone.stripe,
+        baseUrl,
+        stage: "development",
+      });
+      expect(paramsOf(alone.create).line_items.map((l) => [l.quantity, l.price_data.unit_amount])).toEqual([[2, 1800]]);
+    });
+
+    it("makes the highest-priced bandana the free one and keeps a sale bandana's own sale price", async () => {
+      const a = await set();
+      const full = await bandana(5, 1800);
+      const sale = await bandana(5, 1530, 1800);
+      const { stripe, create } = fakeStripe();
+      await startCheckout(
+        [
+          { variantId: a.id, quantity: 2 },
+          { variantId: sale.id, quantity: 1 },
+          { variantId: full.id, quantity: 1 },
+        ],
+        { db, stripe, baseUrl, stage: "development" },
+      );
+      const lines = paramsOf(create).line_items;
+      expect(lines.map((l) => [l.price_data.product_data.metadata.variantId, l.quantity, l.price_data.unit_amount])).toEqual([
+        [String(a.id), 2, 6800],
+        [String(sale.id), 1, 1530],
+        [String(full.id), 1, 0],
+      ]);
+      expect(lines[1].price_data.product_data.metadata).toEqual({ variantId: String(sale.id), onSale: "1" });
+    });
+
+    it("counts free shipping on what is charged: the free bandana adds nothing", async () => {
+      const a = await set(5, 7400); // two sets = $148, just under the $150 threshold
+      const b = await bandana();
+      const under = fakeStripe();
+      await startCheckout(
+        [
+          { variantId: a.id, quantity: 2 },
+          { variantId: b.id, quantity: 1 },
+        ],
+        { db, stripe: under.stripe, baseUrl, stage: "development" },
+      );
+      expect(paramsOf(under.create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(
+        STORE_CONFIG.shippingFlatRateCents,
+      );
+      // A second bandana at the regular price ($18) tips it over: $166.
+      const over = fakeStripe();
+      await startCheckout(
+        [
+          { variantId: a.id, quantity: 2 },
+          { variantId: b.id, quantity: 2 },
+        ],
+        { db, stripe: over.stripe, baseUrl, stage: "development" },
+      );
+      expect(paramsOf(over.create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(0);
+    });
+
+    describe("with a discount code", () => {
+      async function promo(percentOff: number) {
+        const n = ++counter;
+        const [row] = await testDb
+          .insert(discountCodes)
+          .values({
+            code: `START${run.toUpperCase()}${n}`,
+            kind: "promo",
+            stripePromotionCodeId: `promo_start_${run}_${n}`,
+            stripeCouponId: `coupon_start_${run}_${n}`,
+            percentOff,
+          })
+          .returning();
+        return row;
+      }
+      async function customer() {
+        const n = ++counter;
+        const [row] = await testDb
+          .insert(customers)
+          .values({ cognitoSub: `start-${run}-${n}`, email: `start-${run}-${n}@example.com` })
+          .returning();
+        return { id: row.id, email: row.email };
+      }
+
+      it("reaches the sets that are not on sale and never the free bandana, via a one-off coupon on a mixed cart", async () => {
+        const saleSet = await set(5, 9180, 10800);
+        const fullSet = await set(5, 6800);
+        const b = await bandana();
+        const code = await promo(10);
+        const { stripe, create, couponCreate } = fakeStripe();
+
+        const result = await startCheckout(
+          [
+            { variantId: saleSet.id, quantity: 1 },
+            { variantId: fullSet.id, quantity: 1 },
+            { variantId: b.id, quantity: 2 },
+          ],
+          { db, stripe, baseUrl, stage: "development", customer: await customer(), discountCode: code.code },
+        );
+
+        expect(result.ok).toBe(true);
+        // 10% of the one full-price set ($68) and the one paid bandana ($18): $8.60. The sale set is left out.
+        expect(couponCreate.mock.calls[0][0]).toMatchObject({ amount_off: 860 });
+        const params = paramsOf(create);
+        expect(params.discounts).toEqual([{ coupon: (await couponCreate.mock.results[0].value).id }]);
+        expect(params.line_items.map((l) => [l.quantity, l.price_data.unit_amount])).toEqual([
+          [1, 9180],
+          [1, 6800],
+          [1, 0],
+          [1, 1800],
+        ]);
+        // $91.80 + $68 + $0 + $18 = $177.80, less $8.60: free shipping.
+        expect(params.shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(0);
+      });
+
+      it("counts free shipping after the code, with the free bandana adding nothing", async () => {
+        const a = await set(5, 5900); // $118 for two
+        const b = await bandana();
+        const code = await promo(10);
+        const { stripe, create, couponCreate } = fakeStripe();
+        await startCheckout(
+          [
+            { variantId: a.id, quantity: 2 },
+            { variantId: b.id, quantity: 1 },
+          ],
+          { db, stripe, baseUrl, stage: "development", customer: await customer(), discountCode: code.code },
+        );
+        // Nothing is on sale: Stripe's own promotion code, which leaves the $0 line at $0.
+        expect(couponCreate).not.toHaveBeenCalled();
+        expect(paramsOf(create).discounts).toEqual([{ promotion_code: code.stripePromotionCodeId }]);
+        expect(paramsOf(create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(
+          STORE_CONFIG.shippingFlatRateCents,
+        );
+      });
+
+      it("says the code reaches nothing when the sets are all on sale, even with the free bandana beside them", async () => {
+        const saleSet = await set(5, 9180, 10800);
+        const b = await bandana();
+        const code = await promo(10);
+        const { stripe, create } = fakeStripe();
+        const result = await startCheckout(
+          [
+            { variantId: saleSet.id, quantity: 2 },
+            { variantId: b.id, quantity: 1 },
+          ],
+          { db, stripe, baseUrl, stage: "development", customer: await customer(), discountCode: code.code },
+        );
+        expect(result).toEqual({ ok: false, reason: "discount", message: DISCOUNT_SALE_MESSAGE });
+        expect(create).not.toHaveBeenCalled();
+        expect((await holdsFor([saleSet.id, b.id])).length).toBe(0);
+      });
+    });
   });
 
   describe("a discount code from the cart", () => {
@@ -203,6 +455,160 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       ]);
     });
 
+    describe("on a cart with sale items", () => {
+      const sessionParams = (create: ReturnType<typeof fakeStripe>["create"]) =>
+        create.mock.calls[0][0] as {
+          discounts?: unknown;
+          metadata: Record<string, string>;
+          shipping_options: { shipping_rate_data: { fixed_amount: { amount: number } } }[];
+        };
+
+      it("makes a one-off coupon for the full-price items only and sends it instead of the promotion code", async () => {
+        const saleItem = await makeVariant({ stock: 4, priceCents: 9180, compareAtCents: 10800 });
+        const tee = await makeVariant({ stock: 4, priceCents: 2800 });
+        const code = await makeCode("promo"); // 10% off
+        const customer = await makeCustomer();
+        const { stripe, create, couponCreate } = fakeStripe();
+
+        const result = await startCheckout(
+          [
+            { variantId: saleItem.id, quantity: 1 },
+            { variantId: tee.id, quantity: 2 },
+          ],
+          { db, stripe, baseUrl, stage: "development", customer, discountCode: code.code },
+        );
+
+        expect(result.ok).toBe(true);
+        // 10% of the two $28 tees ($56), not of the $147.80 cart.
+        expect(couponCreate).toHaveBeenCalledTimes(1);
+        expect(couponCreate.mock.calls[0][0]).toEqual({
+          amount_off: 560,
+          currency: "usd",
+          duration: "once",
+          max_redemptions: 1,
+          name: code.code,
+          metadata: { discountCodeId: String(code.id) },
+        });
+        const couponId = (await couponCreate.mock.results[0].value).id;
+        const params = sessionParams(create);
+        expect(params.discounts).toEqual([{ coupon: couponId }]);
+        expect(params.metadata.discountCodeId).toBe(String(code.id));
+        // The sale item is still charged its sale price.
+        const prices = (create.mock.calls[0][0] as { line_items: { price_data: { unit_amount: number } }[] }).line_items.map(
+          (l) => l.price_data.unit_amount,
+        );
+        expect(prices).toEqual([9180, 2800]);
+      });
+
+      it("caps an amount-off code at the full-price subtotal", async () => {
+        const saleItem = await makeVariant({ stock: 4, priceCents: 9180, compareAtCents: 10800 });
+        const tee = await makeVariant({ stock: 4, priceCents: 2800 });
+        const code = await makeCode("thank_you", { percentOff: null, amountOffCents: 5000 });
+        const { stripe, couponCreate } = fakeStripe();
+
+        await startCheckout(
+          [
+            { variantId: saleItem.id, quantity: 1 },
+            { variantId: tee.id, quantity: 1 },
+          ],
+          { db, stripe, baseUrl, stage: "development", discountCode: code.code },
+        );
+        expect(couponCreate.mock.calls[0][0]).toMatchObject({ amount_off: 2800 });
+      });
+
+      it("counts free shipping on the corrected total, the same total the cart shows", async () => {
+        const saleItem = await makeVariant({ stock: 4, priceCents: 9180, compareAtCents: 10800 });
+        const tee = await makeVariant({ stock: 4, priceCents: 2800 });
+        const code = await makeCode("promo", { percentOff: 30 });
+        const customer = await makeCustomer();
+        const { stripe, create } = fakeStripe();
+        await startCheckout(
+          [
+            { variantId: saleItem.id, quantity: 1 },
+            { variantId: tee.id, quantity: 3 },
+          ],
+          { db, stripe, baseUrl, stage: "development", customer, discountCode: code.code },
+        );
+        // $175.80 - 30% of $84 ($25.20) = $150.60: free. Off the whole cart it would be $123.06.
+        expect(sessionParams(create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(0);
+      });
+
+      it("keeps today's promotion code when nothing in the cart is on sale", async () => {
+        const tee = await makeVariant({ stock: 4, priceCents: 2800 });
+        const code = await makeCode("promo");
+        const customer = await makeCustomer();
+        const { stripe, create, couponCreate } = fakeStripe();
+        await startCheckout([{ variantId: tee.id, quantity: 1 }], {
+          db, stripe, baseUrl, stage: "development", customer, discountCode: code.code,
+        });
+        expect(couponCreate).not.toHaveBeenCalled();
+        expect(sessionParams(create).discounts).toEqual([{ promotion_code: code.stripePromotionCodeId }]);
+        expect(sessionParams(create).metadata).not.toHaveProperty("discountCodeId");
+      });
+
+      it("lets a store-credit code cover the whole cart, sale items included, as a promotion code", async () => {
+        const saleItem = await makeVariant({ stock: 4, priceCents: 9180, compareAtCents: 10800 });
+        const tee = await makeVariant({ stock: 4, priceCents: 2800 });
+        const code = await makeCode("store_credit", { percentOff: null, amountOffCents: 5000, maxRedemptions: 1 });
+        const { stripe, create, couponCreate } = fakeStripe();
+        const cart = [
+          { variantId: saleItem.id, quantity: 1 },
+          { variantId: tee.id, quantity: 1 },
+        ];
+        expect((await startCheckout(cart, { db, stripe, baseUrl, stage: "development", discountCode: code.code })).ok).toBe(true);
+        expect(couponCreate).not.toHaveBeenCalled();
+        expect(sessionParams(create).discounts).toEqual([{ promotion_code: code.stripePromotionCodeId }]);
+
+        // Also when every item is on sale.
+        const allSale = fakeStripe();
+        const second = await makeCode("store_credit", { percentOff: null, amountOffCents: 5000, maxRedemptions: 1 });
+        const result = await startCheckout([{ variantId: saleItem.id, quantity: 1 }], {
+          db, stripe: allSale.stripe, baseUrl, stage: "development", discountCode: second.code,
+        });
+        expect(result.ok).toBe(true);
+      });
+
+      it("tells the shopper, and holds nothing, when the cart is all sale items", async () => {
+        const a = await makeVariant({ stock: 4, priceCents: 9180, compareAtCents: 10800 });
+        const b = await makeVariant({ stock: 4, priceCents: 5440, compareAtCents: 6400 });
+        const code = await makeCode("promo");
+        const customer = await makeCustomer();
+        const { stripe, create, couponCreate } = fakeStripe();
+        const result = await startCheckout(
+          [
+            { variantId: a.id, quantity: 1 },
+            { variantId: b.id, quantity: 1 },
+          ],
+          { db, stripe, baseUrl, stage: "development", customer, discountCode: code.code },
+        );
+        expect(result).toEqual({ ok: false, reason: "discount", message: DISCOUNT_SALE_MESSAGE });
+        expect(create).not.toHaveBeenCalled();
+        expect(couponCreate).not.toHaveBeenCalled();
+        expect(await holdsFor([a.id, b.id])).toHaveLength(0);
+      });
+
+      it("deletes the coupon and frees the holds when the session can't be created", async () => {
+        const saleItem = await makeVariant({ stock: 4, priceCents: 9180, compareAtCents: 10800 });
+        const tee = await makeVariant({ stock: 4, priceCents: 2800 });
+        const code = await makeCode("promo");
+        const customer = await makeCustomer();
+        const { stripe, couponCreate, couponDel, create } = fakeStripe();
+        create.mockRejectedValueOnce(new Error("stripe is down"));
+        const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+        const result = await startCheckout(
+          [
+            { variantId: saleItem.id, quantity: 1 },
+            { variantId: tee.id, quantity: 1 },
+          ],
+          { db, stripe, baseUrl, stage: "development", customer, discountCode: code.code },
+        );
+        logged.mockRestore();
+        expect(result).toEqual({ ok: false, reason: "payment" });
+        expect(couponDel).toHaveBeenCalledWith((await couponCreate.mock.results[0].value).id);
+        expect((await holdsFor([saleItem.id, tee.id])).every((h) => h.status === "released")).toBe(true);
+      });
+    });
+
     it("refuses a guest's promo code before holding stock or calling Stripe", async () => {
       const v = await makeVariant({ stock: 4 });
       const code = await makeCode("promo");
@@ -239,6 +645,93 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       }
       expect(create).not.toHaveBeenCalled();
       expect(await holdsFor([v.id])).toHaveLength(0);
+    });
+
+    describe("reserving the once-only use", () => {
+      const start = (variantId: number, code: string, customer?: { id: number; email: string }) => {
+        const { stripe } = fakeStripe();
+        return startCheckout([{ variantId, quantity: 1 }], {
+          db, stripe, baseUrl, stage: "development", customer, discountCode: code,
+        });
+      };
+      const reservations = (codeId: number) =>
+        testDb.select().from(stockHolds).where(eq(stockHolds.discountCodeId, codeId));
+
+      it("lets only one of two simultaneous checkouts reserve a single-use code", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
+        const a = await makeVariant({ stock: 5 });
+        const b = await makeVariant({ stock: 5 });
+        const code = await makeCode("store_credit", { percentOff: null, amountOffCents: 500, maxRedemptions: 1 });
+
+        const results = await Promise.all([start(a.id, code.code), start(b.id, code.code)]);
+
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
+        const loser = results.find((r) => !r.ok);
+        expect(loser).toEqual({ ok: false, reason: "discount", message: DISCOUNT_INVALID_MESSAGE });
+        expect(await reservations(code.id)).toHaveLength(1);
+        // The refused checkout held no stock either.
+        expect((await holdsFor([a.id, b.id])).length).toBe(1);
+      });
+
+      it("lets only one of many simultaneous checkouts by one account use a promo code", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
+        const v = await makeVariant({ stock: 10 });
+        const code = await makeCode("promo");
+        const customer = await makeCustomer();
+
+        const results = await Promise.all([1, 2, 3, 4].map(() => start(v.id, code.code, customer)));
+
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
+        expect(await reservations(code.id)).toHaveLength(1);
+      });
+
+      it("lets two different accounts reserve the same promo code", async () => {
+        const v = await makeVariant({ stock: 5 });
+        const code = await makeCode("promo");
+        const [one, two] = [await makeCustomer(), await makeCustomer()];
+        expect((await start(v.id, code.code, one)).ok).toBe(true);
+        expect((await start(v.id, code.code, two)).ok).toBe(true);
+      });
+
+      it("reserves on one hold row of a multi-line cart", async () => {
+        const a = await makeVariant({ stock: 5 });
+        const b = await makeVariant({ stock: 5 });
+        const code = await makeCode("thank_you", { maxRedemptions: 1 });
+        const { stripe } = fakeStripe();
+        const result = await startCheckout(
+          [{ variantId: a.id, quantity: 1 }, { variantId: b.id, quantity: 1 }],
+          { db, stripe, baseUrl, stage: "development", discountCode: code.code },
+        );
+        expect(result.ok).toBe(true);
+        expect(await reservations(code.id)).toHaveLength(1);
+        expect(await holdsFor([a.id, b.id])).toHaveLength(2);
+      });
+
+      it("gives the use back when the checkout is abandoned, its hold lapses or Stripe fails", async () => {
+        const v = await makeVariant({ stock: 10 });
+        const code = await makeCode("thank_you", { maxRedemptions: 1 });
+
+        // Abandoned: released holds free the use.
+        const first = await start(v.id, code.code);
+        expect(first.ok).toBe(true);
+        if (!first.ok) return;
+        expect((await start(v.id, code.code)).ok).toBe(false);
+        await abandonCheckoutSession(first.sessionId, { db, stripe: fakeStripe().stripe });
+        expect((await start(v.id, code.code)).ok).toBe(true);
+
+        // Lapsed (the per-minute job has not swept it yet): the next start takes it over.
+        await testDb
+          .update(stockHolds)
+          .set({ expiresAt: new Date(Date.now() - 1000) })
+          .where(eq(stockHolds.discountCodeId, code.id));
+        expect((await start(v.id, code.code)).ok).toBe(true);
+
+        // Stripe failing releases the hold and so the use.
+        await testDb.update(stockHolds).set({ status: "released" }).where(eq(stockHolds.discountCodeId, code.id));
+        const failed = await startCheckout([{ variantId: v.id, quantity: 1 }], {
+          db, stripe: fakeStripe({ fail: true }).stripe, baseUrl, stage: "development", discountCode: code.code,
+        });
+        expect(failed).toEqual({ ok: false, reason: "payment" });
+        expect((await start(v.id, code.code)).ok).toBe(true);
+      });
     });
   });
 

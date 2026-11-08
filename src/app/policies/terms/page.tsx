@@ -7,6 +7,8 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 
 // TODO (before launch): have this reviewed by a lawyer before launch; this is starter text, not
 // legal advice. Every business fact comes from src/lib/policies/business-facts.ts.
+// No address is ever published here (owner's rule). Utah County is named only in "About these terms"
+// and "Governing law", where the law needs a location.
 // The liability, warranty and dispute sections especially need a lawyer's eye.
 //
 // LEFT FOR THE LAWYER TO DECIDE: there is deliberately NO arbitration clause and NO class-action
@@ -19,6 +21,12 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //   If an expiry is ever added, change this page, the Returns page and the account page.
 // - Only a signed-in customer with a paid, not-canceled order containing the product can review it
 //   (findQualifyingOrderId in src/lib/reviews/service.ts). New and edited reviews wait for approval.
+// - Complimentary dog bandana: rules in src/lib/cart/free-bandana.ts (two full sets = units of any
+//   Women, Men, Kids or Baby product priced above $0; one per order; the customer adds it from the
+//   cart; it falls back to its regular price if the cart drops below two sets; the cart shows a notice).
+//   Returns page: it adds nothing to store credit.
+// - Discount codes skip sale items (items with a crossed-out original price) and only reduce the
+//   full-price lines; store credit is the exception and reaches every item (src/lib/discounts/sale.ts).
 // - A customer can cancel within STORE_CONFIG.cancelWindowMinutes; the oversold case is refunded
 //   automatically and in full (src/lib/orders/create.ts, cancel.ts).
 
@@ -37,7 +45,7 @@ export default function TermsPage() {
       <PolicySection title="About these terms">
         <p>
           This website is run by {BUSINESS_FACTS.legalName} (&quot;{BUSINESS_FACTS.storeName}&quot;,
-          &quot;we&quot;). By using the site or
+          &quot;we&quot;), based in {BUSINESS_FACTS.basedIn}. By using the site or
           placing an order you agree to these terms, our{" "}
           <Link href="/policies/privacy">privacy policy</Link>, our{" "}
           <Link href="/policies/shipping">shipping policy</Link> and our{" "}
@@ -64,13 +72,15 @@ export default function TermsPage() {
         <PolicyList>
           <li>
             Prices are in US dollars. Sales tax is worked out at checkout from your shipping address, and
-            shipping is shown before you pay.
+            the cost of each shipping option is shown before you pay.
           </li>
           <li>
-            Free shipping applies when your order&apos;s items total, after any discount or store-credit code
-            and before tax and shipping, is {formatPrice(STORE_CONFIG.freeShippingThresholdCents)} or more. If
-            a discount brings your items total under {formatPrice(STORE_CONFIG.freeShippingThresholdCents)},
-            standard shipping applies.
+            Standard shipping (USPS Ground Advantage) is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}, and
+            free when your order&apos;s items total, after any discount or store-credit code and before tax
+            and shipping, is {formatPrice(STORE_CONFIG.freeShippingThresholdCents)} or more. If a discount
+            brings your items total under {formatPrice(STORE_CONFIG.freeShippingThresholdCents)}, standard
+            shipping is {formatPrice(STORE_CONFIG.shippingFlatRateCents)}. Express shipping (USPS Priority
+            Mail) is always {formatPrice(STORE_CONFIG.expressShippingRateCents)}.
           </li>
           <li>
             We try hard to get prices, photos and descriptions right. If we make a mistake, for example a
@@ -101,10 +111,12 @@ export default function TermsPage() {
 
       <PolicySection title="Shipping and delivery">
         <p>
-          We ship within {BUSINESS_FACTS.processingTime}, as explained in our{" "}
+          We ship within {BUSINESS_FACTS.processingTime} of purchase, as explained in our{" "}
           <Link href="/policies/shipping">shipping policy</Link>. If we can&apos;t ship in that time,
           we will email you with a new date. You can then agree to wait, or cancel the order for a full
-          refund. Delivery times after shipping are estimates, because carriers set them.
+          refund. Standard shipping usually arrives in {BUSINESS_FACTS.standardTransitTime} after we ship it and
+          express shipping in {BUSINESS_FACTS.expressTransitTime}. Delivery times are estimates, not
+          guarantees, because carriers set them.
         </p>
       </PolicySection>
 
@@ -149,6 +161,51 @@ export default function TermsPage() {
         </PolicyList>
       </PolicySection>
 
+      <PolicySection title="Discount codes and sale items">
+        <PolicyList>
+          <li>
+            Discount codes don&apos;t apply to items that are already on sale or discounted. These are the
+            items that show a crossed-out original price.
+          </li>
+          <li>
+            If your order has both sale items and full-price items, you can still use a code. It only takes
+            money off the full-price items.
+          </li>
+          <li>If every item in your order is on sale, a discount code can&apos;t be used on that order.</li>
+          <li>
+            Store credit is different. It works like a payment, not a discount, so it can be used on any
+            item, including sale items.
+          </li>
+        </PolicyList>
+      </PolicySection>
+
+      <PolicySection title="Complimentary dog bandana">
+        <PolicyList>
+          <li>
+            An order with at least two full pajama sets qualifies for one complimentary dog bandana. Full
+            sets are adult sets, kids&apos; sets and baby rompers. Dog bandanas don&apos;t count toward the
+            two.
+          </li>
+          <li>You get one bandana per order, however many sets the order has.</li>
+          <li>
+            Choose your print from the available prints in your cart before checkout. The bandana has to be
+            in your cart to be included. We don&apos;t add it for you. It is priced at $0 at checkout.
+          </li>
+          <li>
+            The offer is subject to availability. If your cart no longer has two full sets, the bandana is
+            no longer complimentary and is charged at its regular price unless you remove it. Your cart
+            shows a notice when this happens.
+          </li>
+          <li>
+            The bandana has no cash or store credit value. Returning it doesn&apos;t add anything to a
+            refund or store credit.
+          </li>
+          <li>
+            We can change or end this offer at any time. It doesn&apos;t apply to orders already placed.
+          </li>
+        </PolicyList>
+      </PolicySection>
+
       <PolicySection title="Your account">
         <p>
           You are responsible for keeping your sign-in details safe and for what happens under your
@@ -162,7 +219,7 @@ export default function TermsPage() {
           To delete your account, ask us through our <Link href="/contact?topic=account">contact form</Link>;
           there is no delete button on the site. When we delete an account, we keep a scrambled (one-way
           hashed) record of the email address, so the welcome offer can&apos;t be claimed again. We keep order
-          records as the tax law requires ({BUSINESS_FACTS.recordRetentionYears} years). Deleting your account
+          records for {BUSINESS_FACTS.recordRetentionYears} years for tax and accounting. Deleting your account
           also removes you from our newsletter list. See our{" "}
           <Link href="/policies/privacy">privacy policy</Link> for more.
         </p>

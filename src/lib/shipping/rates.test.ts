@@ -38,3 +38,36 @@ describe("pickRate", () => {
     expect(pickRate([])).toBeUndefined();
   });
 });
+
+describe("pickRate for a shipping service", () => {
+  const withToken = (id: string, provider: string, token: string, amountCents: number): ShippoRate => ({
+    ...rate(id, provider, amountCents),
+    token,
+  });
+  const rates = [
+    withToken("ga", "USPS", "usps_ground_advantage", 550),
+    withToken("pm", "USPS", "usps_priority", 900),
+    withToken("pme", "USPS", "usps_priority_express", 2800),
+    withToken("ups", "UPS", "ups_ground", 400),
+  ];
+
+  it("standard buys USPS Ground Advantage", () => {
+    expect(pickRate(rates, "standard")?.id).toBe("ga");
+    // Even when another USPS rate is cheaper.
+    expect(pickRate([withToken("pm", "USPS", "usps_priority", 300), ...rates.slice(0, 1)], "standard")?.id).toBe("ga");
+  });
+
+  it("standard falls back to the cheapest USPS rate when Ground Advantage is missing", () => {
+    expect(pickRate(rates.slice(1), "standard")?.id).toBe("pm");
+    expect(pickRate([rate("a", "USPS", 700), rate("ups", "UPS", 300)], "standard")?.id).toBe("a");
+  });
+
+  it("express buys USPS Priority Mail, not Express Mail or anything cheaper", () => {
+    expect(pickRate(rates, "express")?.id).toBe("pm");
+  });
+
+  it("express returns nothing when there is no Priority Mail rate", () => {
+    expect(pickRate(rates.filter((r) => r.id !== "pm"), "express")).toBeUndefined();
+    expect(pickRate([withToken("ups", "UPS", "usps_priority", 500)], "express")).toBeUndefined();
+  });
+});

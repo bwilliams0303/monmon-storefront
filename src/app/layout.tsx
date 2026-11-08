@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Jost } from "next/font/google";
+import localFont from "next/font/local";
 import { AnnouncementBar } from "@/components/announcement-bar";
 import { JoinList } from "@/components/join-list";
 import { SiteFooter } from "@/components/site-footer";
@@ -20,17 +20,22 @@ export const dynamic = "force-dynamic";
 // readable: body, prices, buttons, navigation, small capitals. 500 is loaded only for the odd word
 // of emphasis (<strong>, form errors). Cormorant Garamond is headings (500) and the wordmark
 // (600). Exposed to Tailwind as font-sans and font-display through globals.css.
-const jost = Jost({
+// Self-hosted from ./fonts (Google Fonts' latin variable files, SIL Open Font License, see the OFL
+// files there) rather than next/font/google: that one downloads the fonts during `next build`, and
+// Turbopack intermittently failed to parse Google's reply, breaking CI and deploy builds.
+const jost = localFont({
+  src: "./fonts/jost-latin.woff2",
   variable: "--font-jost",
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: "400 500",
   display: "swap",
+  adjustFontFallback: "Arial",
 });
-const cormorant = Cormorant_Garamond({
+const cormorant = localFont({
+  src: "./fonts/cormorant-garamond-latin.woff2",
   variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: ["500", "600"],
+  weight: "500 600",
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
 // Read per request (the layout is dynamic) so APP_STAGE is the deployed value, not the build's.
@@ -61,12 +66,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <StickyTopBars>
           <AnnouncementBar
             storeClosed={isStoreClosed()}
-            message={`Free shipping on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
+            message={`Free standard shipping from ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
           />
           {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
           <WelcomeOffer />
+          {/* Pinned with the bars above, so the navbar follows the visitor down the page. */}
+          <SiteHeader />
         </StickyTopBars>
-        <SiteHeader />
         {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
         <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
           {children}

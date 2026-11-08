@@ -10,7 +10,7 @@ import { cardClass, inputClass } from "./styles";
 
 function VariantFields({ variant, nextPosition }: { variant?: AdminVariant; nextPosition?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
       <Field label="Color" name="color">
         <input name="color" required maxLength={40} defaultValue={variant?.color} className={inputClass} />
       </Field>
@@ -27,6 +27,19 @@ function VariantFields({ variant, nextPosition }: { variant?: AdminVariant; next
           inputMode="decimal"
           placeholder="28.00"
           defaultValue={variant ? centsToInput(variant.priceCents) : undefined}
+          className={inputClass}
+        />
+      </Field>
+      <Field
+        label="Original price (optional)"
+        name="compareAt"
+        hint="Fill this in to show a sale. The original price appears crossed out."
+      >
+        <input
+          name="compareAt"
+          inputMode="decimal"
+          placeholder="40.00"
+          defaultValue={variant?.compareAtCents ? centsToInput(variant.compareAtCents) : undefined}
           className={inputClass}
         />
       </Field>

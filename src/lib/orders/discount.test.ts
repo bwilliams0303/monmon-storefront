@@ -1,12 +1,12 @@
 import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
-import { customers, discountCodes, orders, type Db } from "@/lib/db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, stockHolds, tag, variants } from "@/lib/catalog/test-db";
+import { creditLeftovers, customers, discountCodes, orderItems, orders, type Db } from "@/lib/db";
 import type { DiscountKind } from "@/lib/db/schema";
 import { createOrder } from "./create";
 import { PROMO_CODE_REUSED_REASON, PROMO_CODE_WITHOUT_ACCOUNT_REASON, recordOrderDiscount } from "./discount";
 import { processCheckoutSession } from "./process";
-import { buildOrderDraft, sessionPromotionCode } from "./session";
+import { buildOrderDraft, sessionOneOffCodeId, sessionPromotionCode } from "./session";
 import { fakeCheckoutSession, fakeOrdersStripe } from "./test-utils";
 
 // The thank-you offer is one row shared by every test database user, so these tests never issue
@@ -34,6 +34,49 @@ describe("sessionPromotionCode", () => {
       expect(sessionPromotionCode(session)).toBeNull();
     },
   );
+});
+
+describe("sessionOneOffCodeId", () => {
+  const coupon = [{ coupon: "co_1", promotion_code: null }];
+
+  it("reads our code id from the metadata of a session that used a one-off coupon", () => {
+    expect(sessionOneOffCodeId({ metadata: { discountCodeId: "42" }, discounts: coupon })).toBe(42);
+  });
+
+  it.each([
+    undefined,
+    null,
+    {},
+    { metadata: { discountCodeId: "42" } }, // no discount on the session
+    { metadata: { discountCodeId: "42" }, discounts: [] },
+    { metadata: { discountCodeId: "abc" }, discounts: coupon },
+    { metadata: { discountCodeId: "0" }, discounts: coupon },
+    { metadata: {}, discounts: coupon },
+  ])("returns null instead of throwing for %j", (session) => {
+    expect(sessionOneOffCodeId(session)).toBeNull();
+  });
+});
+
+describe("buildOrderDraft and sale items", () => {
+  const draft = (discountCodeId?: string) => {
+    const { session, lines } = fakeCheckoutSession({
+      id: "cs_1",
+      lines: [
+        { variantId: 1, quantity: 1, onSale: true },
+        { variantId: 2, quantity: 1 },
+      ],
+      ...(discountCodeId ? { discountCodeId } : {}),
+    });
+    return buildOrderDraft(discountCodeId ? { ...session, discounts: [{ coupon: "co_1" }] } : session, lines);
+  };
+
+  it("marks a sale line as not covered when the code was applied as a one-off coupon", () => {
+    expect(draft("5").lines.map((l) => l.discountApplies)).toEqual([false, true]);
+  });
+
+  it("covers every line otherwise, even sale lines (promotion code or store credit)", () => {
+    expect(draft().lines.map((l) => l.discountApplies)).toEqual([true, true]);
+  });
 });
 
 const REUSED = /already used on an earlier order/i;
@@ -349,6 +392,129 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
       const { order } = await pay([{ promotion_code: { id: `promo_${run}_dash2`, code: "DASHONLY" } }], db, await makeCustomer());
       expect(order).toMatchObject({ discountCodeId: null, discountCode: "DASHONLY" });
       expect(order.attentionReason ?? "").not.toMatch(PROMO_FLAGGED);
+    });
+  });
+
+  describe("a code reserved by checkout whose reservation lapsed, so two orders were created with it", () => {
+    /** A paid session whose hold carries the reservation, as createOrder will see it. */
+    async function payReserved(code: { id: number; stripePromotionCodeId: string | null }) {
+      const variant = await makeVariant();
+      const sessionId = `${sessionPrefix}${++counter}`;
+      const [hold] = await testDb
+        .insert(stockHolds)
+        .values({
+          variantId: variant.id,
+          quantity: 1,
+          stripeCheckoutSessionId: sessionId,
+          expiresAt: new Date(Date.now() + 60_000),
+          discountCodeId: code.id,
+        })
+        .returning();
+      const fake = fakeCheckoutSession({
+        id: sessionId,
+        holdIds: [hold.id],
+        lines: [{ variantId: variant.id, quantity: 1 }],
+      });
+      const session = { ...fake.session, discounts: [{ promotion_code: code.stripePromotionCodeId }] };
+      const stripe = fakeOrdersStripe([{ ...fake, session }]);
+      const sendEmail = vi.fn(async (message: unknown) => void message);
+      const result = await processCheckoutSession(sessionId, { db, stripe: stripe.stripe, sendEmail, stage });
+      if (!("orderId" in result)) throw new Error(`Expected an order, got ${result.outcome}`);
+      const [order] = await testDb.select().from(orders).where(eq(orders.id, result.orderId));
+      return order;
+    }
+
+    it("links exactly one order and flags the other, unlinked and with no leftover credit", async () => {
+      const [code] = await testDb
+        .insert(discountCodes)
+        .values({
+          code: `DISC${run.toUpperCase()}${++counter}`,
+          kind: "store_credit",
+          stripePromotionCodeId: `promo_${run}_${counter}`,
+          stripeCouponId: `coupon_${run}_${counter}`,
+          amountOffCents: 100_000, // far more than the order, so a linked order would earn leftover credit
+          maxRedemptions: 1,
+        })
+        .returning();
+      const first = await payReserved(code);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const second = await payReserved(code);
+      logged.mockRestore();
+
+      expect(first.discountCodeId).toBe(code.id);
+      expect(first.attentionReason ?? "").not.toMatch(REUSED);
+      expect(second).toMatchObject({ discountCodeId: null, discountCode: code.code, needsAttention: true });
+      expect(second.attentionReason).toMatch(REUSED);
+      const linked = await testDb.select({ id: orders.id }).from(orders).where(eq(orders.discountCodeId, code.id));
+      expect(linked.map((o) => o.id)).toEqual([first.id]);
+      expect(await testDb.select().from(creditLeftovers).where(eq(creditLeftovers.orderId, second.id))).toHaveLength(0);
+    });
+  });
+
+  describe("a one-off coupon (a cart with sale items and a code that skips them)", () => {
+    /** One paid session: a sale line and a full-price line, discounted by a coupon carrying our code id. */
+    async function payWithCoupon(code: { id: number }, customerId?: number) {
+      const sale = await makeVariant();
+      const full = await makeVariant();
+      const sessionId = `${sessionPrefix}${++counter}`;
+      const fake = fakeCheckoutSession({
+        id: sessionId,
+        lines: [
+          { variantId: sale.id, quantity: 1, onSale: true },
+          { variantId: full.id, quantity: 1 },
+        ],
+        discountCodeId: String(code.id),
+        ...(customerId !== undefined ? { customerId: String(customerId) } : {}),
+      });
+      // No promotion_code anywhere: Stripe only knows the coupon.
+      const session = { ...fake.session, discounts: [{ coupon: "co_oneoff", promotion_code: null }] };
+      const stripe = fakeOrdersStripe([{ ...fake, session }]);
+      const sendEmail = vi.fn(async (message: unknown) => void message);
+      const result = await processCheckoutSession(sessionId, { db, stripe: stripe.stripe, sendEmail, stage });
+      if (!("orderId" in result)) throw new Error(`Expected an order, got ${result.outcome}`);
+      const [order] = await testDb.select().from(orders).where(eq(orders.id, result.orderId));
+      const items = await testDb.select().from(orderItems).where(eq(orderItems.orderId, result.orderId)).orderBy(orderItems.id);
+      return { order, items };
+    }
+
+    it("records a promo code on the order with no promotion code on the session, without flagging it", async () => {
+      const code = await makeCode("promo");
+      const { order } = await payWithCoupon(code, await makeCustomer());
+      expect(order).toMatchObject({ discountCodeId: code.id, discountCode: code.code });
+      expect(order.attentionReason ?? "").not.toMatch(PROMO_FLAGGED);
+    });
+
+    it("counts the use: the same customer's second order with the code is flagged", async () => {
+      const code = await makeCode("promo");
+      const customerId = await makeCustomer();
+      const first = await payWithCoupon(code, customerId);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const second = await payWithCoupon(code, customerId);
+      logged.mockRestore();
+      expect(first.order.attentionReason ?? "").not.toMatch(PROMO_FLAGGED);
+      expect(second.order.attentionReason).toContain(PROMO_CODE_REUSED_REASON);
+    });
+
+    it("burns a single-use code: a second order is not linked and is flagged", async () => {
+      const code = await makeCode("thank_you");
+      const first = await payWithCoupon(code);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      const second = await payWithCoupon(code);
+      logged.mockRestore();
+      expect(first.order).toMatchObject({ discountCodeId: code.id });
+      expect(second.order).toMatchObject({ discountCodeId: null, needsAttention: true });
+      expect(second.order.attentionReason).toMatch(REUSED);
+    });
+
+    it("saves which lines the discount covered, for returns", async () => {
+      const code = await makeCode("promo");
+      const { items } = await payWithCoupon(code, await makeCustomer());
+      expect(items.map((i) => i.discountApplies)).toEqual([false, true]);
+    });
+
+    it("ignores a session whose metadata names a code that does not exist", async () => {
+      const { order } = await payWithCoupon({ id: 2_000_000_000 });
+      expect(order).toMatchObject({ discountCodeId: null, discountCode: null });
     });
   });
 });

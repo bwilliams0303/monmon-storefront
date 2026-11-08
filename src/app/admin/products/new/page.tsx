@@ -3,6 +3,7 @@ import { asc } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm, Field, SubmitButton } from "@/components/admin/catalog/action-form";
 import { NameSlugFields } from "@/components/admin/catalog/name-slug-fields";
+import { PrintCutFields } from "@/components/admin/catalog/print-cut-fields";
 import { cardClass, inputClass, linkClass } from "@/components/admin/catalog/styles";
 import { createProductAction } from "@/lib/admin/catalog/product-actions";
 import { requireAdmin } from "@/lib/auth/dal";
@@ -13,9 +14,10 @@ export const metadata: Metadata = { title: "New product" };
 export default async function NewProductPage() {
   await requireAdmin("/admin/products/new");
   const allCollections = await getDb()
-    .select({ id: collections.id, name: collections.name })
+    .select({ id: collections.id, name: collections.name, kind: collections.kind })
     .from(collections)
     .orderBy(asc(collections.name));
+  const otherGroups = allCollections.filter((c) => c.kind === "other");
 
   return (
     <div className="max-w-2xl">
@@ -45,11 +47,12 @@ export default async function NewProductPage() {
             className={inputClass}
           />
         </Field>
-        {allCollections.length > 0 ? (
+        <PrintCutFields collections={allCollections.map((c) => ({ ...c, selected: false }))} />
+        {otherGroups.length > 0 ? (
           <fieldset>
-            <legend className="text-sm font-medium text-ink-900">Collections</legend>
+            <legend className="text-sm font-medium text-ink-900">Other groups</legend>
             <div className="mt-2 space-y-1">
-              {allCollections.map((c) => (
+              {otherGroups.map((c) => (
                 <label key={c.id} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="collectionId" value={c.id} />
                   {c.name}

@@ -1,6 +1,5 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import sharp from "sharp";
 import { images, type Db } from "@/lib/db";
 import { reportError } from "@/lib/monitoring";
 import { safeHttpUrl } from "@/lib/orders/display";
@@ -15,6 +14,8 @@ const JPEG_QUALITY = 82;
 
 /** A JPEG for an email: flat white behind any transparency, orientation applied, never enlarged. */
 export async function toEmailJpeg(source: Buffer): Promise<Buffer> {
+  // Loaded here so a missing native binary fails this request alone (see process.ts).
+  const { default: sharp } = await import("sharp");
   return sharp(source, { limitInputPixels: MAX_SOURCE_PIXELS, failOn: "error" })
     .rotate()
     .resize({ width: 400, withoutEnlargement: true })

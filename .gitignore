@@ -49,3 +49,8 @@ next-env.d.ts
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Impeccable engine binary: its launcher fetches it on first run
+.claude/skills/impeccable/scripts/bin/
+.impeccable/critique/
+.impeccable/live/

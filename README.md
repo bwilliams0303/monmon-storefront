@@ -1,6 +1,6 @@
 # MonMonWeb
 
-Custom online storefront for a clothing business, replacing Shopify.
+Custom online storefront for a clothing business, built from scratch.
 
 ## Stack
 
@@ -140,10 +140,10 @@ docs/               PLAN.md (roadmap), STATUS.md (status, decisions, deploy prer
 
 ## Branches and environments
 
-`feature/*` -> PR -> `development` (local testing, Stripe "Development" sandbox) -> `staging` (deployed SST stage `staging`, Stripe "Staging" sandbox) -> `main` (deployed stage `production`, Stripe live mode). Pushing to `staging` deploys staging automatically; production deploys only from a manual "Run workflow" of the Deploy action on `main`. SST sets `APP_STAGE` on deploy; live Stripe/Shippo keys are accepted only when it is `production`. Details and the one-time AWS/GitHub setup: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+`feature/*` -> PR -> `development` (local testing) -> `staging` (deployed SST stage `staging`) -> `main` (deployed stage `production`). Development and staging share one Stripe sandbox, "Mon Mon LLC sandbox"; production uses it too during prelaunch and switches to live mode at launch. Pushing to `staging` deploys staging automatically; production deploys only from a manual "Run workflow" of the Deploy action on `main`. SST sets `APP_STAGE` on deploy; live Stripe/Shippo keys are accepted only when it is `production`. Details and the one-time AWS/GitHub setup: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 For local webhooks, run `npm run stripe:listen` (needs the Stripe CLI) and put the printed `whsec_...` into `STRIPE_WEBHOOK_SECRET` in `.env.local`.
 
 ## Deploying
 
-Nothing is deployed yet. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deploy workflow and setup. See [docs/STATUS.md](docs/STATUS.md) ("Needed from the human before a deploy") and [docs/PLAN.md](docs/PLAN.md) for prerequisites, placeholders to replace and open decisions.
+Staging (`https://staging.wearmonmon.com`, password-protected) runs the full store. Production (`https://wearmonmon.com`) is a prelaunch signup page until launch. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deploy workflow and setup. See [docs/STATUS.md](docs/STATUS.md) ("Needed from the human before a deploy") and [docs/PLAN.md](docs/PLAN.md) for prerequisites, placeholders to replace and open decisions.

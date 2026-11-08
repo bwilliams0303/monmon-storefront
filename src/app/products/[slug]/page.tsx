@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
-import { ProductGrid } from "@/components/product-grid";
 import { ProductPurchase } from "@/components/product-purchase";
 import { Accordion } from "@/components/product/accordion";
 import { Assurances } from "@/components/product/assurances";
+import { FamilySet } from "@/components/product/family-set";
+import { FreeBandanaLine } from "@/components/free-bandana-offer";
 import { RatingSummary } from "@/components/reviews/rating-summary";
 import { ReviewsSection, type ReviewViewer } from "@/components/reviews/reviews-section";
 import { metaDescription, priceLabel } from "@/lib/catalog/format";
@@ -20,6 +21,7 @@ import { parseProductSearchParams, parseSlug } from "@/lib/catalog/schemas";
 import { resolveSelection } from "@/lib/catalog/selection";
 import { AUDIENCES } from "@/lib/catalog/shop";
 import { sizeChartFor } from "@/lib/catalog/size-charts";
+import { getBandanaOptions, getProductRoles } from "@/lib/cart/free-bandana-data";
 import { authConfig } from "@/lib/auth/config";
 import { upsertRequestCustomer } from "@/lib/auth/request-customer";
 import { getSession } from "@/lib/auth/dal";
@@ -139,6 +141,10 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
     },
   });
 
+  // The offer line sits on set pages only, and only while a bandana can be had (see FREE_BANDANA_COPY).
+  const offersFreeBandana =
+    (await getProductRoles([product.id], db)).get(product.id) === "set" && (await getBandanaOptions(db)).length > 0;
+
   const { audience, print, others } = placement;
   const sizeChart = sizeChartFor(collectionSlugs, collectionSlugs, product.slug);
 
@@ -166,7 +172,9 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
           sizeChart={sizeChart}
           afterPrice={<RatingSummary summary={summary} />}
         >
+          {offersFreeBandana ? <FreeBandanaLine /> : null}
           <Assurances />
+          <FamilySet products={others} />
           <div className="mt-8 border-t border-line">
             {product.description ? (
               <Accordion title="Description" defaultOpen>
@@ -189,18 +197,6 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
           </div>
         </ProductPurchase>
       </div>
-
-      {print && others.length > 0 ? (
-        <section aria-labelledby="set-heading" className="mt-16 border-t border-line pt-12 sm:mt-24 sm:pt-16">
-          <p className="label-caps">{print.name}</p>
-          <h2 id="set-heading" className="heading-serif mt-2 text-h3 sm:text-h2">
-            Complete the family set
-          </h2>
-          <div className="mt-8 sm:mt-10">
-            <ProductGrid products={others} headingLevel="h3" />
-          </div>
-        </section>
-      ) : null}
 
       <ReviewsSection
         productId={product.id}
