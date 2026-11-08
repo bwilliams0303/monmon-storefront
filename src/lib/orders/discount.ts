@@ -1,6 +1,6 @@
 import "server-only";
 import { reportError } from "@/lib/monitoring";
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import { customerUsedCode } from "@/lib/discounts/validate";
 import { sessionOneOffCodeId, sessionPromotionCode } from "./session";
@@ -32,7 +32,9 @@ function appendReason(reason: string) {
  * max_redemptions. As a second line of defence the code's row is locked while it is recorded, so two
  * webhooks racing on the same code can't both claim it. A second order is NOT linked to the code
  * (so it never earns leftover credit or a store-credit return), keeps the code text, and is flagged
- * for an admin.
+ * for an admin. createOrder may already have linked an order from its checkout's reservation, so
+ * only orders whose code was recorded (they have the code text) count as earlier, and a flagged
+ * order is unlinked again here. This runs before the leftover credit is issued (orders/process.ts).
  *
  * Promo codes are reusable, but each account may use one only once. The cart and checkout already
  * refuse a second use; here, as a last line of defence, a promo code on a customer's second order
@@ -94,7 +96,7 @@ async function recordPromoCode(db: Db, orderId: number, codeId: number, code: st
       const [earlier] = await tx
         .select({ id: orders.id })
         .from(orders)
-        .where(and(customerUsedCode(order.customerId, codeId), ne(orders.id, orderId)))
+        .where(and(customerUsedCode(order.customerId, codeId), isNotNull(orders.discountCode), ne(orders.id, orderId)))
         .limit(1);
       if (earlier) {
         console.error(`Promo code ${codeId} was already used by customer ${order.customerId} on order ${earlier.id}; flagging order ${orderId}`);
@@ -128,7 +130,7 @@ async function recordSingleUseCode(db: Db, orderId: number, codeId: number, code
     const [earlier] = await tx
       .select({ id: orders.id })
       .from(orders)
-      .where(and(eq(orders.discountCodeId, codeId), ne(orders.id, orderId)))
+      .where(and(eq(orders.discountCodeId, codeId), isNotNull(orders.discountCode), ne(orders.id, orderId)))
       .limit(1);
 
     if (!earlier) {
@@ -139,6 +141,8 @@ async function recordSingleUseCode(db: Db, orderId: number, codeId: number, code
     await tx
       .update(orders)
       .set({
+        // createOrder may already have linked this order from its checkout's reservation: unlink it.
+        discountCodeId: null,
         discountCode: code,
         needsAttention: true,
         attentionReason: appendReason(SINGLE_USE_CODE_REUSED_REASON),
