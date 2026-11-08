@@ -122,14 +122,28 @@ test("the header Help menu opens, lists the help pages and closes on Escape", as
   await expect(button).toBeFocused();
 });
 
-test("shipping policy and terms say free shipping counts after discounts", async ({ page }) => {
+test("shipping policy and terms say free standard shipping counts after discounts, and express is always charged", async ({ page }) => {
   for (const path of ["/policies/shipping", "/policies/terms"]) {
     await page.goto(path);
     await expect(page.getByRole("main")).toContainText(
-      /after any discount or store-credit code and before tax and shipping, is \$120\.00 or more/,
+      /after any discount or store-credit code and before tax and shipping, is \$150\.00 or more/,
     );
-    await expect(page.getByRole("main")).toContainText(/standard shipping applies/);
+    await expect(page.getByRole("main")).toContainText(/standard shipping is \$8\.00/);
+    await expect(page.getByRole("main")).toContainText(/express/i);
   }
+});
+
+test("shipping policy lists both services, delivery times and the Christmas dates", async ({ page }) => {
+  await page.goto("/policies/shipping");
+  const main = page.getByRole("main");
+  await expect(main).toContainText("USPS Ground Advantage, $8.00");
+  await expect(main).toContainText("USPS Priority Mail, $15.00");
+  await expect(main).toContainText("2 to 5 business days");
+  await expect(main).toContainText("1 to 3 business days");
+  await expect(main).toContainText("Express shipping is always $15.00, even when standard shipping is free");
+  await expect(main).toContainText("not guarantees");
+  await expect(main).toContainText("order by Dec 14 with standard shipping or Dec 18 with express shipping");
+  await expect(main).not.toContainText("[");
 });
 
 test("terms describe the one-time welcome code and email retention", async ({ page }) => {

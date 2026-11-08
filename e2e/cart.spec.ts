@@ -47,18 +47,20 @@ test("the cart shows subtotal, shipping and tax up front, with policy links by C
   await expect(summary.locator("dt", { hasText: "Subtotal" })).toBeVisible();
   await expect(summary.getByText("$32.00").first()).toBeVisible();
   await expect(summary.locator("dt", { hasText: "Shipping" })).toBeVisible();
-  await expect(summary.getByText("$8.00").first()).toBeVisible();
-  await expect(summary.getByText(/Add \$88\.00 more for free shipping/)).toBeVisible();
+  await expect(summary.getByText("Chosen at checkout")).toBeVisible();
+  await expect(summary.getByText(/Standard shipping is \$8\.00, free when your items total is \$150\.00 or more/)).toBeVisible();
+  await expect(summary.getByText(/Express is \$15\.00\. You choose at checkout/)).toBeVisible();
+  await expect(summary.getByText(/Add \$118\.00 more for free standard shipping/)).toBeVisible();
   await expect(summary.locator("dt", { hasText: "Sales tax" })).toBeVisible();
   await expect(summary.getByText("Calculated at checkout")).toBeVisible();
   await expect(summary.getByRole("link", { name: "Shipping", exact: true })).toHaveAttribute("href", "/policies/shipping");
   await expect(summary.getByRole("link", { name: "Returns & refunds" })).toHaveAttribute("href", "/policies/returns");
 
-  // Five tees ($160) pass the $120 threshold, so shipping reads Free.
+  // Five tees ($160) pass the $150 threshold, so standard shipping is free (express still costs $15).
   await page.getByLabel("Quantity").selectOption("5");
   await page.getByRole("button", { name: "Update" }).click();
-  await expect(summary.getByText("Your order ships free.")).toBeVisible();
-  await expect(summary.locator("dd", { hasText: /^Free$/ })).toBeVisible();
+  await expect(summary.getByText("Your order qualifies for free standard shipping.")).toBeVisible();
+  await expect(summary.getByText(/Standard shipping is free on this order\. Express is \$15\.00/)).toBeVisible();
 });
 
 test("a new browser starts with an empty cart", async ({ page }) => {

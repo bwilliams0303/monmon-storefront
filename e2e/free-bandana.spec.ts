@@ -216,8 +216,8 @@ test.describe("the cart", () => {
     ]);
     await page.goto("/cart");
     await expect(line(page, "Alpine Deer Dog Bandana").getByText("Free with two sets")).toBeVisible();
-    // $64 charged: not free shipping, $56 away.
-    await expect(summary(page).getByText(/Add \$56\.00 more for free shipping/)).toBeVisible();
+    // $64 charged: not free shipping, $86 away.
+    await expect(summary(page).getByText(/Add \$86\.00 more for free standard shipping/)).toBeVisible();
   });
 });
 

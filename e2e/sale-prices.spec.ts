@@ -234,19 +234,20 @@ test.describe("discount codes and sale items", () => {
     const code = await seedCode("M", "promo", { percentOff: 15 });
     await addToCart(page, SALE_SET);
     await addToCart(page, TEE);
+    await addToCart(page, TEE);
     await page.goto("/cart");
-    // $91.80 sale + $32.00 tee = $123.80, free shipping.
-    await expect(summary(page).getByText("Free", { exact: true })).toBeVisible();
+    // $91.80 sale + 2 x $32.00 tee = $155.80, free standard shipping.
+    await expect(summary(page).getByText("Your order qualifies for free standard shipping.")).toBeVisible();
 
     await apply(page, code);
     await expect(summary(page).getByText(`${code}: 15% off`)).toBeVisible();
     await expect(summary(page).getByText("It doesn't apply to the items already on sale.")).toBeVisible();
-    // 15% of the $32.00 tee only: $4.80 (not 15% of $123.80, which would be $18.57).
+    // 15% of the two $32.00 tees only: $9.60 (not 15% of $155.80, which would be $23.37).
     const discountRow = summary(page).locator("div", { has: page.getByText("Discount", { exact: true }) }).last();
-    await expect(discountRow).toContainText("-$4.80");
-    // $123.80 - $4.80 = $119.00: under the $120 line, so shipping is charged and the message says so.
-    await expect(summary(page).getByText("$8.00").first()).toBeVisible();
-    await expect(summary(page).getByText(/You're \$1\.00 away/)).toBeVisible();
+    await expect(discountRow).toContainText("-$9.60");
+    // $155.80 - $9.60 = $146.20: under the $150 line, so standard shipping is charged and the message says so.
+    await expect(summary(page).getByText(/Standard shipping is \$8\.00/)).toBeVisible();
+    await expect(summary(page).getByText(/You're \$3\.80 away/)).toBeVisible();
   });
 
   test("a store credit code still covers the whole cart, sale items included", async ({ page }) => {
