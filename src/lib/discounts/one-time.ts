@@ -299,6 +299,8 @@ export type ActivateResult = {
 export async function activateDueCodes(
   { db, stripe }: OneTimeDeps,
   now: Date = new Date(),
+  /** Epoch ms. Once passed, no new code is started; the rest wait for the next run. */
+  deadline?: number,
 ): Promise<ActivateResult> {
   const due = await db
     .select({
@@ -323,6 +325,7 @@ export async function activateDueCodes(
 
   const result: ActivateResult = { activated: 0, leftOff: 0, failed: 0 };
   for (const { code, orderId, paymentStatus, fulfillmentStatus } of due) {
+    if (deadline !== undefined && Date.now() >= deadline) break;
     try {
       let reason: string | null = null;
       if (orderId === null) {

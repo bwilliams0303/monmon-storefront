@@ -127,6 +127,13 @@
       "when": 1794102227696,
       "tag": "0017_shipping_service",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794155942477,
+      "tag": "0018_discount_reservations",
+      "breakpoints": true
     }
   ]
 }
