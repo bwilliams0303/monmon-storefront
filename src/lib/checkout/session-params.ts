@@ -4,6 +4,8 @@ import { freeLineDescription } from "@/lib/cart/free-bandana";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
 import { itemsTotalAfterCode, type DiscountTerms } from "@/lib/discounts/sale";
+import { christmasShippingNotice } from "@/lib/holiday-shipping";
+import type { ShippingService } from "@/lib/shipping/service";
 import { STORE_CONFIG, STRIPE_MIN_SESSION_MINUTES } from "@/lib/store-config";
 
 /** Stripe's product tax code for shipping charges. */
@@ -40,7 +42,18 @@ export function subtotalCents(items: readonly CheckoutItem[]): number {
 
 type ShippingOption = Stripe.Checkout.SessionCreateParams.ShippingOption;
 
-function shippingOption(displayName: string, amountCents: number): ShippingOption {
+/**
+ * Stripe's delivery estimate is shown next to each option. It counts business days from the
+ * purchase, so it includes our 2 to 3 business days of packing: standard 2 to 5 in transit
+ * becomes 4 to 8, express 1 to 3 becomes 3 to 6. Keep these in step with the shipping policy.
+ */
+const DELIVERY_ESTIMATE_BUSINESS_DAYS = {
+  standard: { minimum: 4, maximum: 8 },
+  express: { minimum: 3, maximum: 6 },
+} as const;
+
+function shippingOption(service: ShippingService, displayName: string, amountCents: number): ShippingOption {
+  const days = DELIVERY_ESTIMATE_BUSINESS_DAYS[service];
   return {
     shipping_rate_data: {
       type: "fixed_amount",
@@ -48,19 +61,36 @@ function shippingOption(displayName: string, amountCents: number): ShippingOptio
       fixed_amount: { amount: amountCents, currency: "usd" },
       tax_behavior: "exclusive",
       tax_code: STRIPE_SHIPPING_TAX_CODE,
+      delivery_estimate: {
+        minimum: { unit: "business_day", value: days.minimum },
+        maximum: { unit: "business_day", value: days.maximum },
+      },
+      // The webhook reads this back (through the expanded shipping rate) to save the order's service.
+      metadata: { service },
     },
   };
 }
 
 /**
- * Free shipping only when the items total reaches the threshold; otherwise the flat rate. Exactly
- * one option is offered. The total passed in is AFTER any discount code and BEFORE tax (see
- * itemsTotalAfterDiscount for why tax can't be counted), and the cart page shows the same rule.
+ * Two options, standard first. Standard is free when the items total reaches the threshold,
+ * otherwise the flat rate; express is always its flat rate. The total passed in is AFTER any
+ * discount code and BEFORE tax (see itemsTotalAfterDiscount for why tax can't be counted), and the
+ * cart page shows the same rule. Both are flat prices because Stripe needs the options before the
+ * shopper types an address; the label service is matched when the label is bought.
  */
 export function buildShippingOptions(itemsTotalAfterDiscountCents: number): ShippingOption[] {
-  return itemsTotalAfterDiscountCents >= STORE_CONFIG.freeShippingThresholdCents
-    ? [shippingOption("Free shipping", 0)]
-    : [shippingOption("Standard shipping", STORE_CONFIG.shippingFlatRateCents)];
+  const free = itemsTotalAfterDiscountCents >= STORE_CONFIG.freeShippingThresholdCents;
+  return [
+    free
+      ? shippingOption("standard", "Free standard shipping", 0)
+      : shippingOption("standard", "Standard shipping", STORE_CONFIG.shippingFlatRateCents),
+    shippingOption("express", "Express shipping", STORE_CONFIG.expressShippingRateCents),
+  ];
+}
+
+/** Shown above the shipping address on Stripe's page while the Christmas dates apply. */
+export function checkoutShippingAddressText(now: Date = new Date()): string | null {
+  return christmasShippingNotice(now);
 }
 
 export function buildLineItems(
@@ -134,6 +164,7 @@ export function buildSessionParams(input: {
   nowSeconds?: number;
 }): Stripe.Checkout.SessionCreateParams {
   const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const shippingNote = checkoutShippingAddressText(new Date(now * 1000));
   return {
     mode: "payment",
     // Immediate methods only: a delayed payment could complete after the 15 minute
@@ -153,7 +184,10 @@ export function buildSessionParams(input: {
           ],
         }
       : {}),
-    custom_text: { submit: { message: checkoutSubmitMessage(input.baseUrl) } },
+    custom_text: {
+      submit: { message: checkoutSubmitMessage(input.baseUrl) },
+      ...(shippingNote ? { shipping_address: { message: shippingNote } } : {}),
+    },
     expires_at: now + STRIPE_MIN_SESSION_MINUTES * 60,
     success_url: `${input.baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${input.baseUrl}/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,

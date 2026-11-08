@@ -82,9 +82,9 @@ describe("what a code takes off", () => {
   });
 
   it("counts free shipping on the corrected total", () => {
-    // $91.80 sale + $60 tee is $151.80. A 50% code takes $30 (not $75.90): $121.80, still over $120.
-    // A 60% code takes $36: $115.80, under it.
-    expect(itemsTotalAfterCode([sale(9180), full(6000)], percent(50))).toBe(12180);
-    expect(itemsTotalAfterCode([sale(9180), full(6000)], percent(60))).toBe(11580);
+    // $91.80 sale + $90 tee is $181.80. A 50% code takes $45 (not $90.90): $136.80, under $150.
+    // A 30% code takes $27: $154.80, over it.
+    expect(itemsTotalAfterCode([sale(9180), full(9000)], percent(50))).toBe(13680);
+    expect(itemsTotalAfterCode([sale(9180), full(9000)], percent(30))).toBe(15480);
   });
 });

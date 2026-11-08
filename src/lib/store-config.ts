@@ -6,10 +6,12 @@
  * hardcode these numbers.
  */
 export const STORE_CONFIG = {
-  /** Flat shipping rate in cents (US only). PLACEHOLDER. */
+  /** Standard shipping (USPS Ground Advantage) flat rate in cents, US only. Owner set $8 (2026-11-07). */
   shippingFlatRateCents: 800,
-  /** Items total (cents, after discounts, before tax and shipping) at or above which shipping is free. Owner set $120 (2026-10-30). */
-  freeShippingThresholdCents: 12000,
+  /** Express shipping (USPS Priority Mail) flat rate in cents. Always charged, even when standard is free. Owner set $15 (2026-11-07). */
+  expressShippingRateCents: 1500,
+  /** Items total (cents, after discounts, before tax and shipping) at or above which STANDARD shipping is free. Owner set $150 (2026-11-07). */
+  freeShippingThresholdCents: 15000,
   /** Most units of one variant in a cart. PLACEHOLDER. */
   maxQuantityPerLine: 10,
   /** Most distinct variants in a cart. PLACEHOLDER. */

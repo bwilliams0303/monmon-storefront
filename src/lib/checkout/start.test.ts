@@ -268,7 +268,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
     });
 
     it("counts free shipping on what is charged: the free bandana adds nothing", async () => {
-      const a = await set(5, 5900); // two sets = $118, just under the $120 threshold
+      const a = await set(5, 7400); // two sets = $148, just under the $150 threshold
       const b = await bandana();
       const under = fakeStripe();
       await startCheckout(
@@ -281,7 +281,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       expect(paramsOf(under.create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(
         STORE_CONFIG.shippingFlatRateCents,
       );
-      // A second bandana at the regular price ($18) tips it over: $136.
+      // A second bandana at the regular price ($18) tips it over: $166.
       const over = fakeStripe();
       await startCheckout(
         [
@@ -525,11 +525,11 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         await startCheckout(
           [
             { variantId: saleItem.id, quantity: 1 },
-            { variantId: tee.id, quantity: 2 },
+            { variantId: tee.id, quantity: 3 },
           ],
           { db, stripe, baseUrl, stage: "development", customer, discountCode: code.code },
         );
-        // $147.80 - 30% of $56 ($16.80) = $131.00: free. Off the whole cart it would be $103.46.
+        // $175.80 - 30% of $84 ($25.20) = $150.60: free. Off the whole cart it would be $123.06.
         expect(sessionParams(create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(0);
       });
 

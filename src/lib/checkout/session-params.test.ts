@@ -22,6 +22,12 @@ const item = (overrides: Partial<CheckoutItem> = {}): CheckoutItem => ({
   ...overrides,
 });
 
+const EXPRESS = STORE_CONFIG.expressShippingRateCents;
+
+function names(options: ReturnType<typeof buildShippingOptions>) {
+  return options.map((o) => o.shipping_rate_data?.display_name);
+}
+
 function shippingAmount(options: ReturnType<typeof buildShippingOptions>) {
   return options.map((o) => o.shipping_rate_data?.fixed_amount?.amount);
 }
@@ -95,21 +101,44 @@ describe("buildShippingOptions", () => {
 
   it("charges the flat rate below the threshold", () => {
     const options = buildShippingOptions(threshold - 1);
-    expect(shippingAmount(options)).toEqual([STORE_CONFIG.shippingFlatRateCents]);
+    expect(shippingAmount(options)).toEqual([STORE_CONFIG.shippingFlatRateCents, EXPRESS]);
+    expect(names(options)).toEqual(["Standard shipping", "Express shipping"]);
   });
 
   it("is free at exactly the threshold and above", () => {
-    expect(shippingAmount(buildShippingOptions(threshold))).toEqual([0]);
-    expect(shippingAmount(buildShippingOptions(threshold + 5000))).toEqual([0]);
+    expect(shippingAmount(buildShippingOptions(threshold))).toEqual([0, EXPRESS]);
+    expect(shippingAmount(buildShippingOptions(threshold + 5000))).toEqual([0, EXPRESS]);
+    expect(names(buildShippingOptions(threshold))).toEqual(["Free standard shipping", "Express shipping"]);
   });
 
-  it("uses the shipping tax code, USD and exclusive tax", () => {
-    const [option] = buildShippingOptions(0);
-    expect(option.shipping_rate_data).toMatchObject({
-      type: "fixed_amount",
-      tax_code: STRIPE_SHIPPING_TAX_CODE,
-      tax_behavior: "exclusive",
-      fixed_amount: { currency: "usd" },
+  it("always charges express its own flat price, standard first", () => {
+    for (const total of [0, threshold - 1, threshold, threshold * 3]) {
+      const options = buildShippingOptions(total);
+      expect(options).toHaveLength(2);
+      expect(options[1].shipping_rate_data?.fixed_amount?.amount).toBe(1500);
+    }
+  });
+
+  it("uses the shipping tax code, USD and exclusive tax on both options", () => {
+    for (const option of buildShippingOptions(0)) {
+      expect(option.shipping_rate_data).toMatchObject({
+        type: "fixed_amount",
+        tax_code: STRIPE_SHIPPING_TAX_CODE,
+        tax_behavior: "exclusive",
+        fixed_amount: { currency: "usd" },
+      });
+    }
+  });
+
+  it("tags each option with its service and a delivery estimate that includes packing time", () => {
+    const [standard, express] = buildShippingOptions(0);
+    expect(standard.shipping_rate_data).toMatchObject({
+      metadata: { service: "standard" },
+      delivery_estimate: { minimum: { unit: "business_day", value: 4 }, maximum: { unit: "business_day", value: 8 } },
+    });
+    expect(express.shipping_rate_data).toMatchObject({
+      metadata: { service: "express" },
+      delivery_estimate: { minimum: { unit: "business_day", value: 3 }, maximum: { unit: "business_day", value: 6 } },
     });
   });
 });
@@ -152,7 +181,7 @@ describe("buildSessionParams", () => {
   describe("a code on a cart with sale items", () => {
     const mixedItems = [
       item({ variantId: 7, unitPriceCents: 9180, quantity: 1, onSale: true }),
-      item({ variantId: 8, unitPriceCents: 2800, quantity: 2 }),
+      item({ variantId: 8, unitPriceCents: 2800, quantity: 3 }),
     ];
     const build = (discount: Parameters<typeof buildSessionParams>[0]["discount"]) =>
       buildSessionParams({
@@ -179,12 +208,13 @@ describe("buildSessionParams", () => {
     });
 
     it("counts free shipping on the sale-aware total", () => {
-      // Items: $91.80 sale + $56 full price = $147.80. A 30% code takes $16.80 (30% of the $56 only):
-      // $131 is free shipping. Taken off the whole cart ($44.34) it would be $103.46 and not free.
-      expect(shippingAmount(build({ ...promo, percentOff: 30, couponId: "co" }).shipping_options!)).toEqual([0]);
-      // 50% takes $28, leaving $119.80, under the threshold.
+      // Items: $91.80 sale + $84 full price = $175.80. A 30% code takes $25.20 (30% of the $84 only):
+      // $150.60 is free shipping. Taken off the whole cart ($52.74) it would be $123.06 and not free.
+      expect(shippingAmount(build({ ...promo, percentOff: 30, couponId: "co" }).shipping_options!)).toEqual([0, EXPRESS]);
+      // 50% takes $42, leaving $133.80, under the threshold.
       expect(shippingAmount(build({ ...promo, percentOff: 50, couponId: "co" }).shipping_options!)).toEqual([
         STORE_CONFIG.shippingFlatRateCents,
+        EXPRESS,
       ]);
     });
 
@@ -212,19 +242,19 @@ describe("buildSessionParams", () => {
 
     it("is free at the threshold with no code", () => {
       expect(build(threshold).shipping_options).toEqual(buildShippingOptions(threshold));
-      expect(shippingAmount(build(threshold).shipping_options!)).toEqual([0]);
+      expect(shippingAmount(build(threshold).shipping_options!)).toEqual([0, EXPRESS]);
     });
 
     it("stays free when a code leaves the total at the threshold", () => {
       const params = build(threshold + 1000, { percentOff: null, amountOffCents: 1000 });
-      expect(shippingAmount(params.shipping_options!)).toEqual([0]);
+      expect(shippingAmount(params.shipping_options!)).toEqual([0, EXPRESS]);
     });
 
-    it("charges the flat rate when a code takes a $130 cart under the threshold", () => {
-      const percent = build(13000, { percentOff: 10, amountOffCents: null });
-      expect(shippingAmount(percent.shipping_options!)).toEqual([STORE_CONFIG.shippingFlatRateCents]);
-      const amountOff = build(13000, { percentOff: null, amountOffCents: 1500 });
-      expect(shippingAmount(amountOff.shipping_options!)).toEqual([STORE_CONFIG.shippingFlatRateCents]);
+    it("charges the flat rate when a code takes a $160 cart under the threshold", () => {
+      const percent = build(16000, { percentOff: 10, amountOffCents: null });
+      expect(shippingAmount(percent.shipping_options!)).toEqual([STORE_CONFIG.shippingFlatRateCents, EXPRESS]);
+      const amountOff = build(16000, { percentOff: null, amountOffCents: 1500 });
+      expect(shippingAmount(amountOff.shipping_options!)).toEqual([STORE_CONFIG.shippingFlatRateCents, EXPRESS]);
     });
   });
 
@@ -257,9 +287,9 @@ describe("buildSessionParams", () => {
     expect(params).not.toHaveProperty("custom_fields");
   });
 
-  it("adds nothing to the total beyond the items, one shipping option and automatic tax", () => {
+  it("adds nothing to the total beyond the items, two shipping options and automatic tax", () => {
     expect(params.line_items?.every((line) => Object.keys(line).sort().join() === "price_data,quantity")).toBe(true);
-    expect(params.shipping_options).toHaveLength(1);
+    expect(params.shipping_options).toHaveLength(2);
     expect(params.automatic_tax).toEqual({ enabled: true });
   });
 
@@ -290,7 +320,26 @@ describe("buildSessionParams", () => {
     expect(params.metadata).toEqual({ holdIds: "11,12", stage: "staging" });
     // 2 x 2800 + 9900 = 15500
     expect(subtotalCents([item(), item({ unitPriceCents: 9900, quantity: 1 })])).toBe(15500);
-    expect(shippingAmount(params.shipping_options ?? [])).toEqual([0]);
+    expect(shippingAmount(params.shipping_options ?? [])).toEqual([0, EXPRESS]);
+  });
+
+  it("puts the Christmas dates above the shipping address while they apply, and nothing after", () => {
+    const shippingText = (nowSeconds: number) =>
+      buildSessionParams({
+        items: [item()],
+        holdIds: [11],
+        baseUrl: "https://shop.example.com",
+        stage: "staging",
+        nowSeconds,
+      }).custom_text?.shipping_address;
+    const at = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
+    expect(shippingText(at("2026-11-20T12:00:00Z"))).toEqual({
+      message: "Order by Dec 14 with standard shipping or Dec 18 with express to get it by Christmas.",
+    });
+    expect(shippingText(at("2026-12-16T12:00:00Z"))).toEqual({
+      message: "Order by Dec 18 with express shipping to get it by Christmas.",
+    });
+    expect(shippingText(at("2026-12-20T12:00:00Z"))).toBeUndefined();
   });
 });
 
