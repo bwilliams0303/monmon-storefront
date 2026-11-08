@@ -646,6 +646,93 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
       expect(create).not.toHaveBeenCalled();
       expect(await holdsFor([v.id])).toHaveLength(0);
     });
+
+    describe("reserving the once-only use", () => {
+      const start = (variantId: number, code: string, customer?: { id: number; email: string }) => {
+        const { stripe } = fakeStripe();
+        return startCheckout([{ variantId, quantity: 1 }], {
+          db, stripe, baseUrl, stage: "development", customer, discountCode: code,
+        });
+      };
+      const reservations = (codeId: number) =>
+        testDb.select().from(stockHolds).where(eq(stockHolds.discountCodeId, codeId));
+
+      it("lets only one of two simultaneous checkouts reserve a single-use code", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
+        const a = await makeVariant({ stock: 5 });
+        const b = await makeVariant({ stock: 5 });
+        const code = await makeCode("store_credit", { percentOff: null, amountOffCents: 500, maxRedemptions: 1 });
+
+        const results = await Promise.all([start(a.id, code.code), start(b.id, code.code)]);
+
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
+        const loser = results.find((r) => !r.ok);
+        expect(loser).toEqual({ ok: false, reason: "discount", message: DISCOUNT_INVALID_MESSAGE });
+        expect(await reservations(code.id)).toHaveLength(1);
+        // The refused checkout held no stock either.
+        expect((await holdsFor([a.id, b.id])).length).toBe(1);
+      });
+
+      it("lets only one of many simultaneous checkouts by one account use a promo code", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
+        const v = await makeVariant({ stock: 10 });
+        const code = await makeCode("promo");
+        const customer = await makeCustomer();
+
+        const results = await Promise.all([1, 2, 3, 4].map(() => start(v.id, code.code, customer)));
+
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
+        expect(await reservations(code.id)).toHaveLength(1);
+      });
+
+      it("lets two different accounts reserve the same promo code", async () => {
+        const v = await makeVariant({ stock: 5 });
+        const code = await makeCode("promo");
+        const [one, two] = [await makeCustomer(), await makeCustomer()];
+        expect((await start(v.id, code.code, one)).ok).toBe(true);
+        expect((await start(v.id, code.code, two)).ok).toBe(true);
+      });
+
+      it("reserves on one hold row of a multi-line cart", async () => {
+        const a = await makeVariant({ stock: 5 });
+        const b = await makeVariant({ stock: 5 });
+        const code = await makeCode("thank_you", { maxRedemptions: 1 });
+        const { stripe } = fakeStripe();
+        const result = await startCheckout(
+          [{ variantId: a.id, quantity: 1 }, { variantId: b.id, quantity: 1 }],
+          { db, stripe, baseUrl, stage: "development", discountCode: code.code },
+        );
+        expect(result.ok).toBe(true);
+        expect(await reservations(code.id)).toHaveLength(1);
+        expect(await holdsFor([a.id, b.id])).toHaveLength(2);
+      });
+
+      it("gives the use back when the checkout is abandoned, its hold lapses or Stripe fails", async () => {
+        const v = await makeVariant({ stock: 10 });
+        const code = await makeCode("thank_you", { maxRedemptions: 1 });
+
+        // Abandoned: released holds free the use.
+        const first = await start(v.id, code.code);
+        expect(first.ok).toBe(true);
+        if (!first.ok) return;
+        expect((await start(v.id, code.code)).ok).toBe(false);
+        await abandonCheckoutSession(first.sessionId, { db, stripe: fakeStripe().stripe });
+        expect((await start(v.id, code.code)).ok).toBe(true);
+
+        // Lapsed (the per-minute job has not swept it yet): the next start takes it over.
+        await testDb
+          .update(stockHolds)
+          .set({ expiresAt: new Date(Date.now() - 1000) })
+          .where(eq(stockHolds.discountCodeId, code.id));
+        expect((await start(v.id, code.code)).ok).toBe(true);
+
+        // Stripe failing releases the hold and so the use.
+        await testDb.update(stockHolds).set({ status: "released" }).where(eq(stockHolds.discountCodeId, code.id));
+        const failed = await startCheckout([{ variantId: v.id, quantity: 1 }], {
+          db, stripe: fakeStripe({ fail: true }).stripe, baseUrl, stage: "development", discountCode: code.code,
+        });
+        expect(failed).toEqual({ ok: false, reason: "payment" });
+        expect((await start(v.id, code.code)).ok).toBe(true);
+      });
+    });
   });
 
   it("builds the Stripe line items from database prices and tax codes", async () => {
