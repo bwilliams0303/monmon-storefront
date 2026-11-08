@@ -7,7 +7,7 @@ import { getOrderView } from "@/lib/orders/view";
 import { SHIPPABLE_PAYMENT_STATUSES, canBuyLabel } from "@/lib/orders/status";
 import type { SendEmail } from "@/lib/email";
 import { orderNumber, orderShippedEmail } from "@/lib/email/templates";
-import { ShippoError, type ShippoAddress, type ShippoClient, type ShippoPurchase } from "./shippo";
+import { ShippoError, ShippoUnknownOutcomeError, type ShippoAddress, type ShippoClient, type ShippoPurchase } from "./shippo";
 import { reportError } from "@/lib/monitoring";
 import { isTrustedLabelUrl, safeTrackingUrl } from "./links";
 import { pickRate } from "./rates";
@@ -20,6 +20,14 @@ export type LabelResult =
 
 /** A claim older than this is assumed to belong to a request that died. */
 const CLAIM_TIMEOUT_MINUTES = 5;
+
+/**
+ * Set as the order's attention reason when a purchase may have gone through but Shippo never
+ * answered. While the order is flagged with it, no label can be bought: the admin checks Shippo,
+ * then clicks "Mark as resolved".
+ */
+export const LABEL_UNCERTAIN_REASON_PREFIX = "Label purchase uncertain";
+const LABEL_UNCERTAIN_REASON = `${LABEL_UNCERTAIN_REASON_PREFIX}: Shippo did not confirm whether a label was bought for this order. Do not buy another label yet. Open your Shippo account, go to Transactions and look for this order number. If a label is there, ask the developer to attach it to this order. If there is none, click "Mark as resolved" below and then Buy label again.`;
 
 const fail = (error: string): LabelResult => ({ ok: false, error });
 
@@ -55,6 +63,10 @@ function shippoAddress(order: Order): ShippoAddress | null {
  *    purchase and a cancel can never both win (see lib/orders/cancel.ts).
  * 2. Nothing is saved until Shippo has produced a label. If the rate lookup or the
  *    purchase fails, the claim is released and the order is untouched.
+ *    If Shippo never answers the purchase (timeout, dropped connection, 5xx), the outcome is unknown:
+ *    the order is flagged `LABEL_UNCERTAIN_REASON_PREFIX` and cannot buy again until an admin has
+ *    checked Shippo and resolved the flag. Shippo calls abort well before the Lambda timeout, so
+ *    this path always runs.
  * 3. The Shippo transaction id is saved the moment the purchase succeeds, while the
  *    order is still `unfulfilled`. If anything after that fails, a retry finds the id and
  *    only re-reads that transaction from Shippo: it never buys a second label.
@@ -77,6 +89,7 @@ export async function buyLabel(
         inArray(orders.paymentStatus, [...SHIPPABLE_PAYMENT_STATUSES]),
         afterCancelWindow(),
         isNull(orders.cancelClaimedAt),
+        sql`not (${orders.needsAttention} and coalesce(${orders.attentionReason}, '') like ${`%${LABEL_UNCERTAIN_REASON_PREFIX}%`})`,
         or(
           isNull(orders.labelClaimedAt),
           lt(orders.labelClaimedAt, sql`now() - make_interval(mins => ${CLAIM_TIMEOUT_MINUTES})`),
@@ -94,6 +107,11 @@ export async function buyLabel(
     if (!row) return fail("That order could not be found.");
     const eligible = canBuyLabel(row.order, new Date(row.dbNow));
     if (!eligible.ok) return fail(eligible.reason);
+    if (row.order.needsAttention && row.order.attentionReason?.includes(LABEL_UNCERTAIN_REASON_PREFIX)) {
+      return fail(
+        "An earlier label purchase for this order did not finish and may have bought a label. Check Shippo first (see the red box on this order), then click Mark as resolved.",
+      );
+    }
     return fail(
       "A label for this order is already being bought. Wait a minute, then refresh the page.",
     );
@@ -147,7 +165,16 @@ export async function buyLabel(
         );
       }
 
-      purchase = await shippo.buyLabel(rate.id, orderNumber(claimed));
+      try {
+        purchase = await shippo.buyLabel(rate.id, orderNumber(claimed));
+      } catch (error) {
+        if (!(error instanceof ShippoUnknownOutcomeError)) throw error;
+        await flagUncertain(orderId, db);
+        reportError(error, { label: `LABEL PURCHASE UNCERTAIN: order ${orderId}` });
+        return fail(
+          "Shippo did not confirm the label. It may or may not have been bought. Do not click Buy label again: check your Shippo account for this order number first (see the red box on this order).",
+        );
+      }
       if (purchase.status === "ERROR") {
         const detail = purchase.messages.slice(0, 2).join(" ");
         return fail(`Shippo could not create the label. ${detail} Nothing was charged.`.trim());
@@ -230,6 +257,18 @@ export async function buyLabel(
     };
   }
   return { ok: true, message: "Label bought. The customer has been emailed their tracking link." };
+}
+
+/** Appends the uncertain-purchase reason and flags the order. Never throws: the caller is already failing. */
+async function flagUncertain(orderId: number, db: Db) {
+  await db
+    .update(orders)
+    .set({
+      needsAttention: true,
+      attentionReason: sql`case when ${orders.attentionReason} is null or ${orders.attentionReason} = '' then ${LABEL_UNCERTAIN_REASON} else ${orders.attentionReason} || ' ' || ${LABEL_UNCERTAIN_REASON} end`,
+    })
+    .where(eq(orders.id, orderId))
+    .catch((error) => reportError(error, { label: `Could not flag uncertain label purchase: order ${orderId}` }));
 }
 
 function pendingMessage(purchase: ShippoPurchase): string {

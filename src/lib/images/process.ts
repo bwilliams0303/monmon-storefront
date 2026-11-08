@@ -1,5 +1,5 @@
 import "server-only";
-import sharp, { type Metadata } from "sharp";
+import type { Metadata } from "sharp";
 
 /** Widths of the three stored variants (url_400, url_800, url_1600). */
 export const VARIANT_WIDTHS = [400, 800, 1600] as const;
@@ -53,6 +53,9 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
     );
   }
 
+  // Loaded here, not at the top of the file, so a missing native binary fails this upload alone
+  // instead of breaking every module that imports this one.
+  const { default: sharp } = await import("sharp");
   const open = () =>
     sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS, failOn: "error" });
 

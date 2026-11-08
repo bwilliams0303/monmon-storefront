@@ -3,10 +3,20 @@ import { SHIP_FROM } from "./config";
 import type { ShippoRate } from "./rates";
 
 const BASE_URL = "https://api.goshippo.com";
-const TIMEOUT_MS = 25_000;
+// The server Lambda times out at 45 s (infra/web.ts). Buying a label is a rates lookup plus a purchase,
+// so even both at their limits (10 s + 20 s) finish with time to spare, and a slow Shippo is aborted
+// here instead of leaving the Lambda to be killed mid-purchase.
+const TIMEOUT_MS = 10_000;
+const PURCHASE_TIMEOUT_MS = 20_000;
 
 /** A Shippo failure with a message that is safe and useful to show an admin. */
 export class ShippoError extends Error {}
+
+/**
+ * The request may have reached Shippo but we never got a clear answer (timeout, dropped connection,
+ * a 5xx reply). For a purchase this means a label may have been bought: never retry blindly.
+ */
+export class ShippoUnknownOutcomeError extends ShippoError {}
 
 export type ShippoAddress = {
   name: string;
@@ -93,19 +103,22 @@ function toPurchase(raw: Json): ShippoPurchase {
 
 /** Thin REST client for the few Shippo endpoints we use. `fetchFn` is injectable for tests. */
 export function createShippoClient(token: string, fetchFn: typeof fetch = fetch): ShippoClient {
-  async function request(path: string, body?: Json): Promise<Json> {
+  async function request(path: string, body?: Json, timeoutMs = TIMEOUT_MS): Promise<Json> {
     let response: Response;
     try {
       response = await fetchFn(`${BASE_URL}${path}`, {
         method: body ? "POST" : "GET",
         headers: { Authorization: `ShippoToken ${token}`, "Content-Type": "application/json" },
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
-      throw new ShippoError("Could not reach Shippo. Check the connection and try again.");
+      throw new ShippoUnknownOutcomeError("Could not reach Shippo. Check the connection and try again.");
     }
     const json = (await response.json().catch(() => ({}))) as Json;
+    if (response.status >= 500) {
+      throw new ShippoUnknownOutcomeError(`Shippo had a problem and returned an error (${response.status}).`);
+    }
     if (!response.ok) {
       const detail = typeof json.detail === "string" ? json.detail : "";
       throw new ShippoError(
@@ -149,12 +162,11 @@ export function createShippoClient(token: string, fetchFn: typeof fetch = fetch)
     },
     async buyLabel(rateId, metadata) {
       return toPurchase(
-        await request("/transactions/", {
-          rate: rateId,
-          label_file_type: "PDF_4x6",
-          async: false,
-          metadata,
-        }),
+        await request(
+          "/transactions/",
+          { rate: rateId, label_file_type: "PDF_4x6", async: false, metadata },
+          PURCHASE_TIMEOUT_MS,
+        ),
       );
     },
     async getTransaction(transactionId) {
