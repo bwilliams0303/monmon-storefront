@@ -20,6 +20,14 @@ export function createPool(connectionString: string): Pool {
     neonConfig.useSecureWebSocket = false;
     neonConfig.pipelineTLS = false;
     neonConfig.pipelineConnect = false;
+  } else {
+    // Only localhost may drop TLS. neonConfig is global, so a local pool made earlier in the same
+    // process (tests, scripts) must not leak its plain-ws settings into a real one. The wss
+    // tunnel is what encrypts the connection (the driver turns Postgres-level SSL off on purpose).
+    neonConfig.useSecureWebSocket = true;
+    neonConfig.wsProxy = (h) => `${h}/v2`;
+    neonConfig.pipelineTLS = false;
+    neonConfig.pipelineConnect = "password";
   }
   return new Pool({ connectionString });
 }
