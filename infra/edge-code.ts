@@ -7,7 +7,7 @@ export const ORIGIN_VERIFY_HEADER = "x-monmon-origin-verify";
 export const CLIENT_IP_HEADER = "x-monmon-client-ip";
 
 /** Same value as src/lib/security-headers.ts (a test keeps them equal). */
-export const HSTS_VALUE = "max-age=31536000; includeSubDomains";
+export const HSTS_VALUE = "max-age=31536000";
 
 /**
  * Body of the viewer-request function (SST puts it first inside `handler(event)`).
