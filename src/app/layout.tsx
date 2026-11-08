@@ -61,7 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <StickyTopBars>
           <AnnouncementBar
             storeClosed={isStoreClosed()}
-            message={`Free standard shipping on orders of ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")} or more`}
+            message={`Free standard shipping from ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
           />
           {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
           <WelcomeOffer />
