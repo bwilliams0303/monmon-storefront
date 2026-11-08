@@ -220,7 +220,8 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
             Create a promo code
           </h3>
           <p className="mb-3 text-sm text-ink-600">
-            Customers must be signed in to use a promo code, and each account can use it once.
+            Customers must be signed in to use a promo code, and each account can use it once. Codes
+            never take money off items that are on sale; store credit codes are the one exception.
           </p>
           <ActionForm action={createDiscountAction} resetOnSuccess className="space-y-4">
             <Field label="Code" name="code" hint="Letters and numbers only, like SPRING10. Customers can type it in any case.">

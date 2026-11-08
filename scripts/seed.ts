@@ -1,7 +1,7 @@
 // Seeds local development data. Idempotent: safe to run repeatedly.
 // Run with: npm run db:seed
 // Not a Next.js module: must not import server-only code.
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { createPool } from "../src/lib/db/connect.ts";
 import * as schema from "../src/lib/db/schema.ts";
@@ -54,6 +54,8 @@ type SeedProduct = {
   sizes?: readonly string[];
   skuPrefix: string;
   priceCents: number;
+  /** The crossed-out "original price"; set means the product is on sale at priceCents. */
+  compareAtCents?: number;
   /** color name -> placeholder image basename in public/seed */
   colors: Record<string, string>;
   collections: string[];
@@ -63,54 +65,68 @@ type SeedProduct = {
 
 const DEFAULT_STOCK = 20;
 
-const seedCollections = [
-  { slug: "essentials", name: "Essentials", description: "Everyday basics." },
-  { slug: "new-arrivals", name: "New Arrivals", description: "Just dropped." },
-  // Audiences: the header's shop links (AUDIENCES in src/lib/catalog/shop.ts).
+type SeedCollection = { slug: string; name: string; description: string; kind: "print" | "cut" | "other" };
+
+// kind: "cut" = who it's for (the header's shop links, AUDIENCES in src/lib/catalog/shop.ts),
+// "print" = the fabric pattern (listed in id order on the store), "other" = a plain group.
+const seedCollections: SeedCollection[] = [
+  { slug: "essentials", kind: "other", name: "Essentials", description: "Everyday basics." },
+  { slug: "new-arrivals", kind: "other", name: "New Arrivals", description: "Just dropped." },
+  // Cuts, in header order.
   {
     slug: "women",
+    kind: "cut",
     name: "Women",
     description:
-      "Smooth viscose from bamboo, finished with our signature scalloped collar. Cool against the skin, and polished enough to linger in all morning.",
+      "Smooth viscose from bamboo, finished with our signature scalloped collar. Silky-soft against the skin, and polished enough to linger in all morning.",
   },
   {
     slug: "men",
+    kind: "cut",
     name: "Men",
     description: "Silky-soft sets with a classic notch collar. Made to match the whole family.",
   },
   {
     slug: "kids",
+    kind: "cut",
     name: "Kids",
     description: "A little collar, just like mom and dad. Soft sets made to match the whole family.",
   },
   {
     slug: "baby",
+    kind: "cut",
     name: "Baby",
     description:
       "Made for skin-to-skin moments. Smooth viscose from bamboo, soft against brand-new skin, in zip rompers made for easy night changes.",
   },
-  // This season's prints (PRINT_SLUGS in src/lib/catalog/shop.ts).
-  { slug: "blossom", name: "Blossom", description: "Soft florals for her, the girls and the baby." },
-  { slug: "alpine-deer", name: "Alpine Deer", description: "Quiet deer and pines for the whole family." },
-  { slug: "pine-and-ornament", name: "Pine & Ornament", description: "Evergreen sprigs and small ornaments." },
+  {
+    slug: "dog",
+    kind: "cut",
+    name: "Dog",
+    description: "A little something for the dog in your family.",
+  },
+  // Prints.
+  { slug: "blossom", kind: "print", name: "Blossom", description: "Soft florals for her, the girls and the baby." },
+  { slug: "alpine-deer", kind: "print", name: "Alpine Deer", description: "Quiet deer and pines for the whole family." },
+  { slug: "pine-and-ornament", kind: "print", name: "Pine & Ornament", description: "Evergreen sprigs and small ornaments." },
 ];
 
 const seedProducts: SeedProduct[] = [
   {
     slug: "classic-tee",
     name: "Classic Tee",
-    description: "Midweight cotton tee with a relaxed fit.",
+    description: "A relaxed sleep tee in viscose from bamboo.",
     status: "active",
     skuPrefix: "CT",
     priceCents: 2800,
     colors: { Black: "black", White: "white" },
-    collections: ["essentials", "pine-and-ornament"],
+    collections: ["essentials"],
     stock: { "Black/XL": 0, "White/S": 1 }, // sold out; last one
   },
   {
     slug: "pocket-tee",
     name: "Pocket Tee",
-    description: "Soft garment-dyed tee with a chest pocket.",
+    description: "A silky-soft sleep tee in viscose from bamboo, with a chest pocket.",
     status: "active",
     skuPrefix: "PT",
     priceCents: 3200,
@@ -120,7 +136,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "everyday-hoodie",
     name: "Everyday Hoodie",
-    description: "Heavyweight fleece pullover hoodie.",
+    description: "A relaxed pullover hoodie in viscose from bamboo.",
     status: "active",
     skuPrefix: "EH",
     priceCents: 6400,
@@ -130,7 +146,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "crewneck-sweatshirt",
     name: "Crewneck Sweatshirt",
-    description: "Brushed-back fleece crewneck.",
+    description: "A soft crewneck pullover in viscose from bamboo.",
     status: "active",
     skuPrefix: "CS",
     priceCents: 5400,
@@ -140,7 +156,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "little-lounge-set",
     name: "Little Lounge Set",
-    description: "A soft two-piece set for kids, with a little collar like mom and dad's.",
+    description: "A soft two-piece set for kids in viscose from bamboo, with a little collar like mom and dad's.",
     status: "active",
     skuPrefix: "LL",
     priceCents: 3800,
@@ -157,17 +173,89 @@ const seedProducts: SeedProduct[] = [
     priceCents: 3400,
     colors: { White: "white", Sage: "sage" },
     sizes: BABY_SIZES,
-    collections: ["baby", "pine-and-ornament"],
+    collections: ["baby"],
   },
   {
     slug: "notch-collar-set",
     name: "Notch Collar Set",
-    description: "A relaxed long sleeve set with a classic notch collar.",
+    description: "A relaxed long sleeve set in viscose from bamboo, with a classic notch collar.",
     status: "active",
     skuPrefix: "NC",
     priceCents: 6800,
     colors: { Navy: "navy", "Heather Gray": "heather" },
+    collections: ["men"],
+  },
+  // Pine & Ornament is entirely on sale: every product in it has an original price. Each cut uses a
+  // different placeholder photo so the home page carousel has something to flip through.
+  {
+    slug: "pine-and-ornament-womens-set",
+    name: "Pine & Ornament Women's Set",
+    description: "A soft long sleeve set in viscose from bamboo, with evergreen sprigs and small ornaments.",
+    status: "active",
+    skuPrefix: "POW",
+    priceCents: 9180,
+    compareAtCents: 10800,
+    colors: { "Pine & Ornament": "sage" },
+    collections: ["women", "pine-and-ornament"],
+  },
+  {
+    slug: "pine-and-ornament-mens-set",
+    name: "Pine & Ornament Men's Set",
+    description: "A relaxed set with a classic notch collar, in viscose from bamboo with evergreen sprigs and small ornaments.",
+    status: "active",
+    skuPrefix: "POM",
+    priceCents: 9180,
+    compareAtCents: 10800,
+    colors: { "Pine & Ornament": "navy" },
     collections: ["men", "pine-and-ornament"],
+  },
+  {
+    slug: "pine-and-ornament-kids-set",
+    name: "Pine & Ornament Kids Set",
+    description: "A soft two-piece set for little ones in viscose from bamboo, with a little collar just like mom and dad's.",
+    status: "active",
+    skuPrefix: "POT",
+    priceCents: 5440,
+    compareAtCents: 6400,
+    sizes: ["2T", "3T", "4T", "5T"],
+    colors: { "Pine & Ornament": "white" },
+    collections: ["kids", "pine-and-ornament"],
+  },
+  {
+    slug: "pine-and-ornament-baby-romper",
+    name: "Pine & Ornament Baby Romper",
+    description: "A snug zip romper in viscose from bamboo, for easy night changes.",
+    status: "active",
+    skuPrefix: "POB",
+    priceCents: 4080,
+    compareAtCents: 4800,
+    sizes: BABY_SIZES,
+    colors: { "Pine & Ornament": "heather" },
+    collections: ["baby", "pine-and-ornament"],
+  },
+  // Dog bandanas: one size, triangle tie. Same prints and fabric (viscose from bamboo) as the pajamas.
+  {
+    slug: "alpine-deer-dog-bandana",
+    name: "Alpine Deer Dog Bandana",
+    description: "A triangle tie bandana for the dog in your family, in our Alpine Deer print. Made from the same viscose from bamboo as our pajamas.",
+    status: "active",
+    skuPrefix: "ADDB",
+    priceCents: 1800,
+    sizes: ["One size"],
+    colors: { "Alpine Deer": "white" },
+    collections: ["dog", "alpine-deer"],
+  },
+  {
+    slug: "pine-and-ornament-dog-bandana",
+    name: "Pine & Ornament Dog Bandana",
+    description: "A triangle tie bandana for the dog in your family, in our Pine & Ornament print. Made from the same viscose from bamboo as our pajamas.",
+    status: "active",
+    skuPrefix: "PODB",
+    priceCents: 1530,
+    compareAtCents: 1800,
+    sizes: ["One size"],
+    colors: { "Pine & Ornament": "black" },
+    collections: ["dog", "pine-and-ornament"],
   },
   {
     slug: "limited-drop-jacket",
@@ -196,7 +284,7 @@ try {
         .values(c)
         .onConflictDoUpdate({
           target: collections.slug,
-          set: { name: c.name, description: c.description },
+          set: { name: c.name, description: c.description, kind: c.kind },
         });
     }
     const collectionRows = await tx
@@ -239,6 +327,7 @@ try {
               size,
               color,
               priceCents: p.priceCents,
+              compareAtCents: p.compareAtCents ?? null,
               stock: p.stock?.[`${color}/${size}`] ?? DEFAULT_STOCK,
               position: position++,
             })
@@ -249,6 +338,7 @@ try {
                 size,
                 color,
                 priceCents: p.priceCents,
+                compareAtCents: p.compareAtCents ?? null,
                 position: position - 1,
               },
             })
@@ -276,6 +366,17 @@ try {
         });
       }
 
+      // Memberships are replaced wholesale too, so a collection dropped from this list (or added by
+      // hand) doesn't linger after a re-seed. Deleted first, so the delete can't undo the inserts.
+      const wanted = p.collections.map((slug) => collectionId.get(slug)!);
+      await tx
+        .delete(productCollections)
+        .where(
+          and(
+            eq(productCollections.productId, product.id),
+            wanted.length > 0 ? notInArray(productCollections.collectionId, wanted) : undefined,
+          ),
+        );
       for (const slug of p.collections) {
         await tx
           .insert(productCollections)

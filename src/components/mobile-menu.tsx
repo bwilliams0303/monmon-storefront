@@ -5,12 +5,13 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloseIcon, MenuIcon } from "@/components/icons";
 import { HELP_LINKS } from "@/lib/help";
-import { SHOP_LINKS } from "@/lib/nav";
+import { GIFT_GUIDE_LINK, SHOP_LINKS } from "@/lib/nav";
 
 const FOCUSABLE = "a[href], button:not([disabled])";
 
 /**
- * The small-screen menu: a button that opens a panel of links under the header.
+ * The small-screen menu: a button that opens a panel of links under the header. The header is
+ * pinned, so the panel is too; it is capped to the room under the bars and scrolls by itself.
  *
  * Keyboard and screen readers: the button says whether the menu is open (aria-expanded) and
  * which panel it controls. Opening moves focus to the first link; Escape closes the menu and
@@ -110,9 +111,14 @@ export function MobileMenu({
         id="mobile-menu"
         aria-label="Menu"
         hidden={!open}
-        className="absolute inset-x-0 top-full z-20 border-b border-line bg-linen px-6 pb-12 pt-8"
+        className="absolute inset-x-0 top-full z-20 max-h-[calc(100svh-var(--top-bars-height,0px))] overflow-y-auto overscroll-contain border-b border-line bg-linen px-6 pb-12 pt-8"
       >
         <ul className="space-y-4">
+          <li>
+            <Link href={GIFT_GUIDE_LINK.href} onClick={link} className="heading-serif block text-h3 text-christmas-red">
+              {GIFT_GUIDE_LINK.label}
+            </Link>
+          </li>
           {SHOP_LINKS.map((item) => (
             <li key={item.href}>
               <Link href={item.href} onClick={link} className="heading-serif block text-h3">

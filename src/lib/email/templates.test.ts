@@ -53,6 +53,7 @@ const items: EmailItem[] = [
     sku: "T-1",
     unitPriceCents: 2500,
     quantity: 2,
+    discountApplies: true,
     image: { url: "https://cdn.example.com/products/1/a-400.webp", alt: 'Tee "front"' },
   },
   {
@@ -64,6 +65,7 @@ const items: EmailItem[] = [
     sku: "S-1",
     unitPriceCents: 1000,
     quantity: 1,
+    discountApplies: true,
     image: null,
   },
 ];

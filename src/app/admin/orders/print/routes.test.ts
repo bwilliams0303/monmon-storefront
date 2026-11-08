@@ -24,6 +24,7 @@ const printable = (id: number, extra: Partial<PrintableOrder> = {}): PrintableOr
   customerName: "Jane",
   shippingAddress: { name: "Jane", line1: "1 Main", city: "Orem", state: "UT", postalCode: "84057", country: "US" },
   shippingRateName: "Standard shipping",
+  shippingService: "standard",
   fulfillmentStatus: "unfulfilled",
   labelUrl: null,
   items: [{ productName: "Tee", variantLabel: "Black / M", sku: `T-${id}`, quantity: 1 }],

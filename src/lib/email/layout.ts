@@ -154,7 +154,7 @@ export function emailShell({ title, preheader, sections }: ShellInput): {
 <tr><td bgcolor="${COLORS.card}" style="background:${COLORS.card};border:1px solid ${COLORS.line};padding:32px 28px 4px 28px;">
 ${parts.map((section) => section.html).join("\n")}
 </td></tr>
-<tr><td align="center" style="padding:20px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(SITE_NAME)}<br>${escapeHtml(BUSINESS_FACTS.legalName)}<br>Orem, Utah<br><a href="${escapeHtml(origin)}" style="color:${COLORS.muted};">${escapeHtml(origin.replace(/^https?:\/\//, ""))}</a></td></tr>
+<tr><td align="center" style="padding:20px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(SITE_NAME)}<br>${escapeHtml(BUSINESS_FACTS.legalName)}<br><a href="${escapeHtml(origin)}" style="color:${COLORS.muted};">${escapeHtml(origin.replace(/^https?:\/\//, ""))}</a></td></tr>
 <tr><td align="center" style="padding:12px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(NO_REPLY_NOTE)} <a href="${escapeHtml(contactFormUrl)}" style="color:${COLORS.muted};">${escapeHtml(contactFormUrl)}</a></td></tr>
 <tr><td align="center" style="padding:8px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};"><a href="${escapeHtml(privacyUrl)}" style="color:${COLORS.muted};">Privacy policy</a></td></tr>
 </table>
@@ -165,7 +165,7 @@ ${parts.map((section) => section.html).join("\n")}
 
   const text = [
     ...parts.map((section) => section.text).filter(Boolean),
-    `--\n${SITE_NAME}\n${BUSINESS_FACTS.legalName}, Orem, Utah\n${origin}\n\n${NO_REPLY_NOTE} ${contactFormUrl}\n\nPrivacy policy: ${privacyUrl}`,
+    `--\n${SITE_NAME}\n${BUSINESS_FACTS.legalName}\n${origin}\n\n${NO_REPLY_NOTE} ${contactFormUrl}\n\nPrivacy policy: ${privacyUrl}`,
   ].join("\n\n");
 
   return { html, text: `${text}\n` };

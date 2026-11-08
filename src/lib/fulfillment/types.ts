@@ -1,3 +1,4 @@
+import type { ShippingService } from "@/lib/shipping/service";
 import type { FulfillmentStatus } from "@/lib/orders/status";
 
 export type PrintableItem = {
@@ -23,6 +24,7 @@ export type PrintableOrder = {
     country?: string;
   } | null;
   shippingRateName: string | null;
+  shippingService: ShippingService;
   fulfillmentStatus: FulfillmentStatus;
   labelUrl: string | null;
   items: PrintableItem[];

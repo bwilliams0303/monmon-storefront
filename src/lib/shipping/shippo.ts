@@ -66,6 +66,7 @@ function toRate(raw: Json): ShippoRate {
     id: String(raw.object_id),
     provider: String(raw.provider ?? ""),
     service: String(service?.name ?? ""),
+    ...(typeof service?.token === "string" ? { token: service.token } : {}),
     amountCents: Math.round(Number.parseFloat(String(raw.amount)) * 100),
     estimatedDays: typeof raw.estimated_days === "number" ? raw.estimated_days : null,
   };

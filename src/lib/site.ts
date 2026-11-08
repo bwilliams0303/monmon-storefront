@@ -1,7 +1,7 @@
 /** The store name, as written in the brand guide (docs/brand/README.md). */
 export const SITE_NAME = "Mon Mon";
 
-export const SITE_DESCRIPTION = "Matching family pajamas, made for slow mornings and soft nights.";
+export const SITE_DESCRIPTION = "Matching family pajamas in viscose from bamboo, made for slow mornings and soft nights.";
 
 const FALLBACK_SITE_URL = "http://localhost:3000";
 

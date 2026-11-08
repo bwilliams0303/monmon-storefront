@@ -12,12 +12,15 @@ export function BrandPhoto({
   sizes,
   priority = false,
   className = "",
+  noteOnRight = false,
 }: {
   name: BrandPhotoName;
   /** next/image sizes, e.g. "(min-width: 1024px) 50vw, 100vw". */
   sizes: string;
   priority?: boolean;
   className?: string;
+  /** Dev/staging shot note only: sit in the right half from lg up, clear of text laid over the left. */
+  noteOnRight?: boolean;
 }) {
   const photo = BRAND_PHOTOS[name];
   if (photo.src) {
@@ -31,7 +34,11 @@ export function BrandPhoto({
   return (
     <div className={`relative flex items-center justify-center overflow-hidden bg-photo p-6 ${className}`}>
       {showNote ? (
-        <p className="max-w-xs text-center text-[11px] uppercase leading-5 tracking-[0.14em] text-stone">
+        <p
+          className={`max-w-xs text-center text-[11px] uppercase leading-5 tracking-[0.14em] text-stone ${
+            noteOnRight ? "sm:max-lg:self-start lg:ml-auto lg:w-1/2 lg:max-w-none" : ""
+          }`}
+        >
           Photo: {photo.note}
         </p>
       ) : null}

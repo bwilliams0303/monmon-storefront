@@ -18,6 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "../orders/status.ts";
 import { RETURN_REASONS, RETURN_RESOLUTIONS } from "../returns/reasons.ts";
+import type { ShippingService } from "../shipping/service.ts";
 
 /**
  * Stripe product tax code for clothing ("Clothing and footwear - General").
@@ -88,7 +89,10 @@ export const variants = pgTable(
     sku: text("sku").notNull().unique(),
     size: text("size").notNull(),
     color: text("color").notNull(),
+    /** What is charged. */
     priceCents: integer("price_cents").notNull(),
+    /** The "original price" shown crossed out. Set means the variant is on sale; null means full price. */
+    compareAtCents: integer("compare_at_cents"),
     /** On-hand units not yet sold. Holds are tracked separately in stock_holds. */
     stock: integer("stock").notNull().default(0),
     position: integer("position").notNull().default(0),
@@ -98,6 +102,10 @@ export const variants = pgTable(
     index("variants_product_id_idx").on(t.productId),
     check("variants_stock_nonnegative", sql`${t.stock} >= 0`),
     check("variants_price_nonnegative", sql`${t.priceCents} >= 0`),
+    check(
+      "variants_compare_at_above_price",
+      sql`${t.compareAtCents} is null or ${t.compareAtCents} > ${t.priceCents}`,
+    ),
   ],
 );
 
@@ -126,9 +134,19 @@ export const images = pgTable(
   ],
 );
 
+/**
+ * What a collection is for. A print is a fabric pattern (Alpine Deer), a cut is who it is made for
+ * (Men, Baby; the fixed list in src/lib/catalog/shop.ts), and anything else is a plain group
+ * (Essentials, New Arrivals).
+ */
+export const COLLECTION_KINDS = ["print", "cut", "other"] as const;
+export type CollectionKind = (typeof COLLECTION_KINDS)[number];
+export const collectionKind = pgEnum("collection_kind", COLLECTION_KINDS);
+
 export const collections = pgTable("collections", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
+  kind: collectionKind("kind").notNull().default("other"),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   createdAt: createdAt(),
@@ -213,6 +231,8 @@ export const orders = pgTable(
     currency: text("currency").notNull().default("usd"),
     shippingAddress: jsonb("shipping_address").$type<ShippingAddress>(),
     shippingRateName: text("shipping_rate_name"),
+    /** Which shipping service the customer paid for; decides which Shippo rate the label uses. */
+    shippingService: text("shipping_service").$type<ShippingService>().notNull().default("standard"),
     trackingNumber: text("tracking_number"),
     trackingUrl: text("tracking_url"),
     labelUrl: text("label_url"),
@@ -267,6 +287,7 @@ export const orders = pgTable(
     index("orders_needs_attention_idx")
       .on(t.needsAttention)
       .where(sql`${t.needsAttention}`),
+    check("orders_shipping_service_valid", sql`${t.shippingService} IN ('standard', 'express')`),
   ],
 );
 
@@ -311,6 +332,11 @@ export const orderItems = pgTable(
     sku: text("sku").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     quantity: integer("quantity").notNull(),
+    /**
+     * False for a sale item on an order whose discount code skipped sale items, so the order's
+     * discount is shared only between the lines where this is true (src/lib/returns/amounts.ts).
+     */
+    discountApplies: boolean("discount_applies").notNull().default(true),
   },
   (t) => [
     index("order_items_order_id_idx").on(t.orderId),

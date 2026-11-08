@@ -8,9 +8,9 @@ import { ShippoError, type ShippoClient, type ShippoPurchase } from "./shippo";
 import type { ShippoRate } from "./rates";
 
 const RATES: ShippoRate[] = [
-  { id: "rate_priority", provider: "USPS", service: "Priority Mail", amountCents: 900, estimatedDays: 2 },
+  { id: "rate_priority", provider: "USPS", service: "Priority Mail", token: "usps_priority", amountCents: 900, estimatedDays: 2 },
   { id: "rate_ups", provider: "UPS", service: "Ground", amountCents: 600, estimatedDays: 4 },
-  { id: "rate_ga", provider: "USPS", service: "Ground Advantage", amountCents: 550, estimatedDays: 4 },
+  { id: "rate_ga", provider: "USPS", service: "Ground Advantage", token: "usps_ground_advantage", amountCents: 550, estimatedDays: 4 },
 ];
 
 // These tests commit real rows (concurrent claims cannot share a rolled-back
@@ -103,7 +103,9 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
         return options.rates ?? RATES;
       }),
       getRate: vi.fn(async () => RATES[2]),
-      buyLabel: vi.fn(async () => {
+      buyLabel: vi.fn(async (rateId: string, metadata: string) => {
+        void rateId;
+        void metadata;
         await new Promise((resolve) => setTimeout(resolve, options.delayMs ?? 0));
         return success(`tx_${run}_new${++counter}`);
       }),
@@ -178,6 +180,40 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(result).toMatchObject({ ok: false });
     expect(shippo.getRates).not.toHaveBeenCalled();
     expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
+  });
+
+  it("buys USPS Priority Mail for an express order, even though Ground Advantage is cheaper", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ shippingService: "express" });
+    const { shippo, deps } = setup();
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result.ok).toBe(true);
+    expect(shippo.buyLabel.mock.calls[0][0]).toBe("rate_priority");
+    expect((await reload(order.id)).labelService).toBe("Priority Mail");
+  });
+
+  it("refuses an express order when Shippo has no Priority Mail rate, and buys nothing", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ shippingService: "express" });
+    const { shippo, deps } = setup({ rates: RATES.filter((rate) => rate.id !== "rate_priority") });
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toContain("no USPS Priority Mail rate");
+    expect(shippo.buyLabel).not.toHaveBeenCalled();
+    expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
+  });
+
+  it("buys USPS Ground Advantage for a standard order", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, deps } = setup();
+
+    expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
+    expect(shippo.buyLabel.mock.calls[0][0]).toBe("rate_ga");
   });
 
   it("never buys from a carrier other than USPS or UPS", async () => {

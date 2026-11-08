@@ -1,6 +1,17 @@
 import { AUDIENCES } from "@/lib/catalog/shop";
 import { HELP_LINKS } from "@/lib/help";
 
+/**
+ * TEMPORARY holiday link, shown first in the header and at the top of the phone menu, in Christmas
+ * Red (the only place that colour is used). It opens the shop with the Pine & Ornament print
+ * filter on (see parseListingParams). Delete this constant, its two uses (site-header.tsx,
+ * mobile-menu.tsx) and the `christmas-red` token after the holidays.
+ */
+export const GIFT_GUIDE_LINK = {
+  href: "/collections/all?print=pine-and-ornament",
+  label: "Gift Guide - 15% Off",
+} as const;
+
 /** The header's shop links, in this order. Each audience is a collection managed at /admin/collections. */
 export const SHOP_LINKS = [
   { href: "/collections/all", label: "Shop all" },
@@ -15,6 +26,7 @@ export const FOOTER_COLUMNS = [
     title: "Mon Mon",
     links: [
       { href: "/about", label: "Our story" },
+      { href: "/details", label: "In the details" },
       { href: "/policies/privacy", label: "Privacy" },
       { href: "/policies/cookies", label: "Cookies" },
       { href: "/policies/terms", label: "Terms" },

@@ -51,6 +51,7 @@ const storefront = [
   ["search with results", "/search?q=tee"],
   ["search without results", "/search?q=zzzzqqqq"],
   ["about", "/about"],
+  ["in the details", "/details"],
   ["privacy policy", "/policies/privacy"],
   ["returns policy", "/policies/returns"],
   ["shipping policy", "/policies/shipping"],
@@ -91,6 +92,7 @@ for (const [name, path] of [
   ["product page, set", "/products/little-lounge-set"],
   ["search", "/search?q=tee"],
   ["about", "/about"],
+  ["in the details", "/details"],
 ] as const) {
   test(`axe: ${name} on a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });

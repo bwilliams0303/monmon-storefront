@@ -109,6 +109,34 @@ describe("variantSchema", () => {
     expect(variantSchema.safeParse({ ...good, sku: "has space" }).success).toBe(false);
   });
 
+  describe("original price (optional)", () => {
+    it("is null when left blank or missing", () => {
+      expect(variantSchema.parse(good).compareAt).toBeNull();
+      expect(variantSchema.parse({ ...good, compareAt: "  " }).compareAt).toBeNull();
+    });
+
+    it("turns dollars into cents when it is higher than the price", () => {
+      expect(variantSchema.parse({ ...good, price: "91.80", compareAt: "$108" }).compareAt).toBe(10800);
+    });
+
+    it("says in plain words when it is not higher than the price", () => {
+      for (const compareAt of ["28.00", "20", "28"]) {
+        const result = variantSchema.safeParse({ ...good, compareAt });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues[0]).toMatchObject({
+          path: ["compareAt"],
+          message: "The original price must be higher than the price.",
+        });
+      }
+    });
+
+    it("rejects something that is not a price", () => {
+      const result = variantSchema.safeParse({ ...good, compareAt: "lots" });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0].path).toEqual(["compareAt"]);
+    });
+  });
+
   it("reads the stock the page was loaded with, if sent", () => {
     expect(variantSchema.parse({ ...good, stockWas: "9" }).stockWas).toBe(9);
     expect(variantSchema.parse(good).stockWas).toBeUndefined();

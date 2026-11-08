@@ -1,0 +1,133 @@
+---
+name: Mon Mon
+colors:
+  warm-white: "#fbf8f1"
+  cream: "#f7f3ea"
+  linen: "#f4eee0"
+  oat: "#efeadf"
+  photo: "#ece6da"
+  olive: "#556037"
+  olive-deep: "#3e4730"
+  moss: "#49513f"
+  sage: "#79816b"
+  stone: "#6b6550"
+  lemon: "#eed084"
+  lemon-soft: "#f4e5c0"
+  christmas-red: "#a5282b"
+  line: "#e6dfd0"
+  line-strong: "#d9d1bf"
+typography:
+  display:
+    fontFamily: "Cormorant Garamond, Georgia, serif"
+    fontSize: 64px
+    fontWeight: 500
+    lineHeight: 68px
+  headline:
+    fontFamily: "Cormorant Garamond, Georgia, serif"
+    fontSize: 36px
+    fontWeight: 500
+    lineHeight: 42px
+  body:
+    fontFamily: "Jost, system-ui, sans-serif"
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 26px
+  label:
+    fontFamily: "Jost, system-ui, sans-serif"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 16px
+    letterSpacing: 0.14em
+rounded:
+  button: 4px
+  pill: 999px
+components:
+  button-primary:
+    backgroundColor: "{colors.olive}"
+    textColor: "{colors.warm-white}"
+    rounded: "{rounded.button}"
+    height: 48px
+  button-primary-hover:
+    backgroundColor: "{colors.olive-deep}"
+  badge:
+    backgroundColor: "{colors.lemon-soft}"
+    textColor: "{colors.moss}"
+    rounded: "{rounded.pill}"
+---
+
+# Design System: Mon Mon
+
+## Overview
+
+**Creative North Star: "Everything should look like the logo."** Lots of warm white space, one quiet green, a little lemon. It should feel like a high-end sleepwear house: soft, careful and quietly confident.
+
+This file is a summary for design tools. The sources are the owner's "Mon Mon Style Guide v4" and `docs/brand/USAGE.md`.
+
+**The warm palette is deliberate.** Warm white and Cormorant are the brand, not a default. Don't flag them as generic or replace them unless the owner has asked for a new direction.
+
+### Where the code intentionally differs from the style guide
+
+Keep the code's version. Don't "correct" these back:
+
+| Item | Style guide | Code | Why |
+|---|---|---|---|
+| Stone | `#6E6852` | `#6b6550` | Needed for AA contrast on Photo and Lemon Soft |
+| Header logo | Full logo | Typeset `<Logo />` | `USAGE.md`: don't change or swap it |
+| Wordmark spacing | About 0.18em | 0.32em | `USAGE.md`: don't touch `.wordmark` |
+| Home page: dark hero | Mostly warm white | The home page opens on a full-width Olive Deep panel, then Olive, Linen and Warm White bands | Owner approved 2026-11-07 ("lights down": night to morning) |
+| Home page: big lemon | One small lemon accent | A very large lemon in the hero, cropped by the panel edge | Owner approved 2026-11-07 |
+| /details: same dark-to-light bands | Mostly warm white | `/details` opens on Olive Deep (no lemon), then Olive (fabric), Linen (collars) and Warm White (rompers, close) | Owner request 2026-11-07: "similar conventions as the homepage" |
+| /details: large display type | 64px display at most | Headline up to 120px, section headings and closing line up to 88px | Same request |
+| Home page: large display type | 64px display at most, rarely | Hero headline up to 120px, print names and "In the details" up to 112px; the closing "Our story" heading is a normal 44px | Owner approved 2026-11-07 |
+
+## Colors
+
+One green, one lemon. The rough balance is 80% warm white and cream, 15% green and 5% lemon.
+
+- **Warm White** is the page. It's never stark white and never heavy cream.
+- **Linen** separates the header, the footer and the odd band. **Cream** and **Oat** are for quiet panels.
+- **Olive** is the brand ink: headings, links, buttons, the announcement bar and the join band.
+- **Moss** is body text. **Stone** is muted text. **Sage** is for icons, field borders and dividers, and for text only at 24px and up.
+- **The One Lemon Rule:** lemon appears once per layout, as a small accent fill. It's never text.
+- **Christmas Red** (`#a5282b`) is for the temporary "Gift Guide - 15% Off" nav link and for sale prices (the price charged, with the crossed-out original in Stone on its right). It is text on a light surface (Linen 6.2:1, Warm White 6.7:1), never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill, because red does not read on Olive. The Gift Guide link goes away after the holidays.
+
+## Typography
+
+**Two fonts, no tricks.** Cormorant Garamond for headings and the wordmark, Jost for everything else.
+
+- Headings are sentence case, Medium weight and never italic.
+- Jost is Regular, with 500 only for a word of emphasis.
+- Small capitals are only for eyebrows, navigation, badges, tags and footer column titles.
+
+## Elevation
+
+Flat. Depth comes from tonal layers and hairlines. **The No-Shadow Rule:** no drop shadows and no gradients.
+
+The welcome popup and its banner have no shadows (owner confirmed 2026-11-07); the popup reads against the dimmed page by its border and the backdrop. Open question for the owner: the admin orders screens still use shadows.
+
+## Components
+
+Use the classes listed in `docs/brand/USAGE.md`: `.btn-primary`, `.btn-secondary`, `.btn-light`, `.tag`, `.chip`, `.badge`, `.input`, `.card`, `.photo-frame`, `.heading-serif`, `.label-caps`, `.link-caps` and `.nav-caps`.
+
+Motion answers a person's action, such as a hover colour or opening a menu. Respect `prefers-reduced-motion`.
+
+The one exception is the home print carousels, which change photo by themselves (about every 4.5 seconds, soft crossfade). They only run while on screen, pause on hover and focus, have a 44px pause button and previous and next buttons, and do not move at all with reduced motion.
+
+## Layout
+
+- **The Empty Space Rule:** if a layout feels full, take something out.
+- The page width is 1280px, with 16px gutters on phones and 32px from `sm` up.
+- Sections sit about 96 to 120px apart on desktop and about 64px on phones.
+- The homepage order is: announcement bar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", "Our story" (a small picture beside a short piece of the About story and a "Learn more" link), email sign-up, footer. The print bands come in the order of `PRINT_ORDER` (`src/lib/catalog/shop.ts`) and the price in each band follows the photo on show.
+- `/details` ("In the details", linked from the home cards and the footer): Olive Deep opening with the headline, then Olive (viscose from bamboo, with a quiet cotton / synthetics comparison), Linen (collars), Warm White (zip rompers) and the close. Its copy is in `src/lib/details-content.ts`.
+- The hero is `HolidayHero` (a lemon hanging from a bough, until the end of December). It is compact on purpose (about 520px tall at 1440, no viewport-height minimum); the owner found the first version too big and empty (2026-11-07). Swap it back to `NightHero` with one line in `src/app/page.tsx`.
+- **The header is pinned.** The announcement bar, the account-offer banner and the navbar stay at the top while the page scrolls (`src/components/sticky-top-bars.tsx`). The navbar is opaque Linen with its hairline and no shadow. On large screens its logo row is 64px (plus the links row), about 136px in all with the announcement bar; phones are 36px + 64px.
+- Image-heavy and text-light: no empty sections, repeated taglines or fake press logos.
+
+## Do's and Don'ts
+
+- **Do** keep 44px touch targets and the 2px Olive focus ring.
+- **Do** use real photos with faces cropped out or turned away.
+- **Don't** use italics, script fonts, shadows, gradients or a third font.
+- **Don't** put the logo on a busy photo, recolor the lemon or outline it.
+- **Don't** fade text with opacity or use Sage for small text.

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { HolidayShippingNote } from "@/components/holiday-shipping-note";
 import { ProductGrid } from "@/components/product-grid";
 import { SORT_OPTIONS, type ListingSearchParams } from "@/lib/catalog/schemas";
 import type { ShopTaxonomy } from "@/lib/catalog/types";
@@ -25,6 +26,7 @@ export function CatalogListing({
   taxonomy,
   params,
   audienceFilter = false,
+  note,
   children,
 }: {
   title: string;
@@ -37,6 +39,8 @@ export function CatalogListing({
   params: ListingSearchParams;
   /** Offer Women/Men/Kids/Baby chips (Shop all). */
   audienceFilter?: boolean;
+  /** Shown under the intro (e.g. an offer that applies to this page). */
+  note?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const view = buildListingView(products, taxonomy, params, { audienceFilter });
@@ -56,6 +60,8 @@ export function CatalogListing({
           <div className="min-w-0 flex-1 basis-80">
             <h1 className="heading-serif text-[40px] leading-[1.05] sm:text-[52px]">{title}</h1>
             {intro ? <p className="mt-3 max-w-xl text-stone">{intro}</p> : null}
+            {note}
+            <HolidayShippingNote />
           </div>
           <p className="text-[13px] text-stone">{itemsLabel(view.items.length)}</p>
         </div>
@@ -82,6 +88,10 @@ export function CatalogListing({
                   </Link>
                 ))}
               </>
+            ) : null}
+            {showPrints && view.audienceOptions.length > 1 ? (
+              // Decorative. A hairline between prints and audiences; on phones it is a line break instead.
+              <span aria-hidden="true" className="mx-1 w-px self-stretch bg-line-strong max-sm:m-0 max-sm:h-0 max-sm:w-full max-sm:self-auto" />
             ) : null}
             {view.audienceOptions.length > 1
               ? view.audienceOptions.map((audience) => {

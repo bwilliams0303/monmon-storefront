@@ -1,14 +1,16 @@
 import type { BrandPhotoName } from "@/lib/brand-photos";
-import type { AudienceSlug } from "./shop";
+import { AUDIENCES, type AudienceSlug } from "./shop";
 
 /**
- * Copy for the "Fit & fabric" panel on the Women, Men, Kids and Baby pages.
+ * Copy for the "Fit & fabric" panel on the Women, Men, Kids, Baby and Dog pages.
  *
  * Only facts the owner has confirmed are filled in. A `null` row is not shown on the page.
  *
- * Fabric, fit, safety and care wording follows the Fabric & care page (/help/fabric-care). Adult and
- * baby sets are viscose from bamboo; kids' sets are flame-resistant fabric, so they carry no
- * viscose "feel" note. Baby rompers fit snugly and are not flame resistant.
+ * Fabric, fit, safety and care wording follows the Fabric & care page (/help/fabric-care). All
+ * clothing, and the dog bandanas, are viscose from bamboo (owner, 2026-11-07). Kids' sets are flame
+ * resistant, made to meet US children's sleepwear safety requirements, and have a relaxed fit (owner,
+ * 2026-11-07). Baby rompers fit snugly and are not flame resistant (the required snug-fit disclosure).
+ * Adults and dog bandanas make no flame claim.
  *
  * TODO (owner): provide the exact fiber content (e.g. the % viscose from bamboo and spandex) from
  * the garment label. Replace the fabric text below with it.
@@ -16,23 +18,25 @@ import type { AudienceSlug } from "./shop";
 export type AudienceContent = {
   fitPhoto: BrandPhotoName;
   familyPhoto: BrandPhotoName;
-  /** How the pajamas fit, before the size range. */
-  fitStyle: "Relaxed through the body" | "Snug fit";
+  /** How the item fits, before the size range. */
+  fitStyle: "Relaxed through the body" | "Snug fit" | "Triangle tie bandana" | null;
   /**
    * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Unknown for now. Copy it from the
    * garment's fiber-content label. Say "viscose (or rayon) made from bamboo", never just "bamboo
    * fabric" (FTC rule), and add no eco, antibacterial or "natural" claims.
    */
   fabricContent: string | null;
-  /** The line under the fabric content describing how it feels; null when it doesn't apply (kids' flame-resistant fabric). */
+  /** The line under the fabric content describing how it feels; null when it doesn't apply. */
   fabricNote: string | null;
   /** Care instructions. */
   care: string | null;
   /** Children's and baby sleepwear safety note (flame resistance, snug fit). */
   safety: string | null;
+  /** True when there is no fabric fact to show yet: the Fabric row is left out instead of a generic feel line. */
+  noFabricRow?: true;
 };
 
-export const FABRIC_FEEL = "Cool, smooth and breathable: you'll feel the difference the moment you slip it on.";
+export const FABRIC_FEEL = "Silky-soft and breathable: you'll feel the difference the moment you slip it on.";
 const CARE = "Machine wash cold, inside out, on a gentle cycle. Hang or lay flat to dry, or tumble dry on low.";
 
 export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
@@ -58,10 +62,10 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     fitPhoto: "fitKids",
     familyPhoto: "familyKids",
     fitStyle: "Relaxed through the body",
-    fabricContent: "Flame-resistant fabric",
-    fabricNote: null,
+    fabricContent: "Viscose from bamboo",
+    fabricNote: FABRIC_FEEL,
     care: CARE,
-    safety: "Flame resistant, as required for children's sleepwear.",
+    safety: "Flame resistant. Made to meet US children's sleepwear safety requirements.",
   },
   baby: {
     fitPhoto: "fitBaby",
@@ -73,18 +77,29 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     safety:
       "Fits snugly for safety. Choose your baby's true size and don't size up. Not flame resistant. Loose-fitting garments are more likely to catch fire.",
   },
+  // Same prints and same fabric as the pajamas, so the fabric and care match. No flame claim.
+  dog: {
+    fitPhoto: "fitDog",
+    familyPhoto: "familyDog",
+    fitStyle: "Triangle tie bandana",
+    fabricContent: "Viscose from bamboo",
+    fabricNote: FABRIC_FEEL,
+    care: CARE,
+    safety: null,
+  },
 };
 
 export const EXCHANGES = "If the size isn't quite right, exchange it for store credit.";
 
+/** True for the slugs of the fixed cut list (Women, Men, Kids, Baby, Dog). */
 export function isAudienceSlug(slug: string): slug is AudienceSlug {
-  return slug in AUDIENCE_CONTENT;
+  return AUDIENCES.some((a) => a.slug === slug);
 }
 
 /** ["S", "M", "L", "XL"] -> "Sizes S–XL". Sizes stay in the variants' own order. */
 export function sizeRangeLabel(sizes: readonly string[]): string | null {
   if (sizes.length === 0) return null;
-  if (sizes.length === 1) return `Size ${sizes[0]}`;
+  if (sizes.length === 1) return /size/i.test(sizes[0]) ? sizes[0] : `Size ${sizes[0]}`;
   return `Sizes ${sizes[0]}–${sizes[sizes.length - 1]}`;
 }
 
@@ -94,12 +109,14 @@ export type FitRow = { label: string; value: string; note?: string };
 export function fitAndFabricRows(slug: AudienceSlug, sizes: readonly string[]): FitRow[] {
   const content = AUDIENCE_CONTENT[slug];
   const range = sizeRangeLabel(sizes);
-  const rows: FitRow[] = [
-    content.fabricContent
-      ? { label: "Fabric", value: content.fabricContent, ...(content.fabricNote ? { note: content.fabricNote } : {}) }
-      : { label: "Fabric", value: FABRIC_FEEL },
-    { label: "Fit", value: range ? `${content.fitStyle}. ${range}.` : `${content.fitStyle}.` },
-  ];
+  const rows: FitRow[] = [];
+  if (content.fabricContent) {
+    rows.push({ label: "Fabric", value: content.fabricContent, ...(content.fabricNote ? { note: content.fabricNote } : {}) });
+  } else if (!content.noFabricRow) {
+    rows.push({ label: "Fabric", value: FABRIC_FEEL });
+  }
+  const fit = [content.fitStyle, range].filter(Boolean).join(". ");
+  if (fit) rows.push({ label: "Fit", value: `${fit}.` });
   if (content.care) rows.push({ label: "Care", value: content.care });
   if (content.safety) rows.push({ label: "Safety", value: content.safety });
   rows.push({ label: "Exchanges", value: EXCHANGES });

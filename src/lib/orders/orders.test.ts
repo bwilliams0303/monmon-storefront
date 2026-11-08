@@ -3,8 +3,10 @@ import type Stripe from "stripe";
 import { eq, like, sql } from "drizzle-orm";
 import {
   CONCURRENT_TEST_TIMEOUT_MS,
+  collections,
   createTestDb,
   databaseUrl,
+  productCollections,
   products,
   stockHolds,
   tag,
@@ -61,6 +63,15 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
       })
       .returning();
     return variant;
+  }
+
+  /** A product in the Women cut (a set) or the Dog cut (a bandana), for the free bandana offer. */
+  async function makeCutVariant(cut: "women" | "dog", priceCents: number, stock = 10) {
+    const variant = await makeVariant(stock);
+    const [cutRow] = await testDb.select().from(collections).where(eq(collections.slug, cut));
+    await testDb.insert(productCollections).values({ productId: variant.productId, collectionId: cutRow.id });
+    await testDb.update(variants).set({ priceCents }).where(eq(variants.id, variant.id));
+    return { ...variant, priceCents };
   }
 
   /** An active hold for a session; `lapsed` backdates it past its expiry. */
@@ -275,6 +286,131 @@ describe.skipIf(!databaseUrl)("order creation from webhooks (integration)", () =
       });
       expect(order.needsAttention).toBe(false);
       expect(order.attentionReason).toBeNull();
+    });
+  });
+
+  describe("the free bandana", () => {
+    type Spec = { variant: { id: number }; quantity: number; unitPriceCents: number; free?: boolean };
+
+    /** Pays a session whose lines are `specs`, with holds that add up the way checkout takes them. */
+    async function paid(specs: Spec[]) {
+      const sessionId = nextSession();
+      const held = new Map<number, number>();
+      for (const spec of specs) held.set(spec.variant.id, (held.get(spec.variant.id) ?? 0) + spec.quantity);
+      const holds = [];
+      for (const [variantId, quantity] of held) holds.push(await makeHold(variantId, quantity, sessionId));
+      const { deps } = setup([
+        fakeCheckoutSession({
+          id: sessionId,
+          holdIds: holds.map((h) => h.id),
+          lines: specs.map((spec) => ({
+            variantId: spec.variant.id,
+            quantity: spec.quantity,
+            unitPriceCents: spec.unitPriceCents,
+            freeBandana: spec.free,
+          })),
+        }),
+      ]);
+      expect((await processCheckoutSession(sessionId, deps)).outcome).toBe("created");
+      const [order] = await ordersFor(sessionId);
+      const items = await testDb.select().from(orderItems).where(eq(orderItems.orderId, order.id)).orderBy(orderItems.id);
+      return { order, items };
+    }
+
+    it("accepts one $0 bandana beside two sets, takes all its stock and keeps the plain label on the order", async () => {
+      const set = await makeCutVariant("women", 6800);
+      const bandana = await makeCutVariant("dog", 1800);
+      const { order, items } = await paid([
+        { variant: set, quantity: 2, unitPriceCents: 6800 },
+        { variant: bandana, quantity: 1, unitPriceCents: 0, free: true },
+        { variant: bandana, quantity: 2, unitPriceCents: 1800 },
+      ]);
+      expect(order.needsAttention).toBe(false);
+      expect(order.attentionReason).toBeNull();
+      expect(items.map((i) => [i.variantId, i.quantity, i.unitPriceCents])).toEqual([
+        [set.id, 2, 6800],
+        [bandana.id, 1, 0],
+        [bandana.id, 2, 1800],
+      ]);
+      expect(items[1].variantLabel).toBe("Black / M");
+      expect(await stockOf(set.id)).toBe(8);
+      expect(await stockOf(bandana.id)).toBe(7);
+    });
+
+    it("accepts a lone free bandana, and one free bandana with four sets", async () => {
+      const set = await makeCutVariant("women", 6800);
+      const bandana = await makeCutVariant("dog", 1800);
+      const { order } = await paid([
+        { variant: set, quantity: 4, unitPriceCents: 6800 },
+        { variant: bandana, quantity: 1, unitPriceCents: 0, free: true },
+      ]);
+      expect(order.needsAttention).toBe(false);
+    });
+
+    it("flags a $0 line on something that is not a bandana", async () => {
+      const set = await makeCutVariant("women", 6800);
+      const other = await makeCutVariant("women", 6800);
+      const { order } = await paid([
+        { variant: set, quantity: 2, unitPriceCents: 6800 },
+        { variant: other, quantity: 1, unitPriceCents: 0 },
+      ]);
+      expect(order.needsAttention).toBe(true);
+      expect(order.attentionReason).toContain(PRICE_CHECK_REASON_PREFIX);
+      expect(order.attentionReason).toContain(`variant ${other.id} charged 0 cents, price is 6800 cents`);
+    });
+
+    it("flags two free bandana units, in one line or two", async () => {
+      const set = await makeCutVariant("women", 6800);
+      const bandana = await makeCutVariant("dog", 1800);
+      const twoLines = await paid([
+        { variant: set, quantity: 4, unitPriceCents: 6800 },
+        { variant: bandana, quantity: 1, unitPriceCents: 0, free: true },
+        { variant: bandana, quantity: 1, unitPriceCents: 0, free: true },
+      ]);
+      expect(twoLines.order.needsAttention).toBe(true);
+      expect(twoLines.order.attentionReason).toContain(`variant ${bandana.id} charged 0 cents, price is 1800 cents`);
+
+      const oneLine = await paid([
+        { variant: set, quantity: 4, unitPriceCents: 6800 },
+        { variant: bandana, quantity: 2, unitPriceCents: 0, free: true },
+      ]);
+      expect(oneLine.order.needsAttention).toBe(true);
+      expect(oneLine.order.attentionReason).toContain(PRICE_CHECK_REASON_PREFIX);
+    });
+
+    it("flags a free bandana without two sets", async () => {
+      const set = await makeCutVariant("women", 6800);
+      const bandana = await makeCutVariant("dog", 1800);
+      const oneSet = await paid([
+        { variant: set, quantity: 1, unitPriceCents: 6800 },
+        { variant: bandana, quantity: 1, unitPriceCents: 0, free: true },
+      ]);
+      expect(oneSet.order.needsAttention).toBe(true);
+      expect(oneSet.order.attentionReason).toContain(`variant ${bandana.id} charged 0 cents`);
+
+      const noSets = await paid([{ variant: bandana, quantity: 1, unitPriceCents: 0, free: true }]);
+      expect(noSets.order.needsAttention).toBe(true);
+    });
+
+    it("still flags a free bandana whose quantity differs from the holds", async () => {
+      const set = await makeCutVariant("women", 6800);
+      const bandana = await makeCutVariant("dog", 1800);
+      const sessionId = nextSession();
+      const holds = [await makeHold(set.id, 2, sessionId), await makeHold(bandana.id, 1, sessionId)];
+      const { deps } = setup([
+        fakeCheckoutSession({
+          id: sessionId,
+          holdIds: holds.map((h) => h.id),
+          lines: [
+            { variantId: set.id, quantity: 2, unitPriceCents: 6800 },
+            { variantId: bandana.id, quantity: 1, unitPriceCents: 0, freeBandana: true },
+            { variantId: bandana.id, quantity: 1, unitPriceCents: 1800 },
+          ],
+        }),
+      ]);
+      await processCheckoutSession(sessionId, deps);
+      const [order] = await ordersFor(sessionId);
+      expect(order.attentionReason).toContain(`variant ${bandana.id} charged x2, held x1`);
     });
   });
 

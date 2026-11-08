@@ -2,11 +2,13 @@ import { updateProductAction } from "@/lib/admin/catalog/product-actions";
 import type { AdminProductDetail } from "@/lib/admin/catalog/products";
 import { ActionForm, Field, SubmitButton } from "./action-form";
 import { NameSlugFields } from "./name-slug-fields";
+import { PrintCutFields } from "./print-cut-fields";
 import { cardClass, inputClass } from "./styles";
 
-/** Name, address, description, status, tax code and collections of an existing product. */
+/** Name, address, description, status, tax code, print, cut and other groups of an existing product. */
 export function ProductForm({ detail }: { detail: AdminProductDetail }) {
   const { product } = detail;
+  const otherGroups = detail.collections.filter((c) => c.kind === "other");
   return (
     <ActionForm action={updateProductAction} className={`${cardClass} space-y-4`}>
       <input type="hidden" name="productId" value={product.id} />
@@ -49,11 +51,12 @@ export function ProductForm({ detail }: { detail: AdminProductDetail }) {
           className={inputClass}
         />
       </Field>
-      {detail.collections.length > 0 ? (
+      <PrintCutFields collections={detail.collections} />
+      {otherGroups.length > 0 ? (
         <fieldset>
-          <legend className="text-sm font-medium text-ink-900">Collections</legend>
+          <legend className="text-sm font-medium text-ink-900">Other groups</legend>
           <div className="mt-2 space-y-1">
-            {detail.collections.map((c) => (
+            {otherGroups.map((c) => (
               <label key={c.id} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="collectionId" value={c.id} defaultChecked={c.selected} />
                 {c.name}

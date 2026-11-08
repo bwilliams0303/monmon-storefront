@@ -55,7 +55,7 @@ export function HelpMenu({ className }: { className: string }) {
       <ul
         id="help-menu"
         hidden={!open}
-        className="absolute left-1/2 top-full z-20 mt-1 w-48 -translate-x-1/2 space-y-0.5 border border-line bg-linen px-5 py-3"
+        className="absolute left-1/2 top-full z-20 mt-1 max-h-[calc(100svh-var(--top-bars-height,0px))] w-48 overflow-y-auto overscroll-contain -translate-x-1/2 space-y-0.5 border border-line bg-linen px-5 py-3"
       >
         {HELP_LINKS.map((link) => (
           <li key={link.href}>

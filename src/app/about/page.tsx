@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandPhoto } from "@/components/brand-photo";
-import { FamilyIcon, LeafIcon, ShirtIcon } from "@/components/icons";
+import { FamilyIcon, MoonIcon, ShirtIcon } from "@/components/icons";
 import { JoinList } from "@/components/join-list";
 import { SITE_NAME } from "@/lib/site";
 
@@ -20,9 +20,9 @@ const PILLARS = [
     body: "Sizes from baby to adult, so the whole family can wake up matching.",
   },
   {
-    title: "Cool to the touch",
-    Icon: LeafIcon,
-    body: "Viscose from bamboo: smooth, cool and breathable through the night.",
+    title: "Silky-soft to the touch",
+    Icon: MoonIcon,
+    body: "All our sets are viscose from bamboo: silky-soft and breathable through the night.",
   },
   {
     title: "Small batches",
@@ -52,10 +52,9 @@ export default function AboutPage() {
             When I looked for matching pajamas for our family, nothing felt like us. So I made them. That&apos;s the
             feeling behind every {SITE_NAME} print, and I hope your family feels it, too.
           </p>
-          {/* TODO (owner): confirm which sets are viscose from bamboo. */}
           <p className="text-body text-stone">
-            Our adult and baby sets are made from viscose from bamboo, smooth and cool against the skin and gentle
-            enough for every night. Sizes run from baby to adult, so the whole family can match.
+            All our clothing is made from viscose from bamboo, silky-soft against the skin and
+            comfortable enough for every night. Sizes run from baby to adult, so the whole family can match.
           </p>
           <p className="text-body text-moss">
             Because the best part of the season isn&apos;t the photo. It&apos;s the slow mornings together.

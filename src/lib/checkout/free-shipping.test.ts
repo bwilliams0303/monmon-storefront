@@ -4,27 +4,27 @@ import { freeShippingEligible, freeShippingMessage, itemsTotalAfterDiscount } fr
 const percent = (p: number) => ({ percentOff: p, amountOffCents: null });
 const amount = (c: number) => ({ percentOff: null, amountOffCents: c });
 
-describe("freeShippingEligible ($120 threshold, after discounts)", () => {
-  it("is free at and above $120 and not below, with no code", () => {
-    expect(freeShippingEligible([11999])).toBe(false);
-    expect(freeShippingEligible([12000])).toBe(true);
-    expect(freeShippingEligible([6000, 7000])).toBe(true);
+describe("freeShippingEligible ($150 threshold, after discounts)", () => {
+  it("is free at and above $150 and not below, with no code", () => {
+    expect(freeShippingEligible([14999])).toBe(false);
+    expect(freeShippingEligible([15000])).toBe(true);
+    expect(freeShippingEligible([7500, 7500])).toBe(true);
   });
 
   it("counts a percent code before deciding", () => {
-    expect(freeShippingEligible([13000], percent(10))).toBe(false); // $117
-    expect(freeShippingEligible([13333], percent(10))).toBe(true); // 13333 - 1333 = 12000
-    expect(freeShippingEligible([13332], percent(10))).toBe(false); // 13332 - 1333 = 11999
+    expect(freeShippingEligible([16000], percent(10))).toBe(false); // $144
+    expect(freeShippingEligible([16667], percent(10))).toBe(true); // 16667 - 1667 = 15000
+    expect(freeShippingEligible([16666], percent(10))).toBe(false); // 16666 - 1667 = 14999
   });
 
   it("counts an amount code before deciding", () => {
-    expect(freeShippingEligible([13000], amount(1000))).toBe(true); // exactly $120
-    expect(freeShippingEligible([13000], amount(1001))).toBe(false);
+    expect(freeShippingEligible([16000], amount(1000))).toBe(true); // exactly $150
+    expect(freeShippingEligible([16000], amount(1001))).toBe(false);
   });
 
-  it("a $130 cart with a code taking it under $120 gets no free shipping", () => {
-    expect(freeShippingEligible([6500, 6500], amount(1500))).toBe(false);
-    expect(freeShippingEligible([6500, 6500], percent(20))).toBe(false);
+  it("a $160 cart with a code taking it under $150 gets no free shipping", () => {
+    expect(freeShippingEligible([8000, 8000], amount(3500))).toBe(false);
+    expect(freeShippingEligible([8000, 8000], percent(20))).toBe(false);
   });
 
   it("caps an amount code at the items total", () => {
@@ -39,18 +39,18 @@ describe("freeShippingEligible ($120 threshold, after discounts)", () => {
 });
 
 describe("freeShippingMessage", () => {
-  it("says the order ships free at or over $120", () => {
-    expect(freeShippingMessage(12000, false)).toBe("Your order ships free.");
-    expect(freeShippingMessage(12000, true)).toBe("Your order ships free.");
+  it("says the order qualifies for free standard shipping at or over $150", () => {
+    expect(freeShippingMessage(15000, false)).toBe("Your order qualifies for free standard shipping.");
+    expect(freeShippingMessage(15000, true)).toBe("Your order qualifies for free standard shipping.");
   });
 
   it("shows the gap with no code", () => {
-    expect(freeShippingMessage(3200, false)).toBe("Add $88.00 more for free shipping.");
+    expect(freeShippingMessage(3200, false)).toBe("Add $118.00 more for free standard shipping.");
   });
 
   it("explains the threshold counts after discounts when a code is applied", () => {
-    expect(freeShippingMessage(11700, true)).toBe(
-      "Free shipping starts at $120.00 after discounts. You're $3.00 away.",
+    expect(freeShippingMessage(14700, true)).toBe(
+      "Free standard shipping starts at $150.00 after discounts. You're $3.00 away.",
     );
   });
 });

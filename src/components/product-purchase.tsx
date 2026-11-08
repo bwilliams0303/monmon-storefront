@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { formatPrice, priceLabel } from "@/lib/catalog/format";
+import { lowestPoint, pricesDiffer } from "@/lib/catalog/price";
 import {
   findVariant,
   imagesForColor,
@@ -15,6 +15,7 @@ import type { CatalogImage, CatalogVariant } from "@/lib/catalog/types";
 import type { SizeChartKey } from "@/lib/catalog/size-charts";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { CartAddButton } from "./cart-add-button";
+import { Price } from "./price";
 import { ProductGallery } from "./product/gallery";
 import { SizeGuideDialog } from "./size-guide-dialog";
 
@@ -88,9 +89,10 @@ export function ProductPurchase({
     syncUrl({ color, size: next });
   }
 
+  // Empty until a size is chosen: the button already says "Select a size".
   let availabilityText: string;
   if (!variant) {
-    availabilityText = size ? "Not available in this color" : "Select a size";
+    availabilityText = size ? "Not available in this color" : "";
   } else if (available <= 0) {
     availabilityText = "Sold out";
   } else if (available <= LOW_STOCK_THRESHOLD) {
@@ -98,6 +100,8 @@ export function ProductPurchase({
   } else {
     availabilityText = "In stock";
   }
+
+  const cheapest = lowestPoint(variants);
 
   const buttonLabel = !variant
     ? "Select a size"
@@ -115,13 +119,16 @@ export function ProductPurchase({
         variants={variants}
       />
 
-      <div className="lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)] lg:max-h-[calc(100svh-var(--top-bars-height,0px)-3rem)] lg:self-start lg:overflow-y-auto lg:p-1">
+      {/* Not sticky: with the family set under the button the column is taller than the screen, and a pinned column would hide its accordions behind an inner scroll. */}
+      <div>
         {eyebrow ? <p className="label-caps">{eyebrow}</p> : null}
         <h1 className="heading-serif mt-2 text-[40px] sm:text-[44px]">{name}</h1>
         <p className="mt-3 text-lead text-stone">
-          {variant
-            ? formatPrice(variant.priceCents)
-            : priceLabel(variants.map((v) => v.priceCents))}
+          {variant ? (
+            <Price point={variant} />
+          ) : cheapest ? (
+            <Price point={cheapest} from={pricesDiffer(variants.map((v) => v.priceCents))} />
+          ) : null}
         </p>
         {afterPrice}
 
@@ -199,7 +206,7 @@ export function ProductPurchase({
 
         <p
           aria-live="polite"
-          className={`mt-6 text-small ${
+          className={`mt-6 min-h-[22px] text-small ${
             variant && available <= 0
               ? "font-medium text-moss"
               : variant && available <= LOW_STOCK_THRESHOLD

@@ -83,6 +83,7 @@ export function ReturnsSection({
             sku: item.sku,
             unitPriceCents: item.unitPriceCents,
             quantity: item.quantity,
+            discountApplies: item.discountApplies,
             returned: returned.get(item.id) ?? 0,
           }))}
         />

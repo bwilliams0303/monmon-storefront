@@ -61,12 +61,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <StickyTopBars>
           <AnnouncementBar
             storeClosed={isStoreClosed()}
-            message={`Free shipping on orders over ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
+            message={`Free standard shipping from ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
           />
           {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
           <WelcomeOffer />
+          {/* Pinned with the bars above, so the navbar follows the visitor down the page. */}
+          <SiteHeader />
         </StickyTopBars>
-        <SiteHeader />
         {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
         <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
           {children}

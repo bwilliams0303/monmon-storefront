@@ -148,6 +148,7 @@ async function claimReturn(
           unitPriceCents: l.unitPriceCents,
           quantity: l.quantity,
           alreadyReturned: returned.get(l.id) ?? 0,
+          discountApplies: l.discountApplies,
         })),
         selection: input.items,
         refundShipping: input.refundShipping,

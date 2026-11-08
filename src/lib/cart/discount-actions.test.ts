@@ -6,6 +6,7 @@ const consumeRateLimit = vi.fn();
 const writeDiscountCode = vi.fn();
 const clearDiscountCode = vi.fn();
 const refresh = vi.fn();
+const getCartDetail = vi.fn();
 
 vi.mock("next/cache", () => ({ refresh: () => refresh() }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({ marker: "db" }) }));
@@ -18,12 +19,18 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
   consumeRateLimit: (...args: unknown[]) => consumeRateLimit(...args),
 }));
+vi.mock("./queries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./queries")>()),
+  getCartDetail: (...args: unknown[]) => getCartDetail(...args),
+}));
 vi.mock("./store", () => ({
+  readCart: async () => [{ variantId: 1, quantity: 1 }],
   writeDiscountCode: (...args: unknown[]) => writeDiscountCode(...args),
   clearDiscountCode: () => clearDiscountCode(),
 }));
 
 import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE } from "@/lib/discounts/code";
+import { DISCOUNT_SALE_MESSAGE } from "@/lib/discounts/sale";
 import { DISCOUNT_APPLY_CUSTOMER_LIMIT, DISCOUNT_APPLY_IP_LIMIT } from "@/lib/rate-limit/limits";
 import { applyDiscountAction, removeDiscountAction } from "./discount-actions";
 
@@ -44,13 +51,26 @@ beforeEach(() => {
   consumeRateLimit.mockResolvedValue({ allowed: true });
   currentCustomerId.mockResolvedValue(null);
   validateDiscountCode.mockResolvedValue(good);
+  getCartDetail.mockResolvedValue({
+    lines: [
+      { status: "ok", lineTotalCents: 9180, compareAtCents: 10800 },
+      { status: "ok", lineTotalCents: 2800, compareAtCents: null },
+    ],
+  });
 });
 
 describe("applyDiscountAction", () => {
   it("stores the canonical code and refreshes the cart on success", async () => {
     currentCustomerId.mockResolvedValue(42);
     expect(await apply(" spring10 ")).toEqual({ error: null });
-    expect(validateDiscountCode).toHaveBeenCalledWith({ marker: "db" }, "spring10", { customerId: 42 });
+    // The cart's lines go along, so an all-sale cart can be refused.
+    expect(validateDiscountCode).toHaveBeenCalledWith({ marker: "db" }, "spring10", {
+      customerId: 42,
+      lines: [
+        { totalCents: 9180, onSale: true },
+        { totalCents: 2800, onSale: false },
+      ],
+    });
     expect(writeDiscountCode).toHaveBeenCalledWith("SPRING10");
     expect(refresh).toHaveBeenCalledTimes(1);
   });
@@ -66,6 +86,15 @@ describe("applyDiscountAction", () => {
     validateDiscountCode.mockResolvedValue({ ok: false, reason: "invalid", message: DISCOUNT_INVALID_MESSAGE });
     const state = await apply("nope");
     expect(state).toEqual({ error: DISCOUNT_INVALID_MESSAGE, signIn: false, code: "nope" });
+    expect(writeDiscountCode).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("says why when the cart is all sale items, stores nothing and still counts the attempt", async () => {
+    validateDiscountCode.mockResolvedValue({ ok: false, reason: "sale", message: DISCOUNT_SALE_MESSAGE });
+    const state = await apply("SPRING10");
+    expect(state).toEqual({ error: DISCOUNT_SALE_MESSAGE, signIn: false, code: "SPRING10" });
+    expect(consumeRateLimit).toHaveBeenCalledTimes(1);
     expect(writeDiscountCode).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
   });

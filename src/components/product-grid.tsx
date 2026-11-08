@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { formatPriceShort, priceLabel } from "@/lib/catalog/format";
+import { formatPriceShort } from "@/lib/catalog/format";
+import { pricesDiffer } from "@/lib/catalog/price";
+import { Price } from "./price";
 import type { ProductCardData } from "@/lib/catalog/types";
 import { ProductImage } from "./product-image";
 
 /** A card's product plus an optional one-line detail (its description, cut to one line by CSS). */
 export type GridProduct = ProductCardData & { detail?: string };
 
-/** "Matches" tag: another audience that has the same print as this product. */
+/** "Also in" tag: another audience that has the same print as this product. */
 export type ProductMatch = { label: string; href: string; ariaLabel: string };
 
 function ProductCard({
@@ -20,7 +22,6 @@ function ProductCard({
   priority: boolean;
   Heading: "h2" | "h3";
 }) {
-  const price = priceLabel(product.prices, formatPriceShort);
   return (
     <li className="min-w-0">
       <Link href={`/products/${product.slug}`} className="group block">
@@ -42,7 +43,11 @@ function ProductCard({
           <Heading className="font-display text-[22px] font-medium leading-tight text-olive group-hover:underline sm:text-[26px]">
             {product.name}
           </Heading>
-          {price ? <span className="shrink-0 text-[15px] text-stone">{price}</span> : null}
+          {product.lowest ? (
+            <span className="shrink-0 text-[15px] text-stone">
+              <Price point={product.lowest} from={pricesDiffer(product.prices)} format={formatPriceShort} />
+            </span>
+          ) : null}
         </div>
         {product.detail ? (
           <p className="mt-1 truncate text-sm text-stone">{product.detail}</p>
@@ -50,7 +55,7 @@ function ProductCard({
       </Link>
       {matches.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-label text-stone">
-          <span>Matches</span>
+          <span>Also in</span>
           {matches.map((match) => (
             <Link
               key={match.href}
@@ -70,7 +75,7 @@ function ProductCard({
 
 /**
  * `headingLevel` is the level of each product name: h2 under a page h1, h3 under an h2 section.
- * `matches` maps a product id to its "Matches" tags (see buildMatches in components/catalog).
+ * `matches` maps a product id to its "Also in" tags (see buildMatches in components/catalog).
  */
 export function ProductGrid({
   products,

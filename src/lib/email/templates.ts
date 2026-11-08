@@ -1,4 +1,5 @@
 import { formatPrice } from "@/lib/catalog/format";
+import { FREE_BANDANA_LABEL, isFreeBandanaLine } from "@/lib/cart/free-bandana";
 import type { Order, OrderItem } from "@/lib/db/schema";
 import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
 import {
@@ -99,7 +100,7 @@ function itemsSection(items: readonly EmailItem[], title: string): Section {
       : `<div style="width:${PHOTO}px;height:${PHOTO}px;background:${COLORS.page};">&nbsp;</div>`;
     return `<tr><td style="border-top:1px solid ${COLORS.line};padding:16px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td width="${PHOTO}" valign="top" style="width:${PHOTO}px;">${photo}</td>
-<td valign="top" style="padding:0 12px;font-family:${SANS};font-size:16px;line-height:24px;color:${COLORS.text};">${escapeHtml(item.productName)}<br><span style="font-size:14px;line-height:22px;color:${COLORS.muted};">${escapeHtml(item.variantLabel)}<br>Qty ${item.quantity}</span></td>
+<td valign="top" style="padding:0 12px;font-family:${SANS};font-size:16px;line-height:24px;color:${COLORS.text};">${escapeHtml(item.productName)}<br><span style="font-size:14px;line-height:22px;color:${COLORS.muted};">${escapeHtml(item.variantLabel)}${isFreeBandanaLine(item) ? `<br>${FREE_BANDANA_LABEL}` : ""}<br>Qty ${item.quantity}</span></td>
 <td valign="top" align="right" style="font-family:${SANS};font-size:16px;line-height:24px;color:${COLORS.text};white-space:nowrap;">${escapeHtml(formatPrice(item.unitPriceCents * item.quantity))}</td>
 </tr></table></td></tr>`;
   });
@@ -112,7 +113,7 @@ function itemsSection(items: readonly EmailItem[], title: string): Section {
       `${title}:`,
       ...items.map(
         (item) =>
-          `${item.quantity} x ${item.productName} (${item.variantLabel}): ${formatPrice(item.unitPriceCents * item.quantity)}`,
+          `${item.quantity} x ${item.productName} (${item.variantLabel}${isFreeBandanaLine(item) ? `, ${FREE_BANDANA_LABEL.toLowerCase()}` : ""}): ${formatPrice(item.unitPriceCents * item.quantity)}`,
       ),
     ].join("\n"),
   };

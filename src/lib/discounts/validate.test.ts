@@ -8,6 +8,7 @@ import {
   DISCOUNT_SIGN_IN_MESSAGE,
   normalizeDiscountCode,
 } from "./code";
+import { DISCOUNT_SALE_MESSAGE } from "./sale";
 import { validateDiscountCode } from "./validate";
 
 describe("normalizeDiscountCode", () => {
@@ -162,6 +163,45 @@ describe.skipIf(!databaseUrl)("validateDiscountCode (integration)", () => {
     for (const raw of ["", "A".repeat(21), "bad code", undefined, "x'; drop table orders; --"]) {
       expect(await validateDiscountCode(db, raw, { customerId })).toEqual(refused);
     }
+  });
+
+  describe("a cart with sale items", () => {
+    const allSale = [{ totalCents: 9180, onSale: true }];
+    const mixed = [...allSale, { totalCents: 2800, onSale: false }];
+    const saleRefused = { ok: false, reason: "sale", message: DISCOUNT_SALE_MESSAGE };
+
+    it.each(["promo", "thank_you", "welcome"] as const)(
+      "refuses a %s code on an all-sale cart, with its own specific message",
+      async (kind) => {
+        const owner = await makeCustomer();
+        const code = await makeCode(kind, { issuedToCustomerId: owner });
+        expect(await validateDiscountCode(db, code.code, { customerId: owner, lines: allSale })).toEqual(saleRefused);
+        // A sale-free or mixed cart is fine, and so is a check made with no cart.
+        expect((await validateDiscountCode(db, code.code, { customerId: owner, lines: mixed })).ok).toBe(true);
+        expect((await validateDiscountCode(db, code.code, { customerId: owner })).ok).toBe(true);
+      },
+    );
+
+    it("lets store credit through on an all-sale cart: it is money already owed", async () => {
+      const code = await makeCode("store_credit", { percentOff: null, amountOffCents: 2500 });
+      expect((await validateDiscountCode(db, code.code, { customerId: null, lines: allSale })).ok).toBe(true);
+    });
+
+    it("still gives the generic message for a bad code, and never the sale message for it", async () => {
+      const customerId = await makeCustomer();
+      const expired = await makeCode("promo", { expiresAt: new Date(Date.now() - 1000) });
+      expect(await validateDiscountCode(db, expired.code, { customerId, lines: allSale })).toEqual(refused);
+      expect(await validateDiscountCode(db, `${prefix}NOPE`, { customerId, lines: allSale })).toEqual(refused);
+    });
+
+    it("asks a guest to sign in for a promo code before mentioning the sale", async () => {
+      const code = await makeCode("promo");
+      expect(await validateDiscountCode(db, code.code, { customerId: null, lines: allSale })).toEqual({
+        ok: false,
+        reason: "sign_in",
+        message: DISCOUNT_SIGN_IN_MESSAGE,
+      });
+    });
   });
 
   describe.each(["thank_you", "store_credit"] as const)("a single-use %s code", (kind) => {

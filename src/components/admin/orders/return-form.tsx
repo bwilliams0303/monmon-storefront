@@ -28,6 +28,8 @@ export type ReturnFormLine = {
   sku: string;
   unitPriceCents: number;
   quantity: number;
+  /** False for a sale item the order's discount code skipped. */
+  discountApplies: boolean;
   /** Units already in a return (including one that is not finished). */
   returned: number;
 };
@@ -97,6 +99,7 @@ function ReturnFormSteps({
           unitPriceCents: l.unitPriceCents,
           quantity: l.quantity,
           alreadyReturned: l.returned,
+          discountApplies: l.discountApplies,
         })),
         selection: picked,
         refundShipping: wantsShipping,

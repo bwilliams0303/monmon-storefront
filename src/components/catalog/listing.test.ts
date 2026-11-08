@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { AUDIENCE_CONTENT, FABRIC_FEEL, fitAndFabricRows, sizeRangeLabel } from "@/lib/catalog/audience-content";
+import {
+  AUDIENCE_CONTENT,
+  FABRIC_FEEL,
+  fitAndFabricRows,
+  isAudienceSlug,
+  sizeRangeLabel,
+} from "@/lib/catalog/audience-content";
+import { AUDIENCES } from "@/lib/catalog/shop";
 import type { ShopTaxonomy } from "@/lib/catalog/types";
 import { buildListingView, buildMatches, listingHref, type ListingProduct } from "./listing";
 
@@ -10,6 +17,7 @@ const taxonomy: ShopTaxonomy = {
     ["blossom", collection("blossom", "Blossom")],
     ["alpine-deer", collection("alpine-deer", "Alpine Deer")],
   ]),
+  printSlugs: ["blossom", "alpine-deer"],
   productPrints: new Map([
     [1, ["blossom"]],
     [2, ["alpine-deer"]],
@@ -28,6 +36,7 @@ const product = (id: number, over: Partial<ListingProduct>): ListingProduct => (
   name: `P${id}`,
   image: null,
   prices: [1000],
+  lowest: { priceCents: 1000, compareAtCents: null },
   soldOut: false,
   detail: "",
   sizes: ["S", "M"],
@@ -104,15 +113,18 @@ describe("Fit & fabric rows", () => {
     expect(sizeRangeLabel([])).toBeNull();
   });
 
-  it("shows the kids' rows with no viscose feel note", () => {
+  it("shows the kids' rows: viscose from bamboo, a relaxed fit, and flame resistant safety wording", () => {
     const rows = fitAndFabricRows("kids", ["2T", "5T"]);
     expect(rows.map((r) => r.label)).toEqual(["Fabric", "Fit", "Care", "Safety", "Exchanges"]);
-    expect(rows[0]).toEqual({ label: "Fabric", value: "Flame-resistant fabric" });
+    expect(rows[0]).toEqual({ label: "Fabric", value: "Viscose from bamboo", note: FABRIC_FEEL });
     expect(rows[1].value).toBe("Relaxed through the body. Sizes 2T–5T.");
     expect(rows[2].value).toBe(
       "Machine wash cold, inside out, on a gentle cycle. Hang or lay flat to dry, or tumble dry on low.",
     );
-    expect(rows[3].value).toBe("Flame resistant, as required for children's sleepwear.");
+    expect(rows[3].value).toBe(
+      "Flame resistant. Made to meet US children's sleepwear safety requirements.",
+    );
+    expect(JSON.stringify(rows)).not.toMatch(/loose|snug/i);
   });
 
   it("shows the viscose feel note and snug-fit safety wording for baby", () => {
@@ -132,6 +144,28 @@ describe("Fit & fabric rows", () => {
     } finally {
       AUDIENCE_CONTENT.kids.fabricContent = saved;
     }
+  });
+
+  it("gives Dog the same fabric and care as the pajamas, a fit row and no flame claim", () => {
+    const rows = fitAndFabricRows("dog", ["One size"]);
+    expect(rows.map((r) => r.label)).toEqual(["Fabric", "Fit", "Care", "Exchanges"]);
+    expect(rows[0]).toEqual({ label: "Fabric", value: "Viscose from bamboo", note: FABRIC_FEEL });
+    expect(rows[1].value).toBe("Triangle tie bandana. One size.");
+    expect(JSON.stringify(rows)).not.toMatch(/flame/i);
+  });
+
+  it("makes no flame claim for adults", () => {
+    for (const slug of ["women", "men"] as const) {
+      expect(JSON.stringify(fitAndFabricRows(slug, ["S", "XL"]))).not.toMatch(/flame/i);
+    }
+  });
+
+  it("knows the cuts: Dog is one, and nothing else is", () => {
+    expect(AUDIENCES.map((a) => a.slug)).toEqual(["women", "men", "kids", "baby", "dog"]);
+    expect(Object.keys(AUDIENCE_CONTENT)).toEqual(AUDIENCES.map((a) => a.slug));
+    expect(isAudienceSlug("dog")).toBe(true);
+    expect(isAudienceSlug("blossom")).toBe(false);
+    expect(isAudienceSlug("constructor")).toBe(false);
   });
 
   it("uses the women's fit wording", () => {

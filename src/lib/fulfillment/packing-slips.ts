@@ -2,7 +2,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { orderNumber } from "@/lib/email/templates";
 import { buildPickList, splitVariantLabel } from "./pick-list";
 import { sanitizeText, wrapText } from "./text";
-import type { PrintableOrder } from "./types";
+import type { PrintableItem, PrintableOrder } from "./types";
 
 export const SLIP_SIZES = ["letter", "4x6"] as const;
 export type SlipSize = (typeof SLIP_SIZES)[number];
@@ -29,6 +29,20 @@ const RULE = rgb(0.75, 0.75, 0.75);
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/Denver" });
 
 type Fonts = { regular: PDFFont; bold: PDFFont };
+
+/**
+ * One row per SKU, quantities added up. An order can have a variant on two lines (a free bandana
+ * and the same bandana at the regular price), and the packer needs the total to pick, not two rows.
+ */
+function mergeBySku(items: readonly PrintableItem[]): PrintableItem[] {
+  const bySku = new Map<string, PrintableItem>();
+  for (const item of items) {
+    const row = bySku.get(item.sku);
+    if (row) row.quantity += item.quantity;
+    else bySku.set(item.sku, { ...item });
+  }
+  return [...bySku.values()];
+}
 
 /** A top-to-bottom text cursor that starts a new page when the next block does not fit. */
 class Writer {
@@ -181,7 +195,8 @@ function drawSlip(w: Writer, order: PrintableOrder, options: SlipOptions) {
   w.text("Ship to", { bold: true });
   for (const line of addressLines(order)) w.text(line);
   w.gap(base * 0.8);
-  w.text(`Shipping method: ${order.shippingRateName ?? "Standard shipping"}`);
+  if (order.shippingService === "express") w.text("EXPRESS", { size: base * 1.3, bold: true });
+  w.text(`Shipping method: ${order.shippingRateName ?? (order.shippingService === "express" ? "Express shipping" : "Standard shipping")}`);
   w.gap(base * 0.8);
   w.rule();
 
@@ -196,7 +211,7 @@ function drawSlip(w: Writer, order: PrintableOrder, options: SlipOptions) {
   };
   tableHead();
 
-  for (const item of order.items) {
+  for (const item of mergeBySku(order.items)) {
     const itemWidth = w.contentWidth - qtyWidth;
     const { color, size } = splitVariantLabel(item.variantLabel);
     const variant = [color, size].filter(Boolean).join(" / ");

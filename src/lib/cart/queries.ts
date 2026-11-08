@@ -4,7 +4,10 @@ import { getVariantAvailability, type Queryable } from "@/lib/catalog/availabili
 import { imagesForColor } from "@/lib/catalog/selection";
 import type { CatalogImage, CatalogVariant } from "@/lib/catalog/types";
 import { getDb, images, products, variants } from "@/lib/db";
+import type { DiscountLine } from "@/lib/discounts/sale";
 import type { CartLine } from "./cookie";
+import { eligibleQuantity, freeBandanaIndex, type BandanaRole, type RuleLine } from "./free-bandana";
+import { getProductRoles } from "./free-bandana-data";
 
 /**
  * The variant if it can be bought at all (active variant on an active product),
@@ -51,9 +54,35 @@ export type CartLineDetail = {
   productSlug: string | null;
   variantLabel: string | null;
   unitPriceCents: number;
+  /** The crossed-out original price when the item is on sale; null otherwise. */
+  compareAtCents: number | null;
+  /** 1 when one unit of this line is the free bandana (see free-bandana.ts); otherwise 0. */
+  freeUnits: 0 | 1;
+  /** What the line costs: every unit at the unit price, except a free one. */
   lineTotalCents: number;
   image: CatalogImage | null;
+  /** What this item is for the free bandana offer. */
+  role: BandanaRole;
 };
+
+/**
+ * The cart as discount codes see it: what each line costs and whether it is on sale. A line that
+ * costs nothing (a lone free bandana) is left out: there is nothing for a code to take off it.
+ */
+export function cartDiscountLines(lines: readonly CartLineDetail[]): DiscountLine[] {
+  return lines
+    .filter((line) => line.status !== "unavailable" && line.lineTotalCents > 0)
+    .map((line) => ({ totalCents: line.lineTotalCents, onSale: line.compareAtCents !== null }));
+}
+
+/** The cart lines as the free bandana rules see them: only units that can really be bought count. */
+export function cartRuleLines(lines: readonly CartLineDetail[]): RuleLine[] {
+  return lines.map((line) => ({
+    role: line.role,
+    unitPriceCents: line.unitPriceCents,
+    quantity: eligibleQuantity(line.quantity, line.available),
+  }));
+}
 
 export type CartDetail = {
   lines: CartLineDetail[];
@@ -78,6 +107,7 @@ export async function getCartDetail(
       size: variants.size,
       color: variants.color,
       priceCents: variants.priceCents,
+      compareAtCents: variants.compareAtCents,
       productName: products.name,
       productSlug: products.slug,
     })
@@ -93,8 +123,9 @@ export async function getCartDetail(
   const byId = new Map(rows.map((r) => [r.id, r]));
   const productIds = [...new Set(rows.map((r) => r.productId))];
 
-  const [availability, imageRows, siblingRows] = await Promise.all([
+  const [availability, roles, imageRows, siblingRows] = await Promise.all([
     getVariantAvailability(rows.map((r) => r.id), db),
+    getProductRoles(productIds, db),
     productIds.length
       ? db
           .select({
@@ -136,8 +167,11 @@ export async function getCartDetail(
         productSlug: null,
         variantLabel: null,
         unitPriceCents: 0,
+        compareAtCents: null,
+        freeUnits: 0,
         lineTotalCents: 0,
         image: null,
+        role: "other",
       };
     }
     const available = availability.get(row.id) ?? 0;
@@ -170,10 +204,21 @@ export async function getCartDetail(
       productSlug: row.productSlug,
       variantLabel: `${row.color} / ${row.size}`,
       unitPriceCents: row.priceCents,
+      compareAtCents: row.compareAtCents,
+      freeUnits: 0,
       lineTotalCents: row.priceCents * line.quantity,
       image: imagesForColor(productImages, siblings, row.color)[0] ?? null,
+      role: roles.get(row.productId) ?? "other",
     };
   });
+
+  // The free bandana: one unit of one line costs nothing (rules in free-bandana.ts). Units that
+  // can't be bought right now (sold out, or short) don't count toward the sets.
+  const free = freeBandanaIndex(cartRuleLines(lines));
+  if (free !== null) {
+    lines[free].freeUnits = 1;
+    lines[free].lineTotalCents = lines[free].unitPriceCents * (lines[free].quantity - 1);
+  }
 
   return {
     lines,

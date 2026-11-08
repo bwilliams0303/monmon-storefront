@@ -8,6 +8,17 @@ const base = {
   images: ["https://example.com/a-1600.webp"],
 };
 
+describe("buildProductJsonLd on a sale item", () => {
+  it("offers the price charged, never the original price", () => {
+    // The page passes whole catalog variants, so the original price is present in the input.
+    const variant = { sku: "PO-1", size: "M", color: "Pine", priceCents: 9180, compareAtCents: 10800, available: 2 };
+    const jsonLd = buildProductJsonLd({ ...base, variants: [variant] });
+    expect(jsonLd.offers).toMatchObject({ lowPrice: "91.80", highPrice: "91.80" });
+    expect((jsonLd.offers as { offers: { price: string }[] }).offers[0].price).toBe("91.80");
+    expect(serializeJsonLd(jsonLd)).not.toContain("108");
+  });
+});
+
 describe("buildProductJsonLd", () => {
   const jsonLd = buildProductJsonLd({
     ...base,

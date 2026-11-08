@@ -54,6 +54,7 @@ export async function listOrders(db: Db, filter: OrderFilter, page: number) {
       needsAttention: orders.needsAttention,
       totalCents: orders.totalCents,
       shippingRateName: orders.shippingRateName,
+      shippingService: orders.shippingService,
       hasLabel: sql<boolean>`${orders.shippoTransactionId} is not null`,
       canceledAt: orders.canceledAt,
       cancelClaimedAt: orders.cancelClaimedAt,
