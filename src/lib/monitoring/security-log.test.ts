@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emailHash, logSecurityEvent } from "./security-log";
+import { emailHash, logSecurityEvent, STRIPE_WEBHOOK_REJECTED, stripeWebhookRejection } from "./security-log";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -17,6 +17,41 @@ describe("emailHash", () => {
     const expected = createHash("sha256").update("owner@example.com").digest("hex").slice(0, 12);
     expect(emailHash("  Owner@Example.com ")).toBe(expected);
     expect(emailHash("owner@example.com")).toMatch(/^[0-9a-f]{12}$/);
+  });
+});
+
+describe("stripeWebhookRejection", () => {
+  it("sorts the errors verifyStripeEvent throws into fixed categories", () => {
+    const cases: Array<[string, string]> = [
+      ["Missing Stripe-Signature header", "missing_signature"],
+      ["Timestamp outside the tolerance zone", "stale_timestamp"],
+      ["Live mode event evt_123 sent to the staging stage", "wrong_mode"],
+      ["Test mode event evt_123 sent to the production stage", "wrong_mode"],
+      ["No signatures found matching the expected signature for payload. Are you passing the raw request body", "bad_signature"],
+      ["Unable to extract timestamp and signatures from header", "bad_signature"],
+      ["No signatures found with expected scheme", "bad_signature"],
+      ["No webhook payload was provided.", "bad_signature"],
+      ["Unexpected token < in JSON at position 0", "bad_payload"],
+    ];
+    for (const [message, expected] of cases) {
+      expect(stripeWebhookRejection(new Error(message)), message).toBe(expected);
+    }
+  });
+
+  it("copes with a thrown value that is not an Error", () => {
+    expect(stripeWebhookRejection("boom")).toBe("bad_payload");
+    expect(stripeWebhookRejection(undefined)).toBe("bad_payload");
+  });
+
+  it("logs as the new event type with only the fixed reason", () => {
+    const out = logged();
+    logSecurityEvent({ event: STRIPE_WEBHOOK_REJECTED, path: "/api/webhooks/stripe", reason: "bad_signature" });
+    expect(out.last()).toEqual({
+      level: "warn",
+      event: "stripe_webhook_rejected",
+      path: "/api/webhooks/stripe",
+      reason: "bad_signature",
+    });
   });
 });
 
