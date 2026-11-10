@@ -79,7 +79,9 @@ export async function createDiscount(
     });
   } catch (error) {
     reportError(error, { label: "Discount saved in Stripe but not in the database; switching it off" });
-    await stripe.promotionCodes.update(promotionCodeId, { active: false }).catch(() => {});
+    await stripe.promotionCodes
+      .update(promotionCodeId, { active: false })
+      .catch((stripeError) => reportError(stripeError, { label: `Could not switch off Stripe promotion code ${promotionCodeId}` }));
     await stripe.coupons.del(couponId).catch(() => {});
     return fail("The code couldn't be saved. Nothing was changed. Please try again.");
   }
