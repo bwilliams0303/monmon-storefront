@@ -54,3 +54,6 @@ next-env.d.ts
 .claude/skills/impeccable/scripts/bin/
 .impeccable/critique/
 .impeccable/live/
+
+# k6 load test output (scripts/load-test.sh)
+/load-test-results/
