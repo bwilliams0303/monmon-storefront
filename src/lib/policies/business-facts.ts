@@ -56,7 +56,7 @@ export const BUSINESS_FACTS = {
   /** How quickly we answer a request to see, fix or delete personal information (Privacy policy). */
   privacyRequestTime: "1 to 2 business days",
   /** Date the policies take effect. Update it whenever the text changes. */
-  effectiveDate: "November 7, 2026",
+  effectiveDate: "November 10, 2026",
   /** State whose law governs the Terms. */
   governingState: "Utah",
   /** Where the business is based. Named only in the "who we are" lines of the Terms and Privacy; never in the footer, emails or marketing copy. */

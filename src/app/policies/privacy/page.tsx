@@ -10,7 +10,10 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 // Every statement below was checked against the code (see the notes in each section). Keep it that
 // way: when the code changes, change the text.
 // - The vendor list must match what the site actually uses (Stripe incl. Stripe Tax, Shippo, AWS
-//   hosting/Cognito/SES/S3, Neon, Google sign-in). Update it when a vendor is added or removed.
+//   hosting/Cognito/SES/S3, Neon, Sentry error reports, Google sign-in). Update it when a vendor is
+//   added or removed. Sentry is described as the code behaves (src/lib/monitoring: no IP, no user,
+//   no session recording, redacted by scrub.ts); "no analytics" below stays true because it only
+//   receives errors. It is off until a DSN is set, but the policy covers the live setup.
 // - Written to cover California's CalOPPA and Delaware's DOPPA notice items (categories collected,
 //   third-party sharing, how to review and correct, Do Not Track, how changes are announced,
 //   effective date) and COPPA (children under 13). It does NOT claim a "Notice at Collection" or
@@ -128,6 +131,12 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong className={strong}>Neon:</strong> the database company that stores our orders,
             accounts and reviews.
+          </li>
+          <li>
+            <strong className={strong}>Sentry:</strong> receives a technical error report when something on the
+            site breaks, so we can fix it. The report holds the error, the page address (without anything after
+            a question mark) and your browser type. We remove email addresses, street addresses and payment
+            details before it is sent, and we do not send your IP address or record what you do on the site.
           </li>
           <li>
             <strong className={strong}>Google:</strong> only if you choose Sign in with Google.
