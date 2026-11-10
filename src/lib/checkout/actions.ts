@@ -8,7 +8,7 @@ import { getSession } from "@/lib/auth/dal";
 import { clearDiscountCode, readCart, readDiscountCode, writeCart } from "@/lib/cart/store";
 import { getDb } from "@/lib/db";
 import { env } from "@/lib/env";
-import { logSecurityEvent } from "@/lib/monitoring";
+import { logSecurityEvent, reportError } from "@/lib/monitoring";
 import { siteUrl } from "@/lib/site";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
 import { consumeRateLimit, hashRateLimitKey, waitText } from "@/lib/rate-limit";
@@ -130,7 +130,8 @@ export async function finishCheckoutAction(rawSessionId: string): Promise<void> 
   try {
     const session = await getStripe().checkout.sessions.retrieve(sessionId);
     if (session.status !== "complete") return;
-  } catch {
+  } catch (error) {
+    reportError(error, { label: `Finish checkout: could not read Stripe session ${sessionId}` });
     return;
   }
   await writeCart([]);
