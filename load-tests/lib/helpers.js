@@ -1,6 +1,27 @@
 // Pure logic for the k6 load tests. No k6 imports here, so Vitest can test it
 // (helpers.test.ts) and the k6 scripts can import it.
 
+/**
+ * A small absolute-URL parser. k6's JavaScript runtime has no global `URL`, so these helpers cannot
+ * use it. Deliberately strict, because the target guard depends on it: anything with a username,
+ * a backslash or an odd host character is not a URL here (so "https://staging.wearmonmon.com@evil.test"
+ * is refused rather than misread). Returns null when `value` is not an absolute URL.
+ */
+export function parseUrl(value) {
+  const m = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)(.*)$/i.exec(String(value).trim());
+  if (!m) return null;
+  const protocol = `${m[1].toLowerCase()}:`;
+  const authority = m[2].toLowerCase();
+  const hostPort = /^([a-z0-9.-]+)(?::(\d{1,5}))?$/.exec(authority);
+  if (!hostPort) return null;
+  const hostname = hostPort[1];
+  const defaultPort = protocol === "https:" ? "443" : protocol === "http:" ? "80" : "";
+  const port = hostPort[2] && hostPort[2] !== defaultPort ? `:${hostPort[2]}` : "";
+  const origin = `${protocol}//${hostname}${port}`;
+  const pathname = m[3] || "/";
+  return { protocol, hostname, origin, pathname, href: `${origin}${pathname}${m[4]}` };
+}
+
 /** Hosts the load test may hit. Production (wearmonmon.com, www.wearmonmon.com) is NOT on it. */
 const ALLOWED_HOSTS = ["staging.wearmonmon.com", "localhost", "127.0.0.1"];
 
@@ -10,12 +31,8 @@ const ALLOWED_HOSTS = ["staging.wearmonmon.com", "localhost", "127.0.0.1"];
  */
 export function checkTarget(raw) {
   if (!raw) return { ok: false, error: "TARGET_URL is not set." };
-  let url;
-  try {
-    url = new URL(raw);
-  } catch {
-    return { ok: false, error: "TARGET_URL is not a valid URL." };
-  }
+  const url = parseUrl(raw);
+  if (!url) return { ok: false, error: "TARGET_URL is not a valid URL." };
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     return { ok: false, error: "TARGET_URL must start with https:// or http://." };
   }
@@ -61,11 +78,9 @@ export function pathsFromSitemap(xml) {
   let m;
   while ((m = re.exec(xml)) !== null) {
     const raw = m[1].replace(/&amp;/g, "&");
-    try {
-      paths.push(new URL(raw).pathname);
-    } catch {
-      if (raw.startsWith("/")) paths.push(raw);
-    }
+    const url = parseUrl(raw);
+    if (url) paths.push(url.pathname);
+    else if (raw.startsWith("/")) paths.push(raw);
   }
   return paths;
 }
@@ -100,13 +115,17 @@ export function classifyPaths(paths) {
   return out;
 }
 
-/** Resolves a URL found in HTML against the page it came from. Returns a URL or null. */
+/**
+ * Resolves a URL found in HTML against the page it came from. Handles what the site's HTML uses:
+ * absolute URLs, "//host/path" and "/path". Anything else (data:, relative paths) returns null.
+ */
 function resolveUrl(value, baseUrl) {
-  try {
-    return new URL(value.replace(/&amp;/g, "&"), baseUrl);
-  } catch {
-    return null;
-  }
+  const raw = value.replace(/&amp;/g, "&").trim();
+  const base = parseUrl(baseUrl);
+  if (!base) return null;
+  if (raw.startsWith("//")) return parseUrl(`${base.protocol}${raw}`);
+  if (raw.startsWith("/")) return parseUrl(`${base.origin}${raw}`);
+  return parseUrl(raw);
 }
 
 /**
@@ -130,8 +149,10 @@ function isImageHostOk(host, targetHost) {
  * `sameOrigin` tells the caller whether to send the staging password with the request.
  */
 export function extractAssets(html, pageUrl, maxImages = 6) {
-  const origin = new URL(pageUrl).origin;
-  const targetHost = new URL(pageUrl).hostname;
+  const page = parseUrl(pageUrl);
+  if (!page) return [];
+  const origin = page.origin;
+  const targetHost = page.hostname;
   const css = [];
   const js = [];
   const images = [];
@@ -157,7 +178,7 @@ export function extractAssets(html, pageUrl, maxImages = 6) {
   }
 
   const files = [...new Set([...css, ...js])].map((url) => ({ url, sameOrigin: true }));
-  for (const url of images) files.push({ url, sameOrigin: new URL(url).origin === origin });
+  for (const url of images) files.push({ url, sameOrigin: parseUrl(url)?.origin === origin });
   return files;
 }
 
