@@ -1,5 +1,6 @@
 import { CognitoJwtVerifier } from "aws-jwt-verify";
 import { z } from "zod";
+import { reportError } from "@/lib/monitoring";
 import { sessionFromClaims, type Session } from "./session";
 
 /** Anything that verifies a Cognito ID token and returns its claims (throws if invalid). */
@@ -107,8 +108,9 @@ export async function revokeRefreshToken(
       body: new URLSearchParams({ client_id: endpoint.clientId, token: refreshToken }),
       cache: "no-store",
     });
-  } catch {
-    // The cookies are cleared either way.
+  } catch (error) {
+    // The cookies are cleared either way, but the refresh token stays valid at Cognito.
+    reportError(error, { label: "[auth] refresh token revoke request failed" });
   }
 }
 
@@ -139,7 +141,7 @@ export async function resolveSession(
     refreshed = await refreshTokens(deps.endpoint, tokens.refreshToken, deps.fetchFn);
   } catch (error) {
     // Network trouble or a Cognito outage: signed out for this request, but keep the cookies.
-    console.error("Token refresh failed:", error instanceof Error ? error.message : error);
+    reportError(error, { label: "[auth] token refresh failed (Cognito outage or network)" });
     return { session: null };
   }
   const session = refreshed ? await verifyIdToken(refreshed.idToken, deps.verifier) : null;

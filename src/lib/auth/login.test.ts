@@ -133,6 +133,9 @@ describe("completeLogin", () => {
     });
     expect(rejected).toEqual({ kind: "error", reason: "token_exchange_failed" });
 
+    // A rejected code is the customer's problem; a network failure is ours and must be reported.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(logged).not.toHaveBeenCalled();
     const down = await completeLogin({ code: "abc", state: tx.state }, tx, {
       config,
       verifier,
@@ -141,6 +144,9 @@ describe("completeLogin", () => {
       }),
     });
     expect(down).toEqual({ kind: "error", reason: "token_exchange_failed" });
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(String(logged.mock.calls[0][0])).toContain("Cognito token exchange failed");
+    logged.mockRestore();
   });
 
   it("fails when the returned ID token does not verify", async () => {

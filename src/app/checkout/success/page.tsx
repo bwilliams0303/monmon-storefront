@@ -5,6 +5,7 @@ import { formatPrice } from "@/lib/catalog/format";
 import { mayLookUpCheckoutSession } from "@/lib/checkout/known-session";
 import { emailForDisplay } from "@/lib/checkout/mask-email";
 import { parseSessionId, readPendingSessionId } from "@/lib/checkout/pending";
+import { reportError } from "@/lib/monitoring";
 import { getStripe } from "@/lib/stripe";
 
 export const metadata: Metadata = {
@@ -17,7 +18,8 @@ async function loadSession(sessionId: string) {
     return await getStripe().checkout.sessions.retrieve(sessionId, {
       expand: ["line_items"],
     });
-  } catch {
+  } catch (error) {
+    reportError(error, { label: `Checkout success page: could not read Stripe session ${sessionId}` });
     return null;
   }
 }

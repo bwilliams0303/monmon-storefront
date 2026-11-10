@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reportError } from "@/lib/monitoring";
 import { codeChallenge, randomToken, safeEqual } from "./pkce";
 import { safeReturnTo } from "./return-to";
 import {
@@ -118,7 +119,9 @@ export async function completeLogin(
       { code, verifier: tx.verifier, redirectUri: deps.config.redirectUri },
       deps.fetchFn,
     );
-  } catch {
+  } catch (error) {
+    // exchangeCode returns null when Cognito rejects the code; it throws only for a Cognito 5xx or a network failure.
+    reportError(error, { label: "[auth] Cognito token exchange failed during sign-in" });
     tokens = null;
   }
   if (!tokens) return { kind: "error", reason: "token_exchange_failed" };
