@@ -1,8 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { onRequestError } from "./instrumentation";
+import { getClient } from "@sentry/core";
+import { onRequestError, register } from "./instrumentation";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+describe("register", () => {
+  it("starts nothing without a DSN", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("SENTRY_DSN", "");
+    await register();
+    expect(getClient()).toBeUndefined();
+  });
+
+  it("does nothing outside the Node.js runtime", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "edge");
+    await expect(register()).resolves.toBeUndefined();
+  });
 });
 
 describe("onRequestError", () => {
