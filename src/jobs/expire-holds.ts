@@ -12,10 +12,12 @@ import { activateDueCodes, type ActivateResult, type OneTimeStripe } from "../li
 import * as schema from "../lib/db/schema";
 import { stockHolds } from "../lib/db/schema";
 import { redactText, reportError } from "../lib/monitoring";
+import { flushVendor } from "../lib/monitoring/vendor";
 import { createKlaviyoClient, type NewsletterClient } from "../lib/newsletter/klaviyo";
 import { processOutbox, type OutboxResult } from "../lib/newsletter/outbox";
 import { appStageSchema, checkKeyForStage, paymentsTestModeSchema } from "../lib/stage";
 import { cleanupDeadRows, type CleanupResult } from "./cleanup";
+import { initCronSentry } from "./sentry";
 
 /** The slice of the Stripe client the job uses (easy to fake in tests). */
 export type ExpireStripe = {
@@ -221,6 +223,24 @@ type LambdaContext = { getRemainingTimeInMillis?: () => number };
  * any failed, so the failure shows up in the Lambda's error metrics.
  */
 export async function handler(_event?: unknown, context?: LambdaContext): Promise<MinuteJobResult> {
+  initCronSentry();
+  try {
+    return await runHandler(context);
+  } catch (error) {
+    // The step failures below were already reported one by one; this catches everything else
+    // (bad configuration, no database connection, a crash outside the steps).
+    if (!(error instanceof StepsFailedError)) reportError(error, { label: "Per-minute job crashed" });
+    throw error;
+  } finally {
+    // Lambda freezes the process once the handler returns: send pending Sentry events first.
+    await flushVendor();
+  }
+}
+
+/** Thrown after every step ran, when at least one reported its own failure. */
+class StepsFailedError extends Error {}
+
+async function runHandler(context?: LambdaContext): Promise<MinuteJobResult> {
   const config = jobEnv.parse(process.env);
   const pool = createPool(config.DATABASE_URL);
   try {
@@ -241,7 +261,7 @@ export async function handler(_event?: unknown, context?: LambdaContext): Promis
       (typeof result.retryNewsletter === "object" && "error" in result.retryNewsletter) ||
       (typeof result.cleanup === "object" && "error" in result.cleanup)
     ) {
-      throw new Error("A step of the per-minute job failed (see the log above)");
+      throw new StepsFailedError("A step of the per-minute job failed (see the log above)");
     }
     return result;
   } finally {

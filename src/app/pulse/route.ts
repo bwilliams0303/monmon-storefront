@@ -1,0 +1,44 @@
+import { createSentryTunnelRoute } from "@sentry/nextjs/tunnel";
+import { getDb } from "@/lib/db";
+import { logSecurityEvent } from "@/lib/monitoring";
+import { sentryDsn } from "@/lib/monitoring/sentry-options";
+import { consumeRateLimit, type RateLimitRule } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/rate-limit/client-ip";
+
+// POST handlers are never cached and this runs on the Node.js runtime (the default).
+
+/**
+ * The browser's way to Sentry. The CSP only lets pages connect to this site, so the browser SDK
+ * (src/instrumentation-client.ts, `tunnel: "/pulse"`) posts its events here and this forwards them.
+ * A neutral name on purpose: ad blockers block anything called sentry or monitoring.
+ *
+ * Open to anyone, so it is locked down: only envelopes for our own DSN are forwarded (the SDK's
+ * handler checks the DSN inside the envelope and sends no cookies or headers on), bodies over
+ * MAX_BODY_BYTES are refused, and each IP gets TUNNEL_LIMIT sends per window. Without a DSN the route
+ * does not exist as far as callers can tell.
+ */
+const MAX_BODY_BYTES = 100_000;
+
+/** A page with a render loop can send several events; a real visitor rarely sends one. Per IP. */
+const TUNNEL_LIMIT: RateLimitRule = { limit: 30, windowSeconds: 10 * 60 };
+
+export async function POST(request: Request) {
+  const dsn = sentryDsn(process.env.SENTRY_DSN);
+  if (!dsn) return new Response(null, { status: 404 });
+
+  const length = Number(request.headers.get("content-length"));
+  if (length > MAX_BODY_BYTES) return new Response(null, { status: 413 });
+
+  try {
+    const ip = await getClientIp();
+    const result = await consumeRateLimit(getDb(), `pulse:${ip}`, TUNNEL_LIMIT);
+    if (!result.allowed) {
+      return new Response(null, { status: 429, headers: { "Retry-After": String(result.retryAfterSeconds) } });
+    }
+  } catch {
+    // The limiter needs the database. If it is down, still pass the event on: that is when we most want it.
+    logSecurityEvent({ event: "rate_limit_unavailable", reason: "pulse" });
+  }
+
+  return createSentryTunnelRoute({ allowedDsns: [dsn] }).POST(request);
+}
