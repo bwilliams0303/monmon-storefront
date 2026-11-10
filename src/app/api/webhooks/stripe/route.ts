@@ -1,7 +1,8 @@
 import { getDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
-import { redactText, reportError } from "@/lib/monitoring";
+import { logSecurityEvent, reportError } from "@/lib/monitoring";
+import { STRIPE_WEBHOOK_REJECTED, stripeWebhookRejection } from "@/lib/monitoring/security-log";
 import { handleStripeEvent, verifyStripeEvent } from "@/lib/orders/events";
 import { getStripe } from "@/lib/stripe";
 
@@ -30,7 +31,14 @@ export async function POST(request: Request) {
       PAYMENTS_TEST_MODE,
     );
   } catch (error) {
-    console.warn("Rejected Stripe webhook:", redactText(error instanceof Error ? error.message : String(error)));
+    // A security event, not an error report: one random probe must not email anyone (20 in 5 minutes
+    // trips the security alarm). A real misconfiguration is caught by the cron's paid-without-order check.
+    // Only a fixed category is logged, never the error's text.
+    logSecurityEvent({
+      event: STRIPE_WEBHOOK_REJECTED,
+      path: "/api/webhooks/stripe",
+      reason: stripeWebhookRejection(error),
+    });
     return new Response("Invalid signature", { status: 400 });
   }
 
