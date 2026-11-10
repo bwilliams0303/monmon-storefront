@@ -135,8 +135,8 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong className={strong}>Sentry:</strong> receives a technical error report when something on the
             site breaks, so we can fix it. The report holds the error, the page address (without anything after
-            a question mark) and your browser type. We remove email addresses, street addresses and payment
-            details before it is sent, and we do not send your IP address or record what you do on the site.
+            a question mark) and your browser type. We strip email addresses and sign-in details from it before
+            it is sent, and we do not send your IP address or record what you do on the site.
           </li>
           <li>
             <strong className={strong}>Google:</strong> only if you choose Sign in with Google.
