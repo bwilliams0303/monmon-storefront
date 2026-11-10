@@ -1,6 +1,6 @@
 import type { ErrorEvent, TransactionEvent } from "@sentry/core";
 import { describe, expect, it } from "vitest";
-import { sentryDsn, sentryStage } from "./sentry-options";
+import { sentryDsn, sentryStage, serverSentryOptions, TRACES_SAMPLE_RATE } from "./sentry-options";
 import { scrubBreadcrumb, scrubEvent } from "./scrub";
 
 const STRIPE_KEY = "sk_test_51HabcdefghijklmnopQRS";
@@ -121,6 +121,24 @@ describe("scrubBreadcrumb", () => {
       data: { url: "https://a.test/x?token=1", nested: { a: 1 }, email: "jane@example.com", count: 2 },
     });
     expect(crumb).toEqual({ message: "sent to j***@example.com", data: { url: "https://a.test/x", count: 2 } });
+  });
+});
+
+describe("server options", () => {
+  const input = { dsn: "https://k@o1.ingest.sentry.io/2", release: "abc" } as const;
+
+  it("send no PII, tag the stage and release, and scrub", () => {
+    const options = serverSentryOptions({ ...input, stage: "production" });
+    expect(options.sendDefaultPii).toBe(false);
+    expect(options.environment).toBe("production");
+    expect(options.release).toBe("abc");
+    expect(options.beforeSend({ user: { email: "a@b.co" } } as unknown as ErrorEvent)?.user).toBeUndefined();
+  });
+
+  it("sample traces only where the rate says so, and never replay", () => {
+    expect(serverSentryOptions({ ...input, stage: "production" }).tracesSampleRate).toBe(TRACES_SAMPLE_RATE.production);
+    expect(serverSentryOptions({ ...input, stage: "development" }).tracesSampleRate).toBeUndefined();
+    expect("replaysSessionSampleRate" in serverSentryOptions({ ...input, stage: "production" })).toBe(false);
   });
 });
 

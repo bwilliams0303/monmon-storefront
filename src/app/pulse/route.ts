@@ -13,7 +13,7 @@ import { getClientIp } from "@/lib/rate-limit/client-ip";
  * A neutral name on purpose: ad blockers block anything called sentry or monitoring.
  *
  * Open to anyone, so it is locked down: only envelopes for our own DSN are forwarded (the SDK's
- * handler checks the DSN inside the envelope and sends no cookies or headers on), bodies over
+ * handler checks the DSN inside the envelope; no cookies, IP address or referer go on), bodies over
  * MAX_BODY_BYTES are refused, and each IP gets TUNNEL_LIMIT sends per window. Without a DSN the route
  * does not exist as far as callers can tell.
  */
@@ -40,5 +40,14 @@ export async function POST(request: Request) {
     logSecurityEvent({ event: "rate_limit_unavailable", reason: "pulse" });
   }
 
-  return createSentryTunnelRoute({ allowedDsns: [dsn] }).POST(request);
+  // The SDK's handler would pass on the visitor's IP (x-forwarded-for), referer and origin. Hand it a
+  // copy of the request that carries only what it needs: the body, its length and the browser name.
+  const headers = new Headers();
+  for (const name of ["content-type", "content-length", "user-agent"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  const init: RequestInit & { duplex: "half" } = { method: "POST", headers, body: request.body, duplex: "half" };
+  const clean = new Request(request.url, init);
+  return createSentryTunnelRoute({ allowedDsns: [dsn] }).POST(clean);
 }

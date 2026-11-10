@@ -1,9 +1,9 @@
 "use client";
 
-import { captureException } from "@sentry/nextjs";
 import Link from "next/link";
 import { useEffect } from "react";
 import { LemonMark } from "@/components/brand/lemon-mark";
+import { reportBrowserError } from "@/lib/monitoring/browser-report";
 
 /**
  * Shown inside the site header and footer when a page throws. The server has
@@ -21,7 +21,7 @@ export default function ErrorPage({
   retry: () => void;
 }) {
   useEffect(() => {
-    if (!error.digest) captureException(error, { mechanism: { type: "nextjs.error-boundary", handled: true } });
+    if (!error.digest) reportBrowserError(error);
   }, [error]);
   return (
     <div role="alert" className="container-page flex flex-col items-center py-20 text-center sm:py-28">

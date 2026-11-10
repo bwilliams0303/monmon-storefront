@@ -1,7 +1,7 @@
 "use client";
 
-import { captureException } from "@sentry/nextjs";
 import { useEffect } from "react";
+import { reportBrowserError } from "@/lib/monitoring/browser-report";
 
 /**
  * Last resort: replaces the whole document when the root layout itself fails.
@@ -18,7 +18,7 @@ export default function GlobalError({
   retry: () => void;
 }) {
   useEffect(() => {
-    if (!error.digest) captureException(error, { mechanism: { type: "nextjs.global-error", handled: true } });
+    if (!error.digest) reportBrowserError(error);
   }, [error]);
   return (
     <html lang="en">

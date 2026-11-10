@@ -36,6 +36,11 @@ export const IGNORE_ERRORS: Array<string | RegExp> = [
   /^SyntaxError: Use of const in strict mode/,
 ];
 
+/** True when the message is one of the known browser noise messages above. */
+export function isIgnoredMessage(message: string): boolean {
+  return IGNORE_ERRORS.some((rule) => (typeof rule === "string" ? message.includes(rule) : rule.test(message)));
+}
+
 /** Errors whose stack comes from these scripts are not ours. */
 export const DENY_URLS: RegExp[] = [
   /^chrome-extension:\/\//i,

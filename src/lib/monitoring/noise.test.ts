@@ -1,10 +1,9 @@
 import type { ErrorEvent } from "@sentry/core";
 import { describe, expect, it } from "vitest";
 import { clientSentryOptions, TUNNEL_PATH } from "./sentry-client";
-import { BOT_USER_AGENT, DENY_URLS, dropClientEvent, IGNORE_ERRORS, isNextControlFlow } from "./noise";
+import { BOT_USER_AGENT, DENY_URLS, dropClientEvent, isIgnoredMessage, isNextControlFlow } from "./noise";
 
-const matchesIgnored = (message: string) =>
-  IGNORE_ERRORS.some((rule) => (typeof rule === "string" ? message.includes(rule) : rule.test(message)));
+const matchesIgnored = isIgnoredMessage;
 
 describe("IGNORE_ERRORS", () => {
   it.each([
@@ -87,8 +86,11 @@ describe("clientSentryOptions", () => {
     expect(out?.request?.headers).toBeUndefined();
   });
 
-  it("does not run the session integration (it would post on every page view)", () => {
-    const kept = options.integrations([{ name: "BrowserSession" }, { name: "GlobalHandlers" }]);
-    expect(kept).toEqual([{ name: "GlobalHandlers" }]);
+  it("uses a short integration list: no sessions (they would post on every page view), tracing or breadcrumbs", () => {
+    const names = options.integrations.map((integration) => integration.name);
+    expect(names).toContain("GlobalHandlers");
+    expect(names).not.toContain("BrowserSession");
+    expect(names).not.toContain("BrowserTracing");
+    expect(names).not.toContain("Replay");
   });
 });

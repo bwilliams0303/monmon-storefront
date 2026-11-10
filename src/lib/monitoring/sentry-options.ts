@@ -21,7 +21,9 @@ export const TRACES_SAMPLE_RATE: Record<Stage, number> = {
 /** Few breadcrumbs: they are the main way noise and personal data creep into an event. */
 export const MAX_BREADCRUMBS = 20;
 
-const DSN_SHAPE = /^https:\/\/[A-Za-z0-9]+(?::[A-Za-z0-9]+)?@[A-Za-z0-9.-]+(?::\d+)?\/\d+$/;
+// https only, except a local stand-in for Sentry (http://key@localhost:port/1) for trying it on a laptop.
+const DSN_SHAPE =
+  /^(?:https:\/\/[A-Za-z0-9]+(?::[A-Za-z0-9]+)?@[A-Za-z0-9.-]+|http:\/\/[A-Za-z0-9]+@(?:localhost|127\.0\.0\.1))(?::\d+)?\/\d+$/;
 
 /** The DSN, or undefined when unset, blank, a placeholder or malformed. Undefined means Sentry stays off. */
 export function sentryDsn(raw: string | undefined): string | undefined {
@@ -33,7 +35,8 @@ export function sentryStage(raw: string | undefined): Stage {
   return raw === "staging" || raw === "production" ? raw : "development";
 }
 
-type CommonInput = { dsn: string; stage: Stage; release: string | undefined };
+export type SentryInput = { dsn: string; stage: Stage; release: string | undefined };
+type CommonInput = SentryInput;
 
 /** Options every runtime shares: identity, privacy and the scrubbing hooks. */
 export function commonSentryOptions({ dsn, stage, release }: CommonInput) {
@@ -52,5 +55,13 @@ export function commonSentryOptions({ dsn, stage, release }: CommonInput) {
 
 /** Server and cron: errors plus a few traces on production. */
 export function serverSentryOptions(input: CommonInput) {
-  return { ...commonSentryOptions(input), tracesSampleRate: TRACES_SAMPLE_RATE[input.stage] };
+  const rate = TRACES_SAMPLE_RATE[input.stage];
+  return {
+    ...commonSentryOptions(input),
+    // No rate at all (not 0) turns tracing off, so no spans are even created.
+    tracesSampleRate: rate > 0 ? rate : undefined,
+    // Console breadcrumbs repeat every log line, including the full JSON error report.
+    integrations: <T extends { name: string }>(defaults: T[]) =>
+      defaults.filter((integration) => integration.name !== "Console"),
+  };
 }
