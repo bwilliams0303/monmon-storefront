@@ -53,7 +53,13 @@ jobs:
           fi
           npm run db:migrate
 
+      # The Sentry values upload source maps during the build, only when all three are set (next.config.ts).
+      # GITHUB_SHA is the release name; the SST config passes it to the server and the cron job.
       - run: npx sst deploy --stage "$SST_STAGE"
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
 
   production:
     # Never skipped silently: an unconfigured production deploy fails with a clear error below.
@@ -105,4 +111,10 @@ jobs:
           fi
           npm run db:migrate
 
+      # The Sentry values upload source maps during the build, only when all three are set (next.config.ts).
+      # GITHUB_SHA is the release name; the SST config passes it to the server and the cron job.
       - run: npx sst deploy --stage "$SST_STAGE"
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}

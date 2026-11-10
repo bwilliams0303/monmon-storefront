@@ -16,3 +16,9 @@ export const passwordResetSecret = new sst.Secret("PasswordResetSecret");
 // subscriptions:write). Required on every stage: `sst deploy` fails until it is set with
 // `npx sst secret set KlaviyoPrivateKey <key> --stage <stage>` (docs/KLAVIYO.md).
 export const klaviyoPrivateKey = new sst.Secret("KlaviyoPrivateKey");
+// Sentry DSN (Sentry > Settings > Projects > the project > Client Keys (DSN)). Optional: the
+// placeholder (empty) lets every stage deploy without it, and an empty value turns Sentry off, so
+// nothing is sent until `npx sst secret set SentryDsn <dsn> --stage <stage>` is run and the stage is
+// deployed again. A DSN is not a password (it ships to browsers), but one secret feeds the server,
+// the cron job and the browser bundle.
+export const sentryDsn = new sst.Secret("SentryDsn", "");
