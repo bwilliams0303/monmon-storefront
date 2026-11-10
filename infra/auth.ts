@@ -32,11 +32,11 @@ function authTrigger(name: string, handler: string) {
     environment: { ADMIN_EMAILS: adminEmails.value },
   });
 }
-const preSignUp = authTrigger(
+export const preSignUp = authTrigger(
   "AuthPreSignUp",
   "src/auth-triggers/pre-sign-up.handler",
 );
-const postConfirmation = authTrigger(
+export const postConfirmation = authTrigger(
   "AuthPostConfirmation",
   "src/auth-triggers/post-confirmation.handler",
 );

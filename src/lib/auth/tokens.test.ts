@@ -167,9 +167,12 @@ describe("resolveSession", () => {
     const failing = vi.fn(async () => {
       throw new Error("network down");
     });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(
       await resolveSession({ refreshToken: "r" }, { verifier, endpoint, fetchFn: failing }),
     ).toEqual({ session: null });
+    expect(String(logged.mock.calls[0][0])).toContain("token refresh failed");
+    logged.mockRestore();
 
     const outage = vi.fn(async () => tokenResponse({}, 503));
     expect(

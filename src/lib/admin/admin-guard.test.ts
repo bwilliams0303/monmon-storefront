@@ -176,6 +176,8 @@ const NOT_ADMIN_ONLY: Record<string, string> = {
   "src/app/auth/refresh/route.ts": "public: refreshes the caller's own session cookie",
   "src/app/auth/logout/route.ts": "public: signs the caller out (same-origin POST only)",
   "src/app/api/webhooks/stripe/route.ts": "public: authenticated by the Stripe signature",
+  "src/app/pulse/route.ts": "public: forwards browser error reports to Sentry; own DSN only, size capped, rate limited",
+  "src/app/health/route.ts": "public: uptime check; says only ok or not",
   "src/app/email-images/[file]/route.ts": "public: product images embedded in emails",
   "src/app/checkout/cancel/route.ts": "public: customer abandons checkout and releases their hold",
 };

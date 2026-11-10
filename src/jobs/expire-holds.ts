@@ -12,10 +12,13 @@ import { activateDueCodes, type ActivateResult, type OneTimeStripe } from "../li
 import * as schema from "../lib/db/schema";
 import { stockHolds } from "../lib/db/schema";
 import { redactText, reportError } from "../lib/monitoring";
+import { flushVendor } from "../lib/monitoring/vendor";
 import { createKlaviyoClient, type NewsletterClient } from "../lib/newsletter/klaviyo";
 import { processOutbox, type OutboxResult } from "../lib/newsletter/outbox";
-import { appStageSchema, checkKeyForStage, paymentsTestModeSchema } from "../lib/stage";
+import { appStageSchema, checkKeyForStage, paymentsTestModeSchema, type AppStage } from "../lib/stage";
 import { cleanupDeadRows, type CleanupResult } from "./cleanup";
+import { checkPaidWithoutOrder, type PaidSessionsStripe, type PaidWithoutOrderResult } from "./paid-without-order";
+import { finishCronCheckIn, initCronSentry, startCronCheckIn } from "./sentry";
 
 /** The slice of the Stripe client the job uses (easy to fake in tests). */
 export type ExpireStripe = {
@@ -127,6 +130,8 @@ export const jobEnv = z
 export type MinuteJobResult = {
   expireHolds: ExpireHoldsResult | { error: string };
   activateCodes: ActivateResult | { error: string };
+  /** Paid Checkout Sessions with no order. "skipped" except every 5th minute, and without a stage. */
+  paidWithoutOrder: PaidWithoutOrderResult | { error: string } | "skipped";
   /** Newsletter requests Klaviyo had not accepted yet. "skipped" when no Klaviyo key is configured. */
   retryNewsletter: OutboxResult | { error: string } | "skipped";
   /** Dead rows deleted. "skipped" except in the first minute of each hour. */
@@ -145,15 +150,22 @@ const SAFETY_MARGIN_MS = 10_000;
 
 /**
  * Where each step must stop starting new work, as a share of the budget. Expiring holds is the
- * slow step (up to 3 Stripe calls a session), so it gets half; the later steps get their own slices,
+ * slow step (up to 3 Stripe calls a session), so it gets almost half; the later steps get their own slices,
  * and a step that finishes early leaves its slack to the next one.
  */
-const STEP_DEADLINE_SHARE = { expireHolds: 0.5, activateCodes: 0.7, retryNewsletter: 0.9, cleanup: 1 };
+const STEP_DEADLINE_SHARE = {
+  expireHolds: 0.45,
+  activateCodes: 0.6,
+  paidWithoutOrder: 0.75,
+  retryNewsletter: 0.9,
+  cleanup: 1,
+};
 
 /**
  * Everything the per-minute job does, in order: expire lapsed checkout holds, switch on
  * discount codes whose start time has passed (thank-you codes start when the customer's cancel
- * window ends), retry newsletter requests Klaviyo had not accepted, and, once an hour, delete dead
+ * window ends), every 5 minutes look for paid Checkout Sessions that have no order (the webhook
+ * did not deliver; see paid-without-order.ts), retry newsletter requests Klaviyo had not accepted, and, once an hour, delete dead
  * rows. Each step runs even if another threw, so a Stripe problem in one never stops the others.
  * Returns what each step did; a step that threw reports its error instead.
  *
@@ -162,7 +174,9 @@ const STEP_DEADLINE_SHARE = { expireHolds: 0.5, activateCodes: 0.7, retryNewslet
  */
 export async function runMinuteJob(deps: {
   db: Db;
-  stripe: ExpireStripe & OneTimeStripe;
+  stripe: ExpireStripe & OneTimeStripe & PaidSessionsStripe;
+  /** This deployment's stage: which Checkout Sessions are ours. Without it the paid-without-order step is skipped. */
+  stage?: AppStage;
   /** Null or missing when there is no Klaviyo key (local development). */
   newsletter?: NewsletterClient | null;
   /** Milliseconds all the steps may take together. Default: DEFAULT_BUDGET_MS. */
@@ -179,6 +193,7 @@ export async function runMinuteJob(deps: {
   const result: MinuteJobResult = {
     expireHolds: { error: "not run" },
     activateCodes: { error: "not run" },
+    paidWithoutOrder: "skipped",
     retryNewsletter: "skipped",
     cleanup: "skipped",
   };
@@ -193,6 +208,20 @@ export async function runMinuteJob(deps: {
   } catch (error) {
     reportError(error, { label: "Switching on due discount codes failed" });
     result.activateCodes = { error: errorText(error) };
+  }
+  if (deps.stage) {
+    try {
+      result.paidWithoutOrder = await checkPaidWithoutOrder({
+        db: deps.db,
+        stripe: deps.stripe,
+        stage: deps.stage,
+        now,
+        deadline: deadline("paidWithoutOrder"),
+      });
+    } catch (error) {
+      reportError(error, { label: "Checking for paid sessions without an order failed" });
+      result.paidWithoutOrder = { error: errorText(error) };
+    }
   }
   if (deps.newsletter) {
     try {
@@ -221,6 +250,31 @@ type LambdaContext = { getRemainingTimeInMillis?: () => number };
  * any failed, so the failure shows up in the Lambda's error metrics.
  */
 export async function handler(_event?: unknown, context?: LambdaContext): Promise<MinuteJobResult> {
+  initCronSentry();
+  const checkIn = startCronCheckIn();
+  let ok = false;
+  try {
+    const result = await runHandler(context);
+    ok = true;
+    return result;
+  } catch (error) {
+    // The step failures below were already reported one by one; this catches everything else
+    // (bad configuration, no database connection, a crash outside the steps).
+    if (!(error instanceof StepsFailedError)) reportError(error, { label: "Per-minute job crashed" });
+    throw error;
+  } finally {
+    // Sentry's cron monitor: any step failure or crash is "error" (a missing order found by the
+    // paid-without-order check is a finding, not a failure, so it still counts as "ok").
+    finishCronCheckIn(checkIn, ok);
+    // Lambda freezes the process once the handler returns: send pending Sentry events first.
+    await flushVendor();
+  }
+}
+
+/** Thrown after every step ran, when at least one reported its own failure. */
+class StepsFailedError extends Error {}
+
+async function runHandler(context?: LambdaContext): Promise<MinuteJobResult> {
   const config = jobEnv.parse(process.env);
   const pool = createPool(config.DATABASE_URL);
   try {
@@ -233,15 +287,16 @@ export async function handler(_event?: unknown, context?: LambdaContext): Promis
         : null;
     const remaining = context?.getRemainingTimeInMillis?.();
     const budgetMs = remaining === undefined ? undefined : Math.max(remaining - SAFETY_MARGIN_MS, 0);
-    const result = await runMinuteJob({ db, stripe, newsletter, budgetMs });
+    const result = await runMinuteJob({ db, stripe, stage: config.APP_STAGE, newsletter, budgetMs });
     console.info(JSON.stringify({ job: "minute", ...result }));
     if (
       "error" in result.expireHolds ||
       "error" in result.activateCodes ||
+      (typeof result.paidWithoutOrder === "object" && "error" in result.paidWithoutOrder) ||
       (typeof result.retryNewsletter === "object" && "error" in result.retryNewsletter) ||
       (typeof result.cleanup === "object" && "error" in result.cleanup)
     ) {
-      throw new Error("A step of the per-minute job failed (see the log above)");
+      throw new StepsFailedError("A step of the per-minute job failed (see the log above)");
     }
     return result;
   } finally {

@@ -49,7 +49,7 @@ test("terms explains the dog bandana and discount codes on sale items, with no p
   for (const path of ["/policies/terms", "/policies/privacy"]) {
     await page.goto(path);
     await expect(page.getByText("Mon Mon LLC").first()).toBeVisible();
-    await expect(page.getByText("Effective November 7, 2026")).toBeVisible();
+    await expect(page.getByText("Effective November 10, 2026")).toBeVisible();
     expect(await page.getByRole("article").innerText(), path).not.toMatch(/Orem|mailing address|PO Box/i);
   }
   await page.goto("/policies/terms");
@@ -188,4 +188,12 @@ test("returns policy: we approve every return, then email a prepaid label at no 
   await expect(main).toContainText("send anything back before we approve it");
   await expect(main).toContainText("refunded as store credit");
   await expect(main).not.toContainText("You pay the postage");
+});
+
+test("privacy policy names Sentry for error reports and still says there are no analytics tools", async ({ page }) => {
+  await page.goto("/policies/privacy");
+  const article = page.getByRole("article");
+  await expect(article).toContainText("Sentry:");
+  await expect(article).toContainText("we do not send your IP address or record what you do on the site");
+  await expect(article).toContainText("We do not use analytics tools, advertising trackers or social media pixels on this site.");
 });

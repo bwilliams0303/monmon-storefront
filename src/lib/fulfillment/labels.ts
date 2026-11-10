@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { orderNumber } from "@/lib/email/templates";
+import { reportError } from "@/lib/monitoring";
 import { sanitizeText, wrapText } from "./text";
 
 /**
@@ -141,7 +142,8 @@ export async function mergeLabelPdfs(downloads: readonly LabelDownload[]): Promi
       const source = await PDFDocument.load(download.bytes);
       const pages = await merged.copyPages(source, source.getPageIndices());
       for (const page of pages) merged.addPage(page);
-    } catch {
+    } catch (error) {
+      reportError(error, { label: `Label PDF for order ${download.orderId} could not be read` });
       failed.push(download.orderId);
     }
   }

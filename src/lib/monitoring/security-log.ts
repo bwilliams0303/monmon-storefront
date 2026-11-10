@@ -6,8 +6,32 @@ export function emailHash(email: string): string {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex").slice(0, 12);
 }
 
+/** A request to the Stripe webhook that failed verification (answered 400). `reason` is a StripeWebhookRejection. */
+export const STRIPE_WEBHOOK_REJECTED = "stripe_webhook_rejected";
+
+export type StripeWebhookRejection =
+  | "missing_signature"
+  | "stale_timestamp"
+  | "wrong_mode"
+  | "bad_signature"
+  | "bad_payload";
+
+/**
+ * Sorts the error from `verifyStripeEvent` (src/lib/orders/events.ts) into a fixed category, so the
+ * log never carries the error's own text (Stripe's messages can quote parts of the request).
+ * Anything unrecognised is "bad_payload"; a signature that does not match is "bad_signature".
+ */
+export function stripeWebhookRejection(error: unknown): StripeWebhookRejection {
+  const message = error instanceof Error ? error.message : "";
+  if (/^Missing Stripe-Signature header/.test(message)) return "missing_signature";
+  if (/tolerance zone/i.test(message)) return "stale_timestamp";
+  if (/^(Live|Test) mode event /.test(message)) return "wrong_mode";
+  if (/signature|signatures|webhook payload/i.test(message)) return "bad_signature";
+  return "bad_payload";
+}
+
 export type SecurityEvent = {
-  /** Short snake_case name, e.g. "admin_denied". */
+  /** Short snake_case name, e.g. "admin_denied" or STRIPE_WEBHOOK_REJECTED. */
   event: string;
   /** Request path; any query string is dropped. */
   path?: string;

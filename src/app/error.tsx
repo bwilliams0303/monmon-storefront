@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { LemonMark } from "@/components/brand/lemon-mark";
+import { reportBrowserError } from "@/lib/monitoring/browser-report";
 
 /**
  * Shown inside the site header and footer when a page throws. The server has
  * already logged the error (src/instrumentation.ts); the digest below is the
  * same value in that log line, so support can find it.
+ *
+ * Errors with a digest came from the server, which already sent them to Sentry; only errors thrown
+ * in the browser (no digest) are sent from here, so nothing counts twice against the free quota.
  */
 export default function ErrorPage({
   error,
@@ -15,6 +20,9 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useEffect(() => {
+    if (!error.digest) reportBrowserError(error);
+  }, [error]);
   return (
     <div role="alert" className="container-page flex flex-col items-center py-20 text-center sm:py-28">
       <LemonMark size={56} />

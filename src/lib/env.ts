@@ -72,6 +72,12 @@ const fields = z.object({
   /** Testing list Ym3pgi on development and staging, TRuLpg on production (infra/newsletter.ts). */
   KLAVIYO_LIST_ID: z.preprocess(blankToUndefined, z.string().optional()),
 
+  // Sentry (src/lib/monitoring). Optional: blank or missing means Sentry is off. The Sentry setup reads
+  // process.env itself (it must work when the rest of the environment is invalid); these are listed so
+  // the variables are documented in one place.
+  SENTRY_DSN: z.preprocess(blankToUndefined, z.string().optional()),
+  NEXT_PUBLIC_SENTRY_DSN: z.preprocess(blankToUndefined, z.string().optional()),
+
   // Site
   NEXT_PUBLIC_SITE_URL: z.url(),
 });

@@ -1,6 +1,6 @@
 import { paymentsEnvironment } from "./payments";
 import { klaviyoListId } from "./newsletter";
-import { databaseUrl, klaviyoPrivateKey, stripeSecretKey } from "./secrets";
+import { databaseUrl, klaviyoPrivateKey, sentryDsn, stripeSecretKey } from "./secrets";
 
 // Stripe cannot expire a Checkout Session sooner than 30 minutes, but stock is held
 // for 15. This job expires sessions whose hold has lapsed and releases their holds. It also
@@ -19,6 +19,9 @@ export const expireHolds = new sst.aws.CronV2("ExpireHolds", {
       STRIPE_SECRET_KEY: stripeSecretKey.value,
       KLAVIYO_PRIVATE_KEY: klaviyoPrivateKey.value,
       KLAVIYO_LIST_ID: klaviyoListId,
+      // Sentry (src/jobs/sentry.ts). Empty means off.
+      SENTRY_DSN: sentryDsn.value,
+      SENTRY_RELEASE: process.env.GITHUB_SHA ?? "",
     },
   },
 });

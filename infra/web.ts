@@ -3,6 +3,7 @@ import {
   databaseUrl,
   klaviyoPrivateKey,
   passwordResetSecret,
+  sentryDsn,
   shippoApiToken,
   stripeSecretKey,
   stripeWebhookSecret,
@@ -90,5 +91,11 @@ export const site = new sst.aws.Nextjs("Web", {
     // TURNSTILE_SITE_KEY + TURNSTILE_SECRET_KEY turn on the CAPTCHA (docs/CONTACT_FORM.md).
     SUPPORT_INBOX_EMAIL: "support@example.com",
     NEXT_PUBLIC_SITE_URL: siteUrl,
+    // Sentry (src/lib/monitoring). One secret feeds both: the server reads SENTRY_DSN at run time, the
+    // browser bundle gets NEXT_PUBLIC_SENTRY_DSN at build time. Empty means off. The release is the
+    // commit (GITHUB_SHA in the deploy workflow), also read by next.config.ts for the source maps.
+    SENTRY_DSN: sentryDsn.value,
+    NEXT_PUBLIC_SENTRY_DSN: sentryDsn.value,
+    SENTRY_RELEASE: process.env.GITHUB_SHA ?? "",
   },
 });

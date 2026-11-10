@@ -143,11 +143,16 @@ describe("mergeLabelPdfs", () => {
   });
 
   it("appends a failure page for a missing download and an unreadable file", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const merged = await mergeLabelPdfs([
       { orderId: 1496, bytes: null },
       { orderId: 1497, bytes: await makePdf(1, [288, 432], "ok-label") },
       { orderId: 1498, bytes: new TextEncoder().encode("this is not a pdf") },
     ]);
+    // The unreadable file is reported once, by order id; the missing download is reported by the print route.
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(String(logged.mock.calls[0][0])).toContain("Label PDF for order 1498");
+    logged.mockRestore();
     const texts = await pageTexts(merged);
     expect(texts).toHaveLength(2);
     expect(texts[0]).toContain("ok-label");

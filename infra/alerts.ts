@@ -1,19 +1,42 @@
-// Production error alerts by email. Production only: other stages create nothing here.
+// Production alarms by email. Production only: other stages create nothing here.
 //
-// Three kinds of failure are watched, on the web server function and the per-minute hold-expiry
-// cron function:
-//   1. Application error reports: src/lib/monitoring/report.ts writes one JSON line per server
-//      error to stderr (`{"level":"error",...}`). A metric filter counts them.
-//   2. The cron function crashing (the AWS/Lambda `Errors` metric). The cron handler throws when
-//      a step failed, so this also fires for a failed expiry or discount-code step.
-//   3. The web function crashing or being throttled (the AWS/Lambda `Errors` and `Throttles`
-//      metrics): an unhandled exception, a timeout or running out of memory writes no error report
-//      above, and a throttled request never starts the function at all.
-// A fourth, separate signal is watched on the web function: a spike of security events (refused
-// sign-ins, rate-limit hits, admin denials), one JSON line each from src/lib/monitoring/security-log.ts.
-// Each alarm emails the address below through one SNS topic. Alarms send on ALARM only (not on
-// recovery) to keep the inbox quiet.
+// EXACTLY 10 alarms, the CloudWatch free allowance (10 standard alarms free, then $0.10 each per
+// month), so this costs $0. Metric-math alarms count as one. Composite, sub-minute and
+// anomaly-detection alarms cost extra and are not used. Adding an 11th alarm costs $0.10 a month:
+// alarm-specs.test.ts fails until the count is deliberately changed. The alarms (names start
+// `monmonweb-production-`; definitions and plain-language descriptions in infra/alarm-specs.ts):
+//   1. web-error-reports   application error reports logged by the web function (log metric filter,
+//                          src/lib/monitoring/report.ts writes one JSON line per server error)
+//   2. cron-error-reports  the same for the per-minute cron function
+//   3. web-security-events a spike of security events on the web function (refused sign-ins,
+//                          rate-limit hits, admin denials; src/lib/monitoring/security-log.ts)
+//   4. web-failed          web function Errors + Throttles (one alarm for both: crashes, timeouts,
+//                          out-of-memory and refused requests write no error report above)
+//   5. cron-crashed        the cron function threw or timed out (its handler throws when a step failed)
+//   6. cron-not-running    the cron function stopped running (Invocations below 1 for 5 minutes)
+//   7. web-slow            web function p95 Duration over 25 s for 15 minutes
+//   8. cloudfront-5xx      visitors getting 5xx errors from CloudFront (metrics live in us-east-1)
+//   9. auth-triggers-failed either Cognito trigger function (AuthPreSignUp, AuthPostConfirmation) failed
+//  10. email-reputation    SES account bounce or complaint rate approaching AWS's review limits
+// Each alarm emails the address below through an SNS topic (a second topic in us-east-1 serves
+// alarm 8: an alarm can only notify a topic in its own region). Alarms send on ALARM only, not on
+// recovery, to keep the inbox quiet.
 import { securityEventPattern } from "./alert-patterns";
+import {
+  type AlarmKey,
+  alarmSpecs,
+  authTriggerQueries,
+  cloudfront5xxQueries,
+  cloudfrontBadMinutes,
+  cloudfrontWindowMinutes,
+  emailReputationQueries,
+  securityEventThreshold,
+  webFailedQueries,
+  webSlowDatapoints,
+  webSlowPeriodSeconds,
+  webSlowThresholdMs,
+} from "./alarm-specs";
+import { postConfirmation, preSignUp } from "./auth";
 import { expireHolds } from "./cron";
 import { site } from "./web";
 
@@ -36,10 +59,6 @@ const appErrorPattern = `"\\"level\\":\\"error\\""`;
 // (Filter terms are case sensitive; the cron's JSON result lines use lowercase `error`.)
 const cronErrorPattern = `?${appErrorPattern} ?ERROR`;
 
-// Security events (see securityEventPattern) are normal in small numbers: a mistyped link, a
-// shopper pressing Checkout a few times. 20 or more in 5 minutes is not.
-const securityEventThreshold = 20;
-
 const namespace = "MonMonWeb/Production";
 
 if (isProduction) {
@@ -53,6 +72,41 @@ if (isProduction) {
     endpoint: alertEmail,
   });
 
+  // CloudFront publishes its metrics only in us-east-1, and an alarm can only notify an SNS topic
+  // in its own region, so cloudfront-5xx needs its own provider, topic and email subscription.
+  // SNS emails a second confirmation link for it after the first deploy.
+  const usEast1 = new aws.Provider("UsEast1", { region: "us-east-1" });
+  const topicUsEast1 = new aws.sns.Topic(
+    "AlertsTopicUsEast1",
+    { name: "monmonweb-production-alerts-us-east-1" },
+    { provider: usEast1 },
+  );
+  new aws.sns.TopicSubscription(
+    "AlertsEmailUsEast1",
+    { topic: topicUsEast1.arn, protocol: "email", endpoint: alertEmail },
+    { provider: usEast1 },
+  );
+
+  // The only place a MetricAlarm is created, so every alarm uses the catalog's name and
+  // description (alarm-specs.test.ts counts the calls). All alarms notify on ALARM only.
+  function createAlarm(
+    key: AlarmKey,
+    args: Omit<aws.cloudwatch.MetricAlarmArgs, "name" | "alarmDescription" | "alarmActions">,
+    notify: { arn: $util.Output<string>; provider?: aws.Provider } = { arn: topic.arn },
+  ) {
+    const alarm = alarmSpecs[key];
+    return new aws.cloudwatch.MetricAlarm(
+      alarm.id,
+      {
+        name: alarm.name,
+        alarmDescription: alarm.description,
+        alarmActions: [notify.arn],
+        ...args,
+      },
+      notify.provider ? { provider: notify.provider } : undefined,
+    );
+  }
+
   // The log group each function actually writes to. Both are SST Function components:
   // `site.nodes.server` is the Next.js server function, `expireHolds.nodes.function` the cron's.
   const server = site.nodes.server;
@@ -61,8 +115,10 @@ if (isProduction) {
   const cronLogGroupName = expireHolds.nodes.function
     .apply((fn) => fn.nodes.logGroup)
     .apply((group) => group!.name);
+  const cronFunctionName = expireHolds.nodes.function.name;
 
   function errorReportAlarm(
+    key: AlarmKey,
     id: string,
     label: string,
     logGroupName: $util.Output<string>,
@@ -81,9 +137,7 @@ if (isProduction) {
         defaultValue: "0",
       },
     });
-    new aws.cloudwatch.MetricAlarm(`${id}ErrorAlarm`, {
-      name: `monmonweb-production-${label}-error-reports`,
-      alarmDescription: `The ${label} function logged an application error report in the last 5 minutes. Check its CloudWatch log group.`,
+    createAlarm(key, {
       namespace,
       metricName: filter.metricTransformation.name,
       statistic: "Sum",
@@ -92,12 +146,11 @@ if (isProduction) {
       threshold: 1,
       comparisonOperator: "GreaterThanOrEqualToThreshold",
       treatMissingData: "notBreaching",
-      alarmActions: [topic.arn],
     });
   }
 
-  errorReportAlarm("Web", "web", webLogGroupName, appErrorPattern);
-  errorReportAlarm("Cron", "cron", cronLogGroupName, cronErrorPattern);
+  errorReportAlarm("webErrorReports", "Web", "web", webLogGroupName, appErrorPattern);
+  errorReportAlarm("cronErrorReports", "Cron", "cron", cronLogGroupName, cronErrorPattern);
 
   // One alarm for all security events, to keep the inbox quiet. To see which events fired, run this
   // in CloudWatch Logs Insights on the web function's log group for the alarm's time range:
@@ -116,9 +169,7 @@ if (isProduction) {
       defaultValue: "0",
     },
   });
-  new aws.cloudwatch.MetricAlarm("WebSecurityEventAlarm", {
-    name: "monmonweb-production-web-security-events",
-    alarmDescription: `${securityEventThreshold} or more security events (refused sign-ins, rate-limit hits, admin denials, failed password resets) in 5 minutes. Find them in CloudWatch Logs Insights on the web function's log group: filter @message like /"event":"/ and group by the event name.`,
+  createAlarm("webSecurityEvents", {
     namespace,
     metricName: securityFilter.metricTransformation.name,
     statistic: "Sum",
@@ -127,44 +178,94 @@ if (isProduction) {
     threshold: securityEventThreshold,
     comparisonOperator: "GreaterThanOrEqualToThreshold",
     treatMissingData: "notBreaching",
-    alarmActions: [topic.arn],
   });
 
-  // The web function itself failing: crashes, timeouts and out-of-memory kills never reach the
-  // app's error reporting, and throttled requests never start the function.
-  for (const [id, metricName, what] of [
-    ["WebCrashAlarm", "Errors", "failed (it threw, timed out or ran out of memory)"],
-    ["WebThrottleAlarm", "Throttles", "was throttled (Lambda refused requests: concurrency limit reached)"],
-  ] as const) {
-    new aws.cloudwatch.MetricAlarm(id, {
-      name: `monmonweb-production-web-${metricName.toLowerCase()}`,
-      alarmDescription: `The web server function ${what} in the last 5 minutes. Check its CloudWatch log group.`,
-      namespace: "AWS/Lambda",
-      metricName,
-      dimensions: { FunctionName: server.name },
-      statistic: "Sum",
-      period: 300,
-      evaluationPeriods: 1,
-      threshold: 1,
-      comparisonOperator: "GreaterThanOrEqualToThreshold",
-      treatMissingData: "notBreaching",
-      alarmActions: [topic.arn],
-    });
-  }
+  // The web function failing: crashes, timeouts and out-of-memory kills never reach the app's
+  // error reporting, and throttled requests never start the function. One alarm for both.
+  createAlarm("webFailed", {
+    metricQueries: webFailedQueries(server.name),
+    evaluationPeriods: 1,
+    threshold: 1,
+    comparisonOperator: "GreaterThanOrEqualToThreshold",
+    treatMissingData: "notBreaching",
+  });
 
-  new aws.cloudwatch.MetricAlarm("CronCrashAlarm", {
-    name: "monmonweb-production-cron-crashed",
-    alarmDescription:
-      "The hold-expiry cron function failed in the last 5 minutes (it threw or timed out).",
+  createAlarm("cronCrashed", {
     namespace: "AWS/Lambda",
     metricName: "Errors",
-    dimensions: { FunctionName: expireHolds.nodes.function.name },
+    dimensions: { FunctionName: cronFunctionName },
     statistic: "Sum",
     period: 300,
     evaluationPeriods: 1,
     threshold: 1,
     comparisonOperator: "GreaterThanOrEqualToThreshold",
     treatMissingData: "notBreaching",
-    alarmActions: [topic.arn],
+  });
+
+  // The cron normally runs every minute. Five 1-minute periods that must ALL have fewer than 1
+  // invocation: one skipped minute does not alert, 5 silent minutes do. Lambda publishes nothing
+  // when there are no invocations, so missing data counts as breaching here.
+  createAlarm("cronNotRunning", {
+    namespace: "AWS/Lambda",
+    metricName: "Invocations",
+    dimensions: { FunctionName: cronFunctionName },
+    statistic: "Sum",
+    period: 60,
+    evaluationPeriods: 5,
+    datapointsToAlarm: 5,
+    threshold: 1,
+    comparisonOperator: "LessThanThreshold",
+    treatMissingData: "breaching",
+  });
+
+  // See the comment on webSlowThresholdMs for why p95, 5-minute periods and 3 of 3.
+  createAlarm("webSlow", {
+    namespace: "AWS/Lambda",
+    metricName: "Duration",
+    dimensions: { FunctionName: server.name },
+    extendedStatistic: "p95",
+    period: webSlowPeriodSeconds,
+    evaluationPeriods: webSlowDatapoints,
+    datapointsToAlarm: webSlowDatapoints,
+    threshold: webSlowThresholdMs,
+    comparisonOperator: "GreaterThanThreshold",
+    treatMissingData: "notBreaching",
+  });
+
+  // CloudFront metrics are in us-east-1, so this alarm, its provider and its topic are too.
+  const distribution = site.nodes.cdn?.nodes.distribution;
+  if (!distribution) throw new Error("The Web site has no CloudFront distribution to watch");
+  createAlarm(
+    "cloudfront5xx",
+    {
+      metricQueries: cloudfront5xxQueries(distribution.id),
+      evaluationPeriods: cloudfrontWindowMinutes,
+      datapointsToAlarm: cloudfrontBadMinutes,
+      threshold: 1,
+      comparisonOperator: "GreaterThanOrEqualToThreshold",
+      treatMissingData: "notBreaching",
+    },
+    { arn: topicUsEast1.arn, provider: usEast1 },
+  );
+
+  createAlarm("authTriggersFailed", {
+    metricQueries: authTriggerQueries(
+      preSignUp.nodes.function.name,
+      postConfirmation.nodes.function.name,
+    ),
+    evaluationPeriods: 1,
+    threshold: 1,
+    comparisonOperator: "GreaterThanOrEqualToThreshold",
+    treatMissingData: "notBreaching",
+  });
+
+  // SES account reputation, in the site's own region. Hourly periods: SES publishes these
+  // sparsely, so a short period would mostly be empty.
+  createAlarm("emailReputation", {
+    metricQueries: emailReputationQueries(),
+    evaluationPeriods: 1,
+    threshold: 1,
+    comparisonOperator: "GreaterThanOrEqualToThreshold",
+    treatMissingData: "notBreaching",
   });
 }
