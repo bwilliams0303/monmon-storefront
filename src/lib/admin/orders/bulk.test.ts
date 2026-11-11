@@ -157,6 +157,25 @@ describe.skipIf(!databaseUrl)("bulk order operations (integration)", () => {
       });
     });
 
+    it("says in the result whether the shipped email went out", async () => {
+      await inRollback(async (tx) => {
+        const t = tx as unknown as Db;
+        await preset(tx);
+        const sent = await seed(tx);
+        const sentDeps = fakeDeps(t);
+        const ok = await buyOneLabel(sent.id, sentDeps.deps);
+        expect(ok).toMatchObject({ ok: true, message: expect.not.stringContaining("could not be sent") });
+        expect(ok).toHaveProperty("emailSent", true);
+
+        const unsent = await seed(tx);
+        const failing = fakeDeps(t);
+        failing.sendEmail.mockRejectedValueOnce(new Error("SES down"));
+        const bad = await buyOneLabel(unsent.id, failing.deps);
+        expect(bad).toMatchObject({ ok: true, message: expect.stringContaining("could not be sent") });
+        expect(bad).toHaveProperty("emailSent", false);
+      });
+    });
+
     it.each([
       ["on hold", { fulfillmentStatus: "on_hold" as const }, "on hold"],
       ["shipped", { fulfillmentStatus: "shipped" as const }, "already shipped"],

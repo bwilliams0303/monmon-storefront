@@ -234,7 +234,7 @@ export function BuyLabelsDialog({
         outcome = result.ok
           ? { ok: true, text: "Label bought." }
           : { ok: false, text: result.error };
-        if (result.ok && result.message.includes("could not be sent")) {
+        if (result.ok && !result.emailSent) {
           outcome = { ok: true, text: "Label bought, but the shipped email could not be sent." };
         }
       } catch {
