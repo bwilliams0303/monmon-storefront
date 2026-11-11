@@ -108,7 +108,7 @@ export default async function AccountPage() {
           .
         </p>
         <p className="mt-4">
-          <Link href="/contact?topic=account" className="btn-secondary">
+          <Link href="/contact?topic=account" className="link-caps inline-flex min-h-11 items-center">
             Request to delete your account and data
           </Link>
         </p>
