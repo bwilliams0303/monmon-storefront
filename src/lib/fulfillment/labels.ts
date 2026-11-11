@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { orderNumber } from "@/lib/email/templates";
 import { reportError } from "@/lib/monitoring";
+import { isHttpsUrlOnHosts } from "@/lib/shipping/links";
 import { sanitizeText, wrapText } from "./text";
 
 /**
@@ -22,19 +23,7 @@ const MAX_REDIRECTS = 3;
 
 /** True only for an https URL on the default port, without credentials, on an allow-listed host. */
 export function isAllowedLabelUrl(raw: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  return (
-    url.protocol === "https:" &&
-    (url.port === "" || url.port === "443") &&
-    url.username === "" &&
-    url.password === "" &&
-    SHIPPO_LABEL_HOSTS.includes(url.hostname.toLowerCase())
-  );
+  return isHttpsUrlOnHosts(raw, SHIPPO_LABEL_HOSTS);
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
