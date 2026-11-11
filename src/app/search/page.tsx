@@ -54,14 +54,14 @@ export default async function SearchPage(props: PageProps<"/search">) {
         {searched ? (
           products.length > 0 ? (
             <>
-              <p className="mb-8 text-[13px] text-stone">
+              <p className="mb-8 break-words text-[13px] text-stone">
                 {products.length} {products.length === 1 ? "result" : "results"} for &ldquo;{q}&rdquo;
               </p>
               <ProductGrid products={products} matches={matches} />
             </>
           ) : (
             <div>
-              <p className="text-moss">
+              <p className="break-words text-moss">
                 We couldn&rsquo;t find anything for &ldquo;{q}&rdquo;. Try a different word, or browse
                 everything.
               </p>
