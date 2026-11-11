@@ -9,6 +9,8 @@ vi.mock("@/lib/db", () => ({ getDb: () => getDb() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/lib/shipping/shippo", () => ({ getShippo: () => ({}) }));
 vi.mock("@/lib/stripe", () => ({ getStripe: () => ({}) }));
+const reportError = vi.fn();
+vi.mock("@/lib/monitoring", () => ({ reportError: (...args: unknown[]) => reportError(...args) }));
 
 const finishReturn = vi.fn();
 const resendReturnEmail = vi.fn();
@@ -89,5 +91,14 @@ describe("returns actions", () => {
     await expect(finishReturnAction(IDLE, form({ returnId: "7" }))).rejects.toThrow("NOT_FOUND");
     expect(getDb).not.toHaveBeenCalled();
     expect(finishReturn).not.toHaveBeenCalled();
+  });
+
+  it("turns an unexpected failure into a reported, friendly message instead of an error page", async () => {
+    finishReturn.mockRejectedValue(new Error("connection terminated"));
+    expect(await finishReturnAction(IDLE, form({ returnId: "7" }))).toEqual({
+      status: "error",
+      message: "Something went wrong on our side. Please try again in a moment.",
+    });
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), { label: "Admin returns action failed" });
   });
 });

@@ -11,6 +11,8 @@ vi.mock("@/lib/db", () => ({ getDb: () => getDb(), orders: {} }));
 const getShippo = vi.fn();
 vi.mock("@/lib/shipping/shippo", () => ({ getShippo: () => getShippo() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
+const reportError = vi.fn();
+vi.mock("@/lib/monitoring", () => ({ reportError: (...args: unknown[]) => reportError(...args) }));
 
 import { revalidatePath } from "next/cache";
 import { IDLE } from "@/lib/forms/action-state";
@@ -143,5 +145,22 @@ describe("admin order actions", () => {
     expect(buy).toEqual({ status: "error", message: "That order could not be found." });
     expect(save).toEqual({ status: "error", message: "Enter a name" });
     expect(getDb).not.toHaveBeenCalled();
+  });
+
+  describe("an unexpected failure (database down, missing configuration)", () => {
+    const FRIENDLY = { status: "error", message: "Something went wrong on our side. Please try again in a moment." };
+
+    it("becomes a reported, friendly message on the order forms instead of an error page", async () => {
+      requireAdmin.mockResolvedValue({ email: "owner@example.com" });
+      getShippo.mockImplementation(() => {
+        throw new Error("SHIPPO_API_TOKEN is not set");
+      });
+
+      expect(await buyLabelAction(initial, form({ orderId: "1" }))).toEqual(FRIENDLY);
+      expect(await resolveAttentionAction(initial, form({ orderId: "1" }))).toEqual(FRIENDLY);
+      expect(await setDefaultPackageAction(initial, form({ packageId: "1" }))).toEqual(FRIENDLY);
+      expect(reportError).toHaveBeenCalledTimes(3);
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), { label: "Admin order action failed" });
+    });
   });
 });
