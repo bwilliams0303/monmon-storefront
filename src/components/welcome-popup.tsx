@@ -64,6 +64,9 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
 
   const dismiss = useCallback(() => {
     snooze();
+    // Close the dialog before React removes it: a native close puts keyboard focus back where it was
+    // when the popup opened; removing an open dialog would drop focus to the top of the page.
+    dialogRef.current?.close();
     setState("banner");
   }, []);
 
