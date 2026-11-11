@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, gt, inArray, isNotNull, sql, sum } from "drizzle-orm";
 import { legitimateFreeUnitIndex } from "@/lib/cart/free-bandana";
 import { getVariantRoles } from "@/lib/cart/free-bandana-data";
+import { releaseHoldsBySession } from "@/lib/checkout/hold-release";
 import {
   customers,
   orderItems,
@@ -154,15 +155,7 @@ export async function createOrder(draft: OrderDraft, db: Db): Promise<CreateOrde
         })
         .where(eq(orders.id, orderId));
       // Our holds can no longer be converted; free any that are still active.
-      await tx
-        .update(stockHolds)
-        .set({ status: "released" })
-        .where(
-          and(
-            eq(stockHolds.stripeCheckoutSessionId, draft.sessionId),
-            eq(stockHolds.status, "active"),
-          ),
-        );
+      await releaseHoldsBySession(draft.sessionId, tx);
       return { orderId, outcome: "oversold" as const };
     }
 

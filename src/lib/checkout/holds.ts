@@ -61,7 +61,7 @@ export type HoldClient = {
  * order so concurrent checkouts queue up per variant without deadlocking. With
  * the locks held, availability (on hand minus active unexpired holds) is
  * computed, and either one hold per line is inserted or nothing is.
- * On-hand stock is NOT changed here; payment does that (Phase 5).
+ * On-hand stock is NOT changed here; the webhook decrements it when it creates the order (src/lib/orders/create.ts).
  *
  * With `client`, each hold records the client's key hash, and the request is refused (`limited`) when
  * the client's active unexpired holds plus this cart would exceed MAX_HELD_UNITS_PER_CLIENT. That
@@ -236,17 +236,4 @@ export async function releaseHoldsByIds(
     .where(and(inArray(stockHolds.id, [...holdIds]), eq(stockHolds.status, "active")));
 }
 
-export async function releaseHoldsBySession(
-  stripeCheckoutSessionId: string,
-  db: Db,
-): Promise<void> {
-  await db
-    .update(stockHolds)
-    .set({ status: "released" })
-    .where(
-      and(
-        eq(stockHolds.stripeCheckoutSessionId, stripeCheckoutSessionId),
-        eq(stockHolds.status, "active"),
-      ),
-    );
-}
+export { releaseHoldsBySession } from "./hold-release.ts";

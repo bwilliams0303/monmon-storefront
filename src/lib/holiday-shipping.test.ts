@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { christmasShippingNotice } from "./holiday-shipping";
+import { CHRISTMAS_SHIPPING, christmasShippingNotice } from "./holiday-shipping";
 
 const FULL = "Order by Dec 14 with standard shipping or Dec 18 with express to get it by Christmas.";
 const EXPRESS_ONLY = "Order by Dec 18 with express shipping to get it by Christmas.";
@@ -21,5 +21,12 @@ describe("christmasShippingNotice", () => {
   it("shows nothing after the end of Dec 18", () => {
     expect(christmasShippingNotice(new Date("2026-12-19T07:00:00Z"))).toBeNull();
     expect(christmasShippingNotice(new Date("2027-01-10T12:00:00Z"))).toBeNull();
+  });
+});
+
+describe("CHRISTMAS_SHIPPING labels", () => {
+  it("shows the cutoff dates as short labels for the shipping policy", () => {
+    expect(CHRISTMAS_SHIPPING.standardCutoffLabel).toBe("Dec 14");
+    expect(CHRISTMAS_SHIPPING.expressCutoffLabel).toBe("Dec 18");
   });
 });

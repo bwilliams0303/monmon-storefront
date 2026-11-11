@@ -24,6 +24,7 @@ import {
   type StockProblem,
 } from "./holds";
 import { buildSessionParams, discountLinesOf } from "./session-params";
+import { COUPON_METADATA } from "./stripe-metadata.ts";
 
 /** The slice of the Stripe client checkout uses (easy to fake in tests). */
 export type CheckoutStripe = {
@@ -132,7 +133,7 @@ export async function startCheckout(
             duration: "once",
             max_redemptions: 1,
             name: codeText,
-            metadata: { discountCodeId: String(discount.id) },
+            metadata: { [COUPON_METADATA.discountCodeId]: String(discount.id) },
           },
           { idempotencyKey: `checkout-${attemptId}-coupon` },
         );
@@ -162,7 +163,7 @@ export async function startCheckout(
     try {
       if (sessionId) await deps.stripe.checkout.sessions.expire(sessionId);
     } catch {
-      // Best effort: the Phase 5 job also expires sessions whose hold lapsed.
+      // Best effort: the per-minute job (src/jobs/expire-holds.ts) also expires sessions whose hold lapsed.
     }
     // A coupon made for a session that never opened is of no use to anyone.
     if (couponId) await deps.stripe.coupons.del(couponId).catch(() => undefined);

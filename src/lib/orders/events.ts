@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import type Stripe from "stripe";
-import { releaseHoldsBySession } from "@/lib/checkout/holds";
+import { releaseHoldsBySession } from "@/lib/checkout/hold-release";
 import { orders } from "@/lib/db";
 import { deactivateUnusedCodesForOrder } from "@/lib/discounts/one-time";
 import type { AppStage } from "@/lib/stage";

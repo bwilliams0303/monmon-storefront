@@ -1,4 +1,5 @@
 import { formatPrice } from "@/lib/catalog/format";
+import type { DiscountKind } from "@/lib/db/schema";
 
 /** Shown when a store-credit code is worth more than the items; matches what issueLeftoverCredit does. */
 export const CREDIT_LEFTOVER_NOTE =
@@ -16,7 +17,7 @@ export const SALE_ITEMS_LEFT_OUT_NOTE = "It doesn't apply to the items already o
 export function discountDisplay(
   discount: { percentOff: number | null; amountOffCents: number | null },
   subtotalCents: number,
-  { saleItemsLeftOut = false }: { saleItemsLeftOut?: boolean } = {},
+  { kind, saleItemsLeftOut = false }: { kind: DiscountKind; saleItemsLeftOut?: boolean },
 ): { worth: string; note: string | null } {
   const leftOut = saleItemsLeftOut ? SALE_ITEMS_LEFT_OUT_NOTE : null;
   if (discount.percentOff !== null) return { worth: `${discount.percentOff}% off`, note: leftOut };
@@ -24,6 +25,6 @@ export function discountDisplay(
   const shownCents = Math.min(codeCents, Math.max(0, subtotalCents));
   return {
     worth: `${formatPrice(shownCents)} off`,
-    note: codeCents > shownCents ? CREDIT_LEFTOVER_NOTE : leftOut,
+    note: kind === "store_credit" && codeCents > shownCents ? CREDIT_LEFTOVER_NOTE : leftOut,
   };
 }
