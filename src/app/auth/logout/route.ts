@@ -24,11 +24,17 @@ export async function POST(request: NextRequest) {
       : request.headers.get("sec-fetch-site") === "same-origin";
   if (!sameOrigin) return new NextResponse("Forbidden", { status: 403 });
 
-  const config = authConfig();
+  // Signing out must work even when the auth config is broken: report it, clear our cookies, go home.
+  let config: ReturnType<typeof authConfig> | null = null;
+  try {
+    config = authConfig();
+  } catch (error) {
+    reportError(error, { label: "[auth] auth config unavailable during sign-out" });
+  }
   const { refreshToken } = await readTokenCookies();
   // Signing out must always work: a failed revoke or a bad Cognito domain (a local .env.local
   // still holding a placeholder) is reported, and our cookies are cleared regardless.
-  if (refreshToken) {
+  if (refreshToken && config) {
     try {
       await revokeRefreshToken(config, refreshToken);
     } catch (error) {
@@ -49,12 +55,13 @@ export async function POST(request: NextRequest) {
   }
 
   // 303 turns this POST into a GET of the Cognito logout URL (or our home page if it can't be built).
-  let destination: string;
-  try {
-    destination = buildLogoutUrl(config);
-  } catch (error) {
-    reportError(error, { label: "[auth] could not build the Cognito logout URL" });
-    destination = `${siteUrl()}/`;
+  let destination = `${siteUrl()}/`;
+  if (config) {
+    try {
+      destination = buildLogoutUrl(config);
+    } catch (error) {
+      reportError(error, { label: "[auth] could not build the Cognito logout URL" });
+    }
   }
   const response = NextResponse.redirect(destination, 303);
   response.headers.set("Cache-Control", "no-store");

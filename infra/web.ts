@@ -45,9 +45,10 @@ export const site = new sst.aws.Nextjs("Web", {
     // `link: [imagesBucket]`, which would grant s3:* on the bucket, including changing its policy.
     // DeleteObjects (batch) is authorized per key by s3:DeleteObject.
     { actions: ["s3:PutObject", "s3:DeleteObject"], resources: [imagesWritePath] },
-    // Order confirmation and apology emails are sent from the server function.
-    // While SES is in its sandbox it also checks the recipient's identity, so allow every
-    // identity in this account and region rather than only the sender's. The identity's default
+    // Order confirmation and apology emails are sent from the server function. This allows every
+    // identity in this account and region, a leftover from the SES sandbox (which also checked the
+    // recipient's identity); production access was granted 2026-10-13, so it could be narrowed to
+    // the domain identity (security review SEC-7, needs a deploy to verify). The identity's default
     // configuration set is authorized too (infra/domain.ts), or every send is denied.
     { actions: ["ses:SendEmail"], resources: [sesIdentitiesArn, sesConfigurationSetsArn] },
     // Custom password reset (src/lib/auth/password-reset): find the user by email, set the new

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { resolveSession, verifyIdToken } from "./tokens";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { exchangeCode, refreshTokens, resolveSession, revokeRefreshToken, verifyIdToken } from "./tokens";
 import { signIdToken, testVerifier, TEST_ISSUER } from "./test-jwt";
 
 const endpoint = { domain: "https://auth.example.test", clientId: "test-client-id" };
@@ -192,5 +192,79 @@ describe("resolveSession", () => {
       { verifier, endpoint },
     );
     expect(tampered).toEqual({ session: null, clear: true });
+  });
+});
+
+describe("Cognito request timeouts", () => {
+  const verifier = testVerifier();
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Node's AbortSignal.timeout uses a native timer that fake timers don't drive: make it controllable. */
+  function stubTimeout() {
+    const controller = new AbortController();
+    const spy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    return {
+      spy,
+      fire: () => controller.abort(new DOMException("The operation timed out.", "TimeoutError")),
+    };
+  }
+
+  /** A fetch that never answers: it rejects with the signal's reason once the signal aborts. */
+  function hangingFetch() {
+    return vi.fn(
+      (_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    ) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+  }
+
+  const signalOf = (fetchFn: ReturnType<typeof vi.fn>) =>
+    (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].signal;
+
+  it("gives the code exchange, refresh and revoke requests an abort signal", async () => {
+    const ok = vi.fn(async () => tokenResponse({ id_token: signIdToken() }));
+    await exchangeCode(endpoint, { code: "c", verifier: "v", redirectUri: "https://x/cb" }, ok);
+    expect(signalOf(ok)).toBeInstanceOf(AbortSignal);
+
+    const refresh = vi.fn(async () => tokenResponse({ id_token: signIdToken() }));
+    await refreshTokens(endpoint, "r", refresh);
+    expect(signalOf(refresh)).toBeInstanceOf(AbortSignal);
+
+    const revoke = vi.fn(async () => new Response(null, { status: 200 }));
+    await revokeRefreshToken(endpoint, "r", revoke);
+    expect(signalOf(revoke)).toBeInstanceOf(AbortSignal);
+  });
+
+  it("a hung code exchange throws after 5 seconds, like a network failure", async () => {
+    const timeout = stubTimeout();
+    const fetchFn = hangingFetch();
+    const pending = exchangeCode(endpoint, { code: "c", verifier: "v", redirectUri: "x" }, fetchFn);
+    const settled = expect(pending).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(timeout.spy).toHaveBeenCalledWith(5_000);
+    expect(signalOf(fetchFn)?.aborted).toBe(false);
+    timeout.fire();
+    await settled;
+  });
+
+  it("a hung refresh signs out for this request and keeps the cookies", async () => {
+    const timeout = stubTimeout();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchFn = hangingFetch();
+    const pending = resolveSession({ refreshToken: "r" }, { verifier, endpoint, fetchFn });
+    timeout.fire();
+    expect(await pending).toEqual({ session: null });
+    expect(String(logged.mock.calls[0][0])).toContain("token refresh failed");
+  });
+
+  it("a hung revoke is reported and swallowed", async () => {
+    const timeout = stubTimeout();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchFn = hangingFetch();
+    const pending = revokeRefreshToken(endpoint, "r", fetchFn);
+    timeout.fire();
+    await expect(pending).resolves.toBeUndefined();
+    expect(String(logged.mock.calls[0][0])).toContain("revoke request failed");
   });
 });

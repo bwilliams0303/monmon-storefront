@@ -27,9 +27,9 @@ export type SendEmail = (message: EmailMessage) => Promise<void>;
 
 /**
  * The address replies are pointed at: `no-reply@` on the sender's own domain, taken from
- * SES_FROM_EMAIL ("orders@wearmonmon.com" or "Mon Mon <orders@wearmonmon.com>"). The store has
- * no customer-service inbox yet, so replies must not land in the sending mailbox. Null when the
- * sender has no readable domain (then no Reply-To is set).
+ * SES_FROM_EMAIL ("orders@wearmonmon.com" or "Mon Mon <orders@wearmonmon.com>"). Customers reach
+ * the store only through the /contact form (src/lib/support), so replies must not land in the
+ * sending mailbox. Null when the sender has no readable domain (then no Reply-To is set).
  */
 export function noReplyAddress(from: string): string | null {
   const match = /@([a-z0-9][a-z0-9.-]*\.[a-z]{2,})>?\s*$/i.exec(from.trim());

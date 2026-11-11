@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { eq, like } from "drizzle-orm";
+import { eq, like, sql } from "drizzle-orm";
 import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { customers, orderItems, orders, type Db } from "@/lib/db";
-import { attachGuestOrders, syncCustomerOnLogin, upsertCustomer } from "./customer";
+import { attachGuestOrders, syncCustomerOnLogin, upsertCustomer, upsertCustomerTracked } from "./customer";
 import { getCustomerOrder, listCustomerOrders } from "./orders";
 import type { Session } from "./session";
 
@@ -90,6 +90,50 @@ describe.skipIf(!databaseUrl)("customers, guest-order attach and order ownership
       const original = await upsertCustomer(db, session({ email: adminEmail }), [adminEmail]);
       const other = await upsertCustomer(db, session({ email: adminEmail }), [adminEmail]);
       expect(other.id).not.toBe(original.id);
+    });
+  });
+
+  describe("upsertCustomerTracked on an existing row", () => {
+    const xminOf = async (id: number) => {
+      const result = await testDb.execute(sql`select xmin::text as xmin from customers where id = ${id}`);
+      return (result.rows[0] as { xmin: string }).xmin;
+    };
+
+    it("an identical repeat call returns the same row and created false", async () => {
+      const s = session();
+      const first = await upsertCustomerTracked(db, s);
+      expect(first.created).toBe(true);
+      const again = await upsertCustomerTracked(db, s);
+      expect(again).toEqual({ customer: first.customer, created: false });
+    });
+
+    it("updates a changed email or name", async () => {
+      const s = session({ name: "Pat" });
+      const first = await upsertCustomerTracked(db, s);
+      const emailChanged = await upsertCustomerTracked(db, { ...s, email: email("changed") });
+      expect(emailChanged.created).toBe(false);
+      expect(emailChanged.customer).toMatchObject({ id: first.customer.id, email: email("changed"), name: "Pat" });
+      const nameChanged = await upsertCustomerTracked(db, { ...s, email: email("changed"), name: "Patricia" });
+      expect(nameChanged.created).toBe(false);
+      expect(nameChanged.customer).toMatchObject({ id: first.customer.id, name: "Patricia" });
+    });
+
+    it("keeps the old name when the session has none", async () => {
+      const s = session({ name: "Pat" });
+      const first = await upsertCustomerTracked(db, s);
+      const again = await upsertCustomerTracked(db, { ...s, name: null });
+      expect(again.created).toBe(false);
+      expect(again.customer).toEqual(first.customer);
+      expect(again.customer.name).toBe("Pat");
+    });
+
+    it("does not write the row again when nothing changed", async () => {
+      const s = session({ name: "Pat" });
+      const { customer } = await upsertCustomerTracked(db, s);
+      const before = await xminOf(customer.id);
+      await upsertCustomerTracked(db, s);
+      await upsertCustomerTracked(db, { ...s, name: null });
+      expect(await xminOf(customer.id)).toBe(before);
     });
   });
 

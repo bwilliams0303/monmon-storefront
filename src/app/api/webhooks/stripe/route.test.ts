@@ -104,6 +104,17 @@ describe("POST /api/webhooks/stripe", () => {
   const post = (headers: Record<string, string> = {}, payload = body) =>
     POST(new Request("http://localhost/api/webhooks/stripe", { method: "POST", body: payload, headers }));
 
+  it("answers 500 and reports the error when the config is broken, without logging a rejection", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    resetEnvCache();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await post({ "stripe-signature": sign() });
+    expect(response.status).toBe(500);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("returns 400 without a signature", async () => {
     expect((await post()).status).toBe(400);
   });
