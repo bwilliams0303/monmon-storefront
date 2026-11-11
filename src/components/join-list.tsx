@@ -39,7 +39,7 @@ export function JoinList({
     <section
       id="join"
       aria-labelledby="join-heading"
-      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded-lg sm:mt-[104px]" : ""}`}
+      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded sm:mt-[104px]" : ""}`}
     >
       <div
         className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-7 ${
