@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { orders, packagePresets, type Db } from "@/lib/db";
 import { afterCancelWindow } from "@/lib/orders/cancel";
+import { appendAttentionReason } from "@/lib/orders/attention";
 import { effectivePackage } from "@/lib/orders/package";
 import { getOrderView } from "@/lib/orders/view";
 import { SHIPPABLE_PAYMENT_STATUSES, canBuyLabel } from "@/lib/orders/status";
@@ -249,7 +250,7 @@ async function flagUncertain(orderId: number, db: Db) {
     .update(orders)
     .set({
       needsAttention: true,
-      attentionReason: sql`case when ${orders.attentionReason} is null or ${orders.attentionReason} = '' then ${LABEL_UNCERTAIN_REASON} else ${orders.attentionReason} || ' ' || ${LABEL_UNCERTAIN_REASON} end`,
+      attentionReason: appendAttentionReason(LABEL_UNCERTAIN_REASON),
     })
     .where(eq(orders.id, orderId))
     .catch((error) => reportError(error, { label: `Could not flag uncertain label purchase: order ${orderId}` }));
