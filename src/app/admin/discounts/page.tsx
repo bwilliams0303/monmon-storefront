@@ -162,7 +162,7 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
         {promos.length === 0 ? (
           <p className="text-ink-600">No promo codes yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-ink-600">
@@ -286,7 +286,7 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
         {oneTime.rows.length === 0 ? (
           <p className="text-ink-600">{q ? "No codes match that search." : "No one-time codes yet."}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[44rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-ink-600">
