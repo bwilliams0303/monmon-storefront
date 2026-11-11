@@ -11,14 +11,13 @@ import {
 } from "@/lib/admin/reviews/service";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
+import { formatReviewDate } from "@/lib/reviews/format";
 
 const TAB_LABELS: Record<ReviewStatus, string> = {
   pending: "Waiting for review",
   approved: "Approved",
   rejected: "Rejected",
 };
-
-const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/Denver" });
 
 export default async function AdminReviewsPage(props: PageProps<"/admin/reviews">) {
   await requireAdmin("/admin/reviews");
@@ -107,7 +106,7 @@ function ReviewCard({ row }: { row: ReviewRow }) {
       </p>
       {row.body ? <p className="mt-2 whitespace-pre-line text-sm text-ink-900">{row.body}</p> : null}
       <p className="mt-2 text-xs text-ink-600">
-        {row.customerEmail} · {dateFormat.format(row.createdAt)}
+        {row.customerEmail} · {formatReviewDate(row.createdAt)}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {actions.map((a) => (

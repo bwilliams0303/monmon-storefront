@@ -1,11 +1,12 @@
 import { formatPrice } from "@/lib/catalog/format";
 import type { Order } from "@/lib/db/schema";
+import { SHOP_TIME_ZONE } from "@/lib/store-config";
 
 // Pure helpers shared by the order pages and the emails. No database or server-only imports.
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
-  timeZone: "America/Denver",
+  timeZone: SHOP_TIME_ZONE,
 });
 
 /** Order number shown to customers and admins: "MM-" plus the order id, with no padding (MM-1497). */
