@@ -44,6 +44,9 @@ const optionLabel =
   "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-olive " +
   "peer-disabled:cursor-not-allowed peer-disabled:border-line peer-disabled:text-stone peer-disabled:line-through peer-disabled:hover:border-line";
 
+/** Size pills strike through the size itself (not the whole label) when it is sold out. */
+const sizeOptionLabel = optionLabel.replace(" peer-disabled:line-through", "");
+
 export function ProductPurchase({
   name,
   variants,
@@ -175,8 +178,9 @@ export function ProductPurchase({
                     onChange={() => chooseSize(s)}
                     className="peer sr-only"
                   />
-                  <label htmlFor={`size-${i}`} className={optionLabel}>
-                    {s}
+                  <label htmlFor={`size-${i}`} className={sizeOptionLabel}>
+                    {/* Only the size is struck through, so the "(sold out)" note stays readable. */}
+                    <span className={ok ? undefined : "line-through"}>{s}</span>
                     {ok ? null : <span className="ml-1 text-xs opacity-80">(sold out)</span>}
                   </label>
                 </div>
