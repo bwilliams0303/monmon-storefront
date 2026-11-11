@@ -67,7 +67,7 @@ export async function turnOffOneTimeCode({ db, stripe }: Deps, id: number): Prom
     try {
       await stripe.promotionCodes.update(row.stripePromotionCodeId, { active: false });
     } catch (error) {
-      return fail(stripeFailureMessage(error).replace("Nothing was saved.", "The code is still as it was."));
+      return fail(stripeFailureMessage(error, { action: "turn the code off", outcome: "The code is still as it was." }));
     }
   }
   await db

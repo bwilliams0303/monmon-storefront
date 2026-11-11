@@ -196,6 +196,13 @@ describe.skipIf(!databaseUrl)("the discount manager (integration)", () => {
       expect((await testDb.select().from(discountCodes).where(eq(discountCodes.id, row.id)))[0].active).toBe(false);
     });
 
+    it("says it could not turn the code on (not create it) when Stripe fails in an unknown way", async () => {
+      const { stripe } = fakeStripe({ updateError: new Error("boom") });
+      const row = await makePromo();
+      const result = await reactivateDiscount({ db, stripe }, row.id);
+      expect(result.message).toBe("Stripe couldn't turn the code on. The code is still off. Please try again.");
+    });
+
     it("won't switch on a one-time code from here", async () => {
       const { stripe } = fakeStripe();
       const issued = await createOneTimeCode({ db, stripe }, { amountOffCents: 500, sourceOrderId: await makeOrder() });
@@ -288,6 +295,18 @@ describe.skipIf(!databaseUrl)("the discount manager (integration)", () => {
         active: true,
         deactivatedReason: null,
       });
+    });
+
+    it("says it could not turn the code off (not create it) when Stripe fails in an unknown way", async () => {
+      const { stripe } = fakeStripe();
+      const failing = fakeStripe({ updateError: new Error("boom") });
+      const code = await createOneTimeCode({ db, stripe }, { amountOffCents: 500, sourceOrderId: await makeOrder() });
+      const result = await turnOffOneTimeCode({ db, stripe: failing.stripe }, code.id);
+      expect(result.message).toBe("Stripe couldn't turn the code off. The code is still as it was. Please try again.");
+      const conn = fakeStripe({ updateError: { type: "StripeConnectionError", message: "offline" } });
+      expect((await turnOffOneTimeCode({ db, stripe: conn.stripe }, code.id)).message).toBe(
+        "We couldn't reach Stripe just now. The code is still as it was. Please try again in a minute.",
+      );
     });
   });
 });
