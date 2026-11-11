@@ -323,7 +323,7 @@ function ContactFormBody({
             onClick={() => fileInput.current?.click()}
             disabled={preparing || photos.length >= MAX_PHOTOS}
             aria-describedby={["photos-hint", photosError ? "photos-error" : ""].filter(Boolean).join(" ")}
-            className="btn-primary"
+            className="btn-secondary"
           >
             {photos.length > 0 ? "Add more photos" : "Browse photos"}
           </button>
