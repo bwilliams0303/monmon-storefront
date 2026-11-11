@@ -54,9 +54,9 @@ const isProduction = $app.stage === "production";
 // contains the report as a substring matches too.
 const appErrorPattern = `"\\"level\\":\\"error\\""`;
 
-// The cron's own failure messages are plain `console.error` text (src/jobs/expire-holds.ts), not
-// JSON reports, so Lambda's text format tags them with a bare `ERROR` level. Match those too.
-// (Filter terms are case sensitive; the cron's JSON result lines use lowercase `error`.)
+// The cron logs its own failures as JSON reports (matched above). `?ERROR` also catches the line
+// the Lambda runtime itself writes, tagged with a bare `ERROR` level, when the handler throws or
+// times out. (Filter terms are case sensitive; the cron's JSON result lines use lowercase `error`.)
 const cronErrorPattern = `?${appErrorPattern} ?ERROR`;
 
 const namespace = "MonMonWeb/Production";

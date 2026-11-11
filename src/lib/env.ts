@@ -50,7 +50,12 @@ const fields = z.object({
         .filter(Boolean),
     ),
 
-  /** Keys the HMAC of password-reset codes (src/lib/auth/password-reset). */
+  /**
+   * Despite the name, a general server HMAC key. It keys password-reset codes (src/lib/auth/password-reset),
+   * every rate-limit hash (src/lib/rate-limit), the checkout hold client hash, the contact-form token
+   * (src/lib/support/token.ts), the welcome-offer email hash (src/lib/welcome) and, through infra/edge.ts,
+   * the CloudFront origin-lock header. Rotating it resets all of these at once.
+   */
   PASSWORD_RESET_SECRET: z.string().min(32, "must be at least 32 characters"),
 
   // Shipping (Shippo; shippo_live_ only in production without PAYMENTS_TEST_MODE, otherwise shippo_test_)

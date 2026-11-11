@@ -22,7 +22,7 @@ export type ResetDeps = {
   db: Db;
   cognito: ResetIdentityProvider;
   sendEmail: SendEmail;
-  /** Keys the code HMAC (PASSWORD_RESET_SECRET). */
+  /** Keys the code HMAC (PASSWORD_RESET_SECRET, which also keys other hashes; see src/lib/env.ts). */
   secret: string;
   now?: () => Date;
 };

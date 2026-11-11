@@ -1,9 +1,9 @@
 /**
  * Business values for the storefront.
  *
- * TODO: every value below is a PLACEHOLDER. The owner has not decided them yet;
- * confirm or change them here before launch. Nothing else in the code should
- * hardcode these numbers.
+ * The shipping prices and the free-shipping threshold are owner-set (2026-11-07). The values
+ * marked PLACEHOLDER below are still waiting for the owner; confirm or change them here before
+ * launch. Nothing else in the code should hardcode these numbers.
  */
 export const STORE_CONFIG = {
   /** Standard shipping (USPS Ground Advantage) flat rate in cents, US only. Owner set $8 (2026-11-07). */
