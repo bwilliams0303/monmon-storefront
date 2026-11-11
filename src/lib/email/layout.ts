@@ -25,7 +25,7 @@ export const COLORS = {
 } as const;
 
 const SERIF = "Georgia,'Times New Roman',serif";
-const SANS = "Jost,Helvetica,Arial,sans-serif";
+export const SANS = "Jost,Helvetica,Arial,sans-serif";
 
 export const escapeHtml = (value: string) =>
   value
