@@ -148,7 +148,7 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
     (await getProductRoles([product.id], db)).get(product.id) === "set" && (await getBandanaOptions(db)).length > 0;
 
   const { audience, print, others } = placement;
-  const sizeChart = sizeChartFor(collectionSlugs, collectionSlugs, product.slug);
+  const sizeChart = sizeChartFor(collectionSlugs, product.slug);
 
   return (
     <div className="container-page py-10 sm:py-16">
