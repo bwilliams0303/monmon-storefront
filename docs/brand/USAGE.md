@@ -53,8 +53,7 @@ Use as `bg-*`, `text-*`, `border-*`.
 | `line-strong` | #d9d1bf | Tag and chip outlines (decoration only; never the only edge of a field) |
 | `on-olive`, `on-olive-muted`, `on-olive-line` | #fbf8f1, #e6dfd0, #b4bba3 | Text, muted text and field borders on Olive |
 
-Older names (`cream-100`, `ink-900`, `ink-600`, `sage-700`...) still work for /admin. Don't use
-them in storefront code.
+The older names from the first brand pass (`cream-100`, `ink-900`, `ink-600`, `sage-700`...) are gone; /admin uses the names above too.
 
 ## Type
 

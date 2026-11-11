@@ -9,8 +9,6 @@
  * the numbers are in docs/brand/USAGE.md.
  */
 :root {
-  --background: #fbf8f1; /* warm white */
-  --foreground: #49513f; /* moss */
   color-scheme: light;
 }
 
@@ -52,22 +50,6 @@
   --color-on-olive-line: #b4bba3;
 
   /*
-   * Older token names from the first brand pass, kept so existing pages (and /admin) pick up the
-   * new palette without edits. Prefer the names above in new code.
-   */
-  --color-cream-100: var(--color-cream);
-  --color-cream-200: var(--color-oat);
-  --color-cream-300: var(--color-oat);
-  --color-ink-900: var(--color-moss);
-  --color-ink-600: var(--color-stone);
-  --color-sage-700: var(--color-olive);
-  --color-sage-500: var(--color-sage);
-  --color-leaf-500: var(--color-sage);
-  --color-lemon-300: var(--color-lemon);
-  --color-wood-400: #c49c6c; /* props */
-  --color-navy-900: #1f2a44; /* ink-line illustration */
-
-  /*
    * Type scale, about 1.25 per step. Cormorant runs small, so headings sit a step larger than
    * the body would suggest. Mobile sizes are set where used (e.g. text-h1 sm:text-display).
    */
@@ -92,12 +74,9 @@
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   /* Set by next/font in src/app/layout.tsx. Two fonts only: Jost and Cormorant Garamond. */
   --font-sans: var(--font-jost), system-ui, sans-serif;
   --font-display: var(--font-cormorant), Georgia, serif;
-  --font-serif: var(--font-cormorant), Georgia, serif; /* older name for font-display */
 }
 
 /* Jumps to an anchor (#join, the skip link, focus moves) stop below the pinned top bars
