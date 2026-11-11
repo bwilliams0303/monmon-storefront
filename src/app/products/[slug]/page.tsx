@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -36,10 +37,11 @@ import {
 } from "@/lib/reviews/service";
 import { absoluteUrl, siteUrl } from "@/lib/site";
 
-async function loadProduct(rawSlug: string) {
+// Memoised per request: generateMetadata and the page both call it, so the product loads once.
+const loadProduct = cache(async (rawSlug: string) => {
   const slug = parseSlug(rawSlug);
   return slug ? getProductBySlug(slug) : null;
-}
+});
 
 export async function generateMetadata(
   props: PageProps<"/products/[slug]">,
