@@ -22,6 +22,7 @@ import {
   labelHtml,
   labelled,
   paragraph,
+  SANS,
   type Section,
 } from "./layout";
 
@@ -57,7 +58,6 @@ export function orderViewUrl(order: Pick<Order, "viewToken">): string {
   return `${siteUrl()}/orders/${order.viewToken}`;
 }
 
-const SANS = "Jost,Helvetica,Arial,sans-serif";
 const PHOTO = 80;
 
 // ---------------------------------------------------------------------------
