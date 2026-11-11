@@ -1,8 +1,9 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getVariantAvailability, type Queryable } from "@/lib/catalog/availability";
+import { imageColumns, toImage } from "@/lib/catalog/image-rows";
 import { imagesForColor } from "@/lib/catalog/selection";
-import type { CatalogImage, CatalogVariant } from "@/lib/catalog/types";
+import type { CatalogImage } from "@/lib/catalog/types";
 import { collections, getDb, images, productCollections, products, variants } from "@/lib/db";
 import {
   BANDANA_CUT_SLUG,
@@ -163,17 +164,7 @@ export async function getBandanaOptions(db: Queryable = getDb()): Promise<Bandan
   const productIds = [...inStock.keys()];
   const [imageRows, siblingRows] = await Promise.all([
     db
-      .select({
-        id: images.id,
-        productId: images.productId,
-        variantId: images.variantId,
-        alt: images.alt,
-        url400: images.url400,
-        url800: images.url800,
-        url1600: images.url1600,
-        width: images.width,
-        height: images.height,
-      })
+      .select(imageColumns)
       .from(images)
       .where(inArray(images.productId, productIds))
       .orderBy(asc(images.position), asc(images.id)),
@@ -184,22 +175,8 @@ export async function getBandanaOptions(db: Queryable = getDb()): Promise<Bandan
   ]);
 
   return [...inStock.values()].map((row) => {
-    const own: CatalogImage[] = imageRows
-      .filter((image) => image.productId === row.productId)
-      .map((image) => ({
-        id: image.id,
-        variantId: image.variantId,
-        alt: image.alt,
-        url400: image.url400,
-        url800: image.url800,
-        url1600: image.url1600,
-        width: image.width,
-        height: image.height,
-      }));
-    // imagesForColor only reads id and color of the variants it is given.
-    const siblings = siblingRows
-      .filter((v) => v.productId === row.productId)
-      .map((v) => ({ id: v.id, color: v.color }) as CatalogVariant);
+    const own = imageRows.filter((image) => image.productId === row.productId).map(toImage);
+    const siblings = siblingRows.filter((v) => v.productId === row.productId);
     return {
       variantId: row.id,
       productName: row.productName,

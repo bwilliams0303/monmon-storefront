@@ -9,10 +9,10 @@ import {
   variants,
 } from "@/lib/db";
 import { getVariantAvailability, type Queryable } from "./availability";
+import { imageColumns, toImage } from "./image-rows";
 import { lowestPoint } from "./price";
 import { AUDIENCES, orderPrints } from "./shop";
 import type {
-  CatalogImage,
   CatalogVariant,
   CollectionSummary,
   PrintSlide,
@@ -24,31 +24,6 @@ import type {
 
 // Storefront reads. Only active products and active variants are ever returned.
 // Nothing here is cached: availability must be fresh on every request.
-
-const imageColumns = {
-  id: images.id,
-  productId: images.productId,
-  variantId: images.variantId,
-  alt: images.alt,
-  url400: images.url400,
-  url800: images.url800,
-  url1600: images.url1600,
-  width: images.width,
-  height: images.height,
-};
-
-function toImage(row: CatalogImage & { productId: number }): CatalogImage {
-  return {
-    id: row.id,
-    variantId: row.variantId,
-    alt: row.alt,
-    url400: row.url400,
-    url800: row.url800,
-    url1600: row.url1600,
-    width: row.width,
-    height: row.height,
-  };
-}
 
 type ProductRow = { id: number; slug: string; name: string };
 
