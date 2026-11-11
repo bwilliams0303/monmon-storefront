@@ -236,17 +236,4 @@ export async function releaseHoldsByIds(
     .where(and(inArray(stockHolds.id, [...holdIds]), eq(stockHolds.status, "active")));
 }
 
-export async function releaseHoldsBySession(
-  stripeCheckoutSessionId: string,
-  db: Db,
-): Promise<void> {
-  await db
-    .update(stockHolds)
-    .set({ status: "released" })
-    .where(
-      and(
-        eq(stockHolds.stripeCheckoutSessionId, stripeCheckoutSessionId),
-        eq(stockHolds.status, "active"),
-      ),
-    );
-}
+export { releaseHoldsBySession } from "./hold-release.ts";

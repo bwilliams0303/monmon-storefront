@@ -11,7 +11,7 @@ import {
 import { orders, type Db } from "@/lib/db";
 import { processCheckoutSession } from "@/lib/orders/process";
 import { fakeCheckoutSession, fakeOrdersStripe } from "@/lib/orders/test-utils";
-import { releaseHoldsBySession } from "./holds";
+import { releaseHoldsBySession } from "./hold-release.ts";
 
 // Never issue real thank-you codes (same reason as orders.test.ts).
 vi.mock("@/lib/discounts/one-time", async (importOriginal) => ({

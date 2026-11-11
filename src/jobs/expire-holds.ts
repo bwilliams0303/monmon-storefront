@@ -7,6 +7,7 @@ import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
 import Stripe from "stripe";
 import { z } from "zod";
 import type { Db } from "../lib/db"; // type only: erased, so "server-only" is never loaded
+import { releaseHoldsBySession } from "../lib/checkout/hold-release.ts";
 import { createPool } from "../lib/db/connect";
 import { activateDueCodes, type ActivateResult, type OneTimeStripe } from "../lib/discounts/one-time";
 import * as schema from "../lib/db/schema";
@@ -89,12 +90,7 @@ export async function expireLapsedHolds(deps: {
         result.completed.push(sessionId);
         continue;
       }
-      await db
-        .update(stockHolds)
-        .set({ status: "released" })
-        .where(
-          and(eq(stockHolds.stripeCheckoutSessionId, sessionId), eq(stockHolds.status, "active")),
-        );
+      await releaseHoldsBySession(sessionId, db);
       result.released.push(sessionId);
     } catch (error) {
       reportError(error, { label: `Could not expire checkout session ${sessionId}` });
