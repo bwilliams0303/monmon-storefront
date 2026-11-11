@@ -48,7 +48,7 @@ export type EmailThankYouCode = {
   expiresAt: Date | null;
 };
 
-/** Order number shown to customers. TODO: confirm the format with the owner. */
+/** Order number shown to customers and admins: "MM-" plus the order id, with no padding (MM-1497). */
 export function orderNumber(order: Pick<Order, "id">): string {
   return `MM-${order.id}`;
 }
@@ -327,7 +327,7 @@ export function orderShippedEmail(input: OrderEmailInput): EmailMessage {
 }
 
 // ---------------------------------------------------------------------------
-// Password reset emails (same wording as before, in the branded shell)
+// Password reset emails (sent in the branded email shell)
 // ---------------------------------------------------------------------------
 
 /** Sent when someone asks to reset a password; carries the one-time code. */
