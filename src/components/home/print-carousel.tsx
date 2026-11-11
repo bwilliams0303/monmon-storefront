@@ -8,11 +8,14 @@ import { ProductImage } from "@/components/product-image";
 import { formatPriceShort } from "@/lib/catalog/format";
 import { isOnSale, type PricePoint } from "@/lib/catalog/price";
 import type { PrintSummary } from "@/lib/catalog/types";
+import { goTo, initialPos, mounted, settle } from "./carousel-layers";
 
 /** How long each photo stays, and how far a finger has to travel sideways to count as a swipe. */
 const SLIDE_MS = 4500;
 const SWIPE_PX = 40;
 const SIZES = "(min-width: 1280px) 600px, (min-width: 1024px) 45vw, 100vw";
+/** Stacking for each layer (index 0 = a photo kept in the page but not shown), one per MAX_LAYERS. */
+const LAYER_Z = ["z-0", "z-[1]", "z-[2]", "z-[3]", "z-[4]"];
 
 /** "From $91.80, was $108" for the polite announcement. */
 function priceWords(point: PricePoint): string {
@@ -46,7 +49,8 @@ const noSubscription = () => () => {};
  * It plays by itself only while it is on screen, the tab is showing, and nobody is hovering,
  * focused inside it or has paused it; with reduced motion it never plays by itself. Without
  * JavaScript, the page shows the first photo and the chips are plain links. Only the photo on show,
- * the next one and the one just left are in the page, so a print with 16 photos loads two.
+ * the next one and the one just left are in the page, so a print with 16 photos loads two. Every
+ * change fades the new photo in over the old one (see carousel-layers.ts).
  */
 export function PrintCarousel({
   print,
@@ -75,7 +79,7 @@ export function PrintCarousel({
   const count = slides.length;
   const many = count > 1;
 
-  const [pos, setPos] = useState<{ index: number; prev: number | null }>({ index: 0, prev: null });
+  const [pos, setPos] = useState(initialPos);
   const { index } = pos;
   const [userPaused, setUserPaused] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -112,7 +116,7 @@ export function PrintCarousel({
     firstChange.current = false;
     const timer = setTimeout(() => {
       setAnnouncement("");
-      setPos((p) => ({ index: (p.index + 1) % count, prev: p.index }));
+      setPos((p) => goTo(p, (p.index + 1) % count, false));
     }, wait);
     return () => clearTimeout(timer);
   }, [running, index, count, stagger]);
@@ -124,7 +128,7 @@ export function PrintCarousel({
 
   function step(delta: number) {
     const next = (index + delta + count) % count;
-    setPos({ index: next, prev: index });
+    setPos((p) => goTo(p, next, reducedMotion));
     const label = slides[next].audience?.label;
     const price = slidePrice(next);
     setAnnouncement(`Photo ${next + 1} of ${count}${label ? `, ${label}` : ""}${price ? `, ${priceWords(price)}` : ""}`);
@@ -133,7 +137,7 @@ export function PrintCarousel({
   function showAudience(slug: string) {
     if (activeAudience === slug) return;
     const first = slides.findIndex((s) => s.audience?.slug === slug);
-    if (first >= 0) setPos({ index: first, prev: index });
+    if (first >= 0) setPos((p) => goTo(p, first, reducedMotion));
   }
 
   function setHover(value: boolean) {
@@ -185,9 +189,7 @@ export function PrintCarousel({
     ? `/collections/${slide.audience.slug}?print=${print.slug}`
     : `/collections/all?print=${print.slug}`;
   const photoName = slide?.audience ? `Shop ${print.name} for ${slide.audience.label}` : `Shop ${print.name}`;
-  const shown = [pos.prev, index, many ? (index + 1) % count : null].filter(
-    (i, at, all): i is number => i !== null && all.indexOf(i) === at,
-  );
+  const shown = mounted(pos, count);
   const frame = `aspect-[4/5] lg:aspect-square ${imageFirst ? "lg:order-1" : ""}`;
 
   return (
@@ -240,19 +242,34 @@ export function PrintCarousel({
             onClick={(e) => {
               if (swiped.current) e.preventDefault();
             }}
-            className="absolute inset-0 block"
+            // The photos are its only children, in the order of `shown`.
+            onTransitionEnd={(e) => {
+              if (e.propertyName !== "opacity") return;
+              const at = Array.prototype.indexOf.call(e.currentTarget.children, e.target);
+              if (at >= 0) setPos((p) => settle(p, shown[at]));
+            }}
+            // isolate: the photos' stacking order stays inside the link, under the buttons.
+            className="absolute inset-0 block isolate"
           >
-            {shown.map((i) => (
-              <ProductImage
-                key={i}
-                image={slides[i].image}
-                alt=""
-                sizes={SIZES}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-(--motion-photo) motion-reduce:transition-none ${
-                  i === index ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            ))}
+            {shown.map((i) => {
+              const at = pos.layers.findIndex((l) => l.i === i);
+              const layer = pos.layers[at];
+              const visible = layer !== undefined && !layer.leaving;
+              return (
+                <ProductImage
+                  key={i}
+                  image={slides[i].image}
+                  alt=""
+                  sizes={SIZES}
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-(--motion-photo) motion-reduce:transition-none ${
+                    LAYER_Z[at + 1]
+                  } ${visible ? "opacity-100" : "opacity-0"} ${
+                    // A photo added after load starts from transparent, so it fades in like the rest.
+                    layer?.fresh ? "starting:opacity-0" : ""
+                  }`}
+                />
+              );
+            })}
           </Link>
           {many && interactive ? (
             <div className="absolute bottom-3 right-3 flex gap-2">
