@@ -43,7 +43,7 @@ export function HelpMenu({ className }: { className: string }) {
           <li key={link.href}>
             <Link
               href={link.href}
-              className="inline-flex min-h-9 items-center text-small text-moss underline-offset-4 hover:text-olive hover:underline"
+              className="inline-flex min-h-11 items-center text-small text-moss underline-offset-4 hover:text-olive hover:underline"
             >
               {link.label}
             </Link>

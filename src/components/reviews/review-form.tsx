@@ -41,7 +41,7 @@ export function ReviewForm({ productId, existing }: Props) {
               />
               <label
                 htmlFor={`rating-${value}`}
-                className="cursor-pointer px-0.5 text-3xl leading-none text-olive hover:[&>.star-empty]:hidden hover:[&>.star-full]:inline peer-checked:[&>.star-empty]:hidden peer-checked:[&>.star-full]:inline"
+                className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-3xl leading-none text-olive hover:[&>.star-empty]:hidden hover:[&>.star-full]:inline peer-checked:[&>.star-empty]:hidden peer-checked:[&>.star-full]:inline"
               >
                 <span aria-hidden="true" className="star-empty">
                   ☆
