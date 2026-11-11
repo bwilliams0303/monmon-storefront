@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { int4IdFromString } from "../ids.ts";
 import {
   FLAG_ON,
   LINE_METADATA,
@@ -177,11 +178,7 @@ export function inspectSession(raw: unknown, stage: AppStage): ParsedSession {
   };
 }
 
-const customerIdSchema = z
-  .string()
-  .regex(/^[1-9]\d{0,9}$/)
-  .transform(Number)
-  .refine((n) => n <= 2_147_483_647);
+const customerIdSchema = int4IdFromString();
 
 /** A positive integer id, or null (guest checkout, or anything else that is not one). */
 export function parseCustomerId(value: unknown): number | null {

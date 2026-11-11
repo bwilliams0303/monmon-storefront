@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { int4Number } from "../ids.ts";
 import { STORE_CONFIG } from "@/lib/store-config";
 
 /**
@@ -11,7 +12,7 @@ export const CART_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 export type CartLine = { variantId: number; quantity: number };
 
-const variantIdSchema = z.number().int().positive().max(2_147_483_647);
+const variantIdSchema = int4Number;
 
 const lineSchema = z.object({
   variantId: variantIdSchema,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkboxSchema } from "@/lib/ids";
 
 const id = z.coerce.number().int().positive();
 
@@ -31,7 +32,7 @@ export const packageSchema = z.object({
     .number({ error: "Enter a number" })
     .positive("Must be more than 0")
     .max(2400, "Must be 2400 oz (150 lb) or less"),
-  isDefault: z.preprocess((value) => value === "on" || value === "true", z.boolean()),
+  isDefault: checkboxSchema,
 });
 
 export const packageIdSchema = z.object({ packageId: id });
