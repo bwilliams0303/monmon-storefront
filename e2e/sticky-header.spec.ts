@@ -177,3 +177,15 @@ test.describe("admin order list", { tag: "@dev-auth" }, () => {
     expect(Math.abs(stuckAt - ((await barsBottom(page)) + 8))).toBeLessThanOrEqual(1);
   });
 });
+
+test("a malformed #hash in the address does not crash the page", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/#%E0%A4%A");
+  // The hash is read in an effect after hydration, so give it time to run (and to fail, on old code).
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1000);
+  await expect(page.locator("header")).toBeVisible();
+  await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
