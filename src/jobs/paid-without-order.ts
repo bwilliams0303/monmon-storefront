@@ -143,14 +143,14 @@ export async function checkPaidWithoutOrder(deps: {
     startingAfter = list.data[list.data.length - 1].id;
   }
 
-  const candidates = sessions
-    .filter((session) => isOurPaidSession(session, stage))
+  const ours = sessions.filter((session) => isOurPaidSession(session, stage));
+  const candidates = ours
     .map((session) => ({ id: session.id, paidAt: paidAtMs(session) }))
     // The 5-minute run owns (windowStart, windowEnd]; the previous run owned everything up to windowStart.
     .filter(({ paidAt }) => paidAt <= windowEnd && (hourly ? paidAt >= oldest : paidAt > windowStart));
 
   const result: PaidWithoutOrderResult = {
-    checked: sessions.filter((session) => isOurPaidSession(session, stage)).length,
+    checked: ours.length,
     reported: [],
     stillMissing: hourly ? 0 : null,
     incomplete,
