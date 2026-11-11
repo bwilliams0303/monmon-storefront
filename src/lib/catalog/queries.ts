@@ -71,21 +71,6 @@ async function toCards(
   });
 }
 
-/** All collections, for navigation. */
-export async function getCollections(
-  db: Queryable = getDb(),
-): Promise<CollectionSummary[]> {
-  return db
-    .select({
-      id: collections.id,
-      slug: collections.slug,
-      name: collections.name,
-      description: collections.description,
-    })
-    .from(collections)
-    .orderBy(asc(collections.name));
-}
-
 export async function getCollectionBySlug(
   slug: string,
   db: Queryable = getDb(),
