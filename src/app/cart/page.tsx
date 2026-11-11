@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CartLineSubmit } from "@/components/cart-line-submit";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
 import { FreeBandanaMessages, type FreeBandanaView } from "@/components/cart-free-bandana";
 import { CartDiscount, type AppliedDiscount } from "@/components/cart-discount";
@@ -261,21 +262,24 @@ export default async function CartPage(props: PageProps<"/cart">) {
                               </option>
                             ))}
                           </select>
-                          <button type="submit" className="link-caps inline-flex min-h-11 items-center px-1">
-                            Update
+                          <CartLineSubmit
+                            label="Update"
+                            pendingLabel="Updating..."
+                            className="link-caps inline-flex min-h-11 items-center px-1"
+                          >
                             <span className="sr-only"> quantity for {itemName}</span>
-                          </button>
+                          </CartLineSubmit>
                         </form>
                       )}
                       <form action={removeFromCartAction}>
                         <input type="hidden" name="variantId" value={line.variantId} />
-                        <button
-                          type="submit"
+                        <CartLineSubmit
+                          label="Remove"
+                          pendingLabel="Removing..."
                           className="link-caps inline-flex min-h-11 items-center pr-1 text-stone"
                         >
-                          Remove
                           <span className="sr-only"> {itemName}</span>
-                        </button>
+                        </CartLineSubmit>
                       </form>
                     </div>
                   </div>
