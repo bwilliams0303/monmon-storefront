@@ -458,7 +458,6 @@ describe("R8: pages and components do not talk to the database directly", () => 
   const DB_IN_UI: Record<string, string> = {
     "src/app/health/route.ts": "uptime check runs a query to prove the database answers",
     "src/app/admin/products/new/page.tsx": "reads rows straight from the schema",
-    "src/app/admin/emails/page.tsx": "reads rows straight from the schema",
   };
 
   const DB_MODULES = new Set(["src/lib/db/index.ts", "src/lib/db/schema.ts"]);

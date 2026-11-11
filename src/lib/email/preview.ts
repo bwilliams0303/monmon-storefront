@@ -1,6 +1,5 @@
-import { desc } from "drizzle-orm";
-import { orders, type Db, type Order } from "@/lib/db";
-import { getOrderView, type OrderView } from "@/lib/orders/view";
+import type { Order } from "@/lib/db/schema";
+import type { OrderView } from "@/lib/orders/view";
 import { siteUrl } from "@/lib/site";
 import type { EmailMessage } from "./index";
 import { cancelDeadline } from "@/lib/orders/cancel-window";
@@ -90,16 +89,6 @@ function sampleOrderView(): OrderView {
       },
     ],
   };
-}
-
-/** The newest order (latest created, highest id on a tie) with its items, or null when there are none. */
-export async function newestOrderView(db: Db): Promise<OrderView | null> {
-  const [newest] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .orderBy(desc(orders.createdAt), desc(orders.id))
-    .limit(1);
-  return newest ? getOrderView(db, newest.id) : null;
 }
 
 export type EmailPreview = { id: string; name: string; email: EmailMessage };

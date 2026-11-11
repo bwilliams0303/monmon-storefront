@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
-import { buildEmailPreviews, newestOrderView } from "@/lib/email/preview";
+import { buildEmailPreviews } from "@/lib/email/preview";
 import { orderNumber } from "@/lib/orders/display";
+import { newestOrderView } from "@/lib/orders/view";
 
 export const metadata: Metadata = { title: "Email previews" };
 

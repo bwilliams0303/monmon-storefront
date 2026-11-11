@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
   images,
@@ -93,3 +93,12 @@ export async function getOrderByViewToken(db: Db, rawToken: unknown): Promise<Or
   return { order, items: await loadItems(db, order.id) };
 }
 
+/** The newest order (latest created, highest id on a tie) with its items, or null when there are none. */
+export async function newestOrderView(db: Db): Promise<OrderView | null> {
+  const [newest] = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .orderBy(desc(orders.createdAt), desc(orders.id))
+    .limit(1);
+  return newest ? getOrderView(db, newest.id) : null;
+}

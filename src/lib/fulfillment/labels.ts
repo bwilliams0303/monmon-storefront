@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { isHttpsUrlOnHosts } from "@/lib/https-url";
 import { orderNumber } from "@/lib/orders/display";
 import { reportError } from "@/lib/monitoring";
-import { isHttpsUrlOnHosts } from "@/lib/shipping/links";
 import { sanitizeText, wrapText } from "./text";
 
 /**

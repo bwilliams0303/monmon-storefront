@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { createTestDb, databaseUrl, tag, type TestTx } from "@/lib/catalog/test-db";
 import { orderItems, orders, type Db } from "@/lib/db";
-import { newestOrderView } from "./preview";
+import { newestOrderView } from "./view";
 
 const { pool, inRollback } = createTestDb();
 afterAll(() => pool.end());
