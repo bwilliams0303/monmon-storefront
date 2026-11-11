@@ -59,14 +59,14 @@ export function CancelOrder({ target, remainingMs, untilText, totalText }: Props
             can&apos;t be undone.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <button type="submit" disabled={pending} aria-busy={pending} className="btn-primary">
+            <button type="submit" disabled={pending} aria-busy={pending} className="btn-secondary">
               {pending ? "Canceling..." : `Yes, cancel and refund ${totalText}`}
             </button>
             <button
               type="button"
               disabled={pending}
               onClick={() => setConfirming(false)}
-              className="btn-secondary"
+              className="btn-primary"
             >
               Keep my order
             </button>
