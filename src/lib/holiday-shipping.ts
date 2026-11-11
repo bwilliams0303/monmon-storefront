@@ -4,7 +4,7 @@
  * zone. Pages that show the notice are rendered per request (the root layout is force-dynamic), so
  * it disappears on its own after the last cutoff without a deploy.
  */
-export const HOLIDAY_TIME_ZONE = "America/Denver";
+import { SHOP_TIME_ZONE } from "@/lib/store-config";
 
 const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -28,7 +28,7 @@ export const CHRISTMAS_SHIPPING = {
 
 /** Today's date in Utah as YYYY-MM-DD (the ISO-like "sv-SE" format sorts as text). */
 function utahDate(now: Date): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: HOLIDAY_TIME_ZONE }).format(now);
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: SHOP_TIME_ZONE }).format(now);
 }
 
 /**

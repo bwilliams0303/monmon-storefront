@@ -17,7 +17,7 @@ import { pickRate } from "./rates";
 export type LabelDeps = { db: Db; shippo: ShippoClient; sendEmail: SendEmail };
 
 export type LabelResult =
-  | { ok: true; message: string }
+  | { ok: true; message: string; /** False when the label was bought but the shipped email failed. */ emailSent: boolean }
   | { ok: false; error: string };
 
 /** A claim older than this is assumed to belong to a request that died. */
@@ -238,11 +238,12 @@ export async function buyLabel(
     reportError(error, { label: `Shipped email for order ${orderId} failed` });
     return {
       ok: true,
+      emailSent: false,
       message:
         "Label bought and order marked shipped, but the shipped email could not be sent. Use \"Resend shipped email\".",
     };
   }
-  return { ok: true, message: "Label bought. The customer has been emailed their tracking link." };
+  return { ok: true, emailSent: true, message: "Label bought. The customer has been emailed their tracking link." };
 }
 
 /** Appends the uncertain-purchase reason and flags the order. Never throws: the caller is already failing. */
@@ -315,5 +316,5 @@ export async function resendShippedEmail(
     reportError(error, { label: `Resending shipped email for order ${orderId} failed` });
     return fail("The email could not be sent. Try again in a minute.");
   }
-  return { ok: true, message: `Shipped email sent to ${order.email}.` };
+  return { ok: true, emailSent: true, message: `Shipped email sent to ${order.email}.` };
 }

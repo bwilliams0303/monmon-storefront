@@ -139,7 +139,14 @@ describe.skipIf(!databaseUrl)("orders list query (integration)", () => {
       const shipped = await order({ createdAt: minutesAgo(10), fulfillmentStatus: "shipped" });
       const labelBought = await order({ createdAt: minutesAgo(10), shippoTransactionId: `tx_${tag()}` });
 
-      const { rows } = await listOrders(t, "all", 1);
+      // These orders have real dates, so orders other test files commit meanwhile can push them
+      // off page 1: read every page.
+      const rows: Awaited<ReturnType<typeof listOrders>>["rows"] = [];
+      for (let page = 1; ; page++) {
+        const result = await listOrders(t, "all", page);
+        rows.push(...result.rows);
+        if (!result.hasNext) break;
+      }
       const can = (id: number) => rows.find((row) => row.id === id)?.customerCanCancel;
 
       expect(can(open.id)).toBe(true);

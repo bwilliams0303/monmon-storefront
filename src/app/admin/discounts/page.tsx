@@ -18,18 +18,15 @@ import { canTurnOff, oneTimeState } from "@/lib/admin/discounts/status";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
 import { getThankYouOffer } from "@/lib/discounts/one-time";
-import { orderNumber } from "@/lib/orders/display";
+import { formatOrderDate, orderNumber } from "@/lib/orders/display";
+import { SHOP_TIME_ZONE } from "@/lib/store-config";
 
 export const metadata: Metadata = { title: "Discount codes" };
 
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeZone: "America/Denver",
-});
 const dateTimeFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
-  timeZone: "America/Denver",
+  timeZone: SHOP_TIME_ZONE,
 });
 
 function describe(row: { percentOff: number | null; amountOffCents: number | null }): string {
@@ -182,7 +179,7 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
                     <td className="py-2 pr-3 font-mono font-medium">{row.code}</td>
                     <td className="py-2 pr-3">{describe(row)}</td>
                     <td className="py-2 pr-3">{promoState(row)}</td>
-                    <td className="py-2 pr-3">{row.expiresAt ? dateFormat.format(row.expiresAt) : "Never"}</td>
+                    <td className="py-2 pr-3">{row.expiresAt ? formatOrderDate(row.expiresAt) : "Never"}</td>
                     <td className="py-2 pr-3 tabular-nums">
                       {row.timesUsed}
                       {row.maxRedemptions !== null ? ` of ${row.maxRedemptions}` : ""}

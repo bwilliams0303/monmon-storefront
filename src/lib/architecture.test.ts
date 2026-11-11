@@ -409,9 +409,7 @@ describe("R6: the admin folder is private to the admin screens", () => {
   const ADMIN_IMPORTERS: Record<string, string> = {};
 
   // "use server" modules that call requireAdmin but live outside src/lib/admin.
-  const ADMIN_ACTIONS_OUTSIDE: Record<string, string> = {
-    "src/lib/returns/actions.ts": "mixes the admin return actions with the customer ones; split them",
-  };
+  const ADMIN_ACTIONS_OUTSIDE: Record<string, string> = {};
 
   it("only the allow-listed files outside the admin folders import src/lib/admin", () => {
     const actual = FILES.filter((f) => !ADMIN_AREAS.some((area) => f.startsWith(area))).filter((file) =>

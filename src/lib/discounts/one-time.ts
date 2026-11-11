@@ -24,6 +24,11 @@ export type OneTimeStripe = {
   promotionCodes: Pick<Stripe["promotionCodes"], "create" | "update" | "list">;
 };
 
+/** Reason saved on the order's thank-you code when the customer cancels. Also the retry key for switching it off. */
+export const CODE_OFF_REASON_CANCELED = "Order canceled";
+/** Reason saved on the thank-you code when the order is fully refunded any other way. */
+export const CODE_OFF_REASON_REFUNDED = "Order refunded";
+
 export type OneTimeDeps = { db: Db; stripe: OneTimeStripe };
 
 export type IssuedCode = {
@@ -331,9 +336,9 @@ export async function activateDueCodes(
       if (orderId === null) {
         if (code.kind === "thank_you") reason = "Order not found";
       } else if (fulfillmentStatus === "canceled") {
-        reason = "Order canceled";
+        reason = CODE_OFF_REASON_CANCELED;
       } else if (paymentStatus !== "paid") {
-        reason = "Order refunded";
+        reason = CODE_OFF_REASON_REFUNDED;
       }
       if (!reason && code.expiresAt && code.expiresAt.getTime() <= now.getTime()) {
         reason = "Expired before it started";

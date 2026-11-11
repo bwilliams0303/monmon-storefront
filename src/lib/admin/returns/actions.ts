@@ -8,9 +8,9 @@ import { guard } from "@/lib/forms/guard";
 import { sendEmail } from "@/lib/email";
 import { getShippo } from "@/lib/shipping/shippo";
 import { getStripe } from "@/lib/stripe";
-import { emailReturnLabel, finishReturnLabel, resendReturnLabelEmail } from "./label";
-import { parseReturnForm, returnIdSchema, returnLabelFormSchema } from "./schemas";
-import { finishReturn, recordReturn, resendReturnEmail, type ReturnResult } from "./service";
+import { emailReturnLabel, finishReturnLabel, resendReturnLabelEmail } from "@/lib/returns/label";
+import { parseReturnForm, returnIdSchema, returnLabelFormSchema } from "@/lib/returns/schemas";
+import { finishReturn, recordReturn, resendReturnEmail, type ReturnResult } from "@/lib/returns/service";
 
 const toState = (result: ReturnResult) => (result.ok ? ok(result.message) : fail(result.error));
 
