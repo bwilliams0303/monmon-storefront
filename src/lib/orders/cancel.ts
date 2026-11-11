@@ -49,22 +49,27 @@ export const insideCancelWindow = () => sql<boolean>`${orders.createdAt} > ${win
 /** SQL: the cancel window is over, by the database clock. */
 export const afterCancelWindow = () => sql<boolean>`${orders.createdAt} <= ${windowStart()}`;
 
-/** Everything that must be true for a customer's cancel to start. One place, used by the claim and the page. */
-function cancelableWhere(orderId: number) {
-  return and(
-    eq(orders.id, orderId),
-    eq(orders.paymentStatus, "paid"),
-    inArray(orders.fulfillmentStatus, OPEN_FULFILLMENT_STATUSES),
-    isNull(orders.shippoTransactionId),
-    isNull(orders.labelClaimedAt),
-    isNull(orders.canceledAt),
-    insideCancelWindow(),
-    sql`not (${orders.needsAttention} and coalesce(${orders.attentionReason}, '') like ${`${OVERSOLD_REASON_PREFIX}%`})`,
-    or(
-      isNull(orders.cancelClaimedAt),
-      lt(orders.cancelClaimedAt, sql`now() - make_interval(mins => ${CLAIM_TIMEOUT_MINUTES})`),
-    ),
-  );
+/** Every condition for a customer's cancel to start except which order it is. */
+const cancelableConditions = () => [
+  eq(orders.paymentStatus, "paid"),
+  inArray(orders.fulfillmentStatus, OPEN_FULFILLMENT_STATUSES),
+  isNull(orders.shippoTransactionId),
+  isNull(orders.labelClaimedAt),
+  isNull(orders.canceledAt),
+  insideCancelWindow(),
+  sql`not (${orders.needsAttention} and coalesce(${orders.attentionReason}, '') like ${`${OVERSOLD_REASON_PREFIX}%`})`,
+  or(
+    isNull(orders.cancelClaimedAt),
+    lt(orders.cancelClaimedAt, sql`now() - make_interval(mins => ${CLAIM_TIMEOUT_MINUTES})`),
+  ),
+];
+
+/** SQL: the order could be canceled by its customer right now (the same rule, for any order). */
+export const cancelableNow = () => and(...cancelableConditions());
+
+/** Everything that must be true for a customer's cancel to start. One place, used by the claim, the page and the admin list. */
+export function cancelableWhere(orderId: number) {
+  return and(eq(orders.id, orderId), ...cancelableConditions());
 }
 
 // ---- Why a cancel is refused ----
