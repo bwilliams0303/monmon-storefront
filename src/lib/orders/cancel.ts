@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { formatPrice } from "@/lib/catalog/format";
 import { restockVariants } from "@/lib/catalog/stock";
 import { orderItems, orders, type Db, type Order } from "@/lib/db";
-import { deactivateUnusedCodesForOrder, type OneTimeStripe } from "@/lib/discounts/one-time";
+import { CODE_OFF_REASON_CANCELED, deactivateUnusedCodesForOrder, type OneTimeStripe } from "@/lib/discounts/one-time";
 import type { SendEmail } from "@/lib/email";
 import { orderCanceledEmail } from "@/lib/email/templates";
 import { STORE_CONFIG } from "@/lib/store-config";
@@ -31,11 +31,6 @@ export type CancelResult = { ok: true; message: string } | { ok: false; error: s
 
 /** A claim older than this belongs to a request that died before it refunded anything. */
 const CLAIM_TIMEOUT_MINUTES = 5;
-
-/** Reason saved on the order's thank-you code when the customer cancels. */
-export const CODE_OFF_REASON_CANCELED = "Order canceled";
-/** Reason saved on the thank-you code when the order is fully refunded any other way. */
-export const CODE_OFF_REASON_REFUNDED = "Order refunded";
 
 const fail = (error: string): CancelResult => ({ ok: false, error });
 
