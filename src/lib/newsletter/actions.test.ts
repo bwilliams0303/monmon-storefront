@@ -17,6 +17,7 @@ vi.mock("next/headers", () => ({
   headers: async () => ({ get: (name: string) => mocks.headerValues[name] ?? null }),
 }));
 
+import { IDLE } from "@/lib/forms/action-state";
 import { joinList } from "./actions";
 
 const { subscribe, consumeRateLimit, headerValues } = mocks;
@@ -26,7 +27,7 @@ function form(fields: Record<string, string>) {
   for (const [k, v] of Object.entries(fields)) data.set(k, v);
   return data;
 }
-const idle = { status: "idle" } as const;
+const idle = IDLE;
 
 beforeEach(() => {
   subscribe.mockReset();
@@ -38,7 +39,7 @@ describe("joinList", () => {
   it("sends a normalised address to Klaviyo with the source Website footer", async () => {
     headerValues.referer = "https://example.test/shop/pajamas?utm=x#join";
     const result = await joinList(idle, form({ email: "  Mom@Example.COM " }));
-    expect(result).toEqual({ status: "joined" });
+    expect(result).toEqual({ status: "success", message: "" });
     expect(subscribe).toHaveBeenCalledWith(expect.anything(), "mom@example.com", "Website footer");
   });
 
@@ -63,7 +64,7 @@ describe("joinList", () => {
 
   it("pretends success but sends nothing when the honeypot is filled", async () => {
     const result = await joinList(idle, form({ email: "bot@example.com", company: "Acme" }));
-    expect(result).toEqual({ status: "joined" });
+    expect(result).toEqual({ status: "success", message: "" });
     expect(consumeRateLimit).not.toHaveBeenCalled();
     expect(subscribe).not.toHaveBeenCalled();
   });
