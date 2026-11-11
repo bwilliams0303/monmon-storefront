@@ -52,15 +52,9 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
     packageName: order.packageName,
     hasLabel: order.hasLabel,
     needsAttention: order.needsAttention,
-    cancelableUntil:
-      order.inCancelWindow &&
-      order.paymentStatus === "paid" &&
-      (order.fulfillmentStatus === "unfulfilled" || order.fulfillmentStatus === "on_hold") &&
-      !order.hasLabel &&
-      !order.cancelClaimedAt &&
-      !order.canceledAt
-        ? formatMoment(cancelDeadline(order.createdAt), new Date())
-        : null,
+    cancelableUntil: order.customerCanCancel
+      ? formatMoment(cancelDeadline(order.createdAt), new Date())
+      : null,
     canceledByCustomer: order.canceledAt !== null,
   }));
   const options: PresetOption[] = presets.map((preset) => ({
