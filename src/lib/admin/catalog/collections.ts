@@ -210,9 +210,32 @@ export async function addProductToCollection(
   collectionId: number,
   productId: number,
 ): Promise<ActionState> {
-  const [collection] = await db.select({ id: collections.id }).from(collections).where(eq(collections.id, collectionId));
-  const [product] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId));
+  const [collection] = await db
+    .select({ id: collections.id, kind: collections.kind })
+    .from(collections)
+    .where(eq(collections.id, collectionId));
+  const [product] = await db.select({ id: products.id, name: products.name }).from(products).where(eq(products.id, productId));
   if (!collection || !product) return fail("That collection or product no longer exists.");
+  // The product form allows one print and one cut per product; keep this path to the same rule.
+  if (collection.kind === "print" || collection.kind === "cut") {
+    const [other] = await db
+      .select({ name: collections.name })
+      .from(productCollections)
+      .innerJoin(collections, eq(collections.id, productCollections.collectionId))
+      .where(
+        and(
+          eq(productCollections.productId, productId),
+          eq(collections.kind, collection.kind),
+          ne(collections.id, collectionId),
+        ),
+      )
+      .limit(1);
+    if (other) {
+      return fail(
+        `${product.name} is already in ${other.name}. A product can be in only one ${collection.kind}, so change it on the product's page.`,
+      );
+    }
+  }
   await db
     .insert(productCollections)
     .values({
