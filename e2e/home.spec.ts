@@ -168,7 +168,7 @@ test("focusing a chip announces which cut is now shown, and hovering stays silen
   await expect(status).toHaveText("");
 
   await page.mouse.move(0, 0);
-  await band.getByRole("link", { name: "Men" }).focus();
+  await band.getByRole("link", { name: "Men", exact: true }).focus();
   await expect(activeChip(band)).toHaveText("Men");
   await expect(status).toHaveText(/^Showing Men/);
   await band.getByRole("link", { name: "Women" }).focus();
