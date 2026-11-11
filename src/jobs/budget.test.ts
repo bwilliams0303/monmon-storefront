@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/lib/db";
-import { expireLapsedHolds, runMinuteJob } from "./expire-holds";
+import { expireLapsedHolds, runMinuteJob, stepsFailed, type MinuteJobResult } from "./expire-holds";
 
 const MINUTE_0 = new Date("2026-11-08T11:00:00Z");
 const MINUTE_30 = new Date("2026-11-08T10:30:00Z");
@@ -94,4 +94,33 @@ describe("the per-minute job's time budget", () => {
     const other = await runMinuteJob({ db: fakeDb([]), stripe: slowStripe(1), now: MINUTE_30, ...budget });
     expect(other.cleanup).toBe("skipped");
   });
+});
+
+describe("the per-minute job's failure check", () => {
+  const fine: MinuteJobResult = {
+    expireHolds: { released: [], completed: [], failed: [], deferred: 0 },
+    activateCodes: { activated: 0, leftOff: 0, failed: 0 },
+    paidWithoutOrder: "skipped",
+    retryNewsletter: "skipped",
+    cleanup: "skipped",
+  };
+
+  it("is false when no step failed, including skipped steps", () => {
+    expect(stepsFailed(fine)).toBe(false);
+    expect(
+      stepsFailed({
+        ...fine,
+        paidWithoutOrder: { checked: 1, reported: [], stillMissing: null, incomplete: false },
+        retryNewsletter: { sent: 0, retryLater: 0, gaveUp: 0 },
+        cleanup: { stockHolds: 0, passwordResetCodes: 0, klaviyoOutbox: 0 },
+      }),
+    ).toBe(false);
+  });
+
+  it.each(["expireHolds", "activateCodes", "paidWithoutOrder", "retryNewsletter", "cleanup"] as const)(
+    "is true when %s reports an error",
+    (step) => {
+      expect(stepsFailed({ ...fine, [step]: { error: "boom" } })).toBe(true);
+    },
+  );
 });

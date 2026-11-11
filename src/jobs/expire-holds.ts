@@ -193,47 +193,42 @@ export async function runMinuteJob(deps: {
     retryNewsletter: "skipped",
     cleanup: "skipped",
   };
-  try {
-    result.expireHolds = await expireLapsedHolds({ ...deps, deadline: deadline("expireHolds") });
-  } catch (error) {
-    reportError(error, { label: "Expiring lapsed holds failed" });
-    result.expireHolds = { error: errorText(error) };
-  }
-  try {
-    result.activateCodes = await activateDueCodes(deps, now, deadline("activateCodes"));
-  } catch (error) {
-    reportError(error, { label: "Switching on due discount codes failed" });
-    result.activateCodes = { error: errorText(error) };
-  }
-  if (deps.stage) {
+  /** Runs one step; a throw is reported and becomes that step's `{ error }` result. */
+  const runStep = async <T>(label: string, fn: () => Promise<T>): Promise<T | { error: string }> => {
     try {
-      result.paidWithoutOrder = await checkPaidWithoutOrder({
+      return await fn();
+    } catch (error) {
+      reportError(error, { label });
+      return { error: errorText(error) };
+    }
+  };
+
+  result.expireHolds = await runStep("Expiring lapsed holds failed", () =>
+    expireLapsedHolds({ ...deps, deadline: deadline("expireHolds") }),
+  );
+  result.activateCodes = await runStep("Switching on due discount codes failed", () =>
+    activateDueCodes(deps, now, deadline("activateCodes")),
+  );
+  if (deps.stage) {
+    const stage = deps.stage;
+    result.paidWithoutOrder = await runStep("Checking for paid sessions without an order failed", () =>
+      checkPaidWithoutOrder({
         db: deps.db,
         stripe: deps.stripe,
-        stage: deps.stage,
+        stage,
         now,
         deadline: deadline("paidWithoutOrder"),
-      });
-    } catch (error) {
-      reportError(error, { label: "Checking for paid sessions without an order failed" });
-      result.paidWithoutOrder = { error: errorText(error) };
-    }
+      }),
+    );
   }
-  if (deps.newsletter) {
-    try {
-      result.retryNewsletter = await processOutbox(deps.db, deps.newsletter, deadline("retryNewsletter"));
-    } catch (error) {
-      reportError(error, { label: "Retrying newsletter requests failed" });
-      result.retryNewsletter = { error: errorText(error) };
-    }
+  const newsletter = deps.newsletter;
+  if (newsletter) {
+    result.retryNewsletter = await runStep("Retrying newsletter requests failed", () =>
+      processOutbox(deps.db, newsletter, deadline("retryNewsletter")),
+    );
   }
   if (now.getUTCMinutes() === 0 && Date.now() < deadline("cleanup")) {
-    try {
-      result.cleanup = await cleanupDeadRows(deps.db, now);
-    } catch (error) {
-      reportError(error, { label: "Cleaning up dead rows failed" });
-      result.cleanup = { error: errorText(error) };
-    }
+    result.cleanup = await runStep("Cleaning up dead rows failed", () => cleanupDeadRows(deps.db, now));
   }
   return result;
 }
@@ -267,6 +262,13 @@ export async function handler(_event?: unknown, context?: LambdaContext): Promis
   }
 }
 
+/** True when any step reported its own failure (its result is `{ error }`). */
+export function stepsFailed(result: MinuteJobResult): boolean {
+  return Object.values(result).some(
+    (step) => typeof step === "object" && step !== null && "error" in step,
+  );
+}
+
 /** Thrown after every step ran, when at least one reported its own failure. */
 class StepsFailedError extends Error {}
 
@@ -285,13 +287,7 @@ async function runHandler(context?: LambdaContext): Promise<MinuteJobResult> {
     const budgetMs = remaining === undefined ? undefined : Math.max(remaining - SAFETY_MARGIN_MS, 0);
     const result = await runMinuteJob({ db, stripe, stage: config.APP_STAGE, newsletter, budgetMs });
     console.info(JSON.stringify({ job: "minute", ...result }));
-    if (
-      "error" in result.expireHolds ||
-      "error" in result.activateCodes ||
-      (typeof result.paidWithoutOrder === "object" && "error" in result.paidWithoutOrder) ||
-      (typeof result.retryNewsletter === "object" && "error" in result.retryNewsletter) ||
-      (typeof result.cleanup === "object" && "error" in result.cleanup)
-    ) {
+    if (stepsFailed(result)) {
       throw new StepsFailedError("A step of the per-minute job failed (see the log above)");
     }
     return result;
