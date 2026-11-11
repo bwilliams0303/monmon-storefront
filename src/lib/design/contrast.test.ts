@@ -54,7 +54,7 @@ const textPairs: Pair[] = [
   { fg: "olive", bg: "linen", min: 4.5, note: "btn-secondary and btn-light hover" },
   { fg: "olive-deep", bg: "linen", min: 4.5, note: "link-caps hover" },
   { fg: "stone", bg: "oat", min: 4.5, note: "disabled btn-primary (Stone on Oat)" },
-  // The temporary Gift Guide link (header on Linen, phone menu on Linen); Christmas Red is only for it.
+  // The temporary Gift Guide link (header on Linen, phone menu on Linen). Sale prices also use Christmas Red (below).
   { fg: "christmas-red", bg: "linen", min: 4.5, note: "Gift Guide link in the header and the phone menu" },
   { fg: "christmas-red", bg: "warm-white", min: 4.5, note: "Gift Guide link, if the bar is ever on Warm White" },
   // Sale prices: the price charged in Christmas Red, the original crossed out in Stone, on whatever

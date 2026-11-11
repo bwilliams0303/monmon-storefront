@@ -10,7 +10,7 @@ import { GIFT_GUIDE_LINK, SHOP_LINKS } from "@/lib/nav";
 
 const navLinkBase = "nav-caps inline-block whitespace-nowrap py-2 underline-offset-[6px] hover:underline";
 const navLink = `${navLinkBase} text-moss hover:text-olive`;
-// The temporary holiday link; Christmas Red is used nowhere else (docs/brand/USAGE.md).
+// The temporary holiday link, in Christmas Red (sale prices use that colour too; docs/brand/USAGE.md).
 const giftLink = `${navLinkBase} text-christmas-red`;
 const iconLink =
   "relative inline-flex h-11 w-11 items-center justify-center text-moss hover:text-olive";
