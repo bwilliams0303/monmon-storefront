@@ -1,3 +1,4 @@
+import type { Order } from "@/lib/db";
 import { env } from "@/lib/env";
 import { SHIP_FROM } from "./config";
 import type { ShippoRate } from "./rates";
@@ -29,6 +30,23 @@ export type ShippoAddress = {
   phone?: string;
   email?: string;
 };
+
+/** The customer's address as Shippo wants it, or null when the order's address is incomplete. */
+export function shippoAddressFor(order: Order): ShippoAddress | null {
+  const a = order.shippingAddress;
+  if (!a?.name || !a.line1 || !a.city || !a.state || !a.postalCode || !a.country) return null;
+  return {
+    name: a.name,
+    street1: a.line1,
+    ...(a.line2 ? { street2: a.line2 } : {}),
+    city: a.city,
+    state: a.state,
+    zip: a.postalCode,
+    country: a.country,
+    ...(a.phone ? { phone: a.phone } : {}),
+    email: order.email,
+  };
+}
 
 export type ShippoParcel = {
   length: number;

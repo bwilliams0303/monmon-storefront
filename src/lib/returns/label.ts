@@ -1,13 +1,13 @@
 import "server-only";
 import { and, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { orders, packagePresets, returnLabels, type Db, type Order, type ReturnLabel } from "@/lib/db";
+import { orders, packagePresets, returnLabels, type Db, type ReturnLabel } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { returnLabelEmail } from "@/lib/email/returns";
 import { effectivePackage } from "@/lib/orders/package";
 import { reportError } from "@/lib/monitoring";
 import { isTrustedLabelUrl, safeTrackingUrl } from "@/lib/shipping/links";
 import { pickRate } from "@/lib/shipping/rates";
-import { ShippoError, type ShippoAddress, type ShippoClient } from "@/lib/shipping/shippo";
+import { ShippoError, shippoAddressFor, type ShippoClient } from "@/lib/shipping/shippo";
 
 export type ReturnLabelDeps = { db: Db; shippo: ShippoClient; sendEmail: SendEmail };
 
@@ -17,22 +17,6 @@ export type ReturnLabelResult = { ok: true; message: string } | { ok: false; err
 const CLAIM_TIMEOUT_MINUTES = 5;
 
 const fail = (error: string): ReturnLabelResult => ({ ok: false, error });
-
-function customerAddress(order: Order): ShippoAddress | null {
-  const a = order.shippingAddress;
-  if (!a?.name || !a.line1 || !a.city || !a.state || !a.postalCode || !a.country) return null;
-  return {
-    name: a.name,
-    street1: a.line1,
-    ...(a.line2 ? { street2: a.line2 } : {}),
-    city: a.city,
-    state: a.state,
-    zip: a.postalCode,
-    country: a.country,
-    ...(a.phone ? { phone: a.phone } : {}),
-    email: order.email,
-  };
-}
 
 export function listReturnLabels(db: Db, orderId: number): Promise<ReturnLabel[]> {
   return db.select().from(returnLabels).where(eq(returnLabels.orderId, orderId)).orderBy(desc(returnLabels.id));
@@ -66,7 +50,7 @@ export async function emailReturnLabel(
     const [same] = await tx.select().from(returnLabels).where(eq(returnLabels.requestId, input.requestId));
     if (same) return same.orderId === order.id ? { row: same } : { error: "That request belongs to another order." };
     if (order.fulfillmentStatus !== "shipped") return { error: "A return label can be sent once the order has shipped." };
-    if (!customerAddress(order)) {
+    if (!shippoAddressFor(order)) {
       return { error: "The shipping address on this order is incomplete, so a label cannot be bought." };
     }
     const [row] = await tx
@@ -108,7 +92,7 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
     if (!order) return fail("That order could not be found.");
 
     if (!claimed.shippoTransactionId) {
-      const address = customerAddress(order);
+      const address = shippoAddressFor(order);
       if (!address) return fail("The shipping address on this order is incomplete, so a label cannot be bought.");
       const presets = await db.select().from(packagePresets);
       const preset = effectivePackage(order, presets);
