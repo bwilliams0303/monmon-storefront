@@ -76,7 +76,7 @@ export function buildErrorReport(error: unknown, context: ErrorContext = {}): Er
 
 /**
  * Records a server-side error as one structured JSON line on stderr and passes
- * it to the (currently empty) vendor hook. Never throws: reporting must not
+ * it on to the vendor hook (vendor.ts), which forwards it to Sentry. Never throws: reporting must not
  * break the request that is already failing.
  */
 export function reportError(error: unknown, context: ErrorContext = {}): void {
