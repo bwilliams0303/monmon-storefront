@@ -59,7 +59,7 @@ vi.mock("@/lib/auth/dal", async () => {
   };
 });
 
-import { IDLE as IDLE_REVIEW } from "@/lib/admin/catalog/parse";
+import { IDLE as IDLE_REVIEW } from "@/lib/forms/action-state";
 import { listCustomerStoreCredit } from "@/lib/returns/credit";
 import { cancelOrderAction } from "@/lib/orders/cancel-actions";
 import { submitReviewAction } from "@/lib/reviews/actions";

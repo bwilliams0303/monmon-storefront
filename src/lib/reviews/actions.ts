@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { reportError } from "@/lib/monitoring";
-import { fail, formStrings, type ActionState } from "@/lib/admin/catalog/parse";
+import { fail, formStrings, type ActionState } from "@/lib/forms/action-state";
 import { authConfig } from "@/lib/auth/config";
 import { upsertRequestCustomer } from "@/lib/auth/request-customer";
 import { getSession } from "@/lib/auth/dal";
