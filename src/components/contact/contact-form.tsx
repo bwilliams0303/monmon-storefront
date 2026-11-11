@@ -308,6 +308,7 @@ function ContactFormBody({
           accept={PHOTO_ACCEPT}
           multiple
           tabIndex={-1}
+          aria-hidden="true"
           onChange={(event) => {
             const chosen = Array.from(event.currentTarget.files ?? []);
             if (chosen.length > 0) void addPhotos(chosen);
