@@ -16,7 +16,7 @@ export function StoryTeaser() {
       <BrandPhoto
         name="about"
         sizes="(min-width: 640px) 320px, 100vw"
-        className="aspect-[4/3] w-full shrink-0 sm:aspect-[4/5] sm:w-[320px]"
+        className="aspect-[4/3] w-full shrink-0 sm:aspect-[4/5] sm:w-80"
       />
       <div className="flex max-w-[34rem] flex-col items-start gap-4">
         <p className="label-caps">Our story</p>

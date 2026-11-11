@@ -33,7 +33,7 @@ const PILLARS = [
 
 export default function AboutPage() {
   return (
-    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-[72px]">
+    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <section className="flex flex-wrap items-center gap-8 lg:gap-12">
         <BrandPhoto
           name="about"
@@ -63,7 +63,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section aria-labelledby="mission-label" className="mx-auto mt-16 text-center sm:mt-[104px]">
+      <section aria-labelledby="mission-label" className="mx-auto mt-16 text-center sm:mt-26">
         <p id="mission-label" className="label-caps">
           Our mission
         </p>
@@ -72,7 +72,7 @@ export default function AboutPage() {
         </p>
       </section>
 
-      <section className="mt-16 sm:mt-[104px]">
+      <section className="mt-16 sm:mt-26">
         <ul className="grid gap-10 sm:grid-cols-3 sm:gap-8">
           {PILLARS.map((pillar) => (
             <li key={pillar.title} className="flex flex-col items-start gap-3">

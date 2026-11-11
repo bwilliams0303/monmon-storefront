@@ -60,7 +60,7 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
         </p>
 
         <p className="mt-6 text-center">
-          <Link href="/auth/forgot" className="link-caps inline-flex min-h-[44px] items-center">
+          <Link href="/auth/forgot" className="link-caps inline-flex min-h-11 items-center">
             Forgot password?
           </Link>
         </p>

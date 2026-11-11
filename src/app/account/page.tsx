@@ -80,7 +80,7 @@ export default async function AccountPage() {
               <li key={order.id}>
                 <Link
                   href={`/account/orders/${order.id}`}
-                  className="grid min-h-[44px] grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 px-2 py-4 hover:bg-linen sm:grid-cols-[110px_140px_1fr_auto]"
+                  className="grid min-h-11 grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 px-2 py-4 hover:bg-linen sm:grid-cols-[110px_140px_1fr_auto]"
                 >
                   <span className="text-moss">{orderNumber(order)}</span>
                   <span className="text-small text-stone">{formatOrderDate(order.createdAt)}</span>

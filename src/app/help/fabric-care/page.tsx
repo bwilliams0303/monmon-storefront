@@ -18,7 +18,7 @@ const CARE_STEPS = [
 
 export default function FabricCarePage() {
   return (
-    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-[72px]">
+    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <section className="flex max-w-[760px] flex-col gap-4">
         <p className="label-caps">Fabric &amp; care</p>
         <h1 className="heading-serif text-[40px] sm:text-[52px]">Made to feel good, every night.</h1>
@@ -27,7 +27,7 @@ export default function FabricCarePage() {
         </p>
       </section>
 
-      <section className="mt-16 max-w-[760px] sm:mt-[104px]">
+      <section className="mt-16 max-w-[760px] sm:mt-26">
         <h2 className="heading-serif text-[26px]">Viscose from bamboo</h2>
         <p className="mt-3 text-body text-stone">
           All our clothing is made from viscose from bamboo. It&apos;s soft, smooth on the skin and
@@ -40,7 +40,7 @@ export default function FabricCarePage() {
         </p>
       </section>
 
-      <section className="mt-16 max-w-[760px] sm:mt-[104px]">
+      <section className="mt-16 max-w-[760px] sm:mt-26">
         <h2 className="heading-serif text-[26px]">Made with little ones in mind</h2>
         <div className="mt-6 flex flex-col gap-8">
           <div>
@@ -61,7 +61,7 @@ export default function FabricCarePage() {
         </div>
       </section>
 
-      <section className="mt-16 max-w-[760px] sm:mt-[104px]">
+      <section className="mt-16 max-w-[760px] sm:mt-26">
         <h2 className="heading-serif text-[26px]">Caring for your Mon Mon</h2>
         <p className="mt-3 text-body text-moss">A little care keeps them feeling soft.</p>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-body text-stone marker:text-sage">

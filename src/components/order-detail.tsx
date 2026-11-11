@@ -117,7 +117,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
                   {target ? (
                     <Link
                       href={`/products/${target.slug}#write-review`}
-                      className="mt-1 inline-flex min-h-[44px] items-center text-small text-olive underline underline-offset-2 hover:text-olive-deep"
+                      className="mt-1 inline-flex min-h-11 items-center text-small text-olive underline underline-offset-2 hover:text-olive-deep"
                     >
                       {target.status ? reviewLinkLabel[target.status] : "Write a review"}
                     </Link>

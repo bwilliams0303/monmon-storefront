@@ -4,7 +4,7 @@ import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 /** Shared frame for the policy pages: one h1, a lead line, "effective" date, and a narrow readable column. */
 export function PolicyPage({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
   return (
-    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-[72px]">
+    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <div className="mx-auto max-w-[760px]">
         <h1 className="heading-serif text-[40px] sm:text-[52px]">{title}</h1>
         {lead ? <p className="mt-4 text-lead text-stone">{lead}</p> : null}

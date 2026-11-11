@@ -36,7 +36,7 @@ export async function SiteHeader() {
 
   return (
     <header className="relative border-b border-line bg-linen">
-      <div className="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center sm:h-[84px] lg:h-16">
+      <div className="container-page grid h-16 grid-cols-[1fr_auto_1fr] items-center sm:h-21 lg:h-16">
         <div className="justify-self-start">
           <MobileMenu account={account} />
         </div>

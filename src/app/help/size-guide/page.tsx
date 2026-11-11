@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function SizeGuidePage() {
   return (
-    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-[72px]">
+    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <section className="flex max-w-3xl flex-col gap-4">
         <p className="label-caps">Size guide</p>
         <h1 className="heading-serif text-[40px] sm:text-[52px]">Find the right fit for everyone.</h1>

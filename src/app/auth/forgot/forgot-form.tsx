@@ -50,7 +50,7 @@ export function ForgotForm() {
       </div>
 
       <p className="text-small text-stone">
-        <Link href="/auth/login" className={`${linkClass} inline-flex min-h-[44px] items-center`}>
+        <Link href="/auth/login" className={`${linkClass} inline-flex min-h-11 items-center`}>
           Back to sign in
         </Link>
       </p>

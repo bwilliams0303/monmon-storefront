@@ -95,7 +95,7 @@ export function ResetForm() {
       <p className="text-small text-stone">
         <Link
           href="/auth/forgot"
-          className="inline-flex min-h-[44px] items-center text-olive underline underline-offset-2 hover:text-olive-deep"
+          className="inline-flex min-h-11 items-center text-olive underline underline-offset-2 hover:text-olive-deep"
         >
           Send a new code
         </Link>

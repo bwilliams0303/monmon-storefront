@@ -39,11 +39,11 @@ export function JoinList({
     <section
       id="join"
       aria-labelledby="join-heading"
-      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded sm:mt-[104px]" : ""}`}
+      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded sm:mt-26" : ""}`}
     >
       <div
         className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-7 ${
-          inline ? "px-6 py-12 sm:px-12 sm:py-14" : "container-page py-16 sm:py-[72px]"
+          inline ? "px-6 py-12 sm:px-12 sm:py-14" : "container-page py-16 sm:py-18"
         }`}
       >
         <div className="flex-[1_1_360px]">

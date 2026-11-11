@@ -41,7 +41,7 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
       reviewTargets={reviewTargets}
       thankYou={thankYou}
       back={
-        <Link href="/account" className="link-caps mb-4 inline-flex min-h-[44px] items-center">
+        <Link href="/account" className="link-caps mb-4 inline-flex min-h-11 items-center">
           All orders
         </Link>
       }
