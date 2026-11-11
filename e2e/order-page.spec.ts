@@ -31,6 +31,20 @@ test.describe("private order page", () => {
     await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
   });
 
+  test("the totals are as wide as the item list on a phone", async ({ page }) => {
+    const order = await insertTestOrder({
+      sessionId: `cs_e2e_${randomUUID()}`,
+      items: [{ name: "E2E Width Tee", variantLabel: "Black / M", unitPriceCents: 2500, quantity: 1 }],
+    });
+    created.push(order.id);
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(`/orders/${order.viewToken}`);
+    const list = await page.locator("ul.divide-y").first().boundingBox();
+    const totals = await page.locator("dl").first().boundingBox();
+    expect(Math.abs(totals!.width - list!.width)).toBeLessThanOrEqual(1);
+  });
+
   test("shows the tracking number and a safe tracking link once shipped", async ({ page }) => {
     const order = await insertTestOrder({
       sessionId: `cs_e2e_${randomUUID()}`,
