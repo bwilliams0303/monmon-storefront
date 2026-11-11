@@ -103,19 +103,24 @@ export function ProductGallery({
           <div className="flex gap-1">
             <button
               type="button"
-              onClick={() => goTo(active - 1)}
-              disabled={active === 0}
+              onClick={() => {
+                if (active > 0) goTo(active - 1);
+              }}
+              // aria-disabled, not disabled: pressing Next onto the last photo must not drop focus.
+              aria-disabled={active === 0}
               aria-label="Previous photo"
-              className="flex h-11 w-11 items-center justify-center text-moss disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center text-moss aria-disabled:opacity-40"
             >
               <span aria-hidden="true">&#8592;</span>
             </button>
             <button
               type="button"
-              onClick={() => goTo(active + 1)}
-              disabled={active === images.length - 1}
+              onClick={() => {
+                if (active < images.length - 1) goTo(active + 1);
+              }}
+              aria-disabled={active === images.length - 1}
               aria-label="Next photo"
-              className="flex h-11 w-11 items-center justify-center text-moss disabled:opacity-40"
+              className="flex h-11 w-11 items-center justify-center text-moss aria-disabled:opacity-40"
             >
               <span aria-hidden="true">&#8594;</span>
             </button>

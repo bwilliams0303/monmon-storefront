@@ -35,10 +35,17 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
   ]);
 
   return (
-    <OrderDetail order={order} items={items} reviewTargets={reviewTargets} thankYou={thankYou}>
-      <Link href="/account" className="link-caps mt-6 inline-flex min-h-[44px] items-center">
-        All orders
-      </Link>
+    <OrderDetail
+      order={order}
+      items={items}
+      reviewTargets={reviewTargets}
+      thankYou={thankYou}
+      back={
+        <Link href="/account" className="link-caps mb-4 inline-flex min-h-[44px] items-center">
+          All orders
+        </Link>
+      }
+    >
       {/* The only place an order can be canceled: email, then account, then this order. */}
       {cancel.canCancel ? (
         <CancelOrder

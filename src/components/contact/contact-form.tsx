@@ -308,6 +308,7 @@ function ContactFormBody({
           accept={PHOTO_ACCEPT}
           multiple
           tabIndex={-1}
+          aria-hidden="true"
           onChange={(event) => {
             const chosen = Array.from(event.currentTarget.files ?? []);
             if (chosen.length > 0) void addPhotos(chosen);
@@ -322,7 +323,7 @@ function ContactFormBody({
             onClick={() => fileInput.current?.click()}
             disabled={preparing || photos.length >= MAX_PHOTOS}
             aria-describedby={["photos-hint", photosError ? "photos-error" : ""].filter(Boolean).join(" ")}
-            className="btn-primary"
+            className="btn-secondary"
           >
             {photos.length > 0 ? "Add more photos" : "Browse photos"}
           </button>

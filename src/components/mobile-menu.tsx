@@ -113,15 +113,15 @@ export function MobileMenu({
         hidden={!open}
         className="absolute inset-x-0 top-full z-20 max-h-[calc(100svh-var(--top-bars-height,0px))] overflow-y-auto overscroll-contain border-b border-line bg-linen px-6 pb-12 pt-8"
       >
-        <ul className="space-y-4">
+        <ul className="space-y-1">
           <li>
-            <Link href={GIFT_GUIDE_LINK.href} onClick={link} className="heading-serif block text-h3 text-christmas-red">
+            <Link href={GIFT_GUIDE_LINK.href} onClick={link} className="heading-serif flex min-h-11 items-center text-h3 text-christmas-red">
               {GIFT_GUIDE_LINK.label}
             </Link>
           </li>
           {SHOP_LINKS.map((item) => (
             <li key={item.href}>
-              <Link href={item.href} onClick={link} className="heading-serif block text-h3">
+              <Link href={item.href} onClick={link} className="heading-serif flex min-h-11 items-center text-h3">
                 {item.label}
               </Link>
             </li>
@@ -129,29 +129,29 @@ export function MobileMenu({
         </ul>
         <div className="mt-10 border-t border-line pt-6">
           <p className="label-caps">Help</p>
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-2">
             {HELP_LINKS.map((item) => (
               <li key={item.href}>
-                <Link href={item.href} onClick={link} className="nav-caps block py-2 text-moss">
+                <Link href={item.href} onClick={link} className="nav-caps flex min-h-11 items-center text-moss">
                   {item.label}
                 </Link>
               </li>
             ))}
           </ul>
         </div>
-        <ul className="mt-4 space-y-2 border-t border-line pt-6">
+        <ul className="mt-4 border-t border-line pt-6">
           <li>
-            <Link href="/about" onClick={link} className="nav-caps block py-2 text-moss">
+            <Link href="/about" onClick={link} className="nav-caps flex min-h-11 items-center text-moss">
               Our story
             </Link>
           </li>
           <li>
             {account.plain ? (
-              <a href={account.href} className="nav-caps block py-2 text-moss">
+              <a href={account.href} className="nav-caps flex min-h-11 items-center text-moss">
                 {account.label}
               </a>
             ) : (
-              <Link href={account.href} onClick={link} className="nav-caps block py-2 text-moss">
+              <Link href={account.href} onClick={link} className="nav-caps flex min-h-11 items-center text-moss">
                 {account.label}
               </Link>
             )}

@@ -6,8 +6,8 @@ import { useActionState } from "react";
 import { IDLE, type ActionState } from "@/lib/forms/action-state";
 import { joinListAction } from "@/lib/newsletter/actions";
 
-/** Pages that are about an order or an account, where a sign-up band would be in the way. */
-const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders"];
+/** Pages that are about an order, an account, a policy or getting help, where a sign-up band would be in the way. */
+const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders", "/policies", "/contact", "/help"];
 
 /** The About page renders its own inline copy, so the band steps aside there (the ids must stay unique). */
 const BAND_HIDDEN_ON = ["/about"];
@@ -39,7 +39,7 @@ export function JoinList({
     <section
       id="join"
       aria-labelledby="join-heading"
-      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded-lg sm:mt-[104px]" : ""}`}
+      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded sm:mt-[104px]" : ""}`}
     >
       <div
         className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-7 ${
@@ -78,7 +78,7 @@ export function JoinList({
                 <label htmlFor="join-company">Company</label>
                 <input id="join-company" name="company" type="text" tabIndex={-1} autoComplete="off" />
               </div>
-              <button type="submit" disabled={pending} className="btn-light focus-visible:outline-on-olive">
+              <button type="submit" disabled={pending} className="btn-light w-full focus-visible:outline-on-olive sm:w-auto">
                 {pending ? "Signing up…" : "Sign up"}
               </button>
               {/* Consent line: what they get, how to stop it, where the details are. No pre-ticked boxes. */}

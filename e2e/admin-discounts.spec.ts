@@ -33,4 +33,16 @@ test.describe("admin discount manager", { tag: "@dev-auth" }, () => {
     await expect(page.getByText("No codes match that search.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Clear" })).toBeVisible();
   });
+
+  test("on a phone only the tables scroll sideways, not the whole page", async ({ page }) => {
+    test.skip(!devAuthIsAdmin, "Needs DEV_AUTH_ADMIN=true (and the email in ADMIN_EMAILS) under `next dev`.");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin/discounts");
+    await expect(page.getByRole("heading", { level: 1, name: "Discount codes" })).toBeVisible();
+    const { scroll, inner } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+    }));
+    expect(scroll).toBeLessThanOrEqual(inner);
+  });
 });
