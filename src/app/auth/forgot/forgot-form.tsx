@@ -39,7 +39,7 @@ export function ForgotForm() {
       </button>
 
       <div aria-live="polite">
-        {state.status === "sent" ? (
+        {state.status === "success" ? (
           <p className="border-l-2 border-sage bg-oat p-4 text-small text-moss">
             {state.message}{" "}
             <Link href="/auth/reset" className={linkClass}>
