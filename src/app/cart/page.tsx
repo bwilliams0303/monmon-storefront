@@ -239,7 +239,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           // (React resets uncontrolled fields after an action).
                           key={`${line.variantId}-${line.quantity}`}
                           action={setQuantityAction}
-                          className="flex items-center gap-2"
+                          className="flex min-w-0 flex-wrap items-center gap-x-2"
                         >
                           <input type="hidden" name="variantId" value={line.variantId} />
                           <label htmlFor={`qty-${line.variantId}`} className="label-caps">
