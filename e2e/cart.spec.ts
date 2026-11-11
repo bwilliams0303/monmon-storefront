@@ -106,3 +106,19 @@ test("Update and Remove show a pending label while the server works", async ({ p
   release();
   await expect(page.getByLabel("Quantity")).toHaveValue("2");
 });
+
+test("the cart announces changes and keeps focus on the page heading", async ({ page }) => {
+  await addToCart(page, "/products/pocket-tee?color=Navy&size=M");
+  await page.goto("/cart");
+  const cartStatus = page.locator("[data-cart-status]");
+  await expect(cartStatus).toHaveText("");
+
+  await page.getByLabel("Quantity").selectOption("3");
+  await page.getByRole("button", { name: /^Update/ }).click();
+  await expect(cartStatus).toHaveText("Cart updated. 3 items.");
+  await expect(page.getByRole("heading", { level: 1, name: "Cart" })).toBeFocused();
+
+  await page.getByRole("button", { name: /^Remove/ }).click();
+  await expect(cartStatus).toHaveText("Your cart is empty.");
+  await expect(page.getByRole("heading", { level: 1, name: "Your cart is empty" })).toBeFocused();
+});

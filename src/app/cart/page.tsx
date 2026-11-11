@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CartStatus, CART_HEADING_ID } from "@/components/cart-status";
 import { CartLineSubmit } from "@/components/cart-line-submit";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
 import { FreeBandanaMessages, type FreeBandanaView } from "@/components/cart-free-bandana";
@@ -119,12 +120,17 @@ export default async function CartPage(props: PageProps<"/cart">) {
   const cart = await readCart();
   const detail = await getCartDetail(cart);
 
+  const itemCount = detail.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const linesKey = detail.lines.map((line) => `${line.variantId}:${line.quantity}`).join(",");
+
   if (detail.lines.length === 0) {
     return (
+      <>
+      <CartStatus itemCount={itemCount} linesKey={linesKey} />
       <div className="container-page py-10 sm:py-16">
         <div className="mx-auto max-w-md py-8 text-center sm:py-16">
           {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
-          <h1 className="heading-serif text-[40px] sm:text-[52px]">Your cart is empty</h1>
+          <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif text-[40px] focus:outline-none sm:text-[52px]">Your cart is empty</h1>
           <p className="mt-4 text-stone">Add something you love and it will show up here.</p>
           <nav aria-label="Shop by who it's for" className="mt-6 flex flex-wrap justify-center gap-2">
             {AUDIENCES.map((audience) => (
@@ -138,6 +144,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
           </Link>
         </div>
       </div>
+      </>
     );
   }
 
@@ -157,8 +164,10 @@ export default async function CartPage(props: PageProps<"/cart">) {
   const progress = Math.max(0, Math.min(100, Math.round((itemsAfterDiscount / threshold) * 100)));
 
   return (
+    <>
+    <CartStatus itemCount={itemCount} linesKey={linesKey} />
     <div className="container-page py-10 sm:py-16">
-      <h1 className="heading-serif text-[40px] sm:text-[52px]">Cart</h1>
+      <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif text-[40px] focus:outline-none sm:text-[52px]">Cart</h1>
       {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
 
       <div className="mt-8 grid gap-10 sm:mt-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
@@ -374,6 +383,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
         </aside>
       </div>
     </div>
+    </>
   );
 }
 
