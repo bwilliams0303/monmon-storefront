@@ -13,6 +13,7 @@ vi.mock("@/lib/shipping/shippo", () => ({ getShippo: () => getShippo() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 
 import { revalidatePath } from "next/cache";
+import { IDLE } from "@/lib/forms/action-state";
 import {
   bulkResolveAttentionAction,
   bulkSetFulfillmentAction,
@@ -28,7 +29,7 @@ import {
   setOrderPackageAction,
 } from "./actions";
 
-const initial = { error: null, message: null };
+const initial = IDLE;
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
@@ -124,9 +125,9 @@ describe("admin order actions", () => {
       form({ orderId: "2147483648", to: "on_hold" }),
     );
 
-    expect(buy.error).toBeTruthy();
+    expect(buy).toEqual({ status: "error", message: "That order could not be found." });
     expect("error" in single && single.error).toBeTruthy();
-    expect(status.error).toBeTruthy();
+    expect(status).toEqual({ status: "error", message: "That status could not be set." });
     expect(getDb).not.toHaveBeenCalled();
   });
 
@@ -139,8 +140,8 @@ describe("admin order actions", () => {
       form({ name: "", lengthIn: "1", widthIn: "1", heightIn: "1", weightOz: "1" }),
     );
 
-    expect(buy.error).toBeTruthy();
-    expect(save.error).toBe("Enter a name");
+    expect(buy).toEqual({ status: "error", message: "That order could not be found." });
+    expect(save).toEqual({ status: "error", message: "Enter a name" });
     expect(getDb).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
-import type { AdminActionState } from "@/lib/admin/orders/actions";
-
-const initial: AdminActionState = { error: null, message: null };
+import { IDLE, type ActionState } from "@/lib/forms/action-state";
 
 const buttonStyles = {
   primary:
@@ -27,7 +25,7 @@ export function ActionForm({
   confirmText,
   className,
 }: {
-  action: (state: AdminActionState, formData: FormData) => Promise<AdminActionState>;
+  action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   children?: ReactNode;
   label: string;
   pendingLabel: string;
@@ -36,7 +34,7 @@ export function ActionForm({
   confirmText?: string;
   className?: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, initial);
+  const [state, formAction, pending] = useActionState(action, IDLE);
 
   return (
     <form
@@ -56,10 +54,10 @@ export function ActionForm({
         {pending ? pendingLabel : label}
       </button>
       <p
-        role={state.error ? "alert" : "status"}
-        className={`mt-2 text-sm font-medium ${state.error ? "text-red-700" : "text-green-800"}`}
+        role={state.status === "error" ? "alert" : "status"}
+        className={`mt-2 text-sm font-medium ${state.status === "error" ? "text-red-700" : "text-green-800"}`}
       >
-        {state.error ?? state.message}
+        {state.message}
       </p>
     </form>
   );

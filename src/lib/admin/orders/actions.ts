@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb, orders } from "@/lib/db";
+import { fail, ok, type ActionState } from "@/lib/forms/action-state";
 import { sendEmail } from "@/lib/email";
 import { setFulfillmentStatus } from "@/lib/orders/fulfillment";
 import { setOrderPackage, type OrderResult } from "@/lib/orders/package";
@@ -30,11 +31,6 @@ import {
   setOrderPackageSchema,
 } from "./schemas";
 
-/** What every admin form gets back through useActionState. */
-export type AdminActionState = { error: string | null; message: string | null };
-
-const done = (message: string): AdminActionState => ({ error: null, message });
-const failed = (error: string): AdminActionState => ({ error, message: null });
 const field = (formData: FormData, name: string) => formData.get(name) ?? undefined;
 
 function refreshOrder(orderId: number) {
@@ -44,15 +40,15 @@ function refreshOrder(orderId: number) {
 }
 
 export async function buyLabelAction(
-  _prev: AdminActionState,
+  _prev: ActionState,
   formData: FormData,
-): Promise<AdminActionState> {
+): Promise<ActionState> {
   await requireAdmin();
   const parsed = buyLabelSchema.safeParse({
     orderId: field(formData, "orderId"),
     packageId: field(formData, "packageId") || undefined,
   });
-  if (!parsed.success) return failed("That order could not be found.");
+  if (!parsed.success) return fail("That order could not be found.");
 
   const result = await buyLabel(parsed.data.orderId, parsed.data.packageId ?? null, {
     db: getDb(),
@@ -60,24 +56,24 @@ export async function buyLabelAction(
     sendEmail,
   });
   refreshOrder(parsed.data.orderId);
-  return result.ok ? done(result.message) : failed(result.error);
+  return result.ok ? ok(result.message) : fail(result.error);
 }
 
 /** Saves the package chosen for one order (empty = use the default preset). */
 export async function setOrderPackageAction(
-  _prev: AdminActionState,
+  _prev: ActionState,
   formData: FormData,
-): Promise<AdminActionState> {
+): Promise<ActionState> {
   await requireAdmin();
   const parsed = setOrderPackageSchema.safeParse({
     orderId: field(formData, "orderId"),
     packageId: field(formData, "packageId") ?? "",
   });
-  if (!parsed.success) return failed("That package could not be found.");
+  if (!parsed.success) return fail("That package could not be found.");
 
   const [result] = await setOrderPackage(getDb(), [parsed.data.orderId], parsed.data.packageId);
   refreshOrder(parsed.data.orderId);
-  return result.ok ? done("Package saved.") : failed(result.error);
+  return result.ok ? ok("Package saved.") : fail(result.error);
 }
 
 /** What the bulk actions return: a message for the whole request, or one result per order. */
@@ -144,49 +140,49 @@ export async function buyLabelForOrderAction(orderId: number): Promise<LabelResu
 
 /** The status control on the order page: On hold, Shipped without a label, or back to Unfulfilled. */
 export async function setFulfillmentStatusAction(
-  _prev: AdminActionState,
+  _prev: ActionState,
   formData: FormData,
-): Promise<AdminActionState> {
+): Promise<ActionState> {
   await requireAdmin();
   const parsed = setFulfillmentFormSchema.safeParse({
     orderId: field(formData, "orderId"),
     to: field(formData, "to"),
   });
-  if (!parsed.success) return failed("That status could not be set.");
+  if (!parsed.success) return fail("That status could not be set.");
 
   const [result] = await setFulfillmentStatus(getDb(), [parsed.data.orderId], parsed.data.to);
   refreshOrder(parsed.data.orderId);
-  return result.ok ? done("Status changed.") : failed(result.error);
+  return result.ok ? ok("Status changed.") : fail(result.error);
 }
 
 export async function resendShippedEmailAction(
-  _prev: AdminActionState,
+  _prev: ActionState,
   formData: FormData,
-): Promise<AdminActionState> {
+): Promise<ActionState> {
   await requireAdmin();
   const parsed = orderIdSchema.safeParse({ orderId: field(formData, "orderId") });
-  if (!parsed.success) return failed("That order could not be found.");
+  if (!parsed.success) return fail("That order could not be found.");
 
   const result = await resendShippedEmail(parsed.data.orderId, { db: getDb(), sendEmail });
   refreshOrder(parsed.data.orderId);
-  return result.ok ? done(result.message) : failed(result.error);
+  return result.ok ? ok(result.message) : fail(result.error);
 }
 
 /** Clears the needs-attention flag. The reason stays on the order as a record. */
 export async function resolveAttentionAction(
-  _prev: AdminActionState,
+  _prev: ActionState,
   formData: FormData,
-): Promise<AdminActionState> {
+): Promise<ActionState> {
   await requireAdmin();
   const parsed = orderIdSchema.safeParse({ orderId: field(formData, "orderId") });
-  if (!parsed.success) return failed("That order could not be found.");
+  if (!parsed.success) return fail("That order could not be found.");
 
   await getDb()
     .update(orders)
     .set({ needsAttention: false })
     .where(eq(orders.id, parsed.data.orderId));
   refreshOrder(parsed.data.orderId);
-  return done("Marked as resolved.");
+  return ok("Marked as resolved.");
 }
 
 function revalidatePackages() {
@@ -196,48 +192,48 @@ function revalidatePackages() {
 
 /** Creates a preset, or updates one when the form carries a `packageId`. */
 export async function savePackageAction(
-  _prev: AdminActionState,
+  _prev: ActionState,
   formData: FormData,
-): Promise<AdminActionState> {
+): Promise<ActionState> {
   await requireAdmin();
   const parsed = packageSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return failed(firstIssue(parsed.error));
+  if (!parsed.success) return fail(firstIssue(parsed.error));
 
   const rawId = formData.get("packageId");
   if (rawId) {
     const id = packageIdSchema.safeParse({ packageId: rawId });
-    if (!id.success) return failed("That package could not be found.");
+    if (!id.success) return fail("That package could not be found.");
     const found = await updatePackage(getDb(), id.data.packageId, parsed.data);
-    if (!found) return failed("That package no longer exists.");
+    if (!found) return fail("That package no longer exists.");
     revalidatePackages();
-    return done("Saved.");
+    return ok("Saved.");
   }
 
   await createPackage(getDb(), parsed.data);
   revalidatePackages();
-  return done("Package added.");
+  return ok("Package added.");
 }
 
 export async function setDefaultPackageAction(
-  _prev: AdminActionState,
+  _prev: ActionState,
   formData: FormData,
-): Promise<AdminActionState> {
+): Promise<ActionState> {
   await requireAdmin();
   const parsed = packageIdSchema.safeParse({ packageId: field(formData, "packageId") });
-  if (!parsed.success) return failed("That package could not be found.");
+  if (!parsed.success) return fail("That package could not be found.");
   const found = await setDefaultPackage(getDb(), parsed.data.packageId);
   revalidatePackages();
-  return found ? done("Default package changed.") : failed("That package no longer exists.");
+  return found ? ok("Default package changed.") : fail("That package no longer exists.");
 }
 
 export async function deletePackageAction(
-  _prev: AdminActionState,
+  _prev: ActionState,
   formData: FormData,
-): Promise<AdminActionState> {
+): Promise<ActionState> {
   await requireAdmin();
   const parsed = packageIdSchema.safeParse({ packageId: field(formData, "packageId") });
-  if (!parsed.success) return failed("That package could not be found.");
+  if (!parsed.success) return fail("That package could not be found.");
   await deletePackage(getDb(), parsed.data.packageId);
   revalidatePackages();
-  return done("Package deleted.");
+  return ok("Package deleted.");
 }
