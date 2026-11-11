@@ -37,7 +37,7 @@ function sourceLabel(path: string | null): NewsletterSource {
  * The join-the-list form (src/components/join-list.tsx). Sends the address to Klaviyo, which keeps the list.
  * A repeat sign-up looks exactly like a first one, so the form can't be used to check who is on the list.
  */
-export async function joinList(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function joinListAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   // Hidden field that only bots fill in. Pretend it worked and send nothing.
   const trap = formData.get("company");
   if (typeof trap === "string" && trap.trim() !== "") return ok("");

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState } from "react";
 import { IDLE, type ActionState } from "@/lib/forms/action-state";
-import { joinList } from "@/lib/newsletter/actions";
+import { joinListAction } from "@/lib/newsletter/actions";
 
 /** Pages that are about an order or an account, where a sign-up band would be in the way. */
 const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders"];
@@ -31,7 +31,7 @@ export function JoinList({
   placement?: "band" | "inline";
 }) {
   const pathname = usePathname();
-  const [state, action, pending] = useActionState<ActionState, FormData>(joinList, IDLE);
+  const [state, action, pending] = useActionState<ActionState, FormData>(joinListAction, IDLE);
   const inline = placement === "inline";
   if (!inline && (isUnder(pathname, HIDDEN_ON) || isUnder(pathname, BAND_HIDDEN_ON))) return null;
 
