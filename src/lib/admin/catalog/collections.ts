@@ -5,7 +5,7 @@ import { isAudienceSlug } from "@/lib/catalog/audience-content";
 import { AUDIENCES } from "@/lib/catalog/shop";
 import { slugSchema } from "@/lib/catalog/schemas";
 import { collections, productCollections, products, type CollectionKind, type Db } from "@/lib/db";
-import { isUniqueViolation } from "./db-utils";
+import { isUniqueViolation, type Executor } from "./db-utils";
 import { fail, moveItem, ok, slugify, type ActionState, type collectionSchema } from "./parse";
 
 export type CollectionInput = z.output<typeof collectionSchema>;
@@ -205,6 +205,18 @@ export async function deleteCollection(db: Db, id: number): Promise<ActionState 
   return { ...ok("Collection deleted. Its products are still in the shop."), slug: row.slug };
 }
 
+/** Puts a product at the end of a collection (does nothing if it is already in it). */
+export async function addToCollectionEnd(db: Executor, productId: number, collectionId: number) {
+  await db
+    .insert(productCollections)
+    .values({
+      productId,
+      collectionId,
+      position: sql`(select coalesce(max(${productCollections.position}) + 1, 0) from ${productCollections} where ${productCollections.collectionId} = ${collectionId})`,
+    })
+    .onConflictDoNothing();
+}
+
 export async function addProductToCollection(
   db: Db,
   collectionId: number,
@@ -236,14 +248,7 @@ export async function addProductToCollection(
       );
     }
   }
-  await db
-    .insert(productCollections)
-    .values({
-      productId,
-      collectionId,
-      position: sql`(select coalesce(max(${productCollections.position}) + 1, 0) from ${productCollections} where ${productCollections.collectionId} = ${collectionId})`,
-    })
-    .onConflictDoNothing();
+  await addToCollectionEnd(db, productId, collectionId);
   return ok("Added.");
 }
 
