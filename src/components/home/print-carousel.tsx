@@ -248,7 +248,7 @@ export function PrintCarousel({
                 image={slides[i].image}
                 alt=""
                 sizes={SIZES}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 motion-reduce:transition-none ${
+                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-(--motion-photo) motion-reduce:transition-none ${
                   i === index ? "opacity-100" : "opacity-0"
                 }`}
               />

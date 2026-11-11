@@ -14,6 +14,21 @@
   color-scheme: light;
 }
 
+/*
+ * Motion timings (docs/brand/USAGE.md, "Focus and motion"). Motion only answers a person's action;
+ * the home print carousels are the one thing that moves by itself.
+ *   press:  a button or chip squeezing under a finger or click
+ *   quick:  hover and selected colours
+ *   settle: things that appear (the welcome popup and its dimmed page) and the product card's hover zoom
+ *   photo:  the home carousel's crossfade
+ */
+:root {
+  --motion-press: 100ms;
+  --motion-quick: 150ms;
+  --motion-settle: 300ms;
+  --motion-photo: 500ms;
+}
+
 @theme {
   --color-warm-white: #fbf8f1; /* main page background */
   --color-cream: #f7f3ea; /* soft section background, inputs */
@@ -249,10 +264,10 @@ body {
     text-decoration: none;
     cursor: pointer;
     transition:
-      background-color 150ms ease,
-      border-color 150ms ease,
-      color 150ms ease,
-      transform 100ms ease-out;
+      background-color var(--motion-quick) ease,
+      border-color var(--motion-quick) ease,
+      color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
   }
   .btn-primary {
     background: var(--color-olive);
@@ -354,9 +369,9 @@ body {
     cursor: pointer;
     background: transparent;
     transition:
-      background-color 150ms ease,
-      border-color 150ms ease,
-      transform 100ms ease-out;
+      background-color var(--motion-quick) ease,
+      border-color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
   }
   @media (hover: hover) {
     .chip:hover {
@@ -404,8 +419,8 @@ body {
     color: var(--color-olive);
     cursor: pointer;
     transition:
-      background-color 150ms ease,
-      transform 100ms ease-out;
+      background-color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
   }
   @media (hover: hover) {
     .carousel-btn:hover {
@@ -518,7 +533,7 @@ body {
 }
 .welcome-modal::backdrop {
   background: rgb(73 81 63 / 0.45);
-  animation: welcome-dim-in 300ms ease both;
+  animation: welcome-dim-in var(--motion-settle) ease both;
 }
 
 @media (prefers-reduced-motion: reduce) {

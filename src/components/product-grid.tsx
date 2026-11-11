@@ -32,7 +32,7 @@ function ProductCard({
               sizes="(min-width: 1280px) 400px, (min-width: 1024px) 33vw, 50vw"
               priority={priority}
               alt="" // the product name below names the link
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+              className="h-full w-full object-cover transition-transform duration-(--motion-settle) group-hover:scale-[1.02]"
             />
           ) : null}
           {product.soldOut ? (
