@@ -6,6 +6,7 @@ import { inArray } from "drizzle-orm";
 import type Stripe from "stripe";
 import type { Db } from "../lib/db"; // type only: erased, so "server-only" is never loaded
 import { orders } from "../lib/db/schema";
+import { isOurPaidSession } from "../lib/orders/session-rules.ts";
 import { reportError } from "../lib/monitoring";
 import type { AppStage } from "../lib/stage";
 import { STORE_CONFIG } from "../lib/store-config";
@@ -79,15 +80,6 @@ export function paidAtMs(session: PaidCheckoutSession): number {
   return session.created * 1000 + UNKNOWN_PAYMENT_DELAY_MS;
 }
 
-/** Same rule as `inspectSession` (src/lib/orders/session.ts): a session of this stage that is paid. */
-function isOursAndPaid(session: PaidCheckoutSession, stage: AppStage): boolean {
-  return (
-    session.payment_status === "paid" &&
-    session.metadata?.holdIds !== undefined &&
-    session.metadata?.stage === stage
-  );
-}
-
 /**
  * Which paid sessions have no order, and which of them to say something about. Call it every minute;
  * it does nothing unless the minute is divisible by 5.
@@ -152,13 +144,13 @@ export async function checkPaidWithoutOrder(deps: {
   }
 
   const candidates = sessions
-    .filter((session) => isOursAndPaid(session, stage))
+    .filter((session) => isOurPaidSession(session, stage))
     .map((session) => ({ id: session.id, paidAt: paidAtMs(session) }))
     // The 5-minute run owns (windowStart, windowEnd]; the previous run owned everything up to windowStart.
     .filter(({ paidAt }) => paidAt <= windowEnd && (hourly ? paidAt >= oldest : paidAt > windowStart));
 
   const result: PaidWithoutOrderResult = {
-    checked: sessions.filter((session) => isOursAndPaid(session, stage)).length,
+    checked: sessions.filter((session) => isOurPaidSession(session, stage)).length,
     reported: [],
     stillMissing: hourly ? 0 : null,
     incomplete,

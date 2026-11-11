@@ -5,6 +5,7 @@ import {
   SESSION_METADATA,
   SHIPPING_RATE_METADATA,
 } from "@/lib/checkout/stripe-metadata";
+import { isOurSession } from "./session-rules";
 import { plainVariantLabel } from "@/lib/cart/free-bandana";
 import { parseShippingService, type ShippingService } from "@/lib/shipping/service";
 import type { ShippingAddress } from "@/lib/db/schema";
@@ -172,7 +173,7 @@ export function inspectSession(raw: unknown, stage: AppStage): ParsedSession {
   return {
     sessionId: session.id,
     paid: session.payment_status === "paid",
-    ours: session.metadata?.[SESSION_METADATA.holdIds] !== undefined && session.metadata?.[SESSION_METADATA.stage] === stage,
+    ours: isOurSession(session.metadata, stage),
   };
 }
 
