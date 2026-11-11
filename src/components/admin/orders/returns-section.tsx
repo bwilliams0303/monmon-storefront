@@ -10,7 +10,7 @@ import {
   recordReturnAction,
   resendReturnEmailAction,
   resendReturnLabelEmailAction,
-} from "@/lib/returns/actions";
+} from "@/lib/admin/returns/actions";
 import { returnBlockedReasons } from "@/lib/returns/amounts";
 import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from "@/lib/returns/reasons";
 import { summarizeReturns, type ReturnRow } from "@/lib/returns/service";

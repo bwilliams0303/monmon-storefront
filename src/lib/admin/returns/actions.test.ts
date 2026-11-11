@@ -14,13 +14,13 @@ vi.mock("@/lib/monitoring", () => ({ reportError: (...args: unknown[]) => report
 
 const finishReturn = vi.fn();
 const resendReturnEmail = vi.fn();
-vi.mock("./service", () => ({
+vi.mock("@/lib/returns/service", () => ({
   recordReturn: vi.fn(),
   finishReturn: (...args: unknown[]) => finishReturn(...args),
   resendReturnEmail: (...args: unknown[]) => resendReturnEmail(...args),
 }));
 const finishReturnLabel = vi.fn();
-vi.mock("./label", () => ({
+vi.mock("@/lib/returns/label", () => ({
   emailReturnLabel: vi.fn(),
   finishReturnLabel: (...args: unknown[]) => finishReturnLabel(...args),
   resendReturnLabelEmail: vi.fn(),
