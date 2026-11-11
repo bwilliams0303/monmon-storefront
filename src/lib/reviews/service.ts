@@ -6,6 +6,7 @@ import {
   orders,
   products,
   reviews,
+  reviewStatus,
   variants,
   type Db,
 } from "@/lib/db";
@@ -27,7 +28,7 @@ export function isReviewableOrder(order: {
   return order.paymentStatus === "paid" && order.fulfillmentStatus !== "canceled";
 }
 
-export type ReviewStatus = "pending" | "approved" | "rejected";
+export type ReviewStatus = (typeof reviewStatus.enumValues)[number];
 
 /**
  * The customer's earliest paid or shipped order containing a variant of this
