@@ -177,3 +177,21 @@ export function computeReturnAmounts(input: ReturnAmountInput): ReturnAmounts {
 
   return { itemCents, discountCents, taxCents, shippingCents, totalCents, capped };
 }
+
+export type ReturnBlockedReason = "not_shipped" | "refunded_in_full";
+
+/**
+ * Every reason a return cannot be recorded on this order right now (empty when it can). All the
+ * callers share this one rule; each keeps its own wording and picks the reason it reports first
+ * (the admin screen reports "refunded_in_full" first, the server "not_shipped" first), and the
+ * return-LABEL check only cares about "not_shipped".
+ */
+export function returnBlockedReasons(order: {
+  fulfillmentStatus: string;
+  paymentStatus: string;
+}): ReturnBlockedReason[] {
+  const reasons: ReturnBlockedReason[] = [];
+  if (order.fulfillmentStatus !== "shipped") reasons.push("not_shipped");
+  if (order.paymentStatus === "refunded") reasons.push("refunded_in_full");
+  return reasons;
+}

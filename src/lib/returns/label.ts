@@ -6,6 +6,7 @@ import { returnLabelEmail } from "@/lib/email/returns";
 import { effectivePackage } from "@/lib/orders/package";
 import { reportError } from "@/lib/monitoring";
 import { isTrustedLabelUrl, safeTrackingUrl } from "@/lib/shipping/links";
+import { returnBlockedReasons } from "./amounts";
 import { pickRate } from "@/lib/shipping/rates";
 import { ShippoError, shippoAddressFor, type ShippoClient } from "@/lib/shipping/shippo";
 
@@ -49,7 +50,7 @@ export async function emailReturnLabel(
     if (!order) return { error: "That order could not be found." };
     const [same] = await tx.select().from(returnLabels).where(eq(returnLabels.requestId, input.requestId));
     if (same) return same.orderId === order.id ? { row: same } : { error: "That request belongs to another order." };
-    if (order.fulfillmentStatus !== "shipped") return { error: "A return label can be sent once the order has shipped." };
+    if (returnBlockedReasons(order).includes("not_shipped")) return { error: "A return label can be sent once the order has shipped." };
     if (!shippoAddressFor(order)) {
       return { error: "The shipping address on this order is incomplete, so a label cannot be bought." };
     }

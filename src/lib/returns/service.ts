@@ -17,7 +17,7 @@ import {
 import type { SendEmail } from "@/lib/email";
 import { refundEmail, storeCreditEmail } from "@/lib/email/returns";
 import { orderNumber } from "@/lib/email/templates";
-import { ReturnAmountError, computeReturnAmounts } from "./amounts";
+import { ReturnAmountError, computeReturnAmounts, returnBlockedReasons } from "./amounts";
 import type { ReturnFormInput } from "./schemas";
 
 /** The slice of Stripe the returns code uses (tests pass a fake). */
@@ -127,10 +127,11 @@ async function claimReturn(
         : { ok: false as const, error: "That request belongs to another order." };
     }
 
-    if (order.fulfillmentStatus !== "shipped") {
+    const blockedReasons = returnBlockedReasons(order);
+    if (blockedReasons.includes("not_shipped")) {
       return { ok: false as const, error: "A return can only be recorded after the order has shipped." };
     }
-    if (order.paymentStatus === "refunded") {
+    if (blockedReasons.includes("refunded_in_full")) {
       return { ok: false as const, error: "This order has already been refunded in full." };
     }
 
