@@ -42,8 +42,8 @@ const noSubscription = () => () => {};
  * One print band: the print's name (`intro`, drawn by the server), the price of the cut on show, a
  * row of chips for the cuts it comes in, and a photo that flips through every photo of the print,
  * one cut after the other. The chip of the cut on show is marked; hovering or focusing a chip
- * jumps to that cut. The price follows the photo (each cut has its own lowest price); it is never
- * announced during autoplay, only when previous or next is pressed. Without JavaScript the price
+ * jumps to that cut (focus announces it politely, hovering does not). The price follows the photo (each cut has its own lowest price); it is never
+ * announced during autoplay, only when previous or next is pressed or a chip is focused. Without JavaScript the price
  * is the first photo's cut, which is what the photo shows.
  *
  * It plays by itself only while it is on screen, the tab is showing, and nobody is hovering,
@@ -134,10 +134,17 @@ export function PrintCarousel({
     setAnnouncement(`Photo ${next + 1} of ${count}${label ? `, ${label}` : ""}${price ? `, ${priceWords(price)}` : ""}`);
   }
 
-  function showAudience(slug: string) {
+  function showAudience(slug: string, announce: boolean) {
     if (activeAudience === slug) return;
     const first = slides.findIndex((s) => s.audience?.slug === slug);
-    if (first >= 0) setPos((p) => goTo(p, first, reducedMotion));
+    if (first < 0) return;
+    setPos((p) => goTo(p, first, reducedMotion));
+    // Only keyboard focus announces (hovering is silent), so a screen-reader user hears which cut is on show.
+    if (announce) {
+      const label = slides[first].audience?.label;
+      const price = slidePrice(first);
+      setAnnouncement(`Showing ${label}${price ? `, ${priceWords(price)}` : ""}`);
+    }
   }
 
   function setHover(value: boolean) {
@@ -213,9 +220,9 @@ export function PrintCarousel({
                   href={`/collections/${a.slug}?print=${print.slug}`}
                   aria-current={activeAudience === a.slug ? "true" : undefined}
                   onPointerEnter={(e) => {
-                    if (e.pointerType === "mouse") showAudience(a.slug);
+                    if (e.pointerType === "mouse") showAudience(a.slug, false);
                   }}
-                  onFocus={() => showAudience(a.slug)}
+                  onFocus={() => showAudience(a.slug, true)}
                   className={`${chipClass} ${ringClass}`}
                 >
                   {a.label}
