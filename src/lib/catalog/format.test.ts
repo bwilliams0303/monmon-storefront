@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { STORE_CONFIG } from "@/lib/store-config";
 import { centsToDecimal, formatPrice, formatPriceShort, metaDescription, priceLabel } from "./format";
 
 describe("formatPrice", () => {
@@ -47,6 +48,14 @@ describe("formatPriceShort", () => {
   it("drops whole-dollar cents and keeps the rest", () => {
     expect(formatPriceShort(6800)).toBe("$68");
     expect(formatPriceShort(2850)).toBe("$28.50");
+    expect(formatPriceShort(15000)).toBe("$150");
     expect(priceLabel([6800, 7200], formatPriceShort)).toBe("From $68");
+  });
+});
+
+describe("free shipping threshold text", () => {
+  it("formatPriceShort matches the old formatPrice().replace expression", () => {
+    const cents = STORE_CONFIG.freeShippingThresholdCents;
+    expect(formatPriceShort(cents)).toBe(formatPrice(cents).replace(/\.00$/, ""));
   });
 });

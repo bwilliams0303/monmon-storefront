@@ -1,11 +1,11 @@
 import { ExchangeIcon } from "@/components/icons";
-import { formatPrice } from "@/lib/catalog/format";
+import { formatPriceShort } from "@/lib/catalog/format";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { TruckIcon } from "./icons";
 
 /** Two quiet reassurance lines under the Add to cart button. */
 export function Assurances() {
-  const threshold = formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "");
+  const threshold = formatPriceShort(STORE_CONFIG.freeShippingThresholdCents);
   return (
     <ul className="mt-8 space-y-3 text-small text-moss">
       <li className="flex items-center gap-3">

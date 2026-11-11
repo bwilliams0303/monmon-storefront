@@ -566,6 +566,41 @@ describe.skipIf(!databaseUrl)("admin catalog (database)", () => {
         expect(await kindsOf(tx, product.id)).toEqual([p2.id]);
       });
     });
+
+    for (const kind of ["cut", "print"] as const) {
+      it(`refuses to add a product to a second ${kind} from the collection page`, async () => {
+        await inRollback(async (tx) => {
+          const db = asDb(tx);
+          const first = await newCollection(tx, kind, `First ${kind}`);
+          const second = await newCollection(tx, kind, `Second ${kind}`);
+          const name = `Tee ${tag()}`;
+          const product = await newProduct(db, name);
+          await tx.insert(productCollections).values({ productId: product.id, collectionId: first.id });
+
+          const result = await addProductToCollection(db, second.id, product.id);
+          expect(result.status).toBe("error");
+          expect(result.message).toBe(
+            `${name} is already in First ${kind}. A product can be in only one ${kind}, so change it on the product's page.`,
+          );
+          expect(await kindsOf(tx, product.id)).toEqual([first.id]);
+
+          // Adding it to the collection it is already in stays a harmless no-op.
+          expect((await addProductToCollection(db, first.id, product.id)).status).toBe("success");
+          expect(await kindsOf(tx, product.id)).toEqual([first.id]);
+        });
+      });
+    }
+
+    it("still lets a product join any number of other groups from the collection page", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const [g1, g2] = [await newCollection(tx, "other"), await newCollection(tx, "other")];
+        const product = await newProduct(db, `Tee ${tag()}`);
+        expect((await addProductToCollection(db, g1.id, product.id)).status).toBe("success");
+        expect((await addProductToCollection(db, g2.id, product.id)).status).toBe("success");
+        expect(await kindsOf(tx, product.id)).toEqual([g1.id, g2.id].sort((a, b) => a - b));
+      });
+    });
   });
 
   it("leaves no data behind", async () => {

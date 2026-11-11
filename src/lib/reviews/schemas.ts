@@ -30,8 +30,6 @@ export const reviewInputSchema = z.object({
     .max(REVIEW_BODY_MAX, `Keep the review to ${REVIEW_BODY_MAX} characters or fewer.`),
 });
 
-export type ReviewInput = z.infer<typeof reviewInputSchema>;
-
 /** `?reviews=3` -> 3; anything else -> 1. */
 export function parseReviewsPage(raw: string | string[] | undefined): number {
   const value = Array.isArray(raw) ? raw[0] : raw;

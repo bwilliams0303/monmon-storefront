@@ -69,14 +69,6 @@ export function CloseIcon(props: IconProps) {
 
 /* The benefits row on the home page. */
 
-export function LeafIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M12 3c4 4 6 7 6 10a6 6 0 0 1-12 0c0-3 2-6 6-10z" />
-    </Svg>
-  );
-}
-
 export function FamilyIcon(props: IconProps) {
   return (
     <Svg {...props}>

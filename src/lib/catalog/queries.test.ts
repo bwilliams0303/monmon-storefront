@@ -3,7 +3,6 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   getActiveProducts,
   getCollectionBySlug,
-  getCollections,
   getListingDetails,
   getPrintSummaries,
   getProductBySlug,
@@ -190,7 +189,6 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
 
       expect((await getCollectionBySlug(`test-${id}`, tx))?.id).toBe(collection.id);
       expect(await getCollectionBySlug(`test-${id}-nope`, tx)).toBeNull();
-      expect((await getCollections(tx)).map((c) => c.slug)).toContain(`test-${id}`);
 
       const list = await getProductsInCollection(collection.id, tx);
       expect(list.map((p) => p.slug)).toEqual([`test-${id}-2`, `test-${id}-1`]);

@@ -197,6 +197,43 @@ describe("deactivateDiscount (Stripe first, then the row)", () => {
   });
 });
 
+describe("failure sentences at each call site", () => {
+  const row = { id: 3, code: "SPRING10", active: true, stripePromotionCodeId: "promo_1" };
+  const unknown = new Error("boom");
+
+  it("create: fallback and auth keep their old wording", async () => {
+    const fallback = fakeStripe({ couponError: unknown });
+    expect((await createDiscount({ db: fakeDb().db, stripe: fallback.stripe }, input)).message).toBe(
+      "Stripe couldn't create the code. Nothing was saved. Please try again.",
+    );
+    const auth = fakeStripe({ couponError: { type: "StripeAuthenticationError", message: "x" } });
+    expect((await createDiscount({ db: fakeDb().db, stripe: auth.stripe }, input)).message).toBe(
+      "We couldn't sign in to Stripe. Ask your developer to check the Stripe key. Nothing was saved.",
+    );
+  });
+
+  it("turn off: the fallback names turning the code off, not creating it", async () => {
+    const { stripe } = fakeStripe({ updateError: unknown });
+    const result = await deactivateDiscount({ db: fakeDb({ row }).db, stripe }, 3);
+    expect(result.message).toBe("Stripe couldn't turn the code off. The code is still on. Please try again.");
+  });
+
+  it("turn off: the auth and connection branches say the code is still on", async () => {
+    const auth = fakeStripe({ updateError: { type: "StripeAuthenticationError", message: "x" } });
+    expect((await deactivateDiscount({ db: fakeDb({ row }).db, stripe: auth.stripe }, 3)).message).toBe(
+      "We couldn't sign in to Stripe. Ask your developer to check the Stripe key. The code is still on.",
+    );
+    const conn = fakeStripe({ updateError: { type: "StripeConnectionError", message: "x" } });
+    expect((await deactivateDiscount({ db: fakeDb({ row }).db, stripe: conn.stripe }, 3)).message).toBe(
+      "We couldn't reach Stripe just now. The code is still on. Please try again in a minute.",
+    );
+    const invalid = fakeStripe({ updateError: { type: "StripeInvalidRequestError", message: "Nope." } });
+    expect((await deactivateDiscount({ db: fakeDb({ row }).db, stripe: invalid.stripe }, 3)).message).toBe(
+      "Stripe didn't accept that: Nope. The code is still on.",
+    );
+  });
+});
+
 describe("stripeFailureMessage", () => {
   it("never leaks raw Stripe auth errors", () => {
     expect(stripeFailureMessage({ type: "StripeAuthenticationError", message: "Invalid API Key provided: sk_test_***abc" })).not.toMatch(/sk_test/);

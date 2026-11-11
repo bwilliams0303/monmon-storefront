@@ -14,8 +14,10 @@ import {
   type CollectionKind,
   type Db,
 } from "@/lib/db";
+import { escapeLike } from "@/lib/db/like";
 import { deleteProductImage } from "@/lib/images";
 import { isUniqueViolation, type Executor } from "./db-utils";
+import { addToCollectionEnd } from "./collections";
 import { fail, ok, slugify, type ActionState, type KindChoice, type productSchema } from "./parse";
 
 export type ProductInput = z.output<typeof productSchema>;
@@ -32,7 +34,7 @@ export type ProductListRow = {
 
 /** Escapes % and _ so a search for "50%" is literal. */
 function likePattern(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return `%${escapeLike(q)}%`;
 }
 
 /** Products for the list page, newest edit first. `q` searches names. */
@@ -247,18 +249,6 @@ const slugTakenState = fail("Please fix the highlighted fields.", {
   slug: "Another product already uses this web address.",
 });
 
-/** Puts a product at the end of a collection (does nothing if it is already in it). */
-async function addToCollection(tx: Executor, productId: number, collectionId: number) {
-  await tx
-    .insert(productCollections)
-    .values({
-      productId,
-      collectionId,
-      position: sql`(select coalesce(max(${productCollections.position}) + 1, 0) from ${productCollections} where ${productCollections.collectionId} = ${collectionId})`,
-    })
-    .onConflictDoNothing();
-}
-
 /** The ids of the collections of one kind that the product is in. */
 async function membershipsOfKind(tx: Executor, productId: number, kind: CollectionKind): Promise<number[]> {
   const rows = await tx
@@ -297,7 +287,7 @@ export async function setProductCollections(
 
   await removeMemberships(tx, productId, have.filter((id) => !wanted.includes(id)));
   for (const collectionId of wanted.filter((id) => !have.includes(id))) {
-    await addToCollection(tx, productId, collectionId);
+    await addToCollectionEnd(tx, productId, collectionId);
   }
 }
 
@@ -341,7 +331,7 @@ export async function setProductPrintAndCut(
     await removeMemberships(tx, productId, have.filter((id) => id !== choice));
     if (choice !== null && !have.includes(choice)) {
       // Defensive: only a real collection of this kind (checkPrintAndCut gives the friendly error).
-      if (await choiceIsValid(tx, kind, choice)) await addToCollection(tx, productId, choice);
+      if (await choiceIsValid(tx, kind, choice)) await addToCollectionEnd(tx, productId, choice);
     }
   }
 }

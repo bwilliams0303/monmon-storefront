@@ -116,16 +116,16 @@ export function isSizeChartKey(value: string): value is SizeChartKey {
 }
 
 /**
- * Which chart a product gets: the first audience collection (in the shop's order) that has one,
- * then the dog bandana for a dog collection or a "bandana" slug. Null means no size guide link.
+ * Which chart a product gets: the first audience collection (women, men, kids, baby, in that order)
+ * among its collection slugs, then the dog bandana for a dog collection or a "bandana" slug.
+ * Null means no size guide link.
  */
 export function sizeChartFor(
-  audienceSlugs: readonly string[],
   collectionSlugs: readonly string[],
   productSlug: string,
 ): SizeChartKey | null {
   for (const key of ["women", "men", "kids", "baby"] as const) {
-    if (audienceSlugs.includes(key)) return key;
+    if (collectionSlugs.includes(key)) return key;
   }
   if (
     collectionSlugs.includes("dog") ||

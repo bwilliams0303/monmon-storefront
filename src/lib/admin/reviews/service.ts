@@ -1,11 +1,12 @@
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { fail, ok, type ActionState } from "@/lib/admin/catalog/parse";
-import { customers, products, reviews, type Db } from "@/lib/db";
+import { customers, products, reviews, reviewStatus, type Db } from "@/lib/db";
+import type { ReviewStatus } from "@/lib/reviews/service";
 
-export type ReviewStatus = "pending" | "approved" | "rejected";
+export type { ReviewStatus };
 
-export const REVIEW_STATUSES: readonly ReviewStatus[] = ["pending", "approved", "rejected"];
+export const REVIEW_STATUSES: readonly ReviewStatus[] = reviewStatus.enumValues;
 
 /** Any review can be moved to any other status (so a mistake can be undone), but not to itself. */
 export function canTransition(from: ReviewStatus, to: ReviewStatus): boolean {
