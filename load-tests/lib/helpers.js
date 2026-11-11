@@ -270,6 +270,14 @@ export function summaryText(data, profile, target) {
   const lines = [];
   lines.push(`Load test summary: profile "${profile}" against ${target}`);
   lines.push("");
+  if (count("iterations") === 0) {
+    // setup() failed (wrong password, site down, no products): no shopper ever ran, so the zeros
+    // below would read like a pass.
+    lines.push("THE TEST DID NOT RUN. It stopped during setup, before any shopper started.");
+    lines.push("The reason is in the error message printed above or below this summary.");
+    lines.push("");
+    return lines.join("\n");
+  }
   lines.push(`Requests:            ${count("http_reqs")}`);
   const failRate = m.http_req_failed?.values?.rate;
   lines.push(`Failed requests:     ${failRate === undefined ? "n/a" : (failRate * 100).toFixed(2) + "%"}`);
