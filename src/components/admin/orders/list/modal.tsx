@@ -2,11 +2,12 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-export const focusRing =
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive";
-
-export const primaryButton = `rounded-md bg-olive px-5 py-2.5 text-sm font-semibold text-cream hover:bg-moss disabled:cursor-not-allowed disabled:bg-olive/40 ${focusRing}`;
-export const secondaryButton = `rounded-md border border-line bg-cream px-4 py-2.5 text-sm font-medium text-moss hover:bg-oat disabled:cursor-not-allowed disabled:text-stone ${focusRing}`;
+// The dialog button classes live with the other admin classes; dialogs.tsx and orders-table.tsx import them from here.
+export {
+  focusRing,
+  modalPrimaryButtonClass as primaryButton,
+  modalSecondaryButtonClass as secondaryButton,
+} from "@/components/admin/catalog/styles";
 
 /**
  * A modal dialog built on the native <dialog> element (focus is trapped and Escape

@@ -13,6 +13,7 @@ import {
   type PresetOption,
 } from "./helpers";
 import { focusRing, secondaryButton } from "./modal";
+import { ordersActionsButtonClass } from "@/components/admin/catalog/styles";
 import { PackageCell } from "./package-cell";
 import { FulfillmentPill, PaymentPill } from "./pills";
 
@@ -321,7 +322,7 @@ function ActionsMenu({
             setOpen(true);
           }
         }}
-        className={`rounded-md bg-olive px-4 py-2 text-sm font-semibold text-cream hover:bg-moss disabled:bg-olive/40 ${focusRing}`}
+        className={ordersActionsButtonClass}
       >
         Actions &#9662;
       </button>
