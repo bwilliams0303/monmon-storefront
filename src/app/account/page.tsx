@@ -51,7 +51,7 @@ export default async function AccountPage() {
                   key={item.code}
                   className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4"
                 >
-                  <span className="font-mono text-moss">{item.code}</span>
+                  <span className="tracking-[0.08em] tabular-nums text-moss">{item.code}</span>
                   <span className="text-small text-stone">From order {orderNumber({ id: item.orderId })}</span>
                   <span className="text-small text-moss">{formatPrice(item.amountCents)}</span>
                 </li>

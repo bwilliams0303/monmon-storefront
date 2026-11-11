@@ -145,7 +145,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
               Your thank-you code
             </h2>
             <p className="mt-2 text-small text-moss">{thankYou.value}</p>
-            <p className="mt-2 break-all font-mono text-[22px] tracking-wide text-moss">{thankYou.code}</p>
+            <p className="mt-2 break-all text-[22px] tracking-[0.08em] tabular-nums text-moss">{thankYou.code}</p>
             <p className="mt-2 text-small text-moss">{thankYou.note}</p>
           </section>
         ) : null}
