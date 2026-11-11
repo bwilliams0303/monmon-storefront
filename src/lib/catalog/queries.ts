@@ -8,6 +8,7 @@ import {
   products,
   variants,
 } from "@/lib/db";
+import { escapeLike } from "@/lib/db/like";
 import { getVariantAvailability, type Queryable } from "./availability";
 import { imageColumns, toImage } from "./image-rows";
 import { lowestPoint } from "./price";
@@ -349,11 +350,6 @@ export async function getListingDetails(
     if (sizes && !sizes.includes(v.size)) sizes.push(v.size);
   }
   return details;
-}
-
-/** Escapes LIKE wildcards so shoppers' text is matched literally. */
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 /**
