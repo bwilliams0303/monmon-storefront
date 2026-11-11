@@ -15,8 +15,7 @@ import { getOrderForAdmin } from "@/lib/admin/orders/queries";
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
-import { addressLines, formatOrderDate, safeHttpUrl, totalsRows } from "@/lib/orders/display";
+import { addressLines, formatOrderDate, orderNumber, safeHttpUrl, totalsRows } from "@/lib/orders/display";
 import { effectivePackage } from "@/lib/orders/package";
 import {
   FULFILLMENT_STATUS_LABELS,

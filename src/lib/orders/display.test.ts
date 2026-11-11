@@ -117,3 +117,17 @@ describe("addressLines", () => {
     expect(addressLines({ shippingAddress: null })).toEqual([]);
   });
 });
+
+describe("orderNumber", () => {
+  it("is MM- plus the order id, with no padding", async () => {
+    const { orderNumber } = await import("./display");
+    expect(orderNumber({ id: 7 })).toBe("MM-7");
+    expect(orderNumber({ id: 1497 })).toBe("MM-1497");
+  });
+
+  it("is the same function the email templates export", async () => {
+    const display = await import("./display");
+    const templates = await import("@/lib/email/templates");
+    expect(templates.orderNumber).toBe(display.orderNumber);
+  });
+});

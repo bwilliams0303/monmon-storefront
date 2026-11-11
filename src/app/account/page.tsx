@@ -4,9 +4,8 @@ import { requireCustomer } from "@/lib/auth/dal";
 import { listCustomerOrders } from "@/lib/auth/orders";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
 import { listCustomerStoreCredit } from "@/lib/returns/credit";
-import { formatOrderDate } from "@/lib/orders/display";
+import { formatOrderDate, orderNumber } from "@/lib/orders/display";
 import { customerStatusLabel } from "@/lib/orders/status";
 
 export const metadata: Metadata = {

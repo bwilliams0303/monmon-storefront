@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { orderNumber } from "@/lib/email/templates";
+import { orderNumber } from "@/lib/orders/display";
 import { buildPickList, splitVariantLabel } from "./pick-list";
 import { sanitizeText, wrapText } from "./text";
 import type { PrintableItem, PrintableOrder } from "./types";

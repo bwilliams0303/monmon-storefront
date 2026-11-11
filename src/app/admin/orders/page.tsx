@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatOrderDate } from "@/lib/orders/display";
+import { formatOrderDate, orderNumber } from "@/lib/orders/display";
 import { OrdersTable } from "@/components/admin/orders/list/orders-table";
 import type { ListRow, PresetOption } from "@/components/admin/orders/list/helpers";
 import { listOrders } from "@/lib/admin/orders/queries";
@@ -8,7 +8,6 @@ import { orderListQuerySchema, type OrderFilter } from "@/lib/admin/orders/schem
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
 import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
 
 export const metadata: Metadata = { title: "Orders" };

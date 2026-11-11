@@ -16,7 +16,7 @@ import {
 } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { refundEmail, storeCreditEmail } from "@/lib/email/returns";
-import { orderNumber } from "@/lib/email/templates";
+import { orderNumber } from "@/lib/orders/display";
 import { ReturnAmountError, computeReturnAmounts, returnBlockedReasons } from "./amounts";
 import type { ReturnFormInput } from "./schemas";
 
