@@ -11,6 +11,7 @@ import { cancelDeadline, cancelWindowPassedText } from "./cancel-window";
 import { OVERSOLD_REASON_PREFIX } from "./create";
 import type { OrdersStripe } from "./finalize";
 import { getReturnedCredit, returnStoreCredit } from "./store-credit-return";
+import { OPEN_FULFILLMENT_STATUSES } from "./status";
 import { getOrderView } from "./view";
 
 // A customer can cancel their own order for a full refund inside the cancel window
@@ -52,7 +53,7 @@ function cancelableWhere(orderId: number) {
   return and(
     eq(orders.id, orderId),
     eq(orders.paymentStatus, "paid"),
-    inArray(orders.fulfillmentStatus, ["unfulfilled", "on_hold"]),
+    inArray(orders.fulfillmentStatus, OPEN_FULFILLMENT_STATUSES),
     isNull(orders.shippoTransactionId),
     isNull(orders.labelClaimedAt),
     isNull(orders.canceledAt),
@@ -143,7 +144,7 @@ export async function getCancelState(db: Db, order: Pick<Order, "id" | "createdA
   const open =
     facts !== null &&
     facts.paymentStatus === "paid" &&
-    (facts.fulfillmentStatus === "unfulfilled" || facts.fulfillmentStatus === "on_hold") &&
+    (OPEN_FULFILLMENT_STATUSES as readonly string[]).includes(facts.fulfillmentStatus) &&
     !facts.canceledAt;
   return { canCancel: false, note: open ? cancelRefusalReason(facts) : null };
 }
@@ -262,7 +263,7 @@ export async function completeCancel(
           eq(orders.id, orderId),
           isNotNull(orders.cancelClaimedAt),
           isNull(orders.canceledAt),
-          inArray(orders.fulfillmentStatus, ["unfulfilled", "on_hold"]),
+          inArray(orders.fulfillmentStatus, OPEN_FULFILLMENT_STATUSES),
         ),
       )
       .returning({ id: orders.id });
