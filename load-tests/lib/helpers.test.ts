@@ -224,6 +224,7 @@ describe("summaryText", () => {
       {
         metrics: {
           http_reqs: { values: { count: 120 } },
+          iterations: { values: { count: 20 } },
           http_req_failed: { values: { rate: 0.05 }, thresholds: { "rate<0.01": { ok: false } } },
           vus_max: { values: { max: 3 } },
           mm_server_errors: { values: { count: 4 } },
@@ -242,7 +243,10 @@ describe("summaryText", () => {
     expect(text).toContain("http_req_failed: rate<0.01");
   });
 
-  it("copes with an empty summary", () => {
-    expect(summaryText({}, "smoke", "http://localhost:3100")).toContain("Thresholds: all passed.");
+  it("says the test did not run when setup failed, instead of reporting a pass", () => {
+    const text = summaryText({ metrics: { http_reqs: { values: { count: 3 } } } }, "launch", "https://staging.wearmonmon.com");
+    expect(text).toContain("THE TEST DID NOT RUN");
+    expect(text).not.toContain("all passed");
+    expect(summaryText({}, "smoke", "http://localhost:3100")).toContain("THE TEST DID NOT RUN");
   });
 });

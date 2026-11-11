@@ -45,7 +45,6 @@ if (!STAGES) throw new Error(`Unknown PROFILE "${PROFILE}". Use smoke, launch or
 export const options = {
   stages: STAGES,
   thresholds: profileThresholds(PROFILE),
-  gracefulRampDown: "30s",
   userAgent: "MonMonLoadTest/1.0 (k6)",
 };
 
