@@ -2,6 +2,7 @@ import "server-only";
 import { reportError } from "@/lib/monitoring";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
+import { restockVariants } from "@/lib/catalog/stock";
 import { createOneTimeCode, type OneTimeStripe } from "@/lib/discounts/one-time";
 import {
   discountCodes,
@@ -9,7 +10,6 @@ import {
   orders,
   returnItems,
   returns,
-  variants,
   type Db,
   type Order,
   type Return,
@@ -317,13 +317,7 @@ export async function finishReturn(returnId: number, deps: ReturnsDeps): Promise
         .from(returnItems)
         .innerJoin(orderItems, eq(orderItems.id, returnItems.orderItemId))
         .where(eq(returnItems.returnId, returnId));
-      for (const line of lines) {
-        if (line.variantId === null) continue; // the variant was deleted from the catalog
-        await tx
-          .update(variants)
-          .set({ stock: sql`${variants.stock} + ${line.quantity}` })
-          .where(eq(variants.id, line.variantId));
-      }
+      await restockVariants(tx, lines);
       await tx.update(returns).set({ restocked: true }).where(eq(returns.id, returnId));
     });
   } catch (error) {
