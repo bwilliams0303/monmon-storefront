@@ -42,3 +42,19 @@ test("forgot password rejects a malformed email without saying anything about ac
   await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByText("If an account exists")).toHaveCount(0);
 });
+
+test("reset password keeps the password hint and describes the field by the error and the hint", async ({
+  page,
+}) => {
+  await page.goto("/auth/reset");
+  await page.getByLabel("Email", { exact: true }).fill("someone@example.com");
+  await page.getByLabel("Code from the email").fill("12345678");
+  await page.getByLabel("New password", { exact: true }).fill("short");
+  await page.getByLabel("Confirm new password").fill("short");
+  await page.getByRole("button", { name: "Set new password" }).click();
+
+  const password = page.getByLabel("New password", { exact: true });
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#password-hint")).toBeVisible();
+  await expect(password).toHaveAttribute("aria-describedby", "password-error password-hint");
+});

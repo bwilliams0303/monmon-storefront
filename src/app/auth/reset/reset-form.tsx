@@ -26,11 +26,11 @@ function Field(props: {
         name={id}
         required
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        aria-describedby={[error ? `${id}-error` : "", hint ? `${id}-hint` : ""].filter(Boolean).join(" ") || undefined}
         className="input w-full"
         {...input}
       />
-      {hint && !error ? (
+      {hint ? (
         <p id={`${id}-hint`} className="text-small text-stone">
           {hint}
         </p>
