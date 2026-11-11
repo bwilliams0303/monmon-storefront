@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { fail, ok, type ActionState } from "@/lib/admin/catalog/parse";
 import { discountCodes, orders, thankYouOffer, type Db, type DiscountCode } from "@/lib/db";
+import { escapeLike } from "@/lib/db/like";
 import { getThankYouOffer, type OneTimeStripe } from "@/lib/discounts/one-time";
 import type { OfferInput } from "./parse";
 import { stripeFailureMessage } from "./service";
@@ -37,8 +38,7 @@ export async function listOneTimeCodes(db: Db, search: string, page: number) {
       sql`exists (select 1 from ${orders} where ${orders.discountCodeId} = "discount_codes"."id" and ${orders.id} = ${orderId})`,
     );
   } else if (search) {
-    const escaped = search.replace(/[\\%_]/g, (c) => `\\${c}`);
-    match = ilike(discountCodes.code, `%${escaped}%`);
+    match = ilike(discountCodes.code, `%${escapeLike(search)}%`);
   }
 
   const rows = await db

@@ -14,6 +14,7 @@ import {
   type CollectionKind,
   type Db,
 } from "@/lib/db";
+import { escapeLike } from "@/lib/db/like";
 import { deleteProductImage } from "@/lib/images";
 import { isUniqueViolation, type Executor } from "./db-utils";
 import { addToCollectionEnd } from "./collections";
@@ -33,7 +34,7 @@ export type ProductListRow = {
 
 /** Escapes % and _ so a search for "50%" is literal. */
 function likePattern(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return `%${escapeLike(q)}%`;
 }
 
 /** Products for the list page, newest edit first. `q` searches names. */
