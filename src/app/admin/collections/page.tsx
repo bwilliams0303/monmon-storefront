@@ -25,12 +25,12 @@ function CollectionGroup({
 }) {
   return (
     <section aria-labelledby={id} className="mt-8">
-      <h2 id={id} className="text-lg font-semibold text-ink-900">
+      <h2 id={id} className="text-lg font-semibold text-moss">
         {title}
       </h2>
-      <p className="mt-1 text-sm text-ink-600">{blurb}</p>
+      <p className="mt-1 text-sm text-stone">{blurb}</p>
       {rows.length === 0 ? (
-        <p className="mt-3 text-ink-600">{empty}</p>
+        <p className="mt-3 text-stone">{empty}</p>
       ) : (
         <ul className="mt-3 divide-y divide-line border-y border-line">
           {rows.map((row) => (
@@ -38,7 +38,7 @@ function CollectionGroup({
               <Link href={`/admin/collections/${row.id}`} className={linkClass}>
                 {row.name}
               </Link>
-              <span className="text-sm text-ink-600">
+              <span className="text-sm text-stone">
                 {row.productCount} {row.productCount === 1 ? "product" : "products"}
               </span>
             </li>
@@ -57,7 +57,7 @@ export default async function AdminCollectionsPage(props: PageProps<"/admin/coll
   return (
     <div className="max-w-3xl">
       <h1 className="heading-serif text-3xl">Collections</h1>
-      <p className="mt-2 text-ink-600">
+      <p className="mt-2 text-stone">
         Collections group the products in your store. Each product has one print and one cut.
       </p>
       {deleted ? (
@@ -91,12 +91,12 @@ export default async function AdminCollectionsPage(props: PageProps<"/admin/coll
       ) : null}
 
       <section aria-labelledby="new-collection" className={`${cardClass} mt-8`}>
-        <h2 id="new-collection" className="mb-3 text-lg font-semibold text-ink-900">
+        <h2 id="new-collection" className="mb-3 text-lg font-semibold text-moss">
           Add a print or group
         </h2>
         <ActionForm action={createCollectionAction} className="space-y-4">
           <fieldset>
-            <legend className="text-sm font-medium text-ink-900">What is it?</legend>
+            <legend className="text-sm font-medium text-moss">What is it?</legend>
             <div className="mt-2 space-y-1">
               <label className="flex items-center gap-2 text-sm">
                 <input type="radio" name="kind" value="print" defaultChecked />

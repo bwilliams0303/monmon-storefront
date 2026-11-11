@@ -36,7 +36,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
           Back to collections
         </Link>
         <h1 className="mt-3 heading-serif text-3xl">{collection.name}</h1>
-        <p className="mt-1 text-sm text-ink-600">{kindLabel}</p>
+        <p className="mt-1 text-sm text-stone">{kindLabel}</p>
         <p className="mt-1 text-sm">
           <Link href={`/collections/${collection.slug}`} className={linkClass}>
             View in the store
@@ -50,7 +50,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
       </header>
 
       <section aria-labelledby="details-heading">
-        <h2 id="details-heading" className="mb-3 text-lg font-semibold text-ink-900">
+        <h2 id="details-heading" className="mb-3 text-lg font-semibold text-moss">
           Details
         </h2>
         <ActionForm action={updateCollectionAction} className={`${cardClass} space-y-4`}>
@@ -59,7 +59,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
             <>
               <input type="hidden" name="name" value={collection.name} />
               <input type="hidden" name="slug" value={collection.slug} />
-              <p className="text-sm text-ink-600">
+              <p className="text-sm text-stone">
                 {collection.name} is one of the store&apos;s fixed cuts. It runs the store&apos;s menu, so its
                 name and web address (/collections/{collection.slug}) can&apos;t change. You can
                 edit the description.
@@ -68,7 +68,7 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
           ) : (
             <>
               <fieldset>
-                <legend className="text-sm font-medium text-ink-900">What is it?</legend>
+                <legend className="text-sm font-medium text-moss">What is it?</legend>
                 <div className="mt-2 space-y-1">
                   <label className="flex items-center gap-2 text-sm">
                     <input type="radio" name="kind" value="print" defaultChecked={collection.kind === "print"} />
@@ -103,24 +103,24 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
       </section>
 
       <section aria-labelledby="products-heading">
-        <h2 id="products-heading" className="mb-1 text-lg font-semibold text-ink-900">
+        <h2 id="products-heading" className="mb-1 text-lg font-semibold text-moss">
           Products in this collection
         </h2>
-        <p className="mb-3 text-sm text-ink-600">
+        <p className="mb-3 text-sm text-stone">
           They show in this order on the store. Draft and archived products are hidden there.
         </p>
         {products.length === 0 ? (
-          <p className="text-ink-600">No products yet.</p>
+          <p className="text-stone">No products yet.</p>
         ) : (
           <ol className="divide-y divide-line border-y border-line">
             {products.map((product, index) => (
               <li key={product.id} className="flex flex-wrap items-center gap-3 py-3">
-                <span className="w-6 text-sm tabular-nums text-ink-600">{index + 1}.</span>
+                <span className="w-6 text-sm tabular-nums text-stone">{index + 1}.</span>
                 <Link href={`/admin/products/${product.id}`} className={`${linkClass} flex-1`}>
                   {product.name}
                 </Link>
                 {product.status !== "active" ? (
-                  <span className="text-xs text-ink-600">({product.status})</span>
+                  <span className="text-xs text-stone">({product.status})</span>
                 ) : null}
                 {(
                   [
@@ -171,11 +171,11 @@ export default async function EditCollectionPage(props: PageProps<"/admin/collec
 
       {isCut ? null : (
       <section aria-labelledby="remove-heading" className={cardClass}>
-        <h2 id="remove-heading" className="mb-2 text-lg font-semibold text-ink-900">
+        <h2 id="remove-heading" className="mb-2 text-lg font-semibold text-moss">
           Delete this collection
         </h2>
         <ActionForm action={deleteCollectionAction}>
-          <p className="mb-3 text-sm text-ink-600">
+          <p className="mb-3 text-sm text-stone">
             Only the collection goes away. Its products stay in the shop.
           </p>
           <input type="hidden" name="collectionId" value={collection.id} />

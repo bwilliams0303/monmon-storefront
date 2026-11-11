@@ -17,7 +17,7 @@ const FULFILLMENT_STYLES: Record<FulfillmentStatus, string> = {
   unfulfilled: "bg-amber-100 text-amber-900",
   on_hold: "bg-violet-100 text-violet-900",
   shipped: "bg-green-100 text-green-900",
-  canceled: "bg-cream-300 text-ink-900",
+  canceled: "bg-oat text-moss",
 };
 
 export function PaymentPill({ status }: { status: PaymentStatus }) {

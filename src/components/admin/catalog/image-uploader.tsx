@@ -74,9 +74,9 @@ export function ImageUploader({ productId, colors }: Props) {
           multiple
           aria-describedby="photo-files-hint"
           accept="image/jpeg,image/png,image/webp,image/avif"
-          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-cream-100 file:px-3 file:py-2 file:text-sm file:font-medium"
+          className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-cream file:px-3 file:py-2 file:text-sm file:font-medium"
         />
-        <p id="photo-files-hint" className="mt-1 text-xs text-ink-600">
+        <p id="photo-files-hint" className="mt-1 text-xs text-stone">
           JPEG, PNG, WebP or AVIF. Big photos are shrunk automatically before they upload. You can pick
           several at once.
         </p>
@@ -107,7 +107,7 @@ export function ImageUploader({ productId, colors }: Props) {
             aria-describedby="photo-alt-hint"
             className={`${inputClass} mt-1`}
           />
-          <p id="photo-alt-hint" className="mt-1 text-xs text-ink-600">
+          <p id="photo-alt-hint" className="mt-1 text-xs text-stone">
             {ALT_HINT} The same description is used for every photo you pick at once.
           </p>
         </div>
