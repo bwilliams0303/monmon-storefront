@@ -177,7 +177,7 @@ export function ProductPurchase({
                   />
                   <label htmlFor={`size-${i}`} className={optionLabel}>
                     {s}
-                    {ok ? null : <span className="sr-only"> (sold out)</span>}
+                    {ok ? null : <span className="ml-1 text-xs opacity-80">(sold out)</span>}
                   </label>
                 </div>
               );

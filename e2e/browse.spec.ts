@@ -87,3 +87,16 @@ test.describe("size chart on a phone", () => {
     await expect(page.getByText("Swipe for more sizes.").first()).toBeHidden();
   });
 });
+
+// Seed: Classic Tee, Black/XL is sold out. Size pills say so in view, like colour pills do.
+test("a sold-out size pill shows (sold out) in view", async ({ page }) => {
+  await page.goto("/products/classic-tee");
+  await page.getByText("Black", { exact: true }).click();
+  const xl = page.locator('label[for^="size-"]', { hasText: "XL" });
+  await expect(xl.getByText("(sold out)")).toBeVisible();
+  // Visually hidden text (sr-only) counts as "visible" to Playwright but is 1px wide; real text is wider.
+  const box = await xl.getByText("(sold out)").boundingBox();
+  expect(box!.width).toBeGreaterThan(20);
+  const l = page.locator('label[for^="size-"]', { hasText: /^L$/ });
+  await expect(l.getByText("(sold out)")).toHaveCount(0);
+});
