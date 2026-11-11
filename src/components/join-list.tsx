@@ -6,8 +6,8 @@ import { useActionState } from "react";
 import { IDLE, type ActionState } from "@/lib/forms/action-state";
 import { joinListAction } from "@/lib/newsletter/actions";
 
-/** Pages that are about an order or an account, where a sign-up band would be in the way. */
-const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders"];
+/** Pages that are about an order, an account, a policy or getting help, where a sign-up band would be in the way. */
+const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders", "/policies", "/contact", "/help"];
 
 /** The About page renders its own inline copy, so the band steps aside there (the ids must stay unique). */
 const BAND_HIDDEN_ON = ["/about"];
