@@ -2,7 +2,6 @@ import "server-only";
 import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
-  customers,
   images,
   orderItems,
   orders,
@@ -94,19 +93,3 @@ export async function getOrderByViewToken(db: Db, rawToken: unknown): Promise<Or
   return { order, items: await loadItems(db, order.id) };
 }
 
-/**
- * True when the signed-in visitor (by Cognito `sub`) is the customer the order belongs to.
- * Looks the customer up without creating one: viewing a link must not change anything.
- */
-export async function sessionOwnsOrder(
-  db: Db,
-  session: { sub: string },
-  order: Pick<Order, "customerId">,
-): Promise<boolean> {
-  if (order.customerId === null) return false;
-  const [customer] = await db
-    .select({ id: customers.id })
-    .from(customers)
-    .where(eq(customers.cognitoSub, session.sub));
-  return customer?.id === order.customerId;
-}

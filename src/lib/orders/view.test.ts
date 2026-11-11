@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { eq, like } from "drizzle-orm";
+import { like } from "drizzle-orm";
 import {
   createTestDb,
   databaseUrl,
@@ -9,7 +9,7 @@ import {
   variants,
 } from "@/lib/catalog/test-db";
 import { customers, orderItems, orders, type Db } from "@/lib/db";
-import { getOrderByViewToken, getOrderView, sessionOwnsOrder } from "./view";
+import { getOrderByViewToken, getOrderView } from "./view";
 
 describe("getOrderByViewToken validation", () => {
   // These never reach the database: a malformed token is rejected first.
@@ -184,21 +184,5 @@ describe.skipIf(!databaseUrl)("order view loader (integration)", () => {
     const order = await makeOrder([{ variantId: black.id, name: "Tee" }]);
     const view = await getOrderView(db, order.id);
     expect(view!.items[0].image?.url).toMatch(/^https?:\/\/[^/]+\/seed\/rel\.webp$/);
-  });
-
-  it("knows whether a signed-in visitor owns the order", async () => {
-    const [owner] = await testDb
-      .insert(customers)
-      .values({ cognitoSub: `${prefix}-owner`, email: "owner@example.com" })
-      .returning();
-    const owned = await makeOrder([], owner.id);
-    const guest = await makeOrder([]);
-
-    expect(await sessionOwnsOrder(db, { sub: `${prefix}-owner` }, owned)).toBe(true);
-    expect(await sessionOwnsOrder(db, { sub: `${prefix}-someone-else` }, owned)).toBe(false);
-    expect(await sessionOwnsOrder(db, { sub: `${prefix}-owner` }, guest)).toBe(false);
-    // Looking must not create customers.
-    const rows = await testDb.select().from(customers).where(eq(customers.cognitoSub, `${prefix}-someone-else`));
-    expect(rows).toHaveLength(0);
   });
 });

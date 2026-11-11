@@ -37,7 +37,3 @@ export function orderPrints<T extends { slug: string }>(prints: readonly T[]): T
 }
 
 export type AudienceSlug = (typeof AUDIENCES)[number]["slug"];
-
-export function audienceLabel(slug: string): string | null {
-  return AUDIENCES.find((a) => a.slug === slug)?.label ?? null;
-}
