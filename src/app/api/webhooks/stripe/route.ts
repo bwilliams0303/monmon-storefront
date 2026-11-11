@@ -16,9 +16,23 @@ import { getStripe } from "@/lib/stripe";
  * idempotent. Event types we do not handle get a 200 straight away.
  */
 export async function POST(request: Request) {
-  const stripe = getStripe();
+  let stripe: ReturnType<typeof getStripe>;
+  let config: ReturnType<typeof env>;
+  try {
+    stripe = getStripe();
+    config = env();
+  } catch (error) {
+    // A broken deploy (missing or invalid secrets), not a bad request: report it and 500 so Stripe retries.
+    reportError(error, {
+      label: "Stripe webhook could not load its configuration",
+      path: "/api/webhooks/stripe",
+      method: "POST",
+      routeType: "route",
+    });
+    return new Response("Webhook misconfigured", { status: 500 });
+  }
   const rawBody = await request.text();
-  const { APP_STAGE: stage, PAYMENTS_TEST_MODE, STRIPE_WEBHOOK_SECRET } = env();
+  const { APP_STAGE: stage, PAYMENTS_TEST_MODE, STRIPE_WEBHOOK_SECRET } = config;
 
   let event;
   try {
