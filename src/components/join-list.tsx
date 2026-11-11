@@ -78,7 +78,7 @@ export function JoinList({
                 <label htmlFor="join-company">Company</label>
                 <input id="join-company" name="company" type="text" tabIndex={-1} autoComplete="off" />
               </div>
-              <button type="submit" disabled={pending} className="btn-light focus-visible:outline-on-olive">
+              <button type="submit" disabled={pending} className="btn-light w-full focus-visible:outline-on-olive sm:w-auto">
                 {pending ? "Signing up…" : "Sign up"}
               </button>
               {/* Consent line: what they get, how to stop it, where the details are. No pre-ticked boxes. */}
