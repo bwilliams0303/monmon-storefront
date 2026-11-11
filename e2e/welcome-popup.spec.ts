@@ -44,6 +44,21 @@ test.describe("welcome popup, signed out", () => {
     await expect(popup(page)).toHaveCount(0);
   });
 
+  // The popup opens by itself, often while someone is part way down the page with the keyboard:
+  // closing it must put focus back where it was, not at the top of the page.
+  for (const how of ["Escape", "Close", "Maybe later"] as const) {
+    test(`closing it with ${how} puts keyboard focus back where it was`, async ({ page }) => {
+      await page.goto("/");
+      const shopNow = page.getByRole("link", { name: "Shop Now", exact: true });
+      await shopNow.focus();
+      await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
+      if (how === "Escape") await page.keyboard.press("Escape");
+      else await popup(page).getByRole("button", { name: how }).click();
+      await expect(popup(page)).toHaveCount(0);
+      await expect(shopNow).toBeFocused();
+    });
+  }
+
   test("a click on the dimmed page outside the card closes it into the banner", async ({ page }) => {
     await page.goto("/");
     await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
