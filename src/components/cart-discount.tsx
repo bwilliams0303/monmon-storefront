@@ -54,7 +54,7 @@ export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
             {applied.problem}{" "}
             {applied.signIn ? (
               <>
-                <a href={SIGN_IN_HREF} className="text-olive underline underline-offset-4 hover:text-olive-deep">
+                <a href={SIGN_IN_HREF} className="link-inline-loose">
                   Sign in
                 </a>
                 , or remove it to continue.
@@ -104,7 +104,7 @@ export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
         {state.signIn ? (
           <>
             {" "}
-            <a href={SIGN_IN_HREF} className="text-olive underline underline-offset-4 hover:text-olive-deep">
+            <a href={SIGN_IN_HREF} className="link-inline-loose">
               Sign in
             </a>
           </>

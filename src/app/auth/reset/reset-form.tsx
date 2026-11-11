@@ -36,7 +36,7 @@ function Field(props: {
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="border-l-2 border-moss pl-3 text-small text-moss">
+        <p id={`${id}-error`} role="alert" className="field-error">
           {error}
         </p>
       ) : null}
@@ -95,7 +95,7 @@ export function ResetForm() {
       <p className="text-small text-stone">
         <Link
           href="/auth/forgot"
-          className="inline-flex min-h-[44px] items-center text-olive underline underline-offset-2 hover:text-olive-deep"
+          className="inline-flex min-h-11 items-center link-inline"
         >
           Send a new code
         </Link>

@@ -1,16 +1,8 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
+import { orderActionButtonClasses } from "@/components/admin/catalog/styles";
 import { IDLE, type ActionState } from "@/lib/forms/action-state";
-
-const buttonStyles = {
-  primary:
-    "rounded-md bg-sage-700 px-6 py-3 text-base font-semibold text-cream-100 hover:bg-ink-900 disabled:cursor-not-allowed disabled:bg-sage-700/40",
-  secondary:
-    "rounded-md border border-line bg-cream-100 px-4 py-2 text-sm font-medium text-ink-900 hover:bg-cream-300 disabled:cursor-not-allowed disabled:text-ink-600",
-  danger:
-    "rounded-md border border-red-700 bg-cream-100 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60",
-} as const;
 
 /**
  * A form wired to an admin server action. Shows the action's error or success
@@ -29,7 +21,7 @@ export function ActionForm({
   children?: ReactNode;
   label: string;
   pendingLabel: string;
-  variant?: keyof typeof buttonStyles;
+  variant?: keyof typeof orderActionButtonClasses;
   /** Ask "Are you sure?" with this text before submitting. */
   confirmText?: string;
   className?: string;
@@ -49,7 +41,7 @@ export function ActionForm({
         type="submit"
         disabled={pending}
         aria-busy={pending}
-        className={`${buttonStyles[variant]} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700`}
+        className={`${orderActionButtonClasses[variant]} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive`}
       >
         {pending ? pendingLabel : label}
       </button>

@@ -5,7 +5,7 @@ import { FREE_BANDANA_COPY } from "@/lib/cart/free-bandana";
 export function FreeBandanaLine() {
   return (
     <p className="mt-6 text-small text-moss">
-      <Link href="/collections/dog" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+      <Link href="/collections/dog" className="link-inline-loose">
         {FREE_BANDANA_COPY.line}
       </Link>
     </p>

@@ -22,7 +22,7 @@ export default async function NewProductPage() {
         Back to products
       </Link>
       <h1 className="mt-3 heading-serif text-3xl">Add a product</h1>
-      <p className="mt-2 text-ink-600">
+      <p className="mt-2 text-stone">
         It starts as a draft that only you can see. After saving you can add sizes, colors, prices
         and photos, then make it live.
       </p>
@@ -47,7 +47,7 @@ export default async function NewProductPage() {
         <PrintCutFields collections={allCollections.map((c) => ({ ...c, selected: false }))} />
         {otherGroups.length > 0 ? (
           <fieldset>
-            <legend className="text-sm font-medium text-ink-900">Other groups</legend>
+            <legend className="text-sm font-medium text-moss">Other groups</legend>
             <div className="mt-2 space-y-1">
               {otherGroups.map((c) => (
                 <label key={c.id} className="flex items-center gap-2 text-sm">

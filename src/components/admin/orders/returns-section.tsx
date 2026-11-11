@@ -18,7 +18,7 @@ import { stripeDashboardUrl } from "@/lib/stripe-dashboard";
 import { NewTabNote } from "@/components/new-tab-note";
 
 const link =
-  "rounded underline hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700";
+  "rounded underline hover:text-moss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive";
 
 /**
  * The Returns part of the admin order page: the form to record a return, then every return so far.
@@ -52,17 +52,17 @@ export function ReturnsSection({
 
   return (
     <section aria-labelledby="returns" className="mt-8 rounded-lg border border-line p-4">
-      <h2 id="returns" className="text-lg font-semibold text-ink-900">
+      <h2 id="returns" className="text-lg font-semibold text-moss">
         Returns
       </h2>
-      <p className="mt-2 text-sm text-ink-600">
+      <p className="mt-2 text-sm text-stone">
         Customers ask for a return through the contact form and you approve each one. Then email them a prepaid
         label below; the shop always pays for it. Wrong size or changed their mind (unworn, unwashed, tags on):
         store credit. Damaged, defective or wrong item (our mistake): a refund to their card.
       </p>
 
       {blocked ? (
-        <p className="mt-3 text-sm text-ink-900">{blocked}</p>
+        <p className="mt-3 text-sm text-moss">{blocked}</p>
       ) : (
         <ReturnForm
           action={recordReturnAction}
@@ -90,8 +90,8 @@ export function ReturnsSection({
         />
       )}
 
-      <h3 className="mt-6 text-sm font-semibold text-ink-900">Prepaid return label</h3>
-      <p className="mt-1 text-sm text-ink-600">
+      <h3 className="mt-6 text-sm font-semibold text-moss">Prepaid return label</h3>
+      <p className="mt-1 text-sm text-stone">
         Send this only after you&apos;ve approved the return. The shop pays for the label, and it&apos;s only charged
         if the customer mails it. This buys a return label in the order&apos;s package and emails it to{" "}
         {order.email}. Then record the return above when the items arrive.
@@ -108,7 +108,7 @@ export function ReturnsSection({
           <input type="hidden" name="requestId" value={labelRequestId} />
         </ActionForm>
       ) : (
-        <p className="mt-2 text-sm text-ink-900">A return label can be sent once the order has shipped.</p>
+        <p className="mt-2 text-sm text-moss">A return label can be sent once the order has shipped.</p>
       )}
       {labels.length > 0 ? (
         <ul className="mt-3 divide-y divide-line border-y border-line">
@@ -116,7 +116,7 @@ export function ReturnsSection({
             const labelUrl = safeHttpUrl(label.labelUrl);
             const trackingUrl = safeHttpUrl(label.trackingUrl);
             return (
-              <li key={label.id} className="py-3 text-sm text-ink-900">
+              <li key={label.id} className="py-3 text-sm text-moss">
                 <p className="font-medium">
                   Return label {label.id} &middot; {formatOrderDate(label.createdAt)}
                   {label.carrier ? ` · ${label.carrier} ${label.service ?? ""}` : ""}
@@ -140,7 +140,7 @@ export function ReturnsSection({
                 ) : null}
                 {labelUrl ? (
                   <>
-                    <p className="mt-1 text-ink-600">
+                    <p className="mt-1 text-stone">
                       {label.emailSentAt
                         ? `Customer emailed ${formatOrderDate(label.emailSentAt)}.`
                         : "The customer has NOT been emailed yet."}
@@ -178,13 +178,13 @@ export function ReturnsSection({
         </ul>
       ) : null}
 
-      <h3 className="mt-6 text-sm font-semibold text-ink-900">Returns so far</h3>
+      <h3 className="mt-6 text-sm font-semibold text-moss">Returns so far</h3>
       {rows.length === 0 ? (
-        <p className="mt-1 text-sm text-ink-600">No returns on this order.</p>
+        <p className="mt-1 text-sm text-stone">No returns on this order.</p>
       ) : (
         <ul className="mt-2 divide-y divide-line border-y border-line">
           {rows.map((row) => (
-            <li key={row.id} className="py-3 text-sm text-ink-900">
+            <li key={row.id} className="py-3 text-sm text-moss">
               <p className="font-medium">
                 Return {row.id} &middot; {formatOrderDate(row.createdAt)} &middot;{" "}
                 {RETURN_REASON_LABELS[row.reason]}
@@ -192,7 +192,7 @@ export function ReturnsSection({
               <p className="mt-1">{row.items.map((i) => `${i.quantity} x ${i.productName} (${i.variantLabel})`).join(", ")}</p>
               <p className="mt-1">
                 {RETURN_RESOLUTION_LABELS[row.resolution]}: <strong>{formatPrice(row.totalCents)}</strong>
-                <span className="text-ink-600">
+                <span className="text-stone">
                   {" "}
                   (items {formatPrice(row.itemCents)}
                   {row.discountCents > 0 ? `, discount -${formatPrice(row.discountCents)}` : ""}, tax{" "}
@@ -218,13 +218,13 @@ export function ReturnsSection({
                   </a>
                 </p>
               ) : null}
-              <p className="mt-1 text-ink-600">
+              <p className="mt-1 text-stone">
                 {row.restock ? (row.restocked ? "Put back in stock." : "Will go back in stock when finished.") : "Not put back in stock."}{" "}
                 By {row.adminEmail}.{row.note ? ` Note: ${row.note}` : ""}
               </p>
               {row.completedAt ? (
                 <>
-                  <p className="mt-1 text-ink-600">
+                  <p className="mt-1 text-stone">
                     {row.emailSentAt ? `Customer emailed ${formatOrderDate(row.emailSentAt)}.` : "The customer has NOT been emailed yet."}
                   </p>
                   <ActionForm

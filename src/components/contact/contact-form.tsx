@@ -41,7 +41,6 @@ export function ContactForm(props: Props) {
   );
 }
 
-const fieldErrorClass = "border-l-2 border-moss pl-3 text-small text-moss";
 const hintClass = "text-small text-stone";
 
 function ContactFormBody({
@@ -137,7 +136,7 @@ function ContactFormBody({
   const invalid = (field: ContactField) => (errors[field] ? true : undefined);
   const error = (field: ContactField) =>
     errors[field] ? (
-      <p id={`${field}-error`} className={fieldErrorClass}>
+      <p id={`${field}-error`} className="field-error">
         {errors[field]}
       </p>
     ) : null;
@@ -342,7 +341,7 @@ function ContactFormBody({
           </p>
         ) : null}
         {photosError ? (
-          <p id="photos-error" className={fieldErrorClass}>
+          <p id="photos-error" className="field-error">
             {photosError}
           </p>
         ) : null}
@@ -355,7 +354,7 @@ function ContactFormBody({
                 </span>
                 <button
                   type="button"
-                  className="shrink-0 text-olive underline underline-offset-2 hover:text-olive-deep"
+                  className="shrink-0 link-inline"
                   aria-label={`Remove ${photo.name}`}
                   onClick={() => {
                     setPhotoNote(null);
@@ -378,7 +377,7 @@ function ContactFormBody({
         </button>
         <p className={hintClass}>
           We only use your details to answer your message. See our{" "}
-          <Link href="/policies/privacy" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+          <Link href="/policies/privacy" className="link-inline">
             Privacy policy
           </Link>
           .

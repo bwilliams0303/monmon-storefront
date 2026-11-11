@@ -31,7 +31,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="font-medium text-ink-900 underline-offset-4 hover:underline"
+                className="font-medium text-moss underline-offset-4 hover:underline"
               >
                 {item.label}
               </Link>

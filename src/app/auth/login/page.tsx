@@ -22,7 +22,7 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
   return (
     <div className="container-page py-16 sm:py-24">
       <div className="mx-auto max-w-[440px]">
-        <h1 className="heading-serif text-[36px] sm:text-[44px]">Sign in</h1>
+        <h1 className="heading-serif page-title-sm">Sign in</h1>
 
         {devAuthEnabled() ? (
           <p role="note" className="mt-6 border-l-2 border-sage bg-oat p-4 text-small text-moss">
@@ -60,7 +60,7 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
         </p>
 
         <p className="mt-6 text-center">
-          <Link href="/auth/forgot" className="link-caps inline-flex min-h-[44px] items-center">
+          <Link href="/auth/forgot" className="link-caps inline-flex min-h-11 items-center">
             Forgot password?
           </Link>
         </p>

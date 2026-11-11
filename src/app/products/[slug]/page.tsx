@@ -36,6 +36,7 @@ import {
   listApprovedReviews,
 } from "@/lib/reviews/service";
 import { absoluteUrl, siteUrl } from "@/lib/site";
+import { shareImages } from "@/lib/share-image";
 
 // Memoised per request: generateMetadata and the page both call it, so the product loads once.
 const loadProduct = cache(async (rawSlug: string) => {
@@ -63,16 +64,18 @@ export async function generateMetadata(
       title: product.name,
       description,
       url,
-      images: image
-        ? [
-            {
-              url: absoluteUrl(image.url1600),
-              width: image.width,
-              height: image.height,
-              alt: image.alt || product.name,
-            },
-          ]
-        : undefined,
+      ...shareImages(
+        image
+          ? [
+              {
+                url: absoluteUrl(image.url1600),
+                width: image.width,
+                height: image.height,
+                alt: image.alt || product.name,
+              },
+            ]
+          : undefined,
+      ),
     },
   };
 }

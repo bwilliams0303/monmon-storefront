@@ -10,3 +10,6 @@ The cleaned-up logo files from style guide v4 (Drive "logos" folder: `mon-mon-lo
 They are rendered by `src/components/brand/logo.tsx` (`<FullLogo />`) and `lemon-mark.tsx`.
 The header uses the typeset `<Logo />` wordmark instead, on purpose (owner's choice). The browser
 tab icon is `src/app/icon.png`, made from the lemon file.
+
+`og-default.png` (1200x630) is the share picture (Open Graph) for every page without its own: the
+full logo on Warm White. Set in `src/lib/share-image.ts`; product pages with a photo share that photo.

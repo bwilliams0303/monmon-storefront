@@ -26,7 +26,7 @@ export function ImagesSection({ productId, images, variants }: Props) {
   return (
     <div className="space-y-4">
       {images.length === 0 ? (
-        <p className="text-ink-600">No photos yet. The first photo is the one shown in lists.</p>
+        <p className="text-stone">No photos yet. The first photo is the one shown in lists.</p>
       ) : (
         <ul className="space-y-4">
           {images.map((image, index) => {
@@ -63,7 +63,7 @@ export function ImagesSection({ productId, images, variants }: Props) {
                     <SubmitButton>Save photo</SubmitButton>
                   </ActionForm>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm text-ink-600">
+                    <span className="text-sm text-stone">
                       Position {index + 1} of {images.length}
                     </span>
                     {(["up", "down"] as const).map((direction) => (
@@ -98,7 +98,7 @@ export function ImagesSection({ productId, images, variants }: Props) {
       )}
 
       <div className={cardClass}>
-        <h3 className="mb-3 font-medium text-ink-900">Add photos</h3>
+        <h3 className="mb-3 font-medium text-moss">Add photos</h3>
         <ImageUploader productId={productId} colors={colors} />
       </div>
     </div>

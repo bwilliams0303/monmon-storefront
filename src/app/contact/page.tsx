@@ -25,9 +25,9 @@ export default async function ContactPage({
   const captcha = captchaConfig();
 
   return (
-    <div className="container-page pb-20 pt-12 sm:pb-28 sm:pt-[72px]">
+    <div className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <div className="mx-auto max-w-[640px]">
-        <h1 className="heading-serif text-[40px] sm:text-[52px]">Contact us</h1>
+        <h1 className="heading-serif page-title">Contact us</h1>
         <p className="mt-4 text-lead text-stone">We usually reply within 3–5 business days.</p>
         <div className="mt-10">
           <ContactForm

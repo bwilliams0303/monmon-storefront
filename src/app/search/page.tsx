@@ -28,7 +28,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
       <div className="pt-6">
         <Breadcrumbs items={[{ href: "/", label: "Home" }, { label: "Search" }]} />
       </div>
-      <h1 className="heading-serif pt-8 text-[40px] leading-[1.05] sm:text-[52px]">Search</h1>
+      <h1 className="heading-serif page-title pt-8 leading-[1.05]">Search</h1>
 
       <form action="/search" method="get" role="search" className="mt-6 max-w-xl">
         <label htmlFor="search-q" className="label-caps">

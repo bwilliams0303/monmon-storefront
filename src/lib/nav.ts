@@ -3,9 +3,9 @@ import { HELP_LINKS } from "@/lib/help";
 
 /**
  * TEMPORARY holiday link, shown first in the header and at the top of the phone menu, in Christmas
- * Red (the only place that colour is used). It opens the shop with the Pine & Ornament print
- * filter on (see parseListingParams). Delete this constant, its two uses (site-header.tsx,
- * mobile-menu.tsx) and the `christmas-red` token after the holidays.
+ * Red. It opens the shop with the Pine & Ornament print filter on (see parseListingParams). Delete
+ * this constant and its two uses (site-header.tsx, mobile-menu.tsx) after the holidays. Keep the
+ * `christmas-red` token: sale prices use it too (price.tsx).
  */
 export const GIFT_GUIDE_LINK = {
   href: "/collections/all?print=pine-and-ornament",

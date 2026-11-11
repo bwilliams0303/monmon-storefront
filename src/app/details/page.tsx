@@ -4,12 +4,13 @@ import type { ReactNode } from "react";
 import { BrandPhoto } from "@/components/brand-photo";
 import type { BrandPhotoName } from "@/lib/brand-photos";
 import { DETAILS_COPY as copy } from "@/lib/details-content";
+import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
 
 export const metadata: Metadata = {
   title: copy.title,
   description: copy.description,
   alternates: { canonical: "/details" },
-  openGraph: { title: copy.title, description: copy.description, url: "/details" },
+  openGraph: { title: copy.title, description: copy.description, url: "/details", ...DEFAULT_SHARE_IMAGES },
 };
 
 /** Same sizes as the home print names, one step down so a sentence-length heading fits half the page. */
@@ -174,7 +175,7 @@ export default function DetailsPage() {
         <p className={`mt-6 max-w-[30em] text-lead ${WARM_WHITE.body}`}>{romper.text}</p>
         <p className={`mt-4 max-w-[30em] text-body ${WARM_WHITE.muted}`}>
           {romper.fit}{" "}
-          <Link href="/help/size-guide" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+          <Link href="/help/size-guide" className="link-inline">
             {romper.fitLink}
           </Link>
         </p>

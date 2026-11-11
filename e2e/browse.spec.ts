@@ -100,3 +100,16 @@ test("a sold-out size pill shows (sold out) in view", async ({ page }) => {
   const l = page.locator('label[for^="size-"]', { hasText: /^L$/ });
   await expect(l.getByText("(sold out)")).toHaveCount(0);
 });
+
+// Sold-out notes are full-strength text in the label's own colour, never faded with opacity
+// (docs/brand/USAGE.md: "Don't fade text with opacity").
+test("the (sold out) note is not faded with opacity", async ({ page }) => {
+  await page.goto("/products/classic-tee");
+  await page.getByText("Black", { exact: true }).click();
+  const note = page.locator('label[for^="size-"]', { hasText: "XL" }).getByText("(sold out)");
+  await expect(note).toBeVisible();
+  expect(await note.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  expect(await note.evaluate((el) => getComputedStyle(el).color)).toBe(
+    await note.evaluate((el) => getComputedStyle(el.closest("label")!).color),
+  );
+});

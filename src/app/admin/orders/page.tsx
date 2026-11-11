@@ -64,7 +64,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
   }));
 
   const link =
-    "rounded underline hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700";
+    "rounded underline hover:text-moss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive";
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -76,10 +76,10 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
             key={f.value}
             href={href(f.value, 1)}
             aria-current={f.value === filter ? "page" : undefined}
-            className={`rounded-full border px-4 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 ${
+            className={`rounded-full border px-4 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive ${
               f.value === filter
-                ? "border-sage-700 bg-sage-700 text-cream-100"
-                : "border-line text-ink-900 hover:bg-cream-300"
+                ? "border-olive bg-olive text-cream"
+                : "border-line text-moss hover:bg-oat"
             }`}
           >
             {f.label}
@@ -88,7 +88,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
       </nav>
 
       {listRows.length === 0 ? (
-        <p className="mt-8 text-ink-600">No orders here.</p>
+        <p className="mt-8 text-stone">No orders here.</p>
       ) : (
         <OrdersTable key={`${filter}-${page}`} rows={listRows} presets={options} />
       )}

@@ -11,6 +11,7 @@ import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { isIndexable, isStoreClosed } from "@/lib/stage";
 import "./globals.css";
+import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
 
 // The header reads the cart and session cookies and stock must be fresh, so
 // render per request (also keeps `next build` from needing DATABASE_URL).
@@ -45,7 +46,7 @@ export function generateMetadata(): Metadata {
     metadataBase: new URL(siteUrl()),
     title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
     description: SITE_DESCRIPTION,
-    openGraph: { siteName: SITE_NAME, type: "website" },
+    openGraph: { siteName: SITE_NAME, type: "website", ...DEFAULT_SHARE_IMAGES },
     ...(isIndexable() ? {} : { robots: { index: false, follow: false } }),
   };
 }

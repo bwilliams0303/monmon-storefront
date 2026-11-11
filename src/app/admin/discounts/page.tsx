@@ -40,7 +40,7 @@ function promoState(row: DiscountRow): string {
 }
 
 const headCell = "py-2 pr-3 font-medium";
-const h2Class = "mb-3 text-lg font-semibold text-ink-900";
+const h2Class = "mb-3 text-lg font-semibold text-moss";
 
 function OneTimeStatus({ row }: { row: OneTimeRow }) {
   const state = oneTimeState(row, row.usedOnOrderId, new Date());
@@ -94,7 +94,7 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
     <div className="max-w-5xl space-y-12">
       <div>
         <h1 className="heading-serif text-3xl">Discount codes</h1>
-        <p className="mt-2 text-ink-600">
+        <p className="mt-2 text-stone">
           Customers enter a code in their cart, and every code is checked again at checkout. Switching one
           off here stops it working right away. A code made only in the Stripe Dashboard won&apos;t work:
           create it here.
@@ -105,18 +105,18 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
         <h2 id="thank-you" className={h2Class}>
           Thank-you code in order emails
         </h2>
-        <p className="mb-4 text-sm text-ink-900">
+        <p className="mb-4 text-sm text-moss">
           {offer?.enabled
             ? `Every order gets its own one-time code for ${describe(offer)}, valid ${offer.validDays} days. It starts working 1 hour after the order, and never if the order is canceled.`
             : "Orders aren't getting a thank-you code right now. Turn it on below."}
         </p>
         <ActionForm action={updateThankYouOfferAction} className="space-y-4">
-          <label className="flex items-center gap-2 text-sm font-medium text-ink-900">
+          <label className="flex items-center gap-2 text-sm font-medium text-moss">
             <input type="checkbox" name="enabled" defaultChecked={offer?.enabled ?? true} />
             Give every order a thank-you code
           </label>
           <fieldset>
-            <legend className="text-sm font-medium text-ink-900">What does it take off?</legend>
+            <legend className="text-sm font-medium text-moss">What does it take off?</legend>
             <div className="mt-2 flex flex-wrap gap-4 text-sm">
               <label className="flex items-center gap-2">
                 <input type="radio" name="kind" value="percent" defaultChecked={offer?.amountOffCents == null} /> A percent of the order
@@ -144,7 +144,7 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
               <input name="validDays" required inputMode="numeric" defaultValue={offer?.validDays ?? 60} className={inputClass} />
             </Field>
           </div>
-          <p className="text-xs text-ink-600">
+          <p className="text-xs text-stone">
             Changing the amount only affects codes made from now on. Codes already sent keep their own.
           </p>
           <SubmitButton pendingLabel="Saving...">Save</SubmitButton>
@@ -155,14 +155,14 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
         <h2 id="promo-codes" className={h2Class}>
           Promo codes
         </h2>
-        <p className="mb-3 text-sm text-ink-600">Shared codes you hand out, like SUMMER20. Signed-in customers can use each one once.</p>
+        <p className="mb-3 text-sm text-stone">Shared codes you hand out, like SUMMER20. Signed-in customers can use each one once.</p>
         {promos.length === 0 ? (
-          <p className="text-ink-600">No promo codes yet.</p>
+          <p className="text-stone">No promo codes yet.</p>
         ) : (
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead>
-                <tr className="border-b border-line text-ink-600">
+                <tr className="border-b border-line text-stone">
                   <th scope="col" className={headCell}>Code</th>
                   <th scope="col" className={headCell}>Discount</th>
                   <th scope="col" className={headCell}>Status</th>
@@ -213,10 +213,10 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
         )}
 
         <div aria-labelledby="new-discount" role="group" className={`${cardClass} mt-6`}>
-          <h3 id="new-discount" className="mb-3 text-base font-semibold text-ink-900">
+          <h3 id="new-discount" className="mb-3 text-base font-semibold text-moss">
             Create a promo code
           </h3>
-          <p className="mb-3 text-sm text-ink-600">
+          <p className="mb-3 text-sm text-stone">
             Customers must be signed in to use a promo code, and each account can use it once. Codes
             never take money off items that are on sale; store credit codes are the one exception.
           </p>
@@ -225,7 +225,7 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
               <input name="code" required maxLength={20} className={`${inputClass} uppercase`} />
             </Field>
             <fieldset>
-              <legend className="text-sm font-medium text-ink-900">What does it take off?</legend>
+              <legend className="text-sm font-medium text-moss">What does it take off?</legend>
               <div className="mt-2 flex flex-wrap gap-4 text-sm">
                 <label className="flex items-center gap-2">
                   <input type="radio" name="kind" value="percent" defaultChecked /> A percent of the order
@@ -255,7 +255,7 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
         <h2 id="one-time-codes" className={h2Class}>
           One-time codes
         </h2>
-        <p className="mb-3 text-sm text-ink-600">
+        <p className="mb-3 text-sm text-stone">
           Thank-you codes and store credit. Each one works once. Search by code or by order number, like MM-123.
         </p>
         <form method="get" action="/admin/discounts" role="search" className="mb-4 flex flex-wrap items-center gap-2">
@@ -281,12 +281,12 @@ export default async function AdminDiscountsPage(props: PageProps<"/admin/discou
         </form>
 
         {oneTime.rows.length === 0 ? (
-          <p className="text-ink-600">{q ? "No codes match that search." : "No one-time codes yet."}</p>
+          <p className="text-stone">{q ? "No codes match that search." : "No one-time codes yet."}</p>
         ) : (
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-[44rem] text-left text-sm">
               <thead>
-                <tr className="border-b border-line text-ink-600">
+                <tr className="border-b border-line text-stone">
                   <th scope="col" className={headCell}>Code</th>
                   <th scope="col" className={headCell}>Type</th>
                   <th scope="col" className={headCell}>Issued for order</th>

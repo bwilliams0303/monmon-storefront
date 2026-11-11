@@ -54,7 +54,7 @@ export function ProductForm({ detail }: { detail: AdminProductDetail }) {
       <PrintCutFields collections={detail.collections} />
       {otherGroups.length > 0 ? (
         <fieldset>
-          <legend className="text-sm font-medium text-ink-900">Other groups</legend>
+          <legend className="text-sm font-medium text-moss">Other groups</legend>
           <div className="mt-2 space-y-1">
             {otherGroups.map((c) => (
               <label key={c.id} className="flex items-center gap-2 text-sm">

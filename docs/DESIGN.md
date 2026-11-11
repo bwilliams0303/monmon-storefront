@@ -16,6 +16,9 @@ colors:
   christmas-red: "#a5282b"
   line: "#e6dfd0"
   line-strong: "#d9d1bf"
+  on-olive: "#fbf8f1"
+  on-olive-muted: "#e6dfd0"
+  on-olive-line: "#b4bba3"
 typography:
   display:
     fontFamily: "Cormorant Garamond, Georgia, serif"
@@ -89,7 +92,7 @@ One green, one lemon. The rough balance is 80% warm white and cream, 15% green a
 - **Olive** is the brand ink: headings, links, buttons, the announcement bar and the join band.
 - **Moss** is body text. **Stone** is muted text. **Sage** is for icons, field borders and dividers, and for text only at 24px and up.
 - **The One Lemon Rule:** lemon appears once per layout, as a small accent fill. It's never text.
-- **Christmas Red** (`#a5282b`) is for the temporary "Gift Guide - 15% Off" nav link and for sale prices (the price charged, with the crossed-out original in Stone on its right). It is text on a light surface (Linen 6.2:1, Warm White 6.7:1), never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill, because red does not read on Olive. The Gift Guide link goes away after the holidays.
+- **Christmas Red** (`#a5282b`) is for the temporary "Gift Guide - 15% Off" nav link and for sale prices (the price charged, with the crossed-out original in Stone on its right). It is text on a light surface (Linen 6.2:1, Warm White 6.7:1), never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill, because red does not read on Olive. The token stays after the holidays; only the Gift Guide link goes away.
 
 ## Typography
 
@@ -103,7 +106,7 @@ One green, one lemon. The rough balance is 80% warm white and cream, 15% green a
 
 Flat. Depth comes from tonal layers and hairlines. **The No-Shadow Rule:** no drop shadows and no gradients.
 
-The welcome popup and its banner have no shadows (owner confirmed 2026-11-07); the popup reads against the dimmed page by its border and the backdrop. Open question for the owner: the admin orders screens still use shadows.
+The welcome popup and its banner have no shadows (owner confirmed 2026-11-07); the popup reads against the dimmed page by its border and the backdrop. The admin orders screens keep their shadows; that is tolerated because /admin is not the storefront.
 
 ## Components
 

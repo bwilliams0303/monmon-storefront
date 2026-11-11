@@ -44,7 +44,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
     <div className="container-page pb-20 pt-12 sm:pb-28 sm:pt-16">
       <div className="mx-auto max-w-[840px]">
         {back}
-        <h1 className="heading-serif text-[40px] sm:text-[52px]">Order {orderNumber(order)}</h1>
+        <h1 className="heading-serif page-title">Order {orderNumber(order)}</h1>
         <p className="mt-3 text-body text-stone">Placed {formatOrderDate(order.createdAt)}</p>
         <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-moss">
           <span className="badge">{progress.headline}</span>
@@ -117,7 +117,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
                   {target ? (
                     <Link
                       href={`/products/${target.slug}#write-review`}
-                      className="mt-1 inline-flex min-h-[44px] items-center text-small text-olive underline underline-offset-2 hover:text-olive-deep"
+                      className="mt-1 inline-flex min-h-11 items-center text-small link-inline"
                     >
                       {target.status ? reviewLinkLabel[target.status] : "Write a review"}
                     </Link>
@@ -174,7 +174,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
           Need help with this order?{" "}
           <Link
             href={contactPath({ order: orderNumber(order) })}
-            className="text-olive underline underline-offset-2 hover:text-olive-deep"
+            className="link-inline"
           >
             Contact us
           </Link>

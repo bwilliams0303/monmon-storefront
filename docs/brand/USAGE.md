@@ -48,13 +48,12 @@ Use as `bg-*`, `text-*`, `border-*`.
 | `stone` | #6b6550 | Muted text: captions, prices, eyebrows, placeholders |
 | `lemon` | #eed084 | One small accent fill per layout, never text |
 | `lemon-soft` | #f4e5c0 | Badges ("Limited run", "New"), notices; Moss text |
-| `christmas-red` | #a5282b | **Only** the temporary "Gift Guide - 15% Off" nav link (header and phone menu) and the price charged on a sale (`<Price>`, the cart's free-bandana line), as text on a light surface (Warm White, Cream, Linen, Oat, Photo). Never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill. Remove the Gift Guide link, with `GIFT_GUIDE_LINK` in `src/lib/nav.ts`, after the holidays |
+| `christmas-red` | #a5282b | **Only** the temporary "Gift Guide - 15% Off" nav link (header and phone menu) and the price charged on a sale (`<Price>`, the cart's free-bandana line), as text on a light surface (Warm White, Cream, Linen, Oat, Photo). Never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill. The token stays after the holidays; only the Gift Guide link is temporary (remove it, with `GIFT_GUIDE_LINK` in `src/lib/nav.ts`) |
 | `line` | #e6dfd0 | Hairlines (decoration only) |
 | `line-strong` | #d9d1bf | Tag and chip outlines (decoration only; never the only edge of a field) |
 | `on-olive`, `on-olive-muted`, `on-olive-line` | #fbf8f1, #e6dfd0, #b4bba3 | Text, muted text and field borders on Olive |
 
-Older names (`cream-100`, `ink-900`, `ink-600`, `sage-700`...) still work for /admin. Don't use
-them in storefront code.
+The older names from the first brand pass (`cream-100`, `ink-900`, `ink-600`, `sage-700`...) are gone; /admin uses the names above too.
 
 ## Type
 
@@ -88,7 +87,7 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 | `.tag` | Pill outline (sizes, "Women", "Also in" items) |
 | `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current`. With `.chip-on-olive` (home Olive band) the selected chip is a Warm White fill with Olive text |
 | `.badge` | Lemon Soft pill in small capitals, on a photo's top-left corner |
-| `.input` | Cream field, `line-strong` border, 4px corners, 48px tall |
+| `.input` | Cream field, Sage border, 4px corners, 48px tall |
 | `.card` | Linen panel with a hairline |
 | `.photo-frame` | Empty photo slot; set the shape with `aspect-*` |
 | `.wordmark` | Header wordmark only. Don't touch |
