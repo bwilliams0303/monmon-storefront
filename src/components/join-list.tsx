@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState } from "react";
-import { joinList, type JoinListState } from "@/lib/newsletter/actions";
+import { IDLE, type ActionState } from "@/lib/forms/action-state";
+import { joinListAction } from "@/lib/newsletter/actions";
 
 /** Pages that are about an order or an account, where a sign-up band would be in the way. */
 const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders"];
@@ -30,9 +31,7 @@ export function JoinList({
   placement?: "band" | "inline";
 }) {
   const pathname = usePathname();
-  const [state, action, pending] = useActionState<JoinListState, FormData>(joinList, {
-    status: "idle",
-  });
+  const [state, action, pending] = useActionState<ActionState, FormData>(joinListAction, IDLE);
   const inline = placement === "inline";
   if (!inline && (isUnder(pathname, HIDDEN_ON) || isUnder(pathname, BAND_HIDDEN_ON))) return null;
 
@@ -54,7 +53,7 @@ export function JoinList({
           <p className="mt-2 text-on-olive-muted">{intro}</p>
         </div>
         <div className="flex-[1_1_420px]">
-          {state.status === "joined" ? (
+          {state.status === "success" ? (
             <p role="status" className="text-lead text-on-olive">
               You&apos;re on the list. We&apos;ll write when the next print is ready.
             </p>

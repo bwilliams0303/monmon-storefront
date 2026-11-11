@@ -152,8 +152,8 @@ const PUBLIC_BY_DESIGN: Record<string, string> = {
   "src/lib/cart/discount-actions.ts:removeDiscountAction": "clears the visitor's own discount cookie",
   "src/lib/checkout/actions.ts:checkoutAction": "no input; cart cookie plus the session (guests allowed); identity comes from getSession",
   "src/lib/checkout/actions.ts:finishCheckoutAction": "only acts for the session id in this browser's own pending cookie",
-  "src/lib/newsletter/actions.ts:joinList": "public sign-up form; rate limited",
-  "src/lib/support/actions.ts:sendContactMessage": "public contact form; reads no customer data",
+  "src/lib/newsletter/actions.ts:joinListAction": "public sign-up form; rate limited",
+  "src/lib/support/actions.ts:sendContactMessageAction": "public contact form; reads no customer data",
   "src/lib/auth/password-reset/actions.ts:requestPasswordResetAction": "public; emailed code, same answer for every address",
   "src/lib/auth/password-reset/actions.ts:resetPasswordAction": "public; needs the emailed code, rate limited",
 };

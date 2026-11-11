@@ -1,16 +1,13 @@
 // Pure helpers and Zod schemas for reviews (no server-only imports, so tests and client code can use them).
 import { z } from "zod";
+import { int4IdFromString } from "@/lib/ids";
 
 export const REVIEW_TITLE_MAX = 120;
 export const REVIEW_BODY_MIN = 10;
 export const REVIEW_BODY_MAX = 5000;
 export const REVIEWS_PER_PAGE = 10;
 
-const idSchema = z
-  .string()
-  .regex(/^[1-9]\d{0,9}$/)
-  .transform(Number)
-  .refine((n) => n <= 2_147_483_647);
+const idSchema = int4IdFromString();
 
 /** What a review form sends. The order that proves the purchase is never sent: the server picks it. */
 export const reviewInputSchema = z.object({

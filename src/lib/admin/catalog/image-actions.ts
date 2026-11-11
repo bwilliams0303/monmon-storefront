@@ -3,10 +3,11 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/dal";
+import { guard } from "@/lib/forms/guard";
 import { getDb, images, products } from "@/lib/db";
 import { deleteProductImage, ImageValidationError, uploadProductImage } from "@/lib/images";
 import { MAX_UPLOAD_FILE_BYTES, tooLargeMessage } from "./upload-limits";
-import { guard, productSlugFor, revalidateCatalog } from "./action-utils";
+import { refreshProduct, RELOAD_STATE } from "./action-utils";
 import { colorToVariantId, moveImage, updateImageDetails } from "./images";
 import {
   fail,
@@ -18,16 +19,6 @@ import {
   zodFailure,
   type ActionState,
 } from "./parse";
-
-const reload = fail("Something is off with this page. Please reload it.");
-
-async function refreshProduct(productId: number) {
-  const slug = await productSlugFor(productId);
-  revalidateCatalog({
-    adminPaths: ["/admin/products", `/admin/products/${productId}`],
-    productSlugs: slug ? [slug] : [],
-  });
-}
 
 const uploadSchema = z.object({
   productId: idSchema,
@@ -87,7 +78,7 @@ export async function uploadImageAction(formData: FormData): Promise<ActionState
     }
     await refreshProduct(productId);
     return ok(`Uploaded ${label}.`);
-  });
+  }, { label: "Admin action failed" });
   return result;
 }
 
@@ -98,7 +89,7 @@ export async function updateImageAction(
   await requireAdmin();
 
   const imageId = idSchema.safeParse(formData.get("imageId"));
-  if (!imageId.success) return reload;
+  if (!imageId.success) return RELOAD_STATE;
   const parsed = imageDetailsSchema.safeParse(formStrings(formData));
   if (!parsed.success) return zodFailure(parsed.error);
 
@@ -107,7 +98,7 @@ export async function updateImageAction(
     if (!result.ok) return fail(result.message);
     await refreshProduct(result.productId);
     return ok("Saved.");
-  });
+  }, { label: "Admin action failed" });
 }
 
 const moveSchema = z.object({ imageId: idSchema, direction: z.enum(["up", "down"]) });
@@ -119,14 +110,14 @@ export async function moveImageAction(
   await requireAdmin();
 
   const parsed = moveSchema.safeParse(formStrings(formData));
-  if (!parsed.success) return reload;
+  if (!parsed.success) return RELOAD_STATE;
 
   return guard(async () => {
     const result = await moveImage(getDb(), parsed.data.imageId, parsed.data.direction === "up" ? -1 : 1);
     if (!result.ok) return fail(result.message);
     await refreshProduct(result.productId);
     return ok("Moved.");
-  });
+  }, { label: "Admin action failed" });
 }
 
 export async function deleteImageAction(
@@ -136,7 +127,7 @@ export async function deleteImageAction(
   await requireAdmin();
 
   const imageId = idSchema.safeParse(formData.get("imageId"));
-  if (!imageId.success) return reload;
+  if (!imageId.success) return RELOAD_STATE;
 
   return guard(async () => {
     const [image] = await getDb()
@@ -147,5 +138,5 @@ export async function deleteImageAction(
     await deleteProductImage(imageId.data);
     await refreshProduct(image.productId);
     return ok("Photo deleted.");
-  });
+  }, { label: "Admin action failed" });
 }

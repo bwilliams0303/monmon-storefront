@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useActionState } from "react";
-import { IDLE } from "@/lib/admin/catalog/parse";
+import { IDLE } from "@/lib/forms/action-state";
 import { submitReviewAction } from "@/lib/reviews/actions";
 import { REVIEW_BODY_MAX, REVIEW_BODY_MIN, REVIEW_TITLE_MAX } from "@/lib/reviews/schemas";
 

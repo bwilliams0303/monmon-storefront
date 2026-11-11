@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkboxSchema } from "@/lib/ids";
 import { parseDollarsToCents } from "@/lib/admin/catalog/parse";
 
 /** The store runs on Mountain time: "expires on Dec 31" means the end of Dec 31 there. */
@@ -126,7 +127,7 @@ export type OfferInput = {
 /** The thank-you offer form: on/off, percent or dollars, and how many days each code lasts. */
 export const offerFormSchema = z
   .object({
-    enabled: z.preprocess((value) => value === "on" || value === "true", z.boolean()),
+    enabled: checkboxSchema,
     kind: z.enum(["percent", "amount"], { error: "Choose percent off or dollars off." }),
     value: z.string().trim(),
     validDays: z.string().trim(),

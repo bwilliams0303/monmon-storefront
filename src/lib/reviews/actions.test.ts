@@ -20,7 +20,7 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
 const submitReview = vi.fn();
 vi.mock("./service", () => ({ submitReview: (...args: unknown[]) => submitReview(...args) }));
 
-import { IDLE } from "@/lib/admin/catalog/parse";
+import { IDLE } from "@/lib/forms/action-state";
 import { REVIEW_SUBMIT_LIMIT } from "@/lib/rate-limit/limits";
 import { submitReviewAction } from "./actions";
 

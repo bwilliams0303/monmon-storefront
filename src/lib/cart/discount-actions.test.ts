@@ -32,6 +32,7 @@ vi.mock("./store", () => ({
 import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE } from "@/lib/discounts/code";
 import { DISCOUNT_SALE_MESSAGE } from "@/lib/discounts/sale";
 import { DISCOUNT_APPLY_CUSTOMER_LIMIT, DISCOUNT_APPLY_IP_LIMIT } from "@/lib/rate-limit/limits";
+import { IDLE } from "@/lib/forms/action-state";
 import { applyDiscountAction, removeDiscountAction } from "./discount-actions";
 
 const form = (code: unknown) => {
@@ -39,7 +40,7 @@ const form = (code: unknown) => {
   if (code !== undefined) data.set("code", code as string);
   return data;
 };
-const apply = (code: unknown) => applyDiscountAction({ error: null }, form(code));
+const apply = (code: unknown) => applyDiscountAction(IDLE, form(code));
 
 const good = {
   ok: true,
@@ -62,7 +63,7 @@ beforeEach(() => {
 describe("applyDiscountAction", () => {
   it("stores the canonical code and refreshes the cart on success", async () => {
     currentCustomerId.mockResolvedValue(42);
-    expect(await apply(" spring10 ")).toEqual({ error: null });
+    expect(await apply(" spring10 ")).toEqual({ status: "success", message: "" });
     // The cart's lines go along, so an all-sale cart can be refused.
     expect(validateDiscountCode).toHaveBeenCalledWith({ marker: "db" }, "spring10", {
       customerId: 42,
@@ -77,7 +78,7 @@ describe("applyDiscountAction", () => {
 
   it.each([undefined, "", "   "])("asks for a code when given %j, without spending an attempt", async (value) => {
     const state = await apply(value);
-    expect(state.error).toBe("Enter a code.");
+    expect(state.message).toBe("Enter a code.");
     expect(consumeRateLimit).not.toHaveBeenCalled();
     expect(validateDiscountCode).not.toHaveBeenCalled();
   });
@@ -85,7 +86,7 @@ describe("applyDiscountAction", () => {
   it("answers any refused code with the one generic message and stores nothing", async () => {
     validateDiscountCode.mockResolvedValue({ ok: false, reason: "invalid", message: DISCOUNT_INVALID_MESSAGE });
     const state = await apply("nope");
-    expect(state).toEqual({ error: DISCOUNT_INVALID_MESSAGE, signIn: false, code: "nope" });
+    expect(state).toEqual({ status: "error", message: DISCOUNT_INVALID_MESSAGE, signIn: false, code: "nope" });
     expect(writeDiscountCode).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -93,7 +94,7 @@ describe("applyDiscountAction", () => {
   it("says why when the cart is all sale items, stores nothing and still counts the attempt", async () => {
     validateDiscountCode.mockResolvedValue({ ok: false, reason: "sale", message: DISCOUNT_SALE_MESSAGE });
     const state = await apply("SPRING10");
-    expect(state).toEqual({ error: DISCOUNT_SALE_MESSAGE, signIn: false, code: "SPRING10" });
+    expect(state).toEqual({ status: "error", message: DISCOUNT_SALE_MESSAGE, signIn: false, code: "SPRING10" });
     expect(consumeRateLimit).toHaveBeenCalledTimes(1);
     expect(writeDiscountCode).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
@@ -102,7 +103,7 @@ describe("applyDiscountAction", () => {
   it("tells a guest to sign in for a promo code, and stores nothing", async () => {
     validateDiscountCode.mockResolvedValue({ ok: false, reason: "sign_in", message: DISCOUNT_SIGN_IN_MESSAGE });
     const state = await apply("SPRING10");
-    expect(state).toEqual({ error: DISCOUNT_SIGN_IN_MESSAGE, signIn: true, code: "SPRING10" });
+    expect(state).toEqual({ status: "error", message: DISCOUNT_SIGN_IN_MESSAGE, signIn: true, code: "SPRING10" });
     expect(writeDiscountCode).not.toHaveBeenCalled();
   });
 
@@ -130,8 +131,8 @@ describe("applyDiscountAction", () => {
     it("refuses with a friendly wait time, before looking at the code, when the IP is limited", async () => {
       consumeRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 400 });
       const state = await apply("SPRING10");
-      expect(state.error).toMatch(/too many tries/i);
-      expect(state.error).toMatch(/7 minutes/);
+      expect(state.message).toMatch(/too many tries/i);
+      expect(state.message).toMatch(/7 minutes/);
       expect(validateDiscountCode).not.toHaveBeenCalled();
       expect(writeDiscountCode).not.toHaveBeenCalled();
     });
@@ -142,8 +143,8 @@ describe("applyDiscountAction", () => {
         .mockResolvedValueOnce({ allowed: true })
         .mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 30 });
       const state = await apply("SPRING10");
-      expect(state.error).toMatch(/too many tries/i);
-      expect(state.error).toMatch(/a minute/);
+      expect(state.message).toMatch(/too many tries/i);
+      expect(state.message).toMatch(/a minute/);
       expect(validateDiscountCode).not.toHaveBeenCalled();
     });
 
@@ -155,8 +156,8 @@ describe("applyDiscountAction", () => {
       );
       validateDiscountCode.mockResolvedValue({ ok: false, reason: "invalid", message: DISCOUNT_INVALID_MESSAGE });
 
-      for (let i = 0; i < 10; i++) expect((await apply(`guess${i}`)).error).toBe(DISCOUNT_INVALID_MESSAGE);
-      expect((await apply("guess10")).error).toMatch(/too many tries/i);
+      for (let i = 0; i < 10; i++) expect((await apply(`guess${i}`)).message).toBe(DISCOUNT_INVALID_MESSAGE);
+      expect((await apply("guess10")).message).toMatch(/too many tries/i);
       expect(validateDiscountCode).toHaveBeenCalledTimes(10);
     });
   });

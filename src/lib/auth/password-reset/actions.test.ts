@@ -28,7 +28,8 @@ vi.mock("./service", () => ({
 import { PASSWORD_RESET_IP_LIMIT, PASSWORD_RESET_SUBMIT_IP_LIMIT } from "@/lib/rate-limit/limits";
 import { requestPasswordResetAction, resetPasswordAction } from "./actions";
 import { CODE_LENGTH } from "./code";
-import { IDLE, INVALID_CODE_MESSAGE, REQUEST_SENT_MESSAGE } from "./state";
+import { PASSWORD_RULES } from "./schemas";
+import { IDLE, INVALID_CODE_MESSAGE, REQUEST_SENT_MESSAGE, UNAVAILABLE_MESSAGE } from "./state";
 
 function form(email: string) {
   const data = new FormData();
@@ -58,14 +59,14 @@ describe("requestPasswordResetAction per-IP limit", () => {
       PASSWORD_RESET_IP_LIMIT,
     );
     expect(requestPasswordReset).toHaveBeenCalledTimes(1);
-    expect(state).toEqual({ status: "sent", message: REQUEST_SENT_MESSAGE, email: "a@example.test" });
+    expect(state).toEqual({ status: "success", message: REQUEST_SENT_MESSAGE, email: "a@example.test" });
   });
 
   it("keeps the same generic response, and does no lookup or email, when limited", async () => {
     consumeRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 3000 });
     const state = await run("a@example.test");
     expect(requestPasswordReset).not.toHaveBeenCalled();
-    expect(state).toEqual({ status: "sent", message: REQUEST_SENT_MESSAGE, email: "a@example.test" });
+    expect(state).toEqual({ status: "success", message: REQUEST_SENT_MESSAGE, email: "a@example.test" });
   });
 
   it("does not spend an attempt on an invalid email", async () => {
@@ -78,7 +79,7 @@ describe("requestPasswordResetAction per-IP limit", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     consumeRateLimit.mockRejectedValue(new Error("db down"));
     const state = await run("a@example.test");
-    expect(state.status).toBe("sent");
+    expect(state.status).toBe("success");
     expect(requestPasswordReset).not.toHaveBeenCalled();
   });
 });
@@ -119,5 +120,40 @@ describe("resetPasswordAction per-IP limit", () => {
     const state = await resetPasswordAction(IDLE, resetForm({ code: "" }));
     expect(state.status).toBe("error");
     expect(consumeRateLimit).not.toHaveBeenCalled();
+  });
+});
+
+describe("result shapes the forms render", () => {
+  it("forgot form: an invalid email comes back as a field error and echoes what was typed", async () => {
+    const state = await run("not-an-email");
+    expect(state.status).toBe("error");
+    expect(state.fieldErrors?.email).toBeTruthy();
+    expect(state.message).toBe("");
+    expect(state.email).toBe("not-an-email");
+  });
+
+  it("reset form: a weak password comes back as the password rule on the password field", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    resetPassword.mockResolvedValue({ ok: false, reason: "password_policy" });
+    const state = await resetPasswordAction(IDLE, resetForm());
+    expect(state.status).toBe("error");
+    expect(state.fieldErrors).toEqual({ password: PASSWORD_RULES });
+    expect(state.message).toBe("");
+    expect(state.email).toBe("a@example.test");
+  });
+
+  it("reset form: any other failure says the reset is unavailable", async () => {
+    consumeRateLimit.mockResolvedValue({ allowed: true });
+    resetPassword.mockResolvedValue({ ok: false, reason: "unavailable" });
+    const state = await resetPasswordAction(IDLE, resetForm());
+    expect(state.status).toBe("error");
+    expect(state.message).toBe(UNAVAILABLE_MESSAGE);
+    expect(state.fieldErrors).toBeUndefined();
+  });
+
+  it("reset form: an invalid form comes back as field errors with no banner message", async () => {
+    const state = await resetPasswordAction(IDLE, resetForm({ code: "" }));
+    expect(state.fieldErrors?.code).toBeTruthy();
+    expect(state.message).toBe("");
   });
 });

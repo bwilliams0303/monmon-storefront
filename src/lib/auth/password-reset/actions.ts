@@ -6,6 +6,7 @@ import type { z } from "zod";
 import { getDb } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
+import { fail, ok } from "@/lib/forms/action-state";
 import { consumeRateLimit, waitText } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/rate-limit/client-ip";
 import { PASSWORD_RESET_IP_LIMIT, PASSWORD_RESET_SUBMIT_IP_LIMIT } from "@/lib/rate-limit/limits";
@@ -55,7 +56,7 @@ export async function requestPasswordResetAction(_prev: FormState, formData: For
   const started = Date.now();
   const parsed = forgotSchema.safeParse({ email: formData.get("email") });
   if (!parsed.success) {
-    return { status: "error", fieldErrors: fieldErrors(parsed.error), email: String(formData.get("email") ?? "") };
+    return { ...fail("", fieldErrors(parsed.error)), email: String(formData.get("email") ?? "") };
   }
 
   try {
@@ -70,7 +71,7 @@ export async function requestPasswordResetAction(_prev: FormState, formData: For
 
   const wait = MIN_REQUEST_MS - (Date.now() - started);
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-  return { status: "sent", message: REQUEST_SENT_MESSAGE, email: parsed.data.email };
+  return { ...ok(REQUEST_SENT_MESSAGE), email: parsed.data.email };
 }
 
 /** Reset form: checks the code, sets the new password, then sends the person to sign in. */
@@ -83,7 +84,7 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
     confirm: formData.get("confirm"),
   });
   if (!parsed.success) {
-    return { status: "error", fieldErrors: fieldErrors(parsed.error), email: rawEmail };
+    return { ...fail("", fieldErrors(parsed.error)), email: rawEmail };
   }
 
   let result;
@@ -96,24 +97,23 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
     );
     if (!limit.allowed) {
       return {
-        status: "error",
-        message: `Too many attempts. Please try again in ${waitText(limit.retryAfterSeconds)}.`,
+        ...fail(`Too many attempts. Please try again in ${waitText(limit.retryAfterSeconds)}.`),
         email: parsed.data.email,
       };
     }
     result = await resetPassword(deps(), parsed.data);
   } catch (error) {
     reportError(error, { label: "[password-reset] reset failed" });
-    return { status: "error", message: UNAVAILABLE_MESSAGE, email: parsed.data.email };
+    return { ...fail(UNAVAILABLE_MESSAGE), email: parsed.data.email };
   }
 
   if (result.ok) redirect("/auth/login?reset=success");
   switch (result.reason) {
     case "invalid_code":
-      return { status: "error", message: INVALID_CODE_MESSAGE, email: parsed.data.email };
+      return { ...fail(INVALID_CODE_MESSAGE), email: parsed.data.email };
     case "password_policy":
-      return { status: "error", fieldErrors: { password: PASSWORD_RULES }, email: parsed.data.email };
+      return { ...fail("", { password: PASSWORD_RULES }), email: parsed.data.email };
     default:
-      return { status: "error", message: UNAVAILABLE_MESSAGE, email: parsed.data.email };
+      return { ...fail(UNAVAILABLE_MESSAGE), email: parsed.data.email };
   }
 }

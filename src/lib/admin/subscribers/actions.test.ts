@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireAdmin: vi.fn(), unsubscribe: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireAdmin: vi.fn(), unsubscribe: vi.fn(), reportError: vi.fn() }));
+vi.mock("@/lib/monitoring", () => ({ reportError: mocks.reportError }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/dal", () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
@@ -18,6 +19,7 @@ function form(email: string) {
 beforeEach(() => {
   mocks.requireAdmin.mockReset().mockResolvedValue(undefined);
   mocks.unsubscribe.mockReset().mockResolvedValue("sent");
+  mocks.reportError.mockReset();
 });
 
 describe("removeSubscriberAction", () => {
@@ -49,5 +51,17 @@ describe("removeSubscriberAction", () => {
   it("shows a plain error when Klaviyo refuses it", async () => {
     mocks.unsubscribe.mockResolvedValue("rejected");
     expect((await removeSubscriberAction(idle, form("a@example.test"))).status).toBe("error");
+  });
+
+  it("reports the error and returns the fallback when the unsubscribe throws", async () => {
+    const boom = new Error("boom");
+    mocks.unsubscribe.mockRejectedValue(boom);
+    const state = await removeSubscriberAction(idle, form("a@example.test"));
+    expect(state).toEqual({
+      status: "error",
+      message: "Something went wrong on our side. Nothing was changed. Please try again.",
+    });
+    expect(mocks.reportError).toHaveBeenCalledTimes(1);
+    expect(mocks.reportError).toHaveBeenCalledWith(boom, { label: "Removing a newsletter subscriber failed" });
   });
 });

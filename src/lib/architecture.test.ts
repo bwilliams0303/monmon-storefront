@@ -406,11 +406,7 @@ describe("R6: the admin folder is private to the admin screens", () => {
   const ADMIN_AREAS = ["src/lib/admin/", "src/app/admin/", "src/components/admin/"];
 
   // Customer-facing code that reaches into src/lib/admin today. Each should move or split.
-  const ADMIN_IMPORTERS: Record<string, string> = {
-    "src/lib/reviews/actions.ts": "the customer review action reuses an admin helper",
-    "src/lib/returns/actions.ts": "the returns actions module holds both customer and admin actions",
-    "src/components/reviews/review-form.tsx": "the customer review form reuses an admin helper",
-  };
+  const ADMIN_IMPORTERS: Record<string, string> = {};
 
   // "use server" modules that call requireAdmin but live outside src/lib/admin.
   const ADMIN_ACTIONS_OUTSIDE: Record<string, string> = {

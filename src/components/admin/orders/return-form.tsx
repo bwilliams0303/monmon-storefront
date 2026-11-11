@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "@/components/admin/catalog/styles";
-import type { AdminActionState } from "@/lib/admin/orders/actions";
+import { IDLE, type ActionState } from "@/lib/forms/action-state";
 import { formatPrice } from "@/lib/catalog/format";
 import {
   ReturnAmountError,
@@ -18,8 +18,6 @@ import {
   type ReturnReason,
   type ReturnResolution,
 } from "@/lib/returns/reasons";
-
-const initial: AdminActionState = { error: null, message: null };
 
 export type ReturnFormLine = {
   id: number;
@@ -46,7 +44,7 @@ export function ReturnForm(props: ReturnFormProps) {
 }
 
 type ReturnFormProps = {
-  action: (state: AdminActionState, formData: FormData) => Promise<AdminActionState>;
+  action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   orderId: number;
   /** Made fresh each time the page renders, so a double submit is recognised as one return. */
   requestId: string;
@@ -68,7 +66,7 @@ function ReturnFormSteps({
   customerEmail,
   onAnother,
 }: ReturnFormProps & { onAnother: () => void }) {
-  const [state, formAction, pending] = useActionState(action, initial);
+  const [state, formAction, pending] = useActionState(action, IDLE);
   const [step, setStep] = useState<"fill" | "review">("fill");
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [reason, setReason] = useState<ReturnReason>("changed_mind");
@@ -145,7 +143,7 @@ function ReturnFormSteps({
     })
     .join(", ");
 
-  if (state.message) {
+  if (state.status === "success") {
     return (
       <div className="mt-3">
         <p role="status" className="text-sm font-medium text-green-800">
@@ -358,10 +356,10 @@ function ReturnFormSteps({
       ) : null}
 
       <p
-        role={state.error ? "alert" : "status"}
-        className={`mt-2 text-sm font-medium ${state.error ? "text-red-700" : "text-green-800"}`}
+        role={state.status === "error" ? "alert" : "status"}
+        className={`mt-2 text-sm font-medium ${state.status === "error" ? "text-red-700" : "text-green-800"}`}
       >
-        {state.error ?? state.message}
+        {state.message}
       </p>
     </form>
   );
