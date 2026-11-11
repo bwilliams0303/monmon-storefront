@@ -6,7 +6,8 @@ import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
 import { listCustomerStoreCredit } from "@/lib/returns/credit";
-import { formatOrderDate, orderStatusLabel } from "./format";
+import { formatOrderDate } from "@/lib/orders/display";
+import { customerStatusLabel } from "@/lib/orders/status";
 
 export const metadata: Metadata = {
   title: "Your account",
@@ -84,7 +85,7 @@ export default async function AccountPage() {
                 >
                   <span className="text-moss">{orderNumber(order)}</span>
                   <span className="text-small text-stone">{formatOrderDate(order.createdAt)}</span>
-                  <span className="tag col-span-2 justify-self-start sm:col-span-1">{orderStatusLabel(order)}</span>
+                  <span className="tag col-span-2 justify-self-start sm:col-span-1">{customerStatusLabel(order)}</span>
                   <span className="text-small text-moss">{formatPrice(order.totalCents)}</span>
                 </Link>
               </li>

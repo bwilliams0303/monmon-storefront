@@ -1,9 +1,8 @@
-import { formatOrderDate } from "@/app/account/format";
+import { formatOrderDate, safeHttpUrl } from "@/lib/orders/display";
 import { ActionForm } from "@/components/admin/orders/action-form";
 import { ReturnForm } from "@/components/admin/orders/return-form";
 import { formatPrice } from "@/lib/catalog/format";
 import type { Order, OrderItem, ReturnLabel } from "@/lib/db";
-import { safeHttpUrl } from "@/lib/orders/display";
 import {
   emailReturnLabelAction,
   finishReturnAction,

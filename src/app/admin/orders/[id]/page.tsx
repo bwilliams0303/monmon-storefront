@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatOrderDate } from "@/app/account/format";
 import { ActionForm } from "@/components/admin/orders/action-form";
 import { ReturnsSection } from "@/components/admin/orders/returns-section";
 import {
@@ -17,7 +16,7 @@ import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { orderNumber } from "@/lib/email/templates";
-import { addressLines, safeHttpUrl, totalsRows } from "@/lib/orders/display";
+import { addressLines, formatOrderDate, safeHttpUrl, totalsRows } from "@/lib/orders/display";
 import { effectivePackage } from "@/lib/orders/package";
 import {
   FULFILLMENT_STATUS_LABELS,

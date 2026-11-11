@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatOrderDate } from "@/app/account/format";
+import { formatOrderDate } from "@/lib/orders/display";
 import { OrdersTable } from "@/components/admin/orders/list/orders-table";
 import type { ListRow, PresetOption } from "@/components/admin/orders/list/helpers";
 import { listOrders } from "@/lib/admin/orders/queries";
