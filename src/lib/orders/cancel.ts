@@ -2,7 +2,8 @@ import "server-only";
 import { reportError } from "@/lib/monitoring";
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { formatPrice } from "@/lib/catalog/format";
-import { orderItems, orders, variants, type Db, type Order } from "@/lib/db";
+import { restockVariants } from "@/lib/catalog/stock";
+import { orderItems, orders, type Db, type Order } from "@/lib/db";
 import { deactivateUnusedCodesForOrder, type OneTimeStripe } from "@/lib/discounts/one-time";
 import type { SendEmail } from "@/lib/email";
 import { orderCanceledEmail } from "@/lib/email/templates";
@@ -275,18 +276,7 @@ export async function completeCancel(
       .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
       .from(orderItems)
       .where(eq(orderItems.orderId, orderId));
-    const restock = new Map<number, number>();
-    for (const line of lines) {
-      if (line.variantId !== null) {
-        restock.set(line.variantId, (restock.get(line.variantId) ?? 0) + line.quantity);
-      }
-    }
-    for (const [variantId, quantity] of [...restock].sort((a, b) => a[0] - b[0])) {
-      await tx
-        .update(variants)
-        .set({ stock: sql`${variants.stock} + ${quantity}` })
-        .where(eq(variants.id, variantId));
-    }
+    await restockVariants(tx, lines);
   });
 
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
