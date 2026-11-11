@@ -17,7 +17,7 @@ import { readCart, readDiscountCode, readFreeBandanaVariant } from "@/lib/cart/s
 import { formatPrice } from "@/lib/catalog/format";
 import { AUDIENCES } from "@/lib/catalog/shop";
 import { checkoutAllowedFor } from "@/lib/checkout/access";
-import { freeShippingMessage } from "@/lib/checkout/free-shipping";
+import { freeShippingMessage, qualifiesForFreeShipping } from "@/lib/checkout/free-shipping";
 import { getDb } from "@/lib/db";
 import { discountDisplay } from "@/lib/discounts/display";
 import {
@@ -152,7 +152,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
   // Free shipping counts the items total AFTER the discount code and before tax (see free-shipping.ts).
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
   const itemsAfterDiscount = itemsTotalAfterCode(discountLines, discount?.terms);
-  const shipsFree = itemsAfterDiscount >= threshold;
+  const shipsFree = qualifiesForFreeShipping(itemsAfterDiscount);
   const progress = Math.max(0, Math.min(100, Math.round((itemsAfterDiscount / threshold) * 100)));
 
   return (

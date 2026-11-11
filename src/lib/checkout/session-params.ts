@@ -4,6 +4,7 @@ import { freeLineDescription } from "@/lib/cart/free-bandana";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
 import { itemsTotalAfterCode, type DiscountTerms } from "@/lib/discounts/sale";
+import { qualifiesForFreeShipping } from "@/lib/checkout/free-shipping";
 import { christmasShippingNotice } from "@/lib/holiday-shipping";
 import type { ShippingService } from "@/lib/shipping/service";
 import { STORE_CONFIG, STRIPE_MIN_SESSION_MINUTES } from "@/lib/store-config";
@@ -85,7 +86,7 @@ function shippingOption(service: ShippingService, displayName: string, amountCen
  * shopper types an address; the label service is matched when the label is bought.
  */
 export function buildShippingOptions(itemsTotalAfterDiscountCents: number): ShippingOption[] {
-  const free = itemsTotalAfterDiscountCents >= STORE_CONFIG.freeShippingThresholdCents;
+  const free = qualifiesForFreeShipping(itemsTotalAfterDiscountCents);
   return [
     free
       ? shippingOption("standard", "Free standard shipping", 0)
