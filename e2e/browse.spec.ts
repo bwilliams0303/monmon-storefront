@@ -62,3 +62,28 @@ test("the Size guide link opens the women's chart in a dialog", async ({ page })
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+// A size chart is wider than a phone: its first column stays put and a line says to swipe.
+test.describe("size chart on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the dialog chart has square-ish corners, a sticky size column and a swipe cue", async ({ page }) => {
+    await page.goto("/products/pocket-tee");
+    await page.getByRole("button", { name: "Size guide" }).click();
+    const dialog = page.getByRole("dialog", { name: "Size guide: Women" });
+    await expect(dialog.getByText("Swipe for more sizes.")).toBeVisible();
+    expect(await dialog.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("4px");
+    const box = dialog.locator("table").locator("xpath=..");
+    expect(await box.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("4px");
+    expect(
+      await dialog.locator("tbody th").first().evaluate((el) => getComputedStyle(el).position),
+    ).toBe("sticky");
+  });
+
+  test("the help page chart shows the swipe cue on a phone and not on a desktop", async ({ page }) => {
+    await page.goto("/help/size-guide");
+    await expect(page.getByText("Swipe for more sizes.").first()).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await expect(page.getByText("Swipe for more sizes.").first()).toBeHidden();
+  });
+});

@@ -27,7 +27,7 @@ export function SizeGuideDialog({ chartKey }: { chartKey: SizeChartKey }) {
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
-        className="m-auto w-[min(44rem,calc(100vw-2rem))] max-w-none rounded-lg bg-warm-white p-0 text-moss backdrop:bg-black/40"
+        className="m-auto w-[min(44rem,calc(100vw-2rem))] max-w-none rounded bg-warm-white p-0 text-moss backdrop:bg-black/40"
       >
         <div className="max-h-[calc(100svh-2rem)] overflow-y-auto p-5 sm:p-8">
           <div className="flex items-start justify-between gap-4">
