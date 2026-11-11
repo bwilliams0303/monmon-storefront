@@ -69,6 +69,7 @@ async function appliedDiscount(
       view: {
         code: check.discount.code,
         ...discountDisplay(check.discount, reachedSubtotal, {
+          kind: check.discount.kind,
           saleItemsLeftOut: reachesSomeLines(lines, check.discount.kind),
         }),
         problem: null,
