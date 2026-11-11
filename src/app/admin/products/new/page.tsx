@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
-import { asc } from "drizzle-orm";
 import Link from "next/link";
 import { ActionForm, Field, SubmitButton } from "@/components/admin/catalog/action-form";
 import { NameSlugFields } from "@/components/admin/catalog/name-slug-fields";
 import { PrintCutFields } from "@/components/admin/catalog/print-cut-fields";
 import { cardClass, inputClass, linkClass } from "@/components/admin/catalog/styles";
 import { createProductAction } from "@/lib/admin/catalog/product-actions";
+import { listCollectionOptions } from "@/lib/admin/catalog/collections";
 import { requireAdmin } from "@/lib/auth/dal";
-import { getDb, collections, DEFAULT_STRIPE_TAX_CODE } from "@/lib/db";
+import { getDb, DEFAULT_STRIPE_TAX_CODE } from "@/lib/db";
 
 export const metadata: Metadata = { title: "New product" };
 
 export default async function NewProductPage() {
   await requireAdmin("/admin/products/new");
-  const allCollections = await getDb()
-    .select({ id: collections.id, name: collections.name, kind: collections.kind })
-    .from(collections)
-    .orderBy(asc(collections.name));
+  const allCollections = await listCollectionOptions(getDb());
   const otherGroups = allCollections.filter((c) => c.kind === "other");
 
   return (
