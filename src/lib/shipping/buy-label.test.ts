@@ -4,7 +4,7 @@ import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/li
 import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/orders/status";
 import { LABEL_UNCERTAIN_REASON_PREFIX, buyLabel, resendShippedEmail } from "./buy-label";
-import { ShippoError, ShippoUnknownOutcomeError, type ShippoClient, type ShippoPurchase } from "./shippo";
+import { ShippoError, ShippoUnknownOutcomeError, createShippoClient, type ShippoClient, type ShippoPurchase } from "./shippo";
 import type { ShippoRate } from "./rates";
 
 const RATES: ShippoRate[] = [
@@ -305,6 +305,48 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     await testDb.update(orders).set({ needsAttention: false }).where(eq(orders.id, order.id));
     expect((await buyLabel(order.id, preset.id, retry.deps)).ok).toBe(true);
     expect(retry.shippo.buyLabel).toHaveBeenCalledTimes(1);
+  });
+
+  it("flags the order, not 'Nothing was charged', when Shippo's purchase reply cannot be read", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const base = setup();
+    const fetchFn = async (url: string | URL | Request) =>
+      String(url).includes("/transactions/")
+        ? new Response("<html", { status: 200 })
+        : new Response(
+            JSON.stringify({
+              rates: [
+                { object_id: "rate_ga", provider: "USPS", servicelevel: { name: "Ground Advantage", token: "usps_ground_advantage" }, amount: "5.50" },
+              ],
+            }),
+            { status: 200 },
+          );
+    const shippo = createShippoClient("shippo_test_abc", fetchFn as unknown as typeof fetch);
+
+    const result = await buyLabel(order.id, preset.id, { ...base.deps, shippo });
+
+    const error = result.ok ? "" : result.error;
+    expect(error).toMatch(/Do not click Buy label again/);
+    expect(error).not.toContain("Nothing was charged");
+    const saved = await reload(order.id);
+    expect(saved.needsAttention).toBe(true);
+    expect(saved.attentionReason).toContain(LABEL_UNCERTAIN_REASON_PREFIX);
+  });
+
+  it("releases the claim and shows a message when the rates reply cannot be read", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const base = setup();
+    const shippo = createShippoClient(
+      "shippo_test_abc",
+      (async () => new Response("<html", { status: 200 })) as unknown as typeof fetch,
+    );
+
+    const result = await buyLabel(order.id, preset.id, { ...base.deps, shippo });
+
+    expect(result.ok ? "" : result.error).toMatch(/Nothing was saved/);
+    expect(await reload(order.id)).toMatchObject({ labelClaimedAt: null });
   });
 
   it("keeps an earlier attention reason when it flags an uncertain purchase", async () => {

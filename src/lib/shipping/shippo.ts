@@ -115,7 +115,16 @@ export function createShippoClient(token: string, fetchFn: typeof fetch = fetch)
     } catch {
       throw new ShippoUnknownOutcomeError("Could not reach Shippo. Check the connection and try again.");
     }
-    const json = (await response.json().catch(() => ({}))) as Json;
+    // An error reply may have no usable body (the status is what matters), but a 2xx we cannot read
+    // may still mean the call took effect: for a purchase that is an unknown outcome.
+    let parsed: unknown = null;
+    let readable = true;
+    try {
+      parsed = await response.json();
+    } catch {
+      readable = false;
+    }
+    const json = (parsed && typeof parsed === "object" ? parsed : {}) as Json;
     if (response.status >= 500) {
       throw new ShippoUnknownOutcomeError(`Shippo had a problem and returned an error (${response.status}).`);
     }
@@ -127,6 +136,7 @@ export function createShippoClient(token: string, fetchFn: typeof fetch = fetch)
           : `Shippo returned an error (${response.status}). ${detail}`.trim(),
       );
     }
+    if (!readable) throw new ShippoUnknownOutcomeError("Shippo's reply could not be read.");
     return json;
   }
 
@@ -161,13 +171,16 @@ export function createShippoClient(token: string, fetchFn: typeof fetch = fetch)
       return toRate(await request(`/rates/${encodeURIComponent(rateId)}`));
     },
     async buyLabel(rateId, metadata) {
-      return toPurchase(
-        await request(
-          "/transactions/",
-          { rate: rateId, label_file_type: "PDF_4x6", async: false, metadata },
-          PURCHASE_TIMEOUT_MS,
-        ),
+      const reply = await request(
+        "/transactions/",
+        { rate: rateId, label_file_type: "PDF_4x6", async: false, metadata },
+        PURCHASE_TIMEOUT_MS,
       );
+      // A reply with no transaction id or status does not say whether a label was bought.
+      if (!reply.object_id || typeof reply.status !== "string") {
+        throw new ShippoUnknownOutcomeError("Shippo's reply could not be read.");
+      }
+      return toPurchase(reply);
     },
     async getTransaction(transactionId) {
       return toPurchase(await request(`/transactions/${encodeURIComponent(transactionId)}`));

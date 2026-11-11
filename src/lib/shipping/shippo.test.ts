@@ -139,6 +139,27 @@ describe("Shippo client", () => {
     expect(error).not.toBeInstanceOf(ShippoUnknownOutcomeError);
   });
 
+  it("treats an unreadable 2xx reply, or a purchase reply with no id or status, as an unknown outcome", async () => {
+    const html = createShippoClient(
+      "shippo_test_abc",
+      (async () => new Response("<html", { status: 200 })) as unknown as typeof fetch,
+    );
+    await expect(html.buyLabel("r1", "MM-1")).rejects.toBeInstanceOf(ShippoUnknownOutcomeError);
+    await expect(html.getTransaction("tx1")).rejects.toBeInstanceOf(ShippoUnknownOutcomeError);
+
+    const empty = createShippoClient(
+      "shippo_test_abc",
+      (async () => jsonResponse({})) as unknown as typeof fetch,
+    );
+    await expect(empty.buyLabel("r1", "MM-1")).rejects.toBeInstanceOf(ShippoUnknownOutcomeError);
+
+    const noStatus = createShippoClient(
+      "shippo_test_abc",
+      (async () => jsonResponse({ object_id: "tx1" })) as unknown as typeof fetch,
+    );
+    await expect(noStatus.buyLabel("r1", "MM-1")).rejects.toBeInstanceOf(ShippoUnknownOutcomeError);
+  });
+
   it("aborts every call before the 45 s server timeout: the purchase after 20 s, the rest after 10 s", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     try {
