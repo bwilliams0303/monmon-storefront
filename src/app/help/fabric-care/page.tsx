@@ -21,7 +21,7 @@ export default function FabricCarePage() {
     <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <section className="flex max-w-[760px] flex-col gap-4">
         <p className="label-caps">Fabric &amp; care</p>
-        <h1 className="heading-serif text-[40px] sm:text-[52px]">Made to feel good, every night.</h1>
+        <h1 className="heading-serif page-title">Made to feel good, every night.</h1>
         <p className="text-body text-moss">
           We chose our fabric for one reason: how it feels when you finally lie down at the end of the day.
         </p>
@@ -74,7 +74,7 @@ export default function FabricCarePage() {
       <div className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-3">
         <p className="text-body text-stone">
           Not sure which size?{" "}
-          <Link href="/help/size-guide" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+          <Link href="/help/size-guide" className="link-inline">
             See our size guide
           </Link>
         </p>

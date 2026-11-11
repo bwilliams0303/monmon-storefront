@@ -5,8 +5,6 @@ import { useActionState } from "react";
 import { requestPasswordResetAction } from "@/lib/auth/password-reset/actions";
 import { IDLE } from "@/lib/auth/password-reset/state";
 
-const linkClass = "text-olive underline underline-offset-2 hover:text-olive-deep";
-
 export function ForgotForm() {
   const [state, formAction, pending] = useActionState(requestPasswordResetAction, IDLE);
 
@@ -28,7 +26,7 @@ export function ForgotForm() {
           className="input w-full"
         />
         {state.fieldErrors?.email ? (
-          <p id="email-error" role="alert" className="border-l-2 border-moss pl-3 text-small text-moss">
+          <p id="email-error" role="alert" className="field-error">
             {state.fieldErrors.email}
           </p>
         ) : null}
@@ -42,7 +40,7 @@ export function ForgotForm() {
         {state.status === "success" ? (
           <p className="border-l-2 border-sage bg-oat p-4 text-small text-moss">
             {state.message}{" "}
-            <Link href="/auth/reset" className={linkClass}>
+            <Link href="/auth/reset" className="link-inline">
               Enter your code
             </Link>
           </p>
@@ -50,7 +48,7 @@ export function ForgotForm() {
       </div>
 
       <p className="text-small text-stone">
-        <Link href="/auth/login" className={`${linkClass} inline-flex min-h-11 items-center`}>
+        <Link href="/auth/login" className="link-inline inline-flex min-h-11 items-center">
           Back to sign in
         </Link>
       </p>

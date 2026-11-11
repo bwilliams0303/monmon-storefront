@@ -109,7 +109,7 @@ export function ReviewForm({ productId, existing }: Props) {
 
       <p id="review-public-note" className="text-small text-stone">
         Your review and your first name will be shown publicly on this page. See our{" "}
-        <Link href="/policies/terms#reviews" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+        <Link href="/policies/terms#reviews" className="link-inline-loose">
           review guidelines
         </Link>
         .

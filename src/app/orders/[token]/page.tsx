@@ -19,8 +19,6 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-const linkClass = "text-olive underline underline-offset-2 hover:text-olive-deep";
-
 export default async function OrderLinkPage(props: PageProps<"/orders/[token]">) {
   const { token } = await props.params;
   const db = getDb();
@@ -53,7 +51,7 @@ export default async function OrderLinkPage(props: PageProps<"/orders/[token]">)
       ) : null}
       <p className="card mt-6 text-small text-moss">
         You don&apos;t need an account for this order.{" "}
-        <Link href={`/auth/login?returnTo=${encodeURIComponent("/account")}`} className={linkClass}>
+        <Link href={`/auth/login?returnTo=${encodeURIComponent("/account")}`} className="link-inline">
           Sign in or create an account
         </Link>{" "}
         with {order.email} to keep your future orders together.

@@ -42,7 +42,7 @@ export default function AboutPage() {
         />
         <div className="flex flex-[1_1_420px] flex-col gap-4">
           <p className="label-caps">Our story</p>
-          <h1 className="heading-serif text-[40px] sm:text-[52px]">It started with our daughter.</h1>
+          <h1 className="heading-serif page-title">It started with our daughter.</h1>
           <p className="text-body text-moss">She&apos;s the little lemon in our logo.</p>
           <p className="text-body text-stone">
             I wanted her to grow up with slow mornings, soft pajamas and the quiet beauty of the Asian design I grew up
@@ -93,7 +93,7 @@ export default function AboutPage() {
             Shop all
           </Link>
           <p className="text-body text-stone">
-            Questions? <Link href="/contact" className="text-olive underline underline-offset-2 hover:text-olive-deep">Contact us</Link>.
+            Questions? <Link href="/contact" className="link-inline">Contact us</Link>.
           </p>
         </div>
       </section>

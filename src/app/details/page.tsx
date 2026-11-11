@@ -174,7 +174,7 @@ export default function DetailsPage() {
         <p className={`mt-6 max-w-[30em] text-lead ${WARM_WHITE.body}`}>{romper.text}</p>
         <p className={`mt-4 max-w-[30em] text-body ${WARM_WHITE.muted}`}>
           {romper.fit}{" "}
-          <Link href="/help/size-guide" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+          <Link href="/help/size-guide" className="link-inline">
             {romper.fitLink}
           </Link>
         </p>

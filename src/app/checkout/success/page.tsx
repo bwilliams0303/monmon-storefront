@@ -40,13 +40,13 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
     return (
       <div className="container-page py-10 sm:py-16">
         <div className="mx-auto max-w-xl py-8 text-center sm:py-16">
-          <h1 className="heading-serif text-[40px] sm:text-[52px]">
+          <h1 className="heading-serif page-title">
             We couldn&apos;t find that order
           </h1>
           <p className="mt-4 text-stone">
             If you just paid, check your email for a confirmation. Otherwise your cart is
             still waiting for you. Need help?{" "}
-            <Link href="/contact" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+            <Link href="/contact" className="link-inline">
               Contact us
             </Link>
             .
@@ -72,7 +72,7 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
       <div className="mx-auto max-w-2xl">
         <CartFinish sessionId={sessionId} />
         <p className="label-caps">Order received</p>
-        <h1 className="heading-serif mt-3 text-[40px] sm:text-[52px]">
+        <h1 className="heading-serif mt-3 page-title">
           Thank you for being part of Mon Mon
         </h1>
         <p className="mt-4 text-lead text-stone">
@@ -108,7 +108,7 @@ export default async function CheckoutSuccessPage(props: PageProps<"/checkout/su
 
         <p className="mt-8 text-small text-stone">
           Need help with your order?{" "}
-          <Link href="/contact" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+          <Link href="/contact" className="link-inline">
             Contact us
           </Link>
           .

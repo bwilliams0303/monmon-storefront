@@ -11,7 +11,7 @@ export default async function AuthErrorPage(props: PageProps<"/auth/error">) {
   return (
     <div className="container-page py-16 text-center sm:py-24">
       <div className="mx-auto max-w-[440px]">
-        <h1 className="heading-serif text-[36px] sm:text-[44px]">We couldn&apos;t sign you in</h1>
+        <h1 className="heading-serif page-title-sm">We couldn&apos;t sign you in</h1>
         <p className="mt-4 text-body text-stone">
           {tooMany
             ? "There have been too many sign-in attempts from your network. Please wait 15 minutes, then try again."

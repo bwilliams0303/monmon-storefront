@@ -13,7 +13,7 @@ export default function SizeGuidePage() {
     <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <section className="flex max-w-3xl flex-col gap-4">
         <p className="label-caps">Size guide</p>
-        <h1 className="heading-serif text-[40px] sm:text-[52px]">Find the right fit for everyone.</h1>
+        <h1 className="heading-serif page-title">Find the right fit for everyone.</h1>
         <p className="text-body text-stone">
           These are garment measurements, taken from the pajamas themselves. For the best fit, lay a pair of pajamas you
           love flat and compare.
@@ -27,7 +27,7 @@ export default function SizeGuidePage() {
       <section className="mt-12 flex flex-col items-start gap-5 sm:mt-16">
         <p className="text-body text-stone">
           Wrong size? We offer{" "}
-          <Link href="/policies/returns" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+          <Link href="/policies/returns" className="link-inline-loose">
             easy exchanges for store credit
           </Link>
           .

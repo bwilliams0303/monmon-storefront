@@ -130,7 +130,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
       <div className="container-page py-10 sm:py-16">
         <div className="mx-auto max-w-md py-8 text-center sm:py-16">
           {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
-          <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif text-[40px] focus:outline-none sm:text-[52px]">Your cart is empty</h1>
+          <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif page-title focus:outline-none">Your cart is empty</h1>
           <p className="mt-4 text-stone">Add something you love and it will show up here.</p>
           <nav aria-label="Shop by who it's for" className="mt-6 flex flex-wrap justify-center gap-2">
             {AUDIENCES.map((audience) => (
@@ -167,7 +167,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
     <>
     <CartStatus itemCount={itemCount} linesKey={linesKey} />
     <div className="container-page py-10 sm:py-16">
-      <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif text-[40px] focus:outline-none sm:text-[52px]">Cart</h1>
+      <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif page-title focus:outline-none">Cart</h1>
       {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
 
       <div className="mt-8 grid gap-10 sm:mt-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
@@ -370,11 +370,11 @@ export default async function CartPage(props: PageProps<"/cart">) {
             )}
             <p className="mt-4 text-small text-stone">
               Before you pay, see our{" "}
-              <Link href="/policies/shipping" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+              <Link href="/policies/shipping" className="link-inline-loose">
                 Shipping
               </Link>{" "}
               and{" "}
-              <Link href="/policies/returns" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+              <Link href="/policies/returns" className="link-inline-loose">
                 Returns &amp; refunds
               </Link>{" "}
               policies.
