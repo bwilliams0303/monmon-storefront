@@ -24,6 +24,7 @@ import {
   type StockProblem,
 } from "./holds";
 import { buildSessionParams, discountLinesOf } from "./session-params";
+import { COUPON_METADATA } from "./stripe-metadata.ts";
 
 /** The slice of the Stripe client checkout uses (easy to fake in tests). */
 export type CheckoutStripe = {
@@ -132,7 +133,7 @@ export async function startCheckout(
             duration: "once",
             max_redemptions: 1,
             name: codeText,
-            metadata: { discountCodeId: String(discount.id) },
+            metadata: { [COUPON_METADATA.discountCodeId]: String(discount.id) },
           },
           { idempotencyKey: `checkout-${attemptId}-coupon` },
         );

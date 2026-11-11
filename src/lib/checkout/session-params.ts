@@ -7,6 +7,12 @@ import { itemsTotalAfterCode, type DiscountTerms } from "@/lib/discounts/sale";
 import { christmasShippingNotice } from "@/lib/holiday-shipping";
 import type { ShippingService } from "@/lib/shipping/service";
 import { STORE_CONFIG, STRIPE_MIN_SESSION_MINUTES } from "@/lib/store-config";
+import {
+  FLAG_ON,
+  LINE_METADATA,
+  SESSION_METADATA,
+  SHIPPING_RATE_METADATA,
+} from "./stripe-metadata.ts";
 
 /** Stripe's product tax code for shipping charges. */
 export const STRIPE_SHIPPING_TAX_CODE = "txcd_92010001";
@@ -66,7 +72,7 @@ function shippingOption(service: ShippingService, displayName: string, amountCen
         maximum: { unit: "business_day", value: days.maximum },
       },
       // The webhook reads this back (through the expanded shipping rate) to save the order's service.
-      metadata: { service },
+      metadata: { [SHIPPING_RATE_METADATA.service]: service },
     },
   };
 }
@@ -109,9 +115,9 @@ export function buildLineItems(
         // The webhook copies onSale onto the order's lines, so a return knows which lines the discount covered.
         // freeBandana marks the $0 line, so the webhook can tell it from a line that was charged nothing by mistake.
         metadata: {
-          variantId: String(item.variantId),
-          ...(item.onSale ? { onSale: "1" } : {}),
-          ...(item.free ? { freeBandana: "1" } : {}),
+          [LINE_METADATA.variantId]: String(item.variantId),
+          ...(item.onSale ? { [LINE_METADATA.onSale]: FLAG_ON } : {}),
+          ...(item.free ? { [LINE_METADATA.freeBandana]: FLAG_ON } : {}),
         },
       },
     },
@@ -192,10 +198,12 @@ export function buildSessionParams(input: {
     success_url: `${input.baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${input.baseUrl}/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,
     metadata: {
-      holdIds: input.holdIds.join(","),
-      stage: input.stage,
-      ...(input.customer ? { customerId: String(input.customer.id) } : {}),
-      ...(input.discount?.couponId ? { discountCodeId: String(input.discount.id) } : {}),
+      [SESSION_METADATA.holdIds]: input.holdIds.join(","),
+      [SESSION_METADATA.stage]: input.stage,
+      ...(input.customer ? { [SESSION_METADATA.customerId]: String(input.customer.id) } : {}),
+      ...(input.discount?.couponId
+        ? { [SESSION_METADATA.discountCodeId]: String(input.discount.id) }
+        : {}),
     },
     ...(input.customer ? { customer_email: input.customer.email } : {}),
   };
