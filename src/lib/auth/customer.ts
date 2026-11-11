@@ -34,6 +34,11 @@ export async function upsertCustomerTracked(
     .from(customers)
     .where(eq(customers.cognitoSub, session.sub));
 
+  // Every sign-in lands here: skip the write when the stored row already matches.
+  if (bySub && bySub.email === email && (session.name ?? bySub.name) === bySub.name) {
+    return { customer: bySub, created: false };
+  }
+
   if (!bySub && session.emailVerified && !adminEmails.includes(lower)) {
     const [previous] = await db
       .select({ id: customers.id })
