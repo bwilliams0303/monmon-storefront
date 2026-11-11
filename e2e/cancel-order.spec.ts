@@ -140,6 +140,17 @@ test.describe("canceling from the account", { tag: "@dev-auth" }, () => {
     await expect(page.getByRole("button", { name: /cancel/i })).toHaveCount(0);
   });
 
+  test("the All orders link sits above the order heading", async ({ page }) => {
+    test.skip(!devAuthEnabled, "Needs DEV_AUTH_USER under `next dev`.");
+    const order = await myOrder(page, 2 * 3600);
+
+    await page.goto(`/account/orders/${order.id}`);
+
+    const back = await page.getByRole("link", { name: "All orders" }).boundingBox();
+    const heading = await page.getByRole("heading", { level: 1, name: `Order MM-${order.id}` }).boundingBox();
+    expect(back && heading && back.y + back.height <= heading.y).toBe(true);
+  });
+
   test("the button disappears by itself when the hour runs out, without a reload", async ({ page }) => {
     test.skip(!devAuthEnabled, "Needs DEV_AUTH_USER under `next dev`.");
     test.setTimeout(90_000);
