@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { sendContactMessage } from "@/lib/support/actions";
+import { sendContactMessageAction } from "@/lib/support/actions";
 import {
   CLIENT_PHOTOS_TOTAL_BYTES,
   CONTACT_TOPICS,
@@ -63,7 +63,7 @@ function ContactFormBody({
     values: { ...EMPTY_VALUES, email, name, order: defaults.order, topic: defaults.topic },
     token,
   };
-  const [state, action, pending] = useActionState(sendContactMessage, initial);
+  const [state, action, pending] = useActionState(sendContactMessageAction, initial);
 
   // Photos live in React state so they survive a failed send (the browser clears file inputs when
   // a form action finishes). The real file input is kept in step with the list.
