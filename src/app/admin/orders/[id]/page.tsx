@@ -199,6 +199,12 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 pendingLabel="Buying label..."
                 variant="primary"
                 className="mt-4"
+                // "Finish label" only completes a label that was already bought, so it charges nothing more.
+                confirmText={
+                  labelAlreadyBought
+                    ? undefined
+                    : "Buy a shipping label for this order? This charges the store's Shippo account and cannot be undone."
+                }
               >
                 <input type="hidden" name="orderId" value={order.id} />
               </ActionForm>
