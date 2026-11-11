@@ -2,10 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/dal";
+import { guard } from "@/lib/forms/guard";
 import { getDb } from "@/lib/db";
-import { guard, isActionState, revalidateCatalog } from "./action-utils";
+import { isActionState, RELOAD_STATE, revalidateCatalog } from "./action-utils";
 import { createProduct, deleteProduct, updateProduct } from "./products";
-import { fail, formStrings, idSchema, productSchema, zodFailure, type ActionState } from "./parse";
+import { formStrings, idSchema, productSchema, zodFailure, type ActionState } from "./parse";
 
 function readProductForm(formData: FormData, overrides: Record<string, string> = {}) {
   return productSchema.safeParse({
@@ -25,7 +26,7 @@ export async function createProductAction(
   const parsed = readProductForm(formData, { status: "draft" });
   if (!parsed.success) return zodFailure(parsed.error);
 
-  const result = await guard(() => createProduct(getDb(), parsed.data));
+  const result = await guard(() => createProduct(getDb(), parsed.data), { label: "Admin action failed" });
   if (isActionState(result)) return result;
   if (!result.ok) return result.state;
 
@@ -40,11 +41,11 @@ export async function updateProductAction(
   await requireAdmin();
 
   const id = idSchema.safeParse(formData.get("productId"));
-  if (!id.success) return fail("Something is off with this page. Please reload it.");
+  if (!id.success) return RELOAD_STATE;
   const parsed = readProductForm(formData);
   if (!parsed.success) return zodFailure(parsed.error);
 
-  const result = await guard(() => updateProduct(getDb(), id.data, parsed.data));
+  const result = await guard(() => updateProduct(getDb(), id.data, parsed.data), { label: "Admin action failed" });
   if (isActionState(result)) return result;
   if (!result.ok) return result.state;
 
@@ -63,9 +64,9 @@ export async function deleteProductAction(
   await requireAdmin();
 
   const id = idSchema.safeParse(formData.get("productId"));
-  if (!id.success) return fail("Something is off with this page. Please reload it.");
+  if (!id.success) return RELOAD_STATE;
 
-  const result = await guard(() => deleteProduct(getDb(), id.data));
+  const result = await guard(() => deleteProduct(getDb(), id.data), { label: "Admin action failed" });
   if (isActionState(result)) return result;
   if (!result.ok) return result.state;
 

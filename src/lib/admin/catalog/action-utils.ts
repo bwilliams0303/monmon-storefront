@@ -1,23 +1,11 @@
 import "server-only";
-import { reportError } from "@/lib/monitoring";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { getDb, products } from "@/lib/db";
 import { fail, type ActionState } from "./parse";
 
-/**
- * Runs the body of an action. Anything unexpected (database down, S3 error...)
- * becomes a friendly message instead of a crash page; details go to the server log.
- * Call `requireAdmin()` and `redirect()` OUTSIDE this: they work by throwing.
- */
-export async function guard<T>(body: () => Promise<T>): Promise<T | ActionState> {
-  try {
-    return await body();
-  } catch (error) {
-    reportError(error, { label: "Admin action failed" });
-    return fail("Something went wrong on our side. Please try again in a moment.");
-  }
-}
+/** What an action returns when its form fields are not what the page sends (a stale or tampered page). */
+export const RELOAD_STATE = fail("Something is off with this page. Please reload it.");
 
 export function isActionState(value: unknown): value is ActionState {
   return typeof value === "object" && value !== null && "status" in value && "message" in value;
@@ -45,4 +33,13 @@ export async function productSlugFor(productId: number): Promise<string | undefi
     .from(products)
     .where(eq(products.id, productId));
   return row?.slug;
+}
+
+/** Refreshes the admin pages and the storefront page for one product after its photos or sizes change. */
+export async function refreshProduct(productId: number) {
+  const slug = await productSlugFor(productId);
+  revalidateCatalog({
+    adminPaths: ["/admin/products", `/admin/products/${productId}`],
+    productSlugs: slug ? [slug] : [],
+  });
 }
