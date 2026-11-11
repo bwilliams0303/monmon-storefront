@@ -114,6 +114,22 @@ describe("admin order actions", () => {
     });
   });
 
+  it("refuses an order id above the int4 range without touching the database", async () => {
+    requireAdmin.mockResolvedValue({ email: "owner@example.com" });
+
+    const buy = await buyLabelAction(initial, form({ orderId: "2147483648" }));
+    const single = await buyLabelForOrderAction(2147483648);
+    const status = await setFulfillmentStatusAction(
+      initial,
+      form({ orderId: "2147483648", to: "on_hold" }),
+    );
+
+    expect(buy.error).toBeTruthy();
+    expect("error" in single && single.error).toBeTruthy();
+    expect(status.error).toBeTruthy();
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
   it("returns a friendly error for invalid input without touching the database", async () => {
     requireAdmin.mockResolvedValue({ email: "owner@example.com" });
 

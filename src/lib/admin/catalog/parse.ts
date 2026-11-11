@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { DEFAULT_STRIPE_TAX_CODE } from "@/lib/db/schema";
 import { fail, type ActionState } from "@/lib/forms/action-state";
+import { int4Id } from "@/lib/ids";
 import { slugify } from "./slug";
 
 export { slugify };
@@ -57,7 +58,7 @@ const text = (label: string, max: number) =>
     .min(1, `Enter ${label}.`)
     .max(max, `That is too long (${max} characters at most).`);
 
-export const idSchema = z.coerce.number().int().positive();
+export const idSchema = int4Id;
 
 /**
  * The Print or Cut select on the product form: "" is None, a number is that collection, and
