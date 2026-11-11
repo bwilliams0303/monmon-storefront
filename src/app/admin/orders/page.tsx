@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatOrderDate } from "@/app/account/format";
+import { formatOrderDate, orderNumber } from "@/lib/orders/display";
 import { OrdersTable } from "@/components/admin/orders/list/orders-table";
 import type { ListRow, PresetOption } from "@/components/admin/orders/list/helpers";
 import { listOrders } from "@/lib/admin/orders/queries";
@@ -8,7 +8,6 @@ import { orderListQuerySchema, type OrderFilter } from "@/lib/admin/orders/schem
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
 import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
 
 export const metadata: Metadata = { title: "Orders" };
@@ -52,15 +51,9 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
     packageName: order.packageName,
     hasLabel: order.hasLabel,
     needsAttention: order.needsAttention,
-    cancelableUntil:
-      order.inCancelWindow &&
-      order.paymentStatus === "paid" &&
-      (order.fulfillmentStatus === "unfulfilled" || order.fulfillmentStatus === "on_hold") &&
-      !order.hasLabel &&
-      !order.cancelClaimedAt &&
-      !order.canceledAt
-        ? formatMoment(cancelDeadline(order.createdAt), new Date())
-        : null,
+    cancelableUntil: order.customerCanCancel
+      ? formatMoment(cancelDeadline(order.createdAt), new Date())
+      : null,
     canceledByCustomer: order.canceledAt !== null,
   }));
   const options: PresetOption[] = presets.map((preset) => ({

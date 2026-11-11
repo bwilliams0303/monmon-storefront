@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatOrderDate } from "@/app/account/format";
 import { ActionForm } from "@/components/admin/orders/action-form";
 import { ReturnsSection } from "@/components/admin/orders/returns-section";
 import {
@@ -16,7 +15,7 @@ import { getOrderForAdmin } from "@/lib/admin/orders/queries";
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
+import { addressLines, formatOrderDate, orderNumber, safeHttpUrl, totalsRows } from "@/lib/orders/display";
 import { effectivePackage } from "@/lib/orders/package";
 import {
   FULFILLMENT_STATUS_LABELS,
@@ -31,16 +30,6 @@ import { NewTabNote } from "@/components/new-tab-note";
 import { FREE_BANDANA_LABEL, isFreeBandanaLine } from "@/lib/cart/free-bandana";
 
 export const metadata: Metadata = { title: "Order" };
-
-function safeHttpUrl(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
 
 const link =
   "rounded underline hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700";
@@ -61,27 +50,17 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
   const returnLabelRows = await listReturnLabels(db, orderId);
 
   const address = order.shippingAddress;
-  const addressLines = address
-    ? [
-        address.name,
-        address.line1,
-        address.line2,
-        [address.city, address.state, address.postalCode].filter(Boolean).join(", "),
-        address.country,
-        address.phone,
-      ].filter((line): line is string => Boolean(line))
-    : [];
+  // The phone is shown to admins only, so it is added here and not in the shared addressLines.
+  const shipToLines = [...addressLines(order), address?.phone].filter((line): line is string =>
+    Boolean(line),
+  );
   const trackingUrl = safeHttpUrl(order.trackingUrl);
   const labelUrl = safeHttpUrl(order.labelUrl);
   const chosenPreset = effectivePackage(order, presets);
   const labelCheck = canBuyLabel(order);
 
-  const totals: [string, string][] = [["Subtotal", formatPrice(order.subtotalCents)]];
-  if (order.discountCents > 0) totals.push(["Discount", `-${formatPrice(order.discountCents)}`]);
-  totals.push(
-    [order.shippingRateName ? `Shipping (${order.shippingRateName})` : "Shipping", formatPrice(order.shippingCents)],
-    ["Tax", formatPrice(order.taxCents)],
-  );
+  // The shared rows end with the total, which this page draws bold on its own line.
+  const totals = totalsRows(order).slice(0, -1);
 
   const statusChanges = (
     [
@@ -354,9 +333,9 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           <h2 id="ship-to" className="text-sm font-semibold text-ink-900">
             Shipping address
           </h2>
-          {addressLines.length > 0 ? (
+          {shipToLines.length > 0 ? (
             <address className="mt-1 text-sm not-italic text-ink-600">
-              {addressLines.map((line, index) => (
+              {shipToLines.map((line, index) => (
                 <span key={index} className="block">
                   {line}
                 </span>

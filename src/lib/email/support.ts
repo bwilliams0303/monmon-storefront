@@ -1,12 +1,11 @@
 import type { EmailAttachment, EmailMessage } from "./index";
-import { button, COLORS, emailShell, escapeHtml, heading, labelHtml, paragraph, type Section } from "./layout";
+import { button, COLORS, emailShell, escapeHtml, heading, labelHtml, paragraph, SANS, type Section } from "./layout";
 import { siteUrl } from "@/lib/site";
 import { REPLY_WINDOW, topicLabel, type ContactTopic } from "@/lib/support/constants";
 
 // The two emails the contact form sends (src/lib/support/submit.ts).
 
 const SUPPORT_SENDER_NAME = "Mon Mon Support";
-const SANS = "Jost,Helvetica,Arial,sans-serif";
 
 export type SupportMessage = {
   email: string;

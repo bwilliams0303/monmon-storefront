@@ -8,6 +8,11 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
 });
 
+/** Order number shown to customers and admins: "MM-" plus the order id, with no padding (MM-1497). */
+export function orderNumber(order: Pick<Order, "id">): string {
+  return `MM-${order.id}`;
+}
+
 /** "Oct 13, 2026", in the shop's time zone. */
 export function formatOrderDate(date: Date): string {
   return dateFormat.format(date);

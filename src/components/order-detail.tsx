@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { FREE_BANDANA_LABEL, isFreeBandanaLine } from "@/lib/cart/free-bandana";
 import { formatPrice } from "@/lib/catalog/format";
-import { orderNumber } from "@/lib/email/templates";
 import { contactPath } from "@/lib/site";
-import { addressLines, formatOrderDate, orderProgress, safeHttpUrl, totalsRows } from "@/lib/orders/display";
+import { addressLines, formatOrderDate, orderNumber, orderProgress, safeHttpUrl, totalsRows } from "@/lib/orders/display";
 import type { ReviewTarget } from "@/lib/reviews/service";
 import type { Order } from "@/lib/db/schema";
 import type { ThankYouView } from "@/lib/orders/thank-you";

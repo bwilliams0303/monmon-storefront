@@ -4,9 +4,9 @@ import { requireCustomer } from "@/lib/auth/dal";
 import { listCustomerOrders } from "@/lib/auth/orders";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
 import { listCustomerStoreCredit } from "@/lib/returns/credit";
-import { formatOrderDate, orderStatusLabel } from "./format";
+import { formatOrderDate, orderNumber } from "@/lib/orders/display";
+import { customerStatusLabel } from "@/lib/orders/status";
 
 export const metadata: Metadata = {
   title: "Your account",
@@ -52,7 +52,7 @@ export default async function AccountPage() {
                   className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4"
                 >
                   <span className="font-mono text-moss">{item.code}</span>
-                  <span className="text-small text-stone">From order MM-{item.orderId}</span>
+                  <span className="text-small text-stone">From order {orderNumber({ id: item.orderId })}</span>
                   <span className="text-small text-moss">{formatPrice(item.amountCents)}</span>
                 </li>
               ))}
@@ -84,7 +84,7 @@ export default async function AccountPage() {
                 >
                   <span className="text-moss">{orderNumber(order)}</span>
                   <span className="text-small text-stone">{formatOrderDate(order.createdAt)}</span>
-                  <span className="tag col-span-2 justify-self-start sm:col-span-1">{orderStatusLabel(order)}</span>
+                  <span className="tag col-span-2 justify-self-start sm:col-span-1">{customerStatusLabel(order)}</span>
                   <span className="text-small text-moss">{formatPrice(order.totalCents)}</span>
                 </Link>
               </li>

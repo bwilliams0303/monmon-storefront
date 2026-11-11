@@ -5,6 +5,7 @@ import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
 import {
   addressLines,
   formatOrderDate,
+  orderNumber,
   safeHttpUrl,
   totalsRows,
 } from "@/lib/orders/display";
@@ -22,6 +23,7 @@ import {
   labelHtml,
   labelled,
   paragraph,
+  SANS,
   type Section,
 } from "./layout";
 
@@ -47,17 +49,14 @@ export type EmailThankYouCode = {
   expiresAt: Date | null;
 };
 
-/** Order number shown to customers. TODO: confirm the format with the owner. */
-export function orderNumber(order: Pick<Order, "id">): string {
-  return `MM-${order.id}`;
-}
+// The order number lives with the other order display helpers; re-exported here for existing importers.
+export { orderNumber };
 
 /** The private page for this order. The token in the link is the only credential. */
 export function orderViewUrl(order: Pick<Order, "viewToken">): string {
   return `${siteUrl()}/orders/${order.viewToken}`;
 }
 
-const SANS = "Jost,Helvetica,Arial,sans-serif";
 const PHOTO = 80;
 
 // ---------------------------------------------------------------------------
@@ -327,7 +326,7 @@ export function orderShippedEmail(input: OrderEmailInput): EmailMessage {
 }
 
 // ---------------------------------------------------------------------------
-// Password reset emails (same wording as before, in the branded shell)
+// Password reset emails (sent in the branded email shell)
 // ---------------------------------------------------------------------------
 
 /** Sent when someone asks to reset a password; carries the one-time code. */

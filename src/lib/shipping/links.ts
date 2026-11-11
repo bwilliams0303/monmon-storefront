@@ -13,22 +13,32 @@ export const TRACKING_HOSTS: readonly string[] = [
   "track.goshippo.com",
 ];
 
-/** The tracking link if it is https on an allow-listed host without credentials, else null. */
-export function safeTrackingUrl(raw: string | null): string | null {
-  if (!raw) return null;
+/**
+ * True only for an https URL on the default port, without credentials, whose host exactly equals
+ * one of `hosts` (case-insensitive). Subdomains, look-alike hosts and IPs never match. This is the
+ * one allow-list check behind label downloads (an SSRF guard) and saved tracking links.
+ */
+export function isHttpsUrlOnHosts(raw: unknown, hosts: readonly string[]): boolean {
+  if (typeof raw !== "string") return false;
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    return null;
+    return false;
   }
-  const ok =
+  return (
     url.protocol === "https:" &&
+    (url.port === "" || url.port === "443") &&
     url.username === "" &&
     url.password === "" &&
-    (url.port === "" || url.port === "443") &&
-    TRACKING_HOSTS.includes(url.hostname.toLowerCase());
-  return ok ? raw : null;
+    hosts.includes(url.hostname.toLowerCase())
+  );
+}
+
+/** The tracking link if it is https on an allow-listed host without credentials, else null. */
+export function safeTrackingUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  return isHttpsUrlOnHosts(raw, TRACKING_HOSTS) ? raw : null;
 }
 
 /** True when there is no label link yet, or it is on a Shippo label host (see `isAllowedLabelUrl`). */

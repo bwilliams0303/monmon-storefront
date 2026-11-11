@@ -1,8 +1,9 @@
 import "server-only";
 import { reportError } from "@/lib/monitoring";
-import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import { customerUsedCode } from "@/lib/discounts/validate";
+import { appendAttentionReason } from "./attention";
 import { sessionOneOffCodeId, sessionPromotionCode } from "./session";
 
 /** Shown to the admin when a single-use code turns up on a second order. */
@@ -16,11 +17,6 @@ export const PROMO_CODE_REUSED_REASON =
 /** Shown to the admin when a promo code turns up on an order that has no account. */
 export const PROMO_CODE_WITHOUT_ACCOUNT_REASON =
   "A promo code was used on an order with no customer account. Promo codes need a signed-in customer, so this should not happen; it may have been used through a link or a code made directly in Stripe. Check the code on the Discount codes page.";
-
-/** Adds a sentence to whatever reason the order already has, never replacing it. */
-function appendReason(reason: string) {
-  return sql`case when ${orders.attentionReason} is null then ${reason} else ${orders.attentionReason} || ' ' || ${reason} end`;
-}
 
 /**
  * Remembers which discount code an order used: our row (matched on the Stripe promotion
@@ -110,7 +106,7 @@ async function recordPromoCode(db: Db, orderId: number, codeId: number, code: st
       .set({
         discountCodeId: codeId,
         discountCode: code,
-        ...(reason ? { needsAttention: true, attentionReason: appendReason(reason) } : {}),
+        ...(reason ? { needsAttention: true, attentionReason: appendAttentionReason(reason) } : {}),
       })
       .where(eq(orders.id, orderId));
   });
@@ -145,7 +141,7 @@ async function recordSingleUseCode(db: Db, orderId: number, codeId: number, code
         discountCodeId: null,
         discountCode: code,
         needsAttention: true,
-        attentionReason: appendReason(SINGLE_USE_CODE_REUSED_REASON),
+        attentionReason: appendAttentionReason(SINGLE_USE_CODE_REUSED_REASON),
       })
       .where(eq(orders.id, orderId));
   });

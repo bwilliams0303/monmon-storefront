@@ -18,7 +18,7 @@ import { canTurnOff, oneTimeState } from "@/lib/admin/discounts/status";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
 import { getThankYouOffer } from "@/lib/discounts/one-time";
-import { orderNumber } from "@/lib/email/templates";
+import { orderNumber } from "@/lib/orders/display";
 
 export const metadata: Metadata = { title: "Discount codes" };
 

@@ -1,9 +1,8 @@
-import { formatOrderDate } from "@/app/account/format";
+import { formatOrderDate, safeHttpUrl } from "@/lib/orders/display";
 import { ActionForm } from "@/components/admin/orders/action-form";
 import { ReturnForm } from "@/components/admin/orders/return-form";
 import { formatPrice } from "@/lib/catalog/format";
 import type { Order, OrderItem, ReturnLabel } from "@/lib/db";
-import { safeHttpUrl } from "@/lib/orders/display";
 import {
   emailReturnLabelAction,
   finishReturnAction,
@@ -12,6 +11,7 @@ import {
   resendReturnEmailAction,
   resendReturnLabelEmailAction,
 } from "@/lib/returns/actions";
+import { returnBlockedReasons } from "@/lib/returns/amounts";
 import { RETURN_REASON_LABELS, RETURN_RESOLUTION_LABELS } from "@/lib/returns/reasons";
 import { summarizeReturns, type ReturnRow } from "@/lib/returns/service";
 import { stripeDashboardUrl } from "@/lib/stripe-dashboard";
@@ -43,9 +43,10 @@ export function ReturnsSection({
 }) {
   const { paidBackCents, shippingRefunded } = summarizeReturns(rows);
 
+  const blockedReasons = returnBlockedReasons(order);
   let blocked: string | null = null;
-  if (order.paymentStatus === "refunded") blocked = "This order has already been refunded in full.";
-  else if (order.fulfillmentStatus !== "shipped") {
+  if (blockedReasons.includes("refunded_in_full")) blocked = "This order has already been refunded in full.";
+  else if (blockedReasons.includes("not_shipped")) {
     blocked = "A return can be recorded once the order has shipped.";
   }
 
@@ -95,7 +96,7 @@ export function ReturnsSection({
         if the customer mails it. This buys a return label in the order&apos;s package and emails it to{" "}
         {order.email}. Then record the return above when the items arrive.
       </p>
-      {order.fulfillmentStatus === "shipped" ? (
+      {!blockedReasons.includes("not_shipped") ? (
         <ActionForm
           action={emailReturnLabelAction}
           label="Email a prepaid return label"

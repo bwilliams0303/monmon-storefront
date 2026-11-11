@@ -1,13 +1,15 @@
 import "server-only";
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { orders, packagePresets, type Db, type Order } from "@/lib/db";
+import { orders, packagePresets, type Db } from "@/lib/db";
 import { afterCancelWindow } from "@/lib/orders/cancel";
+import { appendAttentionReason } from "@/lib/orders/attention";
 import { effectivePackage } from "@/lib/orders/package";
 import { getOrderView } from "@/lib/orders/view";
 import { SHIPPABLE_PAYMENT_STATUSES, canBuyLabel } from "@/lib/orders/status";
 import type { SendEmail } from "@/lib/email";
-import { orderNumber, orderShippedEmail } from "@/lib/email/templates";
-import { ShippoError, ShippoUnknownOutcomeError, type ShippoAddress, type ShippoClient, type ShippoPurchase } from "./shippo";
+import { orderShippedEmail } from "@/lib/email/templates";
+import { orderNumber } from "@/lib/orders/display";
+import { ShippoError, ShippoUnknownOutcomeError, shippoAddressFor, type ShippoClient, type ShippoPurchase } from "./shippo";
 import { reportError } from "@/lib/monitoring";
 import { isTrustedLabelUrl, safeTrackingUrl } from "./links";
 import { pickRate } from "./rates";
@@ -30,22 +32,6 @@ export const LABEL_UNCERTAIN_REASON_PREFIX = "Label purchase uncertain";
 const LABEL_UNCERTAIN_REASON = `${LABEL_UNCERTAIN_REASON_PREFIX}: Shippo did not confirm whether a label was bought for this order. Do not buy another label yet. Open your Shippo account, go to Transactions and look for this order number. If a label is there, ask the developer to attach it to this order. If there is none, click "Mark as resolved" below and then Buy label again.`;
 
 const fail = (error: string): LabelResult => ({ ok: false, error });
-
-function shippoAddress(order: Order): ShippoAddress | null {
-  const a = order.shippingAddress;
-  if (!a?.name || !a.line1 || !a.city || !a.state || !a.postalCode || !a.country) return null;
-  return {
-    name: a.name,
-    street1: a.line1,
-    ...(a.line2 ? { street2: a.line2 } : {}),
-    city: a.city,
-    state: a.state,
-    zip: a.postalCode,
-    country: a.country,
-    ...(a.phone ? { phone: a.phone } : {}),
-    email: order.email,
-  };
-}
 
 /**
  * Buys the shipping label for an order, once. Allowed only when the order is
@@ -136,7 +122,7 @@ export async function buyLabel(
       service = rate?.service ?? claimed.labelService ?? "";
       costCents = rate?.amountCents ?? claimed.labelCostCents ?? 0;
     } else {
-      const address = shippoAddress(claimed);
+      const address = shippoAddressFor(claimed);
       if (!address) {
         return fail("The shipping address on this order is incomplete, so a label cannot be bought.");
       }
@@ -265,7 +251,7 @@ async function flagUncertain(orderId: number, db: Db) {
     .update(orders)
     .set({
       needsAttention: true,
-      attentionReason: sql`case when ${orders.attentionReason} is null or ${orders.attentionReason} = '' then ${LABEL_UNCERTAIN_REASON} else ${orders.attentionReason} || ' ' || ${LABEL_UNCERTAIN_REASON} end`,
+      attentionReason: appendAttentionReason(LABEL_UNCERTAIN_REASON),
     })
     .where(eq(orders.id, orderId))
     .catch((error) => reportError(error, { label: `Could not flag uncertain label purchase: order ${orderId}` }));

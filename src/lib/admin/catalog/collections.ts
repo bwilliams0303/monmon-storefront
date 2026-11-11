@@ -35,6 +35,16 @@ export async function listCollections(db: Db): Promise<CollectionListRow[]> {
   return rows;
 }
 
+export type CollectionOption = { id: number; name: string; kind: CollectionKind };
+
+/** Every collection, A to Z, for the pick lists on the product forms. */
+export async function listCollectionOptions(db: Db): Promise<CollectionOption[]> {
+  return db
+    .select({ id: collections.id, name: collections.name, kind: collections.kind })
+    .from(collections)
+    .orderBy(asc(collections.name));
+}
+
 /** Cuts follow the fixed order in code (header order), prints are oldest first, groups are A to Z. */
 export function groupCollections(rows: readonly CollectionListRow[]) {
   const cutOrder = (slug: string) => {
