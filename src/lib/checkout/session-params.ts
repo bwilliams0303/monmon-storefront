@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 import type { AppStage } from "@/lib/stage";
 import { freeLineDescription } from "@/lib/cart/free-bandana";
-import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
+import { BUSINESS_FACTS, DELIVERY_ESTIMATE_BUSINESS_DAYS } from "@/lib/policies/business-facts";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
 import { itemsTotalAfterCode, type DiscountTerms } from "@/lib/discounts/sale";
 import { qualifiesForFreeShipping } from "@/lib/checkout/free-shipping";
@@ -51,14 +51,9 @@ type ShippingOption = Stripe.Checkout.SessionCreateParams.ShippingOption;
 
 /**
  * Stripe's delivery estimate is shown next to each option. It counts business days from the
- * purchase, so it includes our 2 to 3 business days of packing: standard 2 to 5 in transit
- * becomes 4 to 8, express 1 to 3 becomes 3 to 6. Keep these in step with the shipping policy.
+ * purchase, so it includes our packing time (the numbers live in business-facts.ts, which also
+ * words the shipping policy).
  */
-const DELIVERY_ESTIMATE_BUSINESS_DAYS = {
-  standard: { minimum: 4, maximum: 8 },
-  express: { minimum: 3, maximum: 6 },
-} as const;
-
 function shippingOption(service: ShippingService, displayName: string, amountCents: number): ShippingOption {
   const days = DELIVERY_ESTIMATE_BUSINESS_DAYS[service];
   return {

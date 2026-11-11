@@ -13,6 +13,36 @@ export function isPlaceholder(value: string): boolean {
   return value.startsWith("[");
 }
 
+/** A range of business days, e.g. 2 to 3. */
+type DayRange = { minimum: number; maximum: number };
+
+function describeDays({ minimum, maximum }: DayRange): string {
+  return `${minimum} to ${maximum} business days`;
+}
+
+function addDays(a: DayRange, b: DayRange): DayRange {
+  return { minimum: a.minimum + b.minimum, maximum: a.maximum + b.maximum };
+}
+
+/**
+ * The delivery-time numbers, written once. The policy wording below and the delivery estimate
+ * Stripe shows at checkout (session-params.ts) are both built from these.
+ * - processing: how long after purchase an order ships (orders enter our packing queue within 24 hours);
+ * - transit: carrier time after shipping. Standard is USPS Ground Advantage, express is USPS
+ *   Priority Mail (owner, 2026-11-07).
+ */
+const PROCESSING_DAYS: DayRange = { minimum: 2, maximum: 3 };
+const TRANSIT_DAYS = {
+  standard: { minimum: 2, maximum: 5 },
+  express: { minimum: 1, maximum: 3 },
+} as const satisfies Record<string, DayRange>;
+
+/** Typical purchase-to-door business days (processing plus transit) per shipping service. */
+export const DELIVERY_ESTIMATE_BUSINESS_DAYS = {
+  standard: addDays(PROCESSING_DAYS, TRANSIT_DAYS.standard),
+  express: addDays(PROCESSING_DAYS, TRANSIT_DAYS.express),
+} as const;
+
 /**
  * Every business-specific fact used by the policy pages (src/app/policies/**).
  *
@@ -38,15 +68,15 @@ export const BUSINESS_FACTS = {
   returnShippingPaidBy: "shop" as "customer" | "shop",
   /** Extra items that cannot be returned, or "" if there are none. Worn, washed or untagged items are never returnable (Returns page). */
   finalSaleItems: "[Decide which items, if any, are final sale (for example custom or made-to-order items).]",
-  /** How long after purchase an order ships (orders enter our packing queue within 24 hours). Counted from the time of purchase. */
-  processingTime: "2 to 3 business days",
-  /** Carrier time after shipping, standard (USPS Ground Advantage). Owner, 2026-11-07. */
-  standardTransitTime: "2 to 5 business days",
-  /** Carrier time after shipping, express (USPS Priority Mail). Owner, 2026-11-07. */
-  expressTransitTime: "1 to 3 business days",
-  /** Typical total, purchase to door: processing plus transit. Keep in step with the two lines above and processingTime (also the delivery estimate Stripe shows, session-params.ts). */
-  standardDeliveryTime: "4 to 8 business days",
-  expressDeliveryTime: "3 to 6 business days",
+  /** How long after purchase an order ships. Counted from the time of purchase. */
+  processingTime: describeDays(PROCESSING_DAYS),
+  /** Carrier time after shipping, standard (USPS Ground Advantage). */
+  standardTransitTime: describeDays(TRANSIT_DAYS.standard),
+  /** Carrier time after shipping, express (USPS Priority Mail). */
+  expressTransitTime: describeDays(TRANSIT_DAYS.express),
+  /** Typical total, purchase to door: processing plus transit (also the delivery estimate Stripe shows). */
+  standardDeliveryTime: describeDays(DELIVERY_ESTIMATE_BUSINESS_DAYS.standard),
+  expressDeliveryTime: describeDays(DELIVERY_ESTIMATE_BUSINESS_DAYS.express),
   /** Returns and refunds are handled case by case and resolved within this long of us receiving the return (or the damaged or wrong item). */
   returnProcessingTime: "10 business days",
   /** How long a refund to the card takes to show up after we send it (damaged or wrong items only; other returns get store credit). */
