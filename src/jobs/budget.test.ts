@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "@/lib/db";
-import { expireLapsedHolds, runMinuteJob, stepsFailed, type MinuteJobResult } from "./expire-holds";
+import {
+  CRON_STRIPE_OPTIONS,
+  DEFAULT_BUDGET_MS,
+  SAFETY_MARGIN_MS,
+  STEP_DEADLINE_SHARE,
+  expireLapsedHolds,
+  runMinuteJob,
+  stepsFailed,
+  type MinuteJobResult,
+} from "./expire-holds";
 
 const MINUTE_0 = new Date("2026-11-08T11:00:00Z");
 const MINUTE_30 = new Date("2026-11-08T10:30:00Z");
@@ -123,4 +132,24 @@ describe("the per-minute job's failure check", () => {
       expect(stepsFailed({ ...fine, [step]: { error: "boom" } })).toBe(true);
     },
   );
+});
+
+describe("the per-minute job's worst case against the Lambda timeout", () => {
+  // The Lambda runs for the budget plus the safety margin (infra/cron.ts: 50 s).
+  const lambdaMs = DEFAULT_BUDGET_MS + SAFETY_MARGIN_MS;
+  const callMs = CRON_STRIPE_OPTIONS.timeout * (1 + CRON_STRIPE_OPTIONS.maxNetworkRetries);
+
+  // A step checks its deadline only before starting a unit of work, so the worst case is a unit that
+  // starts right at the deadline and every Stripe call in it hits the timeout (and its retries).
+  it("lets one expire-holds session (3 Stripe calls) started at its deadline finish in time", () => {
+    expect(STEP_DEADLINE_SHARE.expireHolds * DEFAULT_BUDGET_MS + 3 * callMs).toBeLessThanOrEqual(lambdaMs);
+  });
+
+  it("lets one code activation (2 Stripe calls) started at its deadline finish in time", () => {
+    expect(STEP_DEADLINE_SHARE.activateCodes * DEFAULT_BUDGET_MS + 2 * callMs).toBeLessThanOrEqual(lambdaMs);
+  });
+
+  it("lets one paid-without-order page (1 Stripe call) started at its deadline finish in time", () => {
+    expect(STEP_DEADLINE_SHARE.paidWithoutOrder * DEFAULT_BUDGET_MS + callMs).toBeLessThanOrEqual(lambdaMs);
+  });
 });

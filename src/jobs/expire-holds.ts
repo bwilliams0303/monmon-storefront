@@ -141,15 +141,15 @@ const errorText = (error: unknown) => redactText(error instanceof Error ? error.
  * connecting, a Stripe call already under way when time runs out, and logging. Used when the Lambda
  * context doesn't say how much time is left (running from a laptop).
  */
-const DEFAULT_BUDGET_MS = 40_000;
-const SAFETY_MARGIN_MS = 10_000;
+export const DEFAULT_BUDGET_MS = 40_000;
+export const SAFETY_MARGIN_MS = 10_000;
 
 /**
  * Where each step must stop starting new work, as a share of the budget. Expiring holds is the
  * slow step (up to 3 Stripe calls a session), so it gets almost half; the later steps get their own slices,
  * and a step that finishes early leaves its slack to the next one.
  */
-const STEP_DEADLINE_SHARE = {
+export const STEP_DEADLINE_SHARE = {
   expireHolds: 0.45,
   activateCodes: 0.6,
   paidWithoutOrder: 0.75,
@@ -233,6 +233,13 @@ export async function runMinuteJob(deps: {
   return result;
 }
 
+/**
+ * The cron's Stripe client: a short timeout so one slow call can't outlast the Lambda (the default
+ * is 80 seconds), and no automatic retry, because the next minute is the retry. A retry would double
+ * the worst case of a call (budget.test.ts works out that it must stay inside the Lambda's margin).
+ */
+export const CRON_STRIPE_OPTIONS = { maxNetworkRetries: 0, timeout: 8_000 } as const;
+
 /** The part of the Lambda context the job uses. */
 type LambdaContext = { getRemainingTimeInMillis?: () => number };
 
@@ -277,8 +284,7 @@ async function runHandler(context?: LambdaContext): Promise<MinuteJobResult> {
   const pool = createPool(config.DATABASE_URL);
   try {
     const db = drizzle({ client: pool, schema });
-    // A short timeout, so one slow Stripe call can't outlast the Lambda (the default is 80 seconds).
-    const stripe = new Stripe(config.STRIPE_SECRET_KEY, { maxNetworkRetries: 1, timeout: 8_000 });
+    const stripe = new Stripe(config.STRIPE_SECRET_KEY, CRON_STRIPE_OPTIONS);
     const newsletter =
       config.KLAVIYO_PRIVATE_KEY && config.KLAVIYO_LIST_ID
         ? createKlaviyoClient({ apiKey: config.KLAVIYO_PRIVATE_KEY, listId: config.KLAVIYO_LIST_ID })
