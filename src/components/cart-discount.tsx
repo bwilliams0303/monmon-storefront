@@ -6,6 +6,7 @@ import {
   removeDiscountAction,
   type DiscountFormState,
 } from "@/lib/cart/discount-actions";
+import { IDLE } from "@/lib/forms/action-state";
 import { DISCOUNT_CODE_MAX_LENGTH } from "@/lib/discounts/code";
 
 /** Where a guest goes to sign in and come straight back to the cart. A plain link: /auth/login must not be prefetched. */
@@ -29,9 +30,8 @@ export type AppliedDiscount = {
  * place to enter one.
  */
 export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
-  const [state, action, pending] = useActionState<DiscountFormState, FormData>(applyDiscountAction, {
-    error: null,
-  });
+  const [state, action, pending] = useActionState<DiscountFormState, FormData>(applyDiscountAction, IDLE);
+  const error = state.status === "error" ? state.message : null;
 
   if (applied) {
     return (
@@ -54,7 +54,7 @@ export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
             {applied.problem}{" "}
             {applied.signIn ? (
               <>
-                <a href={SIGN_IN_HREF} className="text-olive underline underline-offset-4 hover:text-olive-deep">
+                <a href={SIGN_IN_HREF} className="link-inline-loose">
                   Sign in
                 </a>
                 , or remove it to continue.
@@ -91,8 +91,8 @@ export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? errorId : undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
           className="input min-w-0 flex-1 uppercase"
         />
         <button type="submit" disabled={pending} aria-busy={pending} className="btn-secondary shrink-0">
@@ -100,11 +100,11 @@ export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
         </button>
       </div>
       <p id={errorId} role="alert" className="mt-2 min-h-5 text-small text-moss">
-        {state.error}
+        {error}
         {state.signIn ? (
           <>
             {" "}
-            <a href={SIGN_IN_HREF} className="text-olive underline underline-offset-4 hover:text-olive-deep">
+            <a href={SIGN_IN_HREF} className="link-inline-loose">
               Sign in
             </a>
           </>

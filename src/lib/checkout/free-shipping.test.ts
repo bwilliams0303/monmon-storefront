@@ -1,30 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { freeShippingEligible, freeShippingMessage, itemsTotalAfterDiscount } from "./free-shipping";
+import { freeShippingMessage, itemsTotalAfterDiscount, qualifiesForFreeShipping } from "./free-shipping";
 
 const percent = (p: number) => ({ percentOff: p, amountOffCents: null });
 const amount = (c: number) => ({ percentOff: null, amountOffCents: c });
 
-describe("freeShippingEligible ($150 threshold, after discounts)", () => {
+describe("qualifiesForFreeShipping (the $150 boundary)", () => {
+  it("is false just under, true at and over the threshold", () => {
+    expect(qualifiesForFreeShipping(14999)).toBe(false);
+    expect(qualifiesForFreeShipping(15000)).toBe(true);
+    expect(qualifiesForFreeShipping(15001)).toBe(true);
+    expect(qualifiesForFreeShipping(0)).toBe(false);
+  });
+});
+
+describe("free shipping after discounts ($150 threshold)", () => {
   it("is free at and above $150 and not below, with no code", () => {
-    expect(freeShippingEligible([14999])).toBe(false);
-    expect(freeShippingEligible([15000])).toBe(true);
-    expect(freeShippingEligible([7500, 7500])).toBe(true);
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([14999]))).toBe(false);
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([15000]))).toBe(true);
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([7500, 7500]))).toBe(true);
   });
 
   it("counts a percent code before deciding", () => {
-    expect(freeShippingEligible([16000], percent(10))).toBe(false); // $144
-    expect(freeShippingEligible([16667], percent(10))).toBe(true); // 16667 - 1667 = 15000
-    expect(freeShippingEligible([16666], percent(10))).toBe(false); // 16666 - 1667 = 14999
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([16000], percent(10)))).toBe(false); // $144
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([16667], percent(10)))).toBe(true); // 16667 - 1667 = 15000
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([16666], percent(10)))).toBe(false); // 16666 - 1667 = 14999
   });
 
   it("counts an amount code before deciding", () => {
-    expect(freeShippingEligible([16000], amount(1000))).toBe(true); // exactly $150
-    expect(freeShippingEligible([16000], amount(1001))).toBe(false);
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([16000], amount(1000)))).toBe(true); // exactly $150
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([16000], amount(1001)))).toBe(false);
   });
 
   it("a $160 cart with a code taking it under $150 gets no free shipping", () => {
-    expect(freeShippingEligible([8000, 8000], amount(3500))).toBe(false);
-    expect(freeShippingEligible([8000, 8000], percent(20))).toBe(false);
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([8000, 8000], amount(3500)))).toBe(false);
+    expect(qualifiesForFreeShipping(itemsTotalAfterDiscount([8000, 8000], percent(20)))).toBe(false);
   });
 
   it("caps an amount code at the items total", () => {

@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { checkboxSchema } from "@/lib/ids";
 import { parseDollarsToCents } from "@/lib/admin/catalog/parse";
+import { SHOP_TIME_ZONE } from "@/lib/store-config";
 
 /** The store runs on Mountain time: "expires on Dec 31" means the end of Dec 31 there. */
-export const STORE_TIME_ZONE = "America/Denver";
 
 function zoneOffsetMs(at: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -28,7 +29,7 @@ function zoneOffsetMs(at: Date, timeZone: string): number {
 }
 
 /** "2026-12-31" -> the instant 23:59:59 on that calendar day in `timeZone`; null if not a real date. */
-export function endOfDayIn(date: string, timeZone = STORE_TIME_ZONE): Date | null {
+export function endOfDayIn(date: string, timeZone = SHOP_TIME_ZONE): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!match) return null;
   const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -126,7 +127,7 @@ export type OfferInput = {
 /** The thank-you offer form: on/off, percent or dollars, and how many days each code lasts. */
 export const offerFormSchema = z
   .object({
-    enabled: z.preprocess((value) => value === "on" || value === "true", z.boolean()),
+    enabled: checkboxSchema,
     kind: z.enum(["percent", "amount"], { error: "Choose percent off or dollars off." }),
     value: z.string().trim(),
     validDays: z.string().trim(),

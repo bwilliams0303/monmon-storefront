@@ -43,13 +43,13 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
 
       <form method="get" className="mt-6 flex flex-wrap items-end gap-3">
         <div>
-          <label htmlFor="q" className="block text-sm font-medium text-ink-900">
+          <label htmlFor="q" className="block text-sm font-medium text-moss">
             Search by name
           </label>
           <input id="q" name="q" defaultValue={q} className={`${inputClass} mt-1 w-64`} />
         </div>
         <div>
-          <label htmlFor="status" className="block text-sm font-medium text-ink-900">
+          <label htmlFor="status" className="block text-sm font-medium text-moss">
             Status
           </label>
           <select id="status" name="status" defaultValue={status ?? ""} className={`${inputClass} mt-1`}>
@@ -70,14 +70,14 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
       </form>
 
       {rows.length === 0 ? (
-        <p className="mt-8 text-ink-600">
+        <p className="mt-8 text-stone">
           {q || status ? "No products match that search." : "No products yet. Add your first one."}
         </p>
       ) : (
         <div className="mt-6 overflow-x-auto">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-ink-600">
+              <tr className="border-b border-line text-stone">
                 <th scope="col" className="py-2 pr-3 font-medium">
                   <span className="sr-only">Photo</span>
                 </th>
@@ -107,7 +107,7 @@ function ProductRow({ row }: { row: ProductListRow }) {
           // eslint-disable-next-line @next/next/no-img-element -- already-resized WebP from our own storage
           <img src={row.thumbnail.url} alt="" width={48} height={48} className="h-12 w-12 rounded object-cover" />
         ) : (
-          <div className="h-12 w-12 rounded bg-cream-300" aria-hidden />
+          <div className="h-12 w-12 rounded bg-oat" aria-hidden />
         )}
       </td>
       <td className="py-2 pr-3">

@@ -30,8 +30,6 @@ const STATUS_NOTES = {
   rejected: "Rejected, so it is not shown. You can edit it and send it in again.",
 } as const;
 
-const linkClass = "text-olive underline underline-offset-4 hover:text-olive-deep";
-
 function pageHref(page: number): string {
   return `?reviews=${page}#reviews`;
 }
@@ -89,12 +87,12 @@ export function ReviewsSection({ productId, slug, summary, reviews, page, hasMor
           {page > 1 || hasMore ? (
             <nav aria-label="Review pages" className="mt-4 flex gap-6 text-small">
               {page > 1 ? (
-                <Link href={pageHref(page - 1)} scroll={false} className={linkClass}>
+                <Link href={pageHref(page - 1)} scroll={false} className="link-inline-loose">
                   Newer reviews
                 </Link>
               ) : null}
               {hasMore ? (
-                <Link href={pageHref(page + 1)} scroll={false} className={linkClass}>
+                <Link href={pageHref(page + 1)} scroll={false} className="link-inline-loose">
                   Show more reviews
                 </Link>
               ) : null}
@@ -107,7 +105,7 @@ export function ReviewsSection({ productId, slug, summary, reviews, page, hasMor
                 Bought this?{" "}
                 <a
                   href={`/auth/login?returnTo=${encodeURIComponent(`/products/${slug}`)}`}
-                  className={linkClass}
+                  className="link-inline-loose"
                 >
                   Sign in to review
                 </a>

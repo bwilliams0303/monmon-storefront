@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { checkboxSchema, int4Id, int4Number } from "@/lib/ids";
 
-const id = z.coerce.number().int().positive();
+const id = int4Id;
 
 export const orderIdSchema = z.object({ orderId: id });
 
@@ -31,7 +32,7 @@ export const packageSchema = z.object({
     .number({ error: "Enter a number" })
     .positive("Must be more than 0")
     .max(2400, "Must be 2400 oz (150 lb) or less"),
-  isDefault: z.preprocess((value) => value === "on" || value === "true", z.boolean()),
+  isDefault: checkboxSchema,
 });
 
 export const packageIdSchema = z.object({ packageId: id });
@@ -41,14 +42,14 @@ export const MAX_BULK_ORDERS = 100;
 
 /** 1 to 100 distinct-or-not positive whole numbers. Strings and other junk are rejected, not coerced. */
 export const orderIdsSchema = z
-  .array(z.number().int().positive(), { error: "Select at least one order." })
+  .array(int4Number, { error: "Select at least one order." })
   .min(1, "Select at least one order.")
   .max(MAX_BULK_ORDERS, `Select ${MAX_BULK_ORDERS} orders or fewer at a time.`);
 
 /** Bulk package change; `packageId: null` means "use the default preset". */
 export const bulkPackageSchema = z.object({
   orderIds: orderIdsSchema,
-  packageId: z.number().int().positive().nullable(),
+  packageId: int4Number.nullable(),
 });
 
 /** Statuses an admin may set by hand. Canceled is not offered: it follows a full refund. */
@@ -61,7 +62,7 @@ export const bulkStatusSchema = z.object({
 export const bulkResolveSchema = z.object({ orderIds: orderIdsSchema });
 
 /** One label purchase per request (the buy dialog loops over orders on the client). */
-export const buyOneLabelSchema = z.object({ orderId: z.number().int().positive() });
+export const buyOneLabelSchema = z.object({ orderId: int4Number });
 
 /** Single-order status change from the detail page form. */
 export const setFulfillmentFormSchema = z.object({

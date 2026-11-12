@@ -106,8 +106,8 @@ describe("checkoutAction rate limit", () => {
   it("returns a friendly message and creates no holds when limited", async () => {
     consumeRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 400 });
     const state = await checkoutAction();
-    expect(state.error).toMatch(/too many checkout attempts/i);
-    expect(state.error).toMatch(/7 minutes/);
+    expect(state.message).toMatch(/too many checkout attempts/i);
+    expect(state.message).toMatch(/7 minutes/);
     expect(startCheckout).not.toHaveBeenCalled();
     expect(abandonCheckoutSession).not.toHaveBeenCalled();
   });
@@ -131,7 +131,7 @@ describe("checkoutAction rate limit", () => {
     consumeRateLimit.mockResolvedValue({ allowed: true });
     startCheckout.mockResolvedValue({ ok: false, reason: "limit" });
     const state = await checkoutAction();
-    expect(state.error).toMatch(/lot of items on hold/i);
+    expect(state.message).toMatch(/lot of items on hold/i);
   });
 
   it("logs checkout_hold_limited with a client hash only, once", async () => {
@@ -193,9 +193,9 @@ describe("checkoutAction with a discount code in the cart", () => {
     });
     const state = await checkoutAction(); // no redirect to Stripe
     expect(clearDiscountCode).toHaveBeenCalledTimes(1);
-    expect(state.error).toMatch(/isn't valid or has already been used/);
-    expect(state.error).toMatch(/took it off your cart/i);
-    expect(state.error).toMatch(/nothing was charged/i);
+    expect(state.message).toMatch(/isn't valid or has already been used/);
+    expect(state.message).toMatch(/took it off your cart/i);
+    expect(state.message).toMatch(/nothing was charged/i);
   });
 });
 
@@ -234,8 +234,8 @@ describe("checkoutAction while the store is closed", () => {
     async (_name, vars) => {
       setEnv(vars);
       const state = await checkoutAction();
-      expect(state.error).toMatch(/checkout isn't open yet/i);
-      expect(state.error).toMatch(/nothing was charged/i);
+      expect(state.message).toMatch(/checkout isn't open yet/i);
+      expect(state.message).toMatch(/nothing was charged/i);
       expectNothingStarted();
     },
   );
@@ -244,7 +244,7 @@ describe("checkoutAction while the store is closed", () => {
     setEnv({ APP_STAGE: "production", STORE_CLOSED: "true" });
     getSession.mockResolvedValue(shopper);
     const state = await checkoutAction();
-    expect(state.error).toMatch(/checkout isn't open yet/i);
+    expect(state.message).toMatch(/checkout isn't open yet/i);
     expectNothingStarted();
   });
 
@@ -252,7 +252,7 @@ describe("checkoutAction while the store is closed", () => {
     setEnv({ APP_STAGE: "production", STORE_CLOSED: "true" });
     getSession.mockResolvedValue({ ...admin, email: "someone-else@example.com" });
     const state = await checkoutAction();
-    expect(state.error).toMatch(/checkout isn't open yet/i);
+    expect(state.message).toMatch(/checkout isn't open yet/i);
     expectNothingStarted();
   });
 
@@ -271,7 +271,7 @@ describe("checkoutAction while the store is closed", () => {
     getSession.mockResolvedValue(admin);
     consumeRateLimit.mockResolvedValue({ allowed: false, retryAfterSeconds: 60 });
     const state = await checkoutAction();
-    expect(state.error).toMatch(/too many checkout attempts/i);
+    expect(state.message).toMatch(/too many checkout attempts/i);
     expect(startCheckout).not.toHaveBeenCalled();
   });
 
@@ -294,7 +294,7 @@ describe("checkoutAction while the store is closed", () => {
   it("fails closed on an unknown stage", async () => {
     setEnv({ APP_STAGE: "prod" });
     const state = await checkoutAction();
-    expect(state.error).toMatch(/checkout isn't open yet/i);
+    expect(state.message).toMatch(/checkout isn't open yet/i);
     expectNothingStarted();
   });
 });

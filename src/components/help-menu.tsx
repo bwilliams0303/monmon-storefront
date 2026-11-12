@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useDismissable } from "@/components/use-dismissable";
 import { HELP_LINKS } from "@/lib/help";
 
 /**
@@ -18,30 +19,11 @@ export function HelpMenu({ className }: { className: string }) {
   const wrapper = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!wrapper.current?.contains(event.target as Node)) setOpenedAt(null);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
+  const close = useCallback(() => setOpenedAt(null), []);
+  const dismissable = useDismissable({ open, onClose: close, wrapper, toggle });
 
   return (
-    <div
-      ref={wrapper}
-      className="relative"
-      onKeyDown={(event) => {
-        if (open && event.key === "Escape") {
-          event.preventDefault();
-          setOpenedAt(null);
-          toggle.current?.focus();
-        }
-      }}
-      onBlur={(event) => {
-        if (open && !event.currentTarget.contains(event.relatedTarget as Node | null)) setOpenedAt(null);
-      }}
-    >
+    <div ref={wrapper} className="relative" {...dismissable}>
       <button
         ref={toggle}
         type="button"
@@ -61,7 +43,7 @@ export function HelpMenu({ className }: { className: string }) {
           <li key={link.href}>
             <Link
               href={link.href}
-              className="inline-flex min-h-9 items-center text-small text-moss underline-offset-4 hover:text-olive hover:underline"
+              className="inline-flex min-h-11 items-center text-small text-moss underline-offset-4 hover:text-olive hover:underline"
             >
               {link.label}
             </Link>

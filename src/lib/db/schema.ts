@@ -686,34 +686,18 @@ export const klaviyoOutbox = pgTable(
 ).enableRLS();
 
 export type Product = typeof products.$inferSelect;
-export type NewProduct = typeof products.$inferInsert;
 export type Variant = typeof variants.$inferSelect;
-export type NewVariant = typeof variants.$inferInsert;
 export type Image = typeof images.$inferSelect;
-export type NewImage = typeof images.$inferInsert;
 export type Collection = typeof collections.$inferSelect;
-export type NewCollection = typeof collections.$inferInsert;
-export type ProductCollection = typeof productCollections.$inferSelect;
 export type Customer = typeof customers.$inferSelect;
-export type NewCustomer = typeof customers.$inferInsert;
 export type Order = typeof orders.$inferSelect;
-export type NewOrder = typeof orders.$inferInsert;
 export type OrderItem = typeof orderItems.$inferSelect;
-export type NewOrderItem = typeof orderItems.$inferInsert;
 export type PackagePreset = typeof packagePresets.$inferSelect;
-export type NewPackagePreset = typeof packagePresets.$inferInsert;
 export type Review = typeof reviews.$inferSelect;
-export type NewReview = typeof reviews.$inferInsert;
 export type DiscountCode = typeof discountCodes.$inferSelect;
-export type NewDiscountCode = typeof discountCodes.$inferInsert;
 export type Return = typeof returns.$inferSelect;
-export type NewReturn = typeof returns.$inferInsert;
-export type ReturnItem = typeof returnItems.$inferSelect;
 export type ReturnLabel = typeof returnLabels.$inferSelect;
 export type ThankYouOffer = typeof thankYouOffer.$inferSelect;
-export type StockHold = typeof stockHolds.$inferSelect;
-export type NewStockHold = typeof stockHolds.$inferInsert;
-export type PasswordResetCode = typeof passwordResetCodes.$inferSelect;
 
 /**
  * One row per email address that has ever been offered the welcome code, so deleting an account and

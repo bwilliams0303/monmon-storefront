@@ -44,6 +44,12 @@ const optionLabel =
   "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-olive " +
   "peer-disabled:cursor-not-allowed peer-disabled:border-line peer-disabled:text-stone peer-disabled:line-through peer-disabled:hover:border-line";
 
+/** The "(sold out)" note on colour and size pills: small, in the pill's own text colour, never faded. */
+const SOLD_OUT_NOTE = "ml-1 text-label";
+
+/** Size pills strike through the size itself (not the whole label) when it is sold out. */
+const sizeOptionLabel = optionLabel.replace(" peer-disabled:line-through", "");
+
 export function ProductPurchase({
   name,
   variants,
@@ -149,7 +155,7 @@ export function ProductPurchase({
                 <label htmlFor={`color-${i}`} className={optionLabel}>
                   {c}
                   {isColorSoldOut(variants, c) ? (
-                    <span className="ml-1 text-xs opacity-80">(sold out)</span>
+                    <span className={SOLD_OUT_NOTE}>(sold out)</span>
                   ) : null}
                 </label>
               </div>
@@ -175,9 +181,10 @@ export function ProductPurchase({
                     onChange={() => chooseSize(s)}
                     className="peer sr-only"
                   />
-                  <label htmlFor={`size-${i}`} className={optionLabel}>
-                    {s}
-                    {ok ? null : <span className="sr-only"> (sold out)</span>}
+                  <label htmlFor={`size-${i}`} className={sizeOptionLabel}>
+                    {/* Only the size is struck through, so the "(sold out)" note stays readable. */}
+                    <span className={ok ? undefined : "line-through"}>{s}</span>
+                    {ok ? null : <span className={SOLD_OUT_NOTE}>(sold out)</span>}
                   </label>
                 </div>
               );

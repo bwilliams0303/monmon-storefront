@@ -31,12 +31,13 @@ export function itemsTotalAfterDiscount(
   return subtotal - Math.min(discount.amountOffCents ?? 0, subtotal);
 }
 
-/** Free standard shipping when the items total after discounts is at or above the threshold. Express is always charged. */
-export function freeShippingEligible(
-  lineTotalsCents: readonly number[],
-  discount?: DiscountAmount | null,
-): boolean {
-  return itemsTotalAfterDiscount(lineTotalsCents, discount) >= STORE_CONFIG.freeShippingThresholdCents;
+/**
+ * Free standard shipping when the items total, already after any discount code and before tax,
+ * is at or above the threshold. Express is always charged. The one rule behind Stripe's shipping
+ * price, the cart's message and the cart page.
+ */
+export function qualifiesForFreeShipping(itemsTotalCents: number): boolean {
+  return itemsTotalCents >= STORE_CONFIG.freeShippingThresholdCents;
 }
 
 /**
@@ -46,7 +47,7 @@ export function freeShippingEligible(
  */
 export function freeShippingMessage(itemsTotalCents: number, hasDiscount: boolean): string {
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
-  if (itemsTotalCents >= threshold) return "Your order qualifies for free standard shipping.";
+  if (qualifiesForFreeShipping(itemsTotalCents)) return "Your order qualifies for free standard shipping.";
   const away = formatPrice(threshold - itemsTotalCents);
   return hasDiscount
     ? `Free standard shipping starts at ${formatPrice(threshold)} after discounts. You're ${away} away.`

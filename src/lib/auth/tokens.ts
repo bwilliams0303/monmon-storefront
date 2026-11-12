@@ -45,6 +45,9 @@ export type TokenSet = {
 
 type FetchFn = typeof fetch;
 
+/** Cognito answers in well under a second; the web Lambda dies at 45 s, so a hung call must give up early. */
+const COGNITO_TIMEOUT_MS = 5_000;
+
 async function postToken(
   endpoint: CognitoEndpoint,
   body: Record<string, string>,
@@ -55,6 +58,7 @@ async function postToken(
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: endpoint.clientId, ...body }),
     cache: "no-store",
+    signal: AbortSignal.timeout(COGNITO_TIMEOUT_MS),
   });
   // A 5xx is Cognito having trouble, not a verdict on the token: throw so callers can tell.
   if (response.status >= 500) throw new Error(`Cognito token endpoint returned ${response.status}`);
@@ -107,6 +111,7 @@ export async function revokeRefreshToken(
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: endpoint.clientId, token: refreshToken }),
       cache: "no-store",
+      signal: AbortSignal.timeout(COGNITO_TIMEOUT_MS),
     });
   } catch (error) {
     // The cookies are cleared either way, but the refresh token stays valid at Cognito.

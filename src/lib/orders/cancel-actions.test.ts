@@ -35,10 +35,11 @@ vi.mock("@/lib/auth/dal", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
+import type { ActionState } from "@/lib/forms/action-state";
 import { cancelGuestOrderAction, cancelOrderAction } from "./cancel-actions";
 
 const MINUTE = 60 * 1000;
-const IDLE = { error: null, message: null };
+const IDLE: ActionState = { status: "idle", message: "" };
 
 describe.skipIf(!databaseUrl)("the cancel actions (integration)", () => {
   const { pool, db: testDb } = createTestDb();
@@ -118,7 +119,7 @@ describe.skipIf(!databaseUrl)("the cancel actions (integration)", () => {
 
       const state = await cancelGuestOrderAction(IDLE, form({ token: order.viewToken }));
 
-      expect(state.error).toBeNull();
+      expect(state.status).toBe("success");
       expect(state.message).toContain("Your order is canceled");
       expect(held.refundCreate).toHaveBeenCalledTimes(1);
       expect((await reload(order.id)).fulfillmentStatus).toBe("canceled");
@@ -129,7 +130,9 @@ describe.skipIf(!databaseUrl)("the cancel actions (integration)", () => {
 
       const state = await cancelGuestOrderAction(IDLE, form({ token: order.viewToken }));
 
-      expect(state.error).toBe("Cancellation is open for 1 hour after ordering, and that time has passed for this order.");
+      expect(state.status).toBe("error");
+
+      expect(state.message).toBe("Cancellation is open for 1 hour after ordering, and that time has passed for this order.");
       expect(held.refundCreate).not.toHaveBeenCalled();
       expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
     });
@@ -140,13 +143,16 @@ describe.skipIf(!databaseUrl)("the cancel actions (integration)", () => {
 
       const state = await cancelGuestOrderAction(IDLE, form({ token: order.viewToken }));
 
-      expect(state.error).toContain("Please sign in");
+      expect(state.status).toBe("error");
+
+      expect(state.message).toContain("Please sign in");
       expect(held.refundCreate).not.toHaveBeenCalled();
     });
 
     it.each(["", "not-a-token", "5b1f4a0e-8f7a-4c58-9f3a-0d2a4c3b6e11"])("does not find %j", async (token) => {
       const state = await cancelGuestOrderAction(IDLE, form(token ? { token } : {}));
-      expect(state.error).toBe("That order could not be found.");
+      expect(state.status).toBe("error");
+      expect(state.message).toBe("That order could not be found.");
       expect(held.refundCreate).not.toHaveBeenCalled();
     });
 
@@ -156,7 +162,9 @@ describe.skipIf(!databaseUrl)("the cancel actions (integration)", () => {
 
       const state = await cancelGuestOrderAction(IDLE, form({ token: order.viewToken }));
 
-      expect(state.error).toContain("Too many attempts");
+      expect(state.status).toBe("error");
+
+      expect(state.message).toContain("Too many attempts");
       expect(held.rate.mock.calls[0][1]).toBe("cancel-guest:203.0.113.9");
       expect(held.refundCreate).not.toHaveBeenCalled();
       expect((await reload(order.id)).cancelClaimedAt).toBeNull();
@@ -171,7 +179,7 @@ describe.skipIf(!databaseUrl)("the cancel actions (integration)", () => {
 
       const state = await cancelOrderAction(IDLE, form({ orderId: String(order.id) }));
 
-      expect(state.error).toBeNull();
+      expect(state.status).toBe("success");
       expect(held.refundCreate).toHaveBeenCalledTimes(1);
       expect((await reload(order.id)).fulfillmentStatus).toBe("canceled");
       expect(held.rate.mock.calls[0][1]).toBe(`cancel-order:${customer.id}`);
@@ -186,7 +194,8 @@ describe.skipIf(!databaseUrl)("the cancel actions (integration)", () => {
 
       for (const order of [theirs, guest]) {
         const state = await cancelOrderAction(IDLE, form({ orderId: String(order.id) }));
-        expect(state.error).toBe("That order could not be found.");
+        expect(state.status).toBe("error");
+        expect(state.message).toBe("That order could not be found.");
       }
       expect(held.refundCreate).not.toHaveBeenCalled();
     });
@@ -198,14 +207,17 @@ describe.skipIf(!databaseUrl)("the cancel actions (integration)", () => {
 
       const state = await cancelOrderAction(IDLE, form({ orderId: String(order.id) }));
 
-      expect(state.error).toContain("that time has passed");
+      expect(state.status).toBe("error");
+
+      expect(state.message).toContain("that time has passed");
       expect(held.refundCreate).not.toHaveBeenCalled();
     });
 
     it("rejects a malformed order id", async () => {
       held.customerId = (await makeCustomer()).id;
       const state = await cancelOrderAction(IDLE, form({ orderId: "1 or 1=1" }));
-      expect(state.error).toBe("That order could not be found.");
+      expect(state.status).toBe("error");
+      expect(state.message).toBe("That order could not be found.");
     });
   });
 });

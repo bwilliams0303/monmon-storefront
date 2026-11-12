@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ environment: {} as Record<string, unknown> }));
 vi.mock("@/lib/env", () => ({ env: () => mocks.environment }));
 // The form imports the server action; only its identity matters for rendering.
-vi.mock("@/lib/support/actions", () => ({ sendContactMessage: async () => ({}) }));
+vi.mock("@/lib/support/actions", () => ({ sendContactMessageAction: async () => ({}) }));
 
 import ContactPage from "./page";
 

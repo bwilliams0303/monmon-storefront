@@ -14,12 +14,12 @@ export default async function AdminMonitoringPage() {
     <div className="max-w-3xl space-y-8">
       <div>
         <h1 className="heading-serif text-3xl">Monitoring test</h1>
-        <p className="mt-2 text-ink-600">
+        <p className="mt-2 text-stone">
           Use these buttons to check that the alarms work. They do nothing harmful: each one sends a single pretend
           error, and nothing about customers or orders changes. You can use them on any stage, including the live
           site.
         </p>
-        <p role="status" className="mt-3 text-sm font-medium text-ink-900">
+        <p role="status" className="mt-3 text-sm font-medium text-moss">
           {sentryOn
             ? "Sentry is on for this stage."
             : "Sentry is off for this stage (no DSN is set), so only the log line is written here and nothing is sent to Sentry."}

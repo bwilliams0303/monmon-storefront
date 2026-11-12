@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { orderNumber } from "@/lib/email/templates";
+import { orderNumber } from "@/lib/orders/display";
+import { SHOP_TIME_ZONE } from "@/lib/store-config";
 import { buildPickList, splitVariantLabel } from "./pick-list";
 import { sanitizeText, wrapText } from "./text";
 import type { PrintableItem, PrintableOrder } from "./types";
@@ -26,7 +27,7 @@ const BLACK = rgb(0, 0, 0);
 const GREY = rgb(0.35, 0.35, 0.35);
 const RULE = rgb(0.75, 0.75, 0.75);
 
-const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/Denver" });
+const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: SHOP_TIME_ZONE });
 
 type Fonts = { regular: PDFFont; bold: PDFFont };
 

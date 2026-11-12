@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState } from "react";
-import { joinList, type JoinListState } from "@/lib/newsletter/actions";
+import { IDLE, type ActionState } from "@/lib/forms/action-state";
+import { joinListAction } from "@/lib/newsletter/actions";
 
-/** Pages that are about an order or an account, where a sign-up band would be in the way. */
-const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders"];
+/** Pages that are about an order, an account, a policy or getting help, where a sign-up band would be in the way. */
+const HIDDEN_ON = ["/admin", "/cart", "/checkout", "/auth", "/account", "/orders", "/policies", "/contact", "/help"];
 
 /** The About page renders its own inline copy, so the band steps aside there (the ids must stay unique). */
 const BAND_HIDDEN_ON = ["/about"];
@@ -30,9 +31,7 @@ export function JoinList({
   placement?: "band" | "inline";
 }) {
   const pathname = usePathname();
-  const [state, action, pending] = useActionState<JoinListState, FormData>(joinList, {
-    status: "idle",
-  });
+  const [state, action, pending] = useActionState<ActionState, FormData>(joinListAction, IDLE);
   const inline = placement === "inline";
   if (!inline && (isUnder(pathname, HIDDEN_ON) || isUnder(pathname, BAND_HIDDEN_ON))) return null;
 
@@ -40,11 +39,11 @@ export function JoinList({
     <section
       id="join"
       aria-labelledby="join-heading"
-      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded-lg sm:mt-[104px]" : ""}`}
+      className={`scroll-mt-4 bg-olive text-on-olive${inline ? " mt-16 rounded sm:mt-26" : ""}`}
     >
       <div
         className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-7 ${
-          inline ? "px-6 py-12 sm:px-12 sm:py-14" : "container-page py-16 sm:py-[72px]"
+          inline ? "px-6 py-12 sm:px-12 sm:py-14" : "container-page py-16 sm:py-18"
         }`}
       >
         <div className="flex-[1_1_360px]">
@@ -54,7 +53,7 @@ export function JoinList({
           <p className="mt-2 text-on-olive-muted">{intro}</p>
         </div>
         <div className="flex-[1_1_420px]">
-          {state.status === "joined" ? (
+          {state.status === "success" ? (
             <p role="status" className="text-lead text-on-olive">
               You&apos;re on the list. We&apos;ll write when the next print is ready.
             </p>
@@ -79,7 +78,7 @@ export function JoinList({
                 <label htmlFor="join-company">Company</label>
                 <input id="join-company" name="company" type="text" tabIndex={-1} autoComplete="off" />
               </div>
-              <button type="submit" disabled={pending} className="btn-light focus-visible:outline-on-olive">
+              <button type="submit" disabled={pending} className="btn-light w-full focus-visible:outline-on-olive sm:w-auto">
                 {pending ? "Signing up…" : "Sign up"}
               </button>
               {/* Consent line: what they get, how to stop it, where the details are. No pre-ticked boxes. */}

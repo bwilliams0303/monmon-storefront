@@ -14,8 +14,8 @@ import { getClientIp } from "@/lib/rate-limit/client-ip";
  *
  * Open to anyone, so it is locked down: only envelopes for our own DSN are forwarded (the SDK's
  * handler checks the DSN inside the envelope; no cookies, IP address or referer go on), bodies over
- * MAX_BODY_BYTES are refused, and each IP gets TUNNEL_LIMIT sends per window. Without a DSN the route
- * does not exist as far as callers can tell.
+ * MAX_BODY_BYTES (or without a content-length) are refused, and each IP gets TUNNEL_LIMIT sends per
+ * window. Without a DSN the route does not exist as far as callers can tell.
  */
 const MAX_BODY_BYTES = 100_000;
 
@@ -26,7 +26,11 @@ export async function POST(request: Request) {
   const dsn = sentryDsn(process.env.SENTRY_DSN);
   if (!dsn) return new Response(null, { status: 404 });
 
-  const length = Number(request.headers.get("content-length"));
+  // Refuse before the limiter and Sentry's handler unless the caller states a usable length: a missing
+  // or non-numeric header used to read as 0 and slip past the cap.
+  const declared = request.headers.get("content-length")?.trim() ?? "";
+  const length = /^\d+$/.test(declared) ? Number(declared) : 0;
+  if (length < 1) return new Response(null, { status: 411 });
   if (length > MAX_BODY_BYTES) return new Response(null, { status: 413 });
 
   try {

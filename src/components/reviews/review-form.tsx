@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useActionState } from "react";
-import { IDLE } from "@/lib/admin/catalog/parse";
+import { IDLE } from "@/lib/forms/action-state";
 import { submitReviewAction } from "@/lib/reviews/actions";
 import { REVIEW_BODY_MAX, REVIEW_BODY_MIN, REVIEW_TITLE_MAX } from "@/lib/reviews/schemas";
 
@@ -41,7 +41,7 @@ export function ReviewForm({ productId, existing }: Props) {
               />
               <label
                 htmlFor={`rating-${value}`}
-                className="cursor-pointer px-0.5 text-3xl leading-none text-olive hover:[&>.star-empty]:hidden hover:[&>.star-full]:inline peer-checked:[&>.star-empty]:hidden peer-checked:[&>.star-full]:inline"
+                className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-3xl leading-none text-olive hover:[&>.star-empty]:hidden hover:[&>.star-full]:inline peer-checked:[&>.star-empty]:hidden peer-checked:[&>.star-full]:inline"
               >
                 <span aria-hidden="true" className="star-empty">
                   ☆
@@ -109,7 +109,7 @@ export function ReviewForm({ productId, existing }: Props) {
 
       <p id="review-public-note" className="text-small text-stone">
         Your review and your first name will be shown publicly on this page. See our{" "}
-        <Link href="/policies/terms#reviews" className="text-olive underline underline-offset-4 hover:text-olive-deep">
+        <Link href="/policies/terms#reviews" className="link-inline-loose">
           review guidelines
         </Link>
         .

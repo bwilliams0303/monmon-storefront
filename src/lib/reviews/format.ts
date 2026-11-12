@@ -1,4 +1,5 @@
 // Pure display helpers for reviews.
+import { SHOP_TIME_ZONE } from "@/lib/store-config";
 
 /** 4.5 -> "4.5", 4 -> "4.0". */
 export function formatAverage(average: number): string {
@@ -23,7 +24,7 @@ export function reviewerName(fullName: string | null | undefined): string {
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
-  timeZone: "America/Denver",
+  timeZone: SHOP_TIME_ZONE,
 });
 
 export function formatReviewDate(date: Date): string {

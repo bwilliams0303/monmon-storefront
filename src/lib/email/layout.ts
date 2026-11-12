@@ -16,16 +16,17 @@ import { SITE_NAME, contactUrl, siteUrl } from "@/lib/site";
 export const COLORS = {
   page: "#efeadf", // oat
   card: "#f7f3ea", // cream
-  line: "#d1d1c4", // sage softened into cream
+  onOlive: "#fbf8f1", // warm white, text on an Olive button
+  line: "#d9d1bf", // line-strong
   heading: "#556037", // olive
   text: "#49513f", // moss
-  muted: "#6e6852", // stone
+  muted: "#6b6550", // stone
   accent: "#eed084", // lemon (fills only, never text)
   accentSoft: "#f4e5c0", // lemon soft
 } as const;
 
 const SERIF = "Georgia,'Times New Roman',serif";
-const SANS = "Jost,Helvetica,Arial,sans-serif";
+export const SANS = "Jost,Helvetica,Arial,sans-serif";
 
 export const escapeHtml = (value: string) =>
   value
@@ -64,10 +65,10 @@ export function paragraph(text: string): Section {
 
 /** A small capital label above a block, like the site's `label-caps`. */
 export function labelHtml(label: string): string {
-  return `<div style="font-family:${SANS};font-size:12px;line-height:16px;letter-spacing:0.16em;text-transform:uppercase;color:${COLORS.muted};">${escapeHtml(label)}</div>`;
+  return `<div style="font-family:${SANS};font-size:12px;line-height:16px;letter-spacing:0.14em;text-transform:uppercase;color:${COLORS.muted};">${escapeHtml(label)}</div>`;
 }
 
-/** A square button. Skipped (empty section) when the link is not http(s). */
+/** A button like the site's .btn-primary / .btn-secondary (Outlook ignores the rounded corners). Skipped (empty section) when the link is not http(s). */
 export function button(
   label: string,
   url: string | null,
@@ -76,12 +77,12 @@ export function button(
   const href = safeHttpUrl(url);
   if (!href) return EMPTY_SECTION;
   const fill = style === "primary" ? COLORS.heading : "transparent";
-  const ink = style === "primary" ? COLORS.card : COLORS.heading;
+  const ink = style === "primary" ? COLORS.onOlive : COLORS.heading;
   return {
     html: block(
       `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td ${
         style === "primary" ? `bgcolor="${COLORS.heading}" ` : ""
-      }style="background:${fill};border:1px solid ${COLORS.heading};padding:14px 32px;"><a href="${escapeHtml(href)}" style="font-family:${SANS};font-size:15px;line-height:22px;color:${ink};text-decoration:none;display:inline-block;">${escapeHtml(label)}</a></td></tr></table>`,
+      }style="background:${fill};border:1px solid ${COLORS.heading};border-radius:4px;padding:14px 32px;"><a href="${escapeHtml(href)}" style="font-family:${SANS};font-size:14px;line-height:20px;letter-spacing:0.08em;color:${ink};text-decoration:none;display:inline-block;">${escapeHtml(label)}</a></td></tr></table>`,
       20,
     ),
     text: `${label}: ${href}`,

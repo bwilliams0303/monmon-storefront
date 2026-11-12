@@ -69,6 +69,18 @@ describe("redactPath", () => {
     expect(redactPath("/auth/reset?email=jane@example.com&code=123456#x")).toBe("/auth/reset");
     expect(redactPath("/products/blue-tee")).toBe("/products/blue-tee");
   });
+
+  it("masks the guest order token (a UUID) in the path", () => {
+    expect(redactPath("/orders/3f2b8c1e-9a4d-4b7e-8c21-5d6f7a8b9c0d")).toBe("/orders/[REDACTED]");
+    expect(redactPath("/products/blue-pajamas")).toBe("/products/blue-pajamas");
+  });
+});
+
+describe("redactText UUIDs", () => {
+  it("masks UUIDs of either case and leaves other text alone", () => {
+    const out = redactText("Order 3F2B8C1E-9A4D-4B7E-8C21-5D6F7A8B9C0D and 3f2b8c1e-9a4d-4b7e-8c21-5d6f7a8b9c0d failed for order 42");
+    expect(out).toBe("Order [REDACTED] and [REDACTED] failed for order 42");
+  });
 });
 
 describe("buildErrorReport", () => {
@@ -166,6 +178,15 @@ describe("reportError", () => {
       method: "POST",
       routeType: "action",
     });
+  });
+
+  it("does not log the guest order token from the path", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const token = "3f2b8c1e-9a4d-4b7e-8c21-5d6f7a8b9c0d";
+    reportError(new Error("boom"), { path: `/orders/${token}`, routePath: "/orders/[token]" });
+    const line = String(spy.mock.calls[0]?.[0]);
+    expect(line).not.toContain(token);
+    expect(JSON.parse(line).path).toBe("/orders/[REDACTED]");
   });
 
   it("never throws, even if logging fails", () => {

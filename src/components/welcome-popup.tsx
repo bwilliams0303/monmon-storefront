@@ -64,6 +64,9 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
 
   const dismiss = useCallback(() => {
     snooze();
+    // Close the dialog before React removes it: a native close puts keyboard focus back where it was
+    // when the popup opened; removing an open dialog would drop focus to the top of the page.
+    dialogRef.current?.close();
     setState("banner");
   }, []);
 
@@ -125,11 +128,11 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
           <a
             href={SIGN_UP_HREF}
             onClick={snooze}
-            className="btn-primary min-h-[56px] w-full max-w-[340px] text-[17px] font-medium tracking-[0.06em]"
+            className="btn-primary min-h-14 w-full max-w-[340px] text-[17px] font-medium tracking-[0.06em]"
           >
             Create an account
           </a>
-          <button type="button" onClick={dismiss} className="link-caps inline-flex min-h-[44px] items-center">
+          <button type="button" onClick={dismiss} className="link-caps inline-flex min-h-11 items-center">
             Maybe later
           </button>
         </div>

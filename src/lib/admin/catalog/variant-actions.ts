@@ -3,18 +3,11 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/dal";
+import { guard } from "@/lib/forms/guard";
 import { getDb, variants } from "@/lib/db";
-import { guard, productSlugFor, revalidateCatalog } from "./action-utils";
-import { fail, formStrings, idSchema, variantSchema, zodFailure, type ActionState } from "./parse";
+import { refreshProduct, RELOAD_STATE } from "./action-utils";
+import { formStrings, idSchema, variantSchema, zodFailure, type ActionState } from "./parse";
 import { addVariant, setVariantActive, updateVariant } from "./variants";
-
-async function refreshProduct(productId: number) {
-  const slug = await productSlugFor(productId);
-  revalidateCatalog({
-    adminPaths: ["/admin/products", `/admin/products/${productId}`],
-    productSlugs: slug ? [slug] : [],
-  });
-}
 
 async function productIdOfVariant(variantId: number): Promise<number | undefined> {
   const [row] = await getDb()
@@ -24,8 +17,6 @@ async function productIdOfVariant(variantId: number): Promise<number | undefined
   return row?.productId;
 }
 
-const reload = fail("Something is off with this page. Please reload it.");
-
 export async function addVariantAction(
   _prev: ActionState,
   formData: FormData,
@@ -33,7 +24,7 @@ export async function addVariantAction(
   await requireAdmin();
 
   const productId = idSchema.safeParse(formData.get("productId"));
-  if (!productId.success) return reload;
+  if (!productId.success) return RELOAD_STATE;
   const parsed = variantSchema.safeParse(formStrings(formData));
   if (!parsed.success) return zodFailure(parsed.error);
 
@@ -41,7 +32,7 @@ export async function addVariantAction(
     const state = await addVariant(getDb(), productId.data, parsed.data);
     if (state.status === "success") await refreshProduct(productId.data);
     return state;
-  });
+  }, { label: "Admin action failed" });
 }
 
 export async function updateVariantAction(
@@ -51,7 +42,7 @@ export async function updateVariantAction(
   await requireAdmin();
 
   const variantId = idSchema.safeParse(formData.get("variantId"));
-  if (!variantId.success) return reload;
+  if (!variantId.success) return RELOAD_STATE;
   const parsed = variantSchema.safeParse(formStrings(formData));
   if (!parsed.success) return zodFailure(parsed.error);
 
@@ -60,7 +51,7 @@ export async function updateVariantAction(
     const productId = await productIdOfVariant(variantId.data);
     if (state.status === "success" && productId) await refreshProduct(productId);
     return state;
-  });
+  }, { label: "Admin action failed" });
 }
 
 const activeSchema = z.object({
@@ -76,12 +67,12 @@ export async function setVariantActiveAction(
   await requireAdmin();
 
   const parsed = activeSchema.safeParse(formStrings(formData));
-  if (!parsed.success) return reload;
+  if (!parsed.success) return RELOAD_STATE;
 
   return guard(async () => {
     const state = await setVariantActive(getDb(), parsed.data.variantId, parsed.data.active === "true");
     const productId = await productIdOfVariant(parsed.data.variantId);
     if (state.status === "success" && productId) await refreshProduct(productId);
     return state;
-  });
+  }, { label: "Admin action failed" });
 }

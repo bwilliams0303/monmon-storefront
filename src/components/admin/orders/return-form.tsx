@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "@/components/admin/catalog/styles";
-import type { AdminActionState } from "@/lib/admin/orders/actions";
+import { IDLE, type ActionState } from "@/lib/forms/action-state";
 import { formatPrice } from "@/lib/catalog/format";
 import {
   ReturnAmountError,
@@ -18,8 +18,6 @@ import {
   type ReturnReason,
   type ReturnResolution,
 } from "@/lib/returns/reasons";
-
-const initial: AdminActionState = { error: null, message: null };
 
 export type ReturnFormLine = {
   id: number;
@@ -46,7 +44,7 @@ export function ReturnForm(props: ReturnFormProps) {
 }
 
 type ReturnFormProps = {
-  action: (state: AdminActionState, formData: FormData) => Promise<AdminActionState>;
+  action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   orderId: number;
   /** Made fresh each time the page renders, so a double submit is recognised as one return. */
   requestId: string;
@@ -68,7 +66,7 @@ function ReturnFormSteps({
   customerEmail,
   onAnother,
 }: ReturnFormProps & { onAnother: () => void }) {
-  const [state, formAction, pending] = useActionState(action, initial);
+  const [state, formAction, pending] = useActionState(action, IDLE);
   const [step, setStep] = useState<"fill" | "review">("fill");
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [reason, setReason] = useState<ReturnReason>("changed_mind");
@@ -135,7 +133,7 @@ function ReturnFormSteps({
 
   const returnable = lines.filter((l) => returnableQuantity({ quantity: l.quantity, alreadyReturned: l.returned }) > 0);
   if (returnable.length === 0) {
-    return <p className="mt-3 text-sm text-ink-900">Every item on this order is already in a return.</p>;
+    return <p className="mt-3 text-sm text-moss">Every item on this order is already in a return.</p>;
   }
 
   const chosenText = selection
@@ -145,7 +143,7 @@ function ReturnFormSteps({
     })
     .join(", ");
 
-  if (state.message) {
+  if (state.status === "success") {
     return (
       <div className="mt-3">
         <p role="status" className="text-sm font-medium text-green-800">
@@ -166,15 +164,15 @@ function ReturnFormSteps({
       {/* Kept in the page (just hidden) during the review step so every field is still sent. */}
       <div hidden={step === "review"} className="space-y-5">
         <fieldset>
-          <legend className="text-sm font-medium text-ink-900">1. Which items are coming back?</legend>
+          <legend className="text-sm font-medium text-moss">1. Which items are coming back?</legend>
           <ul className="mt-2 divide-y divide-line border-y border-line">
             {lines.map((line) => {
               const left = returnableQuantity({ quantity: line.quantity, alreadyReturned: line.returned });
               return (
                 <li key={line.id} className="flex items-center justify-between gap-4 py-2 text-sm">
                   <label htmlFor={`qty_${line.id}`} className="min-w-0">
-                    <span className="block font-medium text-ink-900">{line.productName}</span>
-                    <span className="block text-ink-600">
+                    <span className="block font-medium text-moss">{line.productName}</span>
+                    <span className="block text-stone">
                       {line.variantLabel} &middot; {formatPrice(line.unitPriceCents)} each &middot; bought{" "}
                       {line.quantity}
                       {line.returned > 0 ? `, ${line.returned} already returned` : ""}
@@ -199,7 +197,7 @@ function ReturnFormSteps({
                       }
                       className={`${inputClass} w-20`}
                     />
-                    <span className="text-ink-600">of {left}</span>
+                    <span className="text-stone">of {left}</span>
                   </span>
                 </li>
               );
@@ -208,7 +206,7 @@ function ReturnFormSteps({
         </fieldset>
 
         <div>
-          <label htmlFor="reason" className="block text-sm font-medium text-ink-900">
+          <label htmlFor="reason" className="block text-sm font-medium text-moss">
             2. Why are they coming back?
           </label>
           <select
@@ -225,7 +223,7 @@ function ReturnFormSteps({
             ))}
           </select>
           {reason === "changed_mind" ? (
-            <label className="mt-3 flex items-start gap-2 text-sm text-ink-900">
+            <label className="mt-3 flex items-start gap-2 text-sm text-moss">
               <input
                 type="checkbox"
                 name="unworn"
@@ -239,9 +237,9 @@ function ReturnFormSteps({
         </div>
 
         <fieldset>
-          <legend className="text-sm font-medium text-ink-900">3. What does the customer get?</legend>
+          <legend className="text-sm font-medium text-moss">3. What does the customer get?</legend>
           {ourMistake ? (
-            <div className="mt-2 space-y-2 text-sm text-ink-900">
+            <div className="mt-2 space-y-2 text-sm text-moss">
               {(["store_credit", "card_refund"] as const).map((value) => (
                 <label key={value} className="flex items-start gap-2">
                   <input
@@ -262,7 +260,7 @@ function ReturnFormSteps({
           ) : (
             <>
               <input type="hidden" name="resolution" value="store_credit" />
-              <p className="mt-2 text-sm text-ink-900">
+              <p className="mt-2 text-sm text-moss">
                 Store credit: a one-time code by email. Only our own mistakes (damaged or wrong item) can be
                 refunded to the card.
               </p>
@@ -270,9 +268,9 @@ function ReturnFormSteps({
           )}
           {effectiveResolution === "card_refund" ? (
             shippingRefunded ? (
-              <p className="mt-2 text-sm text-ink-600">The original shipping was already paid back on an earlier return.</p>
+              <p className="mt-2 text-sm text-stone">The original shipping was already paid back on an earlier return.</p>
             ) : (
-              <label className="mt-3 flex items-start gap-2 text-sm text-ink-900">
+              <label className="mt-3 flex items-start gap-2 text-sm text-moss">
                 <input
                   type="checkbox"
                   name="refundShipping"
@@ -286,7 +284,7 @@ function ReturnFormSteps({
           ) : null}
         </fieldset>
 
-        <label className="flex items-start gap-2 text-sm text-ink-900">
+        <label className="flex items-start gap-2 text-sm text-moss">
           <input
             type="checkbox"
             name="restock"
@@ -298,19 +296,19 @@ function ReturnFormSteps({
         </label>
 
         <div>
-          <label htmlFor="note" className="block text-sm font-medium text-ink-900">
+          <label htmlFor="note" className="block text-sm font-medium text-moss">
             Note for us (optional, the customer does not see it)
           </label>
           <input id="note" name="note" maxLength={500} className={`${inputClass} mt-1 max-w-lg`} />
         </div>
 
-        <div className="rounded-md bg-cream-300 p-3 text-sm text-ink-900" aria-live="polite">
+        <div className="rounded-md bg-oat p-3 text-sm text-moss" aria-live="polite">
           {preview ? (
             <>
               <p className="font-semibold">
                 {effectiveResolution === "store_credit" ? "Store credit" : "Refund to card"}: {formatPrice(preview.totalCents)}
               </p>
-              <p className="mt-1 text-ink-600">
+              <p className="mt-1 text-stone">
                 Items {formatPrice(preview.itemCents)}
                 {preview.discountCents > 0 ? `, discount -${formatPrice(preview.discountCents)}` : ""}, tax{" "}
                 {formatPrice(preview.taxCents)}
@@ -319,7 +317,7 @@ function ReturnFormSteps({
               </p>
             </>
           ) : (
-            <p className="text-ink-600">Choose the items to see the amount.</p>
+            <p className="text-stone">Choose the items to see the amount.</p>
           )}
         </div>
 
@@ -335,7 +333,7 @@ function ReturnFormSteps({
 
       {step === "review" && preview ? (
         <div className="space-y-4" role="group" aria-label="Review the return">
-          <div className="rounded-md border border-amber-400 bg-amber-50 p-4 text-sm text-ink-900">
+          <div className="rounded-md border border-amber-400 bg-amber-50 p-4 text-sm text-moss">
             <p className="font-semibold">Please check before you confirm</p>
             <p className="mt-2">
               {effectiveResolution === "store_credit"
@@ -358,10 +356,10 @@ function ReturnFormSteps({
       ) : null}
 
       <p
-        role={state.error ? "alert" : "status"}
-        className={`mt-2 text-sm font-medium ${state.error ? "text-red-700" : "text-green-800"}`}
+        role={state.status === "error" ? "alert" : "status"}
+        className={`mt-2 text-sm font-medium ${state.status === "error" ? "text-red-700" : "text-green-800"}`}
       >
-        {state.error ?? state.message}
+        {state.message}
       </p>
     </form>
   );

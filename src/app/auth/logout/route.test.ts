@@ -4,8 +4,9 @@ const revokeRefreshToken = vi.fn();
 const clearSessionCookies = vi.fn();
 const clearDiscountCode = vi.fn();
 const readTokenCookies = vi.fn();
+const authConfig = vi.fn();
 vi.mock("@/lib/auth/config", () => ({
-  authConfig: () => ({ marker: "config" }),
+  authConfig: () => authConfig(),
 }));
 vi.mock("@/lib/auth/cookies", () => ({
   clearSessionCookies: () => clearSessionCookies(),
@@ -40,6 +41,7 @@ const call = (headers: Record<string, string>) =>
   );
 
 beforeEach(() => {
+  authConfig.mockReset().mockReturnValue({ marker: "config" });
   revokeRefreshToken.mockReset();
   clearSessionCookies.mockReset();
   clearDiscountCode.mockReset();
@@ -50,6 +52,22 @@ beforeEach(() => {
 });
 
 describe("POST /auth/logout", () => {
+  it("still signs out and goes home when the auth config is broken, and reports it", async () => {
+    authConfig.mockImplementation(() => {
+      throw new Error("COGNITO_DOMAIN is not set");
+    });
+    const response = await call({ origin: "https://shop.example" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("https://shop.example/");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(clearSessionCookies).toHaveBeenCalled();
+    expect(clearDiscountCode).toHaveBeenCalled();
+    expect(revokeRefreshToken).not.toHaveBeenCalled();
+    expect(buildLogoutUrl).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(String(reportError.mock.calls[0][0])).toContain("COGNITO_DOMAIN");
+  });
+
   it("with the local dev sign-in override, remembers the sign-out and goes home", async () => {
     devAuthEnabled.mockReturnValue(true);
     const response = await call({ origin: "https://shop.example" });

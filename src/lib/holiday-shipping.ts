@@ -4,20 +4,31 @@
  * zone. Pages that show the notice are rendered per request (the root layout is force-dynamic), so
  * it disappears on its own after the last cutoff without a deploy.
  */
-export const HOLIDAY_TIME_ZONE = "America/Denver";
+import { SHOP_TIME_ZONE } from "@/lib/store-config";
+
+const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12-14" -> "Dec 14". Works on the text, so no time zone can change it. */
+function cutoffLabel(isoDate: string): string {
+  const [, month, day] = isoDate.split("-").map(Number);
+  return `${MONTH_ABBREVIATIONS[month - 1]} ${day}`;
+}
+
+const STANDARD_CUTOFF = "2026-12-14";
+const EXPRESS_CUTOFF = "2026-12-18";
 
 export const CHRISTMAS_SHIPPING = {
   /** Last day to order with standard shipping and get it by Christmas. */
-  standardCutoff: "2026-12-14",
+  standardCutoff: STANDARD_CUTOFF,
   /** Last day to order with express shipping and get it by Christmas. */
-  expressCutoff: "2026-12-18",
-  standardCutoffLabel: "Dec 14",
-  expressCutoffLabel: "Dec 18",
+  expressCutoff: EXPRESS_CUTOFF,
+  standardCutoffLabel: cutoffLabel(STANDARD_CUTOFF),
+  expressCutoffLabel: cutoffLabel(EXPRESS_CUTOFF),
 } as const;
 
 /** Today's date in Utah as YYYY-MM-DD (the ISO-like "sv-SE" format sorts as text). */
 function utahDate(now: Date): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: HOLIDAY_TIME_ZONE }).format(now);
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: SHOP_TIME_ZONE }).format(now);
 }
 
 /**

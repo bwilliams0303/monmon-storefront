@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq } from "drizzle-orm";
-import { z } from "zod";
+import { int4IdFromString } from "@/lib/ids";
 import { orderItems, orders, type Db } from "@/lib/db";
 
 /** Newest first. Only this customer's orders. */
@@ -19,11 +19,7 @@ export async function listCustomerOrders(db: Db, customerId: number) {
     .orderBy(desc(orders.createdAt), desc(orders.id));
 }
 
-const orderIdSchema = z
-  .string()
-  .regex(/^[1-9]\d{0,9}$/)
-  .transform(Number)
-  .refine((n) => n <= 2_147_483_647);
+const orderIdSchema = int4IdFromString();
 
 /**
  * One order with its items, or null when it does not exist OR belongs to

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatOrderDate } from "@/app/account/format";
 import { ActionForm } from "@/components/admin/orders/action-form";
 import { ReturnsSection } from "@/components/admin/orders/returns-section";
 import {
@@ -16,7 +15,7 @@ import { getOrderForAdmin } from "@/lib/admin/orders/queries";
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
+import { addressLines, formatOrderDate, orderNumber, safeHttpUrl, totalsRows } from "@/lib/orders/display";
 import { effectivePackage } from "@/lib/orders/package";
 import {
   FULFILLMENT_STATUS_LABELS,
@@ -32,18 +31,8 @@ import { FREE_BANDANA_LABEL, isFreeBandanaLine } from "@/lib/cart/free-bandana";
 
 export const metadata: Metadata = { title: "Order" };
 
-function safeHttpUrl(value: string | null): string | null {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
 const link =
-  "rounded underline hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700";
+  "rounded underline hover:text-moss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive";
 
 export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id]">) {
   const { id } = await props.params;
@@ -61,27 +50,17 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
   const returnLabelRows = await listReturnLabels(db, orderId);
 
   const address = order.shippingAddress;
-  const addressLines = address
-    ? [
-        address.name,
-        address.line1,
-        address.line2,
-        [address.city, address.state, address.postalCode].filter(Boolean).join(", "),
-        address.country,
-        address.phone,
-      ].filter((line): line is string => Boolean(line))
-    : [];
+  // The phone is shown to admins only, so it is added here and not in the shared addressLines.
+  const shipToLines = [...addressLines(order), address?.phone].filter((line): line is string =>
+    Boolean(line),
+  );
   const trackingUrl = safeHttpUrl(order.trackingUrl);
   const labelUrl = safeHttpUrl(order.labelUrl);
   const chosenPreset = effectivePackage(order, presets);
   const labelCheck = canBuyLabel(order);
 
-  const totals: [string, string][] = [["Subtotal", formatPrice(order.subtotalCents)]];
-  if (order.discountCents > 0) totals.push(["Discount", `-${formatPrice(order.discountCents)}`]);
-  totals.push(
-    [order.shippingRateName ? `Shipping (${order.shippingRateName})` : "Shipping", formatPrice(order.shippingCents)],
-    ["Tax", formatPrice(order.taxCents)],
-  );
+  // The shared rows end with the total, which this page draws bold on its own line.
+  const totals = totalsRows(order).slice(0, -1);
 
   const statusChanges = (
     [
@@ -110,35 +89,35 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/admin/orders" className={`text-sm text-ink-600 ${link}`}>
+      <Link href="/admin/orders" className={`text-sm text-stone ${link}`}>
         All orders
       </Link>
       <h1 className="mt-3 heading-serif text-3xl">Order {orderNumber(order)}</h1>
-      <p className="mt-1 text-ink-600">
+      <p className="mt-1 text-stone">
         Placed {formatOrderDate(order.createdAt)} &middot; {order.customerName ?? "Unknown name"}{" "}
         &middot; {order.email}
       </p>
       <p className="mt-2 flex flex-wrap gap-2 text-sm">
-        <span className="rounded-full border border-line px-3 py-0.5 text-ink-900">
+        <span className="rounded-full border border-line px-3 py-0.5 text-moss">
           Payment: {PAYMENT_STATUS_LABELS[order.paymentStatus]}
         </span>
-        <span className="rounded-full border border-line px-3 py-0.5 text-ink-900">
+        <span className="rounded-full border border-line px-3 py-0.5 text-moss">
           Fulfillment: {FULFILLMENT_STATUS_LABELS[order.fulfillmentStatus]}
         </span>
         {order.shippingService === "express" ? (
-          <span className="rounded-full bg-lemon-soft px-3 py-0.5 font-semibold text-ink-900">Express</span>
+          <span className="rounded-full bg-lemon-soft px-3 py-0.5 font-semibold text-moss">Express</span>
         ) : null}
       </p>
 
       {order.attentionReason ? (
         <section
           aria-labelledby="attention"
-          className={`mt-6 rounded-lg border p-4 ${order.needsAttention ? "border-red-700 bg-red-50" : "border-line bg-cream-300"}`}
+          className={`mt-6 rounded-lg border p-4 ${order.needsAttention ? "border-red-700 bg-red-50" : "border-line bg-oat"}`}
         >
-          <h2 id="attention" className="text-sm font-semibold text-ink-900">
+          <h2 id="attention" className="text-sm font-semibold text-moss">
             {order.needsAttention ? "Needs attention" : "Was flagged (resolved)"}
           </h2>
-          <p className="mt-1 text-sm text-ink-900">{order.attentionReason}</p>
+          <p className="mt-1 text-sm text-moss">{order.attentionReason}</p>
           {order.needsAttention ? (
             <ActionForm
               action={resolveAttentionAction}
@@ -153,19 +132,19 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
       ) : null}
 
       <section aria-labelledby="fulfilment" className="mt-6 rounded-lg border border-line p-4">
-        <h2 id="fulfilment" className="text-lg font-semibold text-ink-900">
+        <h2 id="fulfilment" className="text-lg font-semibold text-moss">
           Shipping label
         </h2>
 
         {order.fulfillmentStatus === "unfulfilled" && labelCheck.ok ? (
           <>
             {labelAlreadyBought ? (
-              <p className="mt-2 text-sm text-ink-900">
+              <p className="mt-2 text-sm text-moss">
                 A label was already bought for this order but it did not finish. Click the button to
                 finish it; you will not be charged again.
               </p>
             ) : (
-              <p className="mt-2 text-sm text-ink-900">
+              <p className="mt-2 text-sm text-moss">
                 {order.shippingService === "express"
                   ? `Customer paid for express shipping (${order.shippingRateName ?? "Express shipping"}). A USPS Priority Mail label is bought automatically; if Priority Mail is not available the label is not bought.`
                   : `Customer chose: ${order.shippingRateName ?? "standard shipping"}. A USPS Ground Advantage label is bought automatically (the cheapest USPS label if Ground Advantage is not available).`}
@@ -180,14 +159,14 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                   className="mt-4"
                 >
                   <input type="hidden" name="orderId" value={order.id} />
-                  <label htmlFor="packageId" className="block text-sm font-medium text-ink-900">
+                  <label htmlFor="packageId" className="block text-sm font-medium text-moss">
                     Package size
                   </label>
                   <select
                     id="packageId"
                     name="packageId"
                     defaultValue={order.packagePresetId ?? ""}
-                    className="mb-3 mt-1 block w-full max-w-sm rounded-md border border-line bg-cream-100 px-3 py-2 text-base"
+                    className="mb-3 mt-1 block w-full max-w-sm rounded-md border border-line bg-cream px-3 py-2 text-base"
                   >
                     <option value="">
                       Default{chosenPreset && order.packagePresetId === null ? `: ${chosenPreset.name}` : ""}
@@ -199,14 +178,14 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                     ))}
                   </select>
                 </ActionForm>
-                <p className="mt-2 text-sm text-ink-900">
+                <p className="mt-2 text-sm text-moss">
                   The label will use: {chosenPreset ? describePreset(chosenPreset) : "no package yet"}.
                   Save a different package before buying to change it.
                 </p>
               </>
             )}
             {presets.length === 0 && !labelAlreadyBought ? (
-              <p className="mt-3 text-sm text-ink-900">
+              <p className="mt-3 text-sm text-moss">
                 Add a package size first on the{" "}
                 <Link href="/admin/packages" className={link}>
                   Packages page
@@ -220,6 +199,12 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 pendingLabel="Buying label..."
                 variant="primary"
                 className="mt-4"
+                // "Finish label" only completes a label that was already bought, so it charges nothing more.
+                confirmText={
+                  labelAlreadyBought
+                    ? undefined
+                    : "Buy a shipping label for this order? This charges the store's Shippo account and cannot be undone."
+                }
               >
                 <input type="hidden" name="orderId" value={order.id} />
               </ActionForm>
@@ -227,7 +212,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           </>
         ) : order.fulfillmentStatus === "shipped" ? (
           <>
-            <p className="mt-2 text-sm text-ink-900">
+            <p className="mt-2 text-sm text-moss">
               {order.shippoTransactionId ? (
                 <>
                   {order.labelCarrier} {order.labelService}
@@ -240,7 +225,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             </p>
             <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-base">
               {labelUrl ? (
-                <a href={labelUrl} target="_blank" rel="noopener noreferrer" className={`font-semibold text-ink-900 ${link}`}>
+                <a href={labelUrl} target="_blank" rel="noopener noreferrer" className={`font-semibold text-moss ${link}`}>
                   Print label
                   <NewTabNote />
                 </a>
@@ -256,7 +241,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             </p>
             {order.shippoTransactionId ? (
               <>
-                <p className="mt-3 text-sm text-ink-600">
+                <p className="mt-3 text-sm text-stone">
                   {order.shippedEmailSentAt
                     ? `Shipped email sent ${formatOrderDate(order.shippedEmailSentAt)}.`
                     : "The shipped email has NOT been sent yet."}
@@ -273,7 +258,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             ) : null}
           </>
         ) : (
-          <p className="mt-2 text-sm text-ink-900">
+          <p className="mt-2 text-sm text-moss">
             {labelCheck.ok ? "No label can be bought for this order." : labelCheck.reason}
           </p>
         )}
@@ -281,10 +266,10 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
 
       {statusChanges.length > 0 ? (
         <section aria-labelledby="status" className="mt-6 rounded-lg border border-line p-4">
-          <h2 id="status" className="text-lg font-semibold text-ink-900">
+          <h2 id="status" className="text-lg font-semibold text-moss">
             Fulfillment status
           </h2>
-          <p className="mt-2 text-sm text-ink-900">
+          <p className="mt-2 text-sm text-moss">
             Now: {FULFILLMENT_STATUS_LABELS[order.fulfillmentStatus]}. These buttons never buy postage
             or email the customer.
           </p>
@@ -309,12 +294,12 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
         {items.map((item) => (
           <li key={item.id} className="flex items-start justify-between gap-4 py-4">
             <div>
-              <p className="font-medium text-ink-900">{item.productName}</p>
-              <p className="text-sm text-ink-600">{item.variantLabel}</p>
-              {isFreeBandanaLine(item) ? <p className="text-sm text-ink-600">{FREE_BANDANA_LABEL}</p> : null}
-              <p className="text-sm text-ink-600">SKU {item.sku} &middot; Qty {item.quantity}</p>
+              <p className="font-medium text-moss">{item.productName}</p>
+              <p className="text-sm text-stone">{item.variantLabel}</p>
+              {isFreeBandanaLine(item) ? <p className="text-sm text-stone">{FREE_BANDANA_LABEL}</p> : null}
+              <p className="text-sm text-stone">SKU {item.sku} &middot; Qty {item.quantity}</p>
             </div>
-            <p className="text-sm font-medium text-ink-900">
+            <p className="text-sm font-medium text-moss">
               {formatPrice(item.unitPriceCents * item.quantity)}
             </p>
           </li>
@@ -322,18 +307,18 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
       </ul>
 
       {order.discountCode ? (
-        <p className="mt-4 text-right text-sm text-ink-900">
+        <p className="mt-4 text-right text-sm text-moss">
           Discount code: <span className="font-mono font-medium">{order.discountCode}</span>
         </p>
       ) : null}
       <dl className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
         {totals.map(([label, value]) => (
-          <div key={label} className="flex justify-between text-ink-600">
+          <div key={label} className="flex justify-between text-stone">
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
-        <div className="flex justify-between border-t border-line pt-2 font-semibold text-ink-900">
+        <div className="flex justify-between border-t border-line pt-2 font-semibold text-moss">
           <dt>Total</dt>
           <dd>{formatPrice(order.totalCents)}</dd>
         </div>
@@ -351,27 +336,27 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <section aria-labelledby="ship-to">
-          <h2 id="ship-to" className="text-sm font-semibold text-ink-900">
+          <h2 id="ship-to" className="text-sm font-semibold text-moss">
             Shipping address
           </h2>
-          {addressLines.length > 0 ? (
-            <address className="mt-1 text-sm not-italic text-ink-600">
-              {addressLines.map((line, index) => (
+          {shipToLines.length > 0 ? (
+            <address className="mt-1 text-sm not-italic text-stone">
+              {shipToLines.map((line, index) => (
                 <span key={index} className="block">
                   {line}
                 </span>
               ))}
             </address>
           ) : (
-            <p className="mt-1 text-sm text-ink-600">Not available.</p>
+            <p className="mt-1 text-sm text-stone">Not available.</p>
           )}
         </section>
         <section aria-labelledby="payment">
-          <h2 id="payment" className="text-sm font-semibold text-ink-900">
+          <h2 id="payment" className="text-sm font-semibold text-moss">
             Payment
           </h2>
           {order.stripePaymentIntentId ? (
-            <p className="mt-1 text-sm text-ink-600">
+            <p className="mt-1 text-sm text-stone">
               <a
                 href={stripeDashboardUrl(
                   `payments/${encodeURIComponent(order.stripePaymentIntentId)}`,
@@ -385,7 +370,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
               </a>
             </p>
           ) : (
-            <p className="mt-1 text-sm text-ink-600">No payment on record.</p>
+            <p className="mt-1 text-sm text-stone">No payment on record.</p>
           )}
         </section>
       </div>

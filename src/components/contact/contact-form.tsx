@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { sendContactMessage } from "@/lib/support/actions";
+import { sendContactMessageAction } from "@/lib/support/actions";
 import {
   CLIENT_PHOTOS_TOTAL_BYTES,
   CONTACT_TOPICS,
@@ -41,7 +41,6 @@ export function ContactForm(props: Props) {
   );
 }
 
-const fieldErrorClass = "border-l-2 border-moss pl-3 text-small text-moss";
 const hintClass = "text-small text-stone";
 
 function ContactFormBody({
@@ -63,7 +62,7 @@ function ContactFormBody({
     values: { ...EMPTY_VALUES, email, name, order: defaults.order, topic: defaults.topic },
     token,
   };
-  const [state, action, pending] = useActionState(sendContactMessage, initial);
+  const [state, action, pending] = useActionState(sendContactMessageAction, initial);
 
   // Photos live in React state so they survive a failed send (the browser clears file inputs when
   // a form action finishes). The real file input is kept in step with the list.
@@ -137,7 +136,7 @@ function ContactFormBody({
   const invalid = (field: ContactField) => (errors[field] ? true : undefined);
   const error = (field: ContactField) =>
     errors[field] ? (
-      <p id={`${field}-error`} className={fieldErrorClass}>
+      <p id={`${field}-error`} className="field-error">
         {errors[field]}
       </p>
     ) : null;
@@ -308,6 +307,7 @@ function ContactFormBody({
           accept={PHOTO_ACCEPT}
           multiple
           tabIndex={-1}
+          aria-hidden="true"
           onChange={(event) => {
             const chosen = Array.from(event.currentTarget.files ?? []);
             if (chosen.length > 0) void addPhotos(chosen);
@@ -322,7 +322,7 @@ function ContactFormBody({
             onClick={() => fileInput.current?.click()}
             disabled={preparing || photos.length >= MAX_PHOTOS}
             aria-describedby={["photos-hint", photosError ? "photos-error" : ""].filter(Boolean).join(" ")}
-            className="btn-primary"
+            className="btn-secondary"
           >
             {photos.length > 0 ? "Add more photos" : "Browse photos"}
           </button>
@@ -341,7 +341,7 @@ function ContactFormBody({
           </p>
         ) : null}
         {photosError ? (
-          <p id="photos-error" className={fieldErrorClass}>
+          <p id="photos-error" className="field-error">
             {photosError}
           </p>
         ) : null}
@@ -354,7 +354,7 @@ function ContactFormBody({
                 </span>
                 <button
                   type="button"
-                  className="shrink-0 text-olive underline underline-offset-2 hover:text-olive-deep"
+                  className="shrink-0 link-inline"
                   aria-label={`Remove ${photo.name}`}
                   onClick={() => {
                     setPhotoNote(null);
@@ -377,7 +377,7 @@ function ContactFormBody({
         </button>
         <p className={hintClass}>
           We only use your details to answer your message. See our{" "}
-          <Link href="/policies/privacy" className="text-olive underline underline-offset-2 hover:text-olive-deep">
+          <Link href="/policies/privacy" className="link-inline">
             Privacy policy
           </Link>
           .

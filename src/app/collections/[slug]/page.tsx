@@ -11,6 +11,7 @@ import { getCollectionBySlug, getProductsInCollection } from "@/lib/catalog/quer
 import { parseListingSearchParams, parseSlug } from "@/lib/catalog/schemas";
 import { isAudienceSlug } from "@/lib/catalog/audience-content";
 import { SITE_NAME } from "@/lib/site";
+import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
 
 export async function generateMetadata(
   props: PageProps<"/collections/[slug]">,
@@ -27,7 +28,7 @@ export async function generateMetadata(
     title: collection.name,
     description,
     alternates: { canonical: url },
-    openGraph: { title: collection.name, description, url },
+    openGraph: { title: collection.name, description, url, ...DEFAULT_SHARE_IMAGES },
   };
 }
 

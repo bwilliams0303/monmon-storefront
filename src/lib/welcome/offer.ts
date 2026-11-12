@@ -12,7 +12,7 @@ export type WelcomeDeps = {
   db: Db;
   stripe: OneTimeStripe;
   sendEmail: SendEmail;
-  /** HMAC key for the stored email hash (PASSWORD_RESET_SECRET). */
+  /** HMAC key for the stored email hash (PASSWORD_RESET_SECRET, the shared server HMAC key; see src/lib/env.ts). */
   secret: string;
   adminEmails: readonly string[];
 };

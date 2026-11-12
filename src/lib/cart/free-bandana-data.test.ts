@@ -4,6 +4,7 @@ import {
   collections,
   createTestDb,
   databaseUrl,
+  images,
   productCollections,
   products,
   tag,
@@ -156,5 +157,46 @@ describe.skipIf(!databaseUrl)("free bandana, from the database (integration)", (
     expect(options.map((o) => o.variantId)).toContain(inStock.id);
     expect(options.map((o) => o.variantId)).not.toContain(soldOut.id);
     expect(options.find((o) => o.variantId === inStock.id)).toMatchObject({ print: inStock.color, priceCents: 1800 });
+  });
+
+  it("returns the print's own image, not a sibling print's, on the cart line and the bandana option", async () => {
+    const bandana = await make("dog", 1800, { stock: 3 });
+    const [sibling] = await testDb
+      .insert(variants)
+      .values({
+        productId: bandana.productId,
+        sku: `BND-${run}-sib`,
+        size: "One size",
+        color: "Other print",
+        priceCents: 1800,
+        stock: 3,
+      })
+      .returning();
+    const picture = (name: string) => ({
+      productId: bandana.productId,
+      alt: name,
+      url400: `/${name}-400.jpg`,
+      url800: `/${name}-800.jpg`,
+      url1600: `/${name}-1600.jpg`,
+      width: 400,
+      height: 500,
+    });
+    await testDb.insert(images).values({ ...picture("sibling"), variantId: sibling.id, position: 0 });
+    const [own] = await testDb.insert(images).values({ ...picture("own"), variantId: bandana.id, position: 1 }).returning();
+    const expected = {
+      id: own.id,
+      variantId: bandana.id,
+      alt: "own",
+      url400: "/own-400.jpg",
+      url800: "/own-800.jpg",
+      url1600: "/own-1600.jpg",
+      width: 400,
+      height: 500,
+    };
+
+    const detail = await getCartDetail([{ variantId: bandana.id, quantity: 1 }], db);
+    expect(detail.lines[0].image).toEqual(expected);
+    const option = (await getBandanaOptions(db)).find((o) => o.variantId === bandana.id);
+    expect(option?.image).toEqual(expected);
   });
 });

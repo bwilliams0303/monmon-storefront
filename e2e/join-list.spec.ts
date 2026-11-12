@@ -8,6 +8,26 @@ import { devAuthIsAdmin } from "./env";
 const email = `e2e-join-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.invalid`;
 
 test.describe("join the list", () => {
+  test("the band is hidden on policy, contact and help pages but stays on shopping pages and the 404", async ({ page }) => {
+    for (const path of ["/policies/privacy", "/policies", "/contact", "/help"]) {
+      await page.goto(path);
+      await expect(page.locator("#join"), path).toHaveCount(0);
+    }
+    for (const path of ["/collections/all", "/this-page-does-not-exist"]) {
+      await page.goto(path);
+      await expect(page.locator("#join"), path).toHaveCount(1);
+    }
+  });
+
+  test("on a phone the Sign up button is as wide as the email field", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/");
+    const join = page.locator("#join");
+    const input = await join.getByLabel("Email address").boundingBox();
+    const button = await join.getByRole("button", { name: "Sign up" }).boundingBox();
+    expect(Math.abs(button!.width - input!.width)).toBeLessThanOrEqual(1);
+  });
+
   test("says what the emails are, that you can unsubscribe, and links the privacy policy", async ({ page }) => {
     await page.goto("/");
     const join = page.locator("#join");

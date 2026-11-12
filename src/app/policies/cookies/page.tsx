@@ -50,7 +50,7 @@ export default function CookiePolicyPage() {
             <tbody>
               {SITE_COOKIES.map((cookie) => (
                 <tr key={cookie.name} className="border-b border-line align-top">
-                  <th scope="row" className="py-3 pr-4 font-mono font-normal text-moss">
+                  <th scope="row" className="py-3 pr-4 font-normal tracking-[0.08em] tabular-nums text-moss">
                     {cookie.name}
                   </th>
                   <td className="py-3 pr-4">{cookie.purpose}</td>

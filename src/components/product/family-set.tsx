@@ -26,7 +26,7 @@ export function FamilySet({ products }: { products: ProductCardData[] }) {
                 href={`/products/${product.slug}`}
                 className="group flex min-h-11 items-center gap-4 py-3"
               >
-                <div className="photo-frame aspect-[4/5] w-[72px] shrink-0">
+                <div className="photo-frame aspect-[4/5] w-18 shrink-0">
                   {product.image ? (
                     <ProductImage
                       image={product.image}

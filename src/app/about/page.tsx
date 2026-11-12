@@ -33,7 +33,7 @@ const PILLARS = [
 
 export default function AboutPage() {
   return (
-    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-[72px]">
+    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <section className="flex flex-wrap items-center gap-8 lg:gap-12">
         <BrandPhoto
           name="about"
@@ -42,7 +42,7 @@ export default function AboutPage() {
         />
         <div className="flex flex-[1_1_420px] flex-col gap-4">
           <p className="label-caps">Our story</p>
-          <h1 className="heading-serif text-[40px] sm:text-[52px]">It started with our daughter.</h1>
+          <h1 className="heading-serif page-title">It started with our daughter.</h1>
           <p className="text-body text-moss">She&apos;s the little lemon in our logo.</p>
           <p className="text-body text-stone">
             I wanted her to grow up with slow mornings, soft pajamas and the quiet beauty of the Asian design I grew up
@@ -63,7 +63,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section aria-labelledby="mission-label" className="mx-auto mt-16 text-center sm:mt-[104px]">
+      <section aria-labelledby="mission-label" className="mx-auto mt-16 text-center sm:mt-26">
         <p id="mission-label" className="label-caps">
           Our mission
         </p>
@@ -72,7 +72,7 @@ export default function AboutPage() {
         </p>
       </section>
 
-      <section className="mt-16 sm:mt-[104px]">
+      <section className="mt-16 sm:mt-26">
         <ul className="grid gap-10 sm:grid-cols-3 sm:gap-8">
           {PILLARS.map((pillar) => (
             <li key={pillar.title} className="flex flex-col items-start gap-3">
@@ -93,7 +93,7 @@ export default function AboutPage() {
             Shop all
           </Link>
           <p className="text-body text-stone">
-            Questions? <Link href="/contact" className="text-olive underline underline-offset-2 hover:text-olive-deep">Contact us</Link>.
+            Questions? <Link href="/contact" className="link-inline">Contact us</Link>.
           </p>
         </div>
       </section>

@@ -79,7 +79,7 @@ export function resolveSelection(
  */
 export function imagesForColor(
   images: readonly CatalogImage[],
-  variants: readonly CatalogVariant[],
+  variants: readonly Pick<CatalogVariant, "id" | "color">[],
   color: string | undefined,
 ): CatalogImage[] {
   if (!color) return [...images];

@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { FREE_BANDANA_LABEL, isFreeBandanaLine } from "@/lib/cart/free-bandana";
 import { formatPrice } from "@/lib/catalog/format";
-import { orderNumber } from "@/lib/email/templates";
 import { contactPath } from "@/lib/site";
-import { addressLines, formatOrderDate, orderProgress, safeHttpUrl, totalsRows } from "@/lib/orders/display";
+import { addressLines, formatOrderDate, orderNumber, orderProgress, safeHttpUrl, totalsRows } from "@/lib/orders/display";
 import type { ReviewTarget } from "@/lib/reviews/service";
 import type { Order } from "@/lib/db/schema";
 import type { ThankYouView } from "@/lib/orders/thank-you";
@@ -23,7 +22,9 @@ type Props = {
   reviewTargets?: ReadonlyMap<number, ReviewTarget>;
   /** The order's thank-you code, when it has one that is still good. */
   thankYou?: ThankYouView | null;
-  /** Rendered under the order number (a back link, the cancel button, a sign-in note). */
+  /** A back link, shown above the heading. */
+  back?: React.ReactNode;
+  /** Rendered under the order number (the cancel button, a sign-in note). */
   children?: React.ReactNode;
 };
 
@@ -31,7 +32,7 @@ type Props = {
  * The order, as a customer sees it. Shared by the private link page (/orders/[token]) and
  * the signed-in page (/account/orders/[id]) so they never drift apart.
  */
-export function OrderDetail({ order, items, reviewTargets, thankYou, children }: Props) {
+export function OrderDetail({ order, items, reviewTargets, thankYou, back, children }: Props) {
   const progress = orderProgress(order);
   const address = addressLines(order);
   const trackingUrl = safeHttpUrl(order.trackingUrl);
@@ -42,7 +43,8 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
   return (
     <div className="container-page pb-20 pt-12 sm:pb-28 sm:pt-16">
       <div className="mx-auto max-w-[840px]">
-        <h1 className="heading-serif text-[40px] sm:text-[52px]">Order {orderNumber(order)}</h1>
+        {back}
+        <h1 className="heading-serif page-title">Order {orderNumber(order)}</h1>
         <p className="mt-3 text-body text-stone">Placed {formatOrderDate(order.createdAt)}</p>
         <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-moss">
           <span className="badge">{progress.headline}</span>
@@ -100,7 +102,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
                     // eslint-disable-next-line @next/next/no-img-element -- already-resized 400px WebP from our CDN
                     <img
                       src={item.image.url}
-                      alt={item.image.alt || item.productName}
+                      alt="" // the product name beside it names the item
                       width={80}
                       height={80}
                       loading="lazy"
@@ -115,7 +117,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
                   {target ? (
                     <Link
                       href={`/products/${target.slug}#write-review`}
-                      className="mt-1 inline-flex min-h-[44px] items-center text-small text-olive underline underline-offset-2 hover:text-olive-deep"
+                      className="mt-1 inline-flex min-h-11 items-center text-small link-inline"
                     >
                       {target.status ? reviewLinkLabel[target.status] : "Write a review"}
                     </Link>
@@ -127,7 +129,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
           })}
         </ul>
 
-        <dl className="ml-auto mt-6 max-w-xs space-y-2 text-small">
+        <dl className="mt-6 space-y-2 text-small sm:ml-auto sm:max-w-xs">
           {totals.slice(0, -1).map(([label, value]) => (
             <div key={label} className="flex justify-between text-stone">
               <dt>{label}</dt>
@@ -146,7 +148,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
               Your thank-you code
             </h2>
             <p className="mt-2 text-small text-moss">{thankYou.value}</p>
-            <p className="mt-2 break-all font-mono text-[22px] tracking-wide text-moss">{thankYou.code}</p>
+            <p className="mt-2 break-all text-[22px] tracking-[0.08em] tabular-nums text-moss">{thankYou.code}</p>
             <p className="mt-2 text-small text-moss">{thankYou.note}</p>
           </section>
         ) : null}
@@ -172,7 +174,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, children }:
           Need help with this order?{" "}
           <Link
             href={contactPath({ order: orderNumber(order) })}
-            className="text-olive underline underline-offset-2 hover:text-olive-deep"
+            className="link-inline"
           >
             Contact us
           </Link>

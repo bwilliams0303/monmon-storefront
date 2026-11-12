@@ -8,11 +8,12 @@ import {
   products,
   variants,
 } from "@/lib/db";
+import { escapeLike } from "@/lib/db/like";
 import { getVariantAvailability, type Queryable } from "./availability";
+import { imageColumns, toImage } from "./image-rows";
 import { lowestPoint } from "./price";
 import { AUDIENCES, orderPrints } from "./shop";
 import type {
-  CatalogImage,
   CatalogVariant,
   CollectionSummary,
   PrintSlide,
@@ -24,31 +25,6 @@ import type {
 
 // Storefront reads. Only active products and active variants are ever returned.
 // Nothing here is cached: availability must be fresh on every request.
-
-const imageColumns = {
-  id: images.id,
-  productId: images.productId,
-  variantId: images.variantId,
-  alt: images.alt,
-  url400: images.url400,
-  url800: images.url800,
-  url1600: images.url1600,
-  width: images.width,
-  height: images.height,
-};
-
-function toImage(row: CatalogImage & { productId: number }): CatalogImage {
-  return {
-    id: row.id,
-    variantId: row.variantId,
-    alt: row.alt,
-    url400: row.url400,
-    url800: row.url800,
-    url1600: row.url1600,
-    width: row.width,
-    height: row.height,
-  };
-}
 
 type ProductRow = { id: number; slug: string; name: string };
 
@@ -94,21 +70,6 @@ async function toCards(
       soldOut: !own.some((v) => (availability.get(v.id) ?? 0) > 0),
     };
   });
-}
-
-/** All collections, for navigation. */
-export async function getCollections(
-  db: Queryable = getDb(),
-): Promise<CollectionSummary[]> {
-  return db
-    .select({
-      id: collections.id,
-      slug: collections.slug,
-      name: collections.name,
-      description: collections.description,
-    })
-    .from(collections)
-    .orderBy(asc(collections.name));
 }
 
 export async function getCollectionBySlug(
@@ -389,11 +350,6 @@ export async function getListingDetails(
     if (sizes && !sizes.includes(v.size)) sizes.push(v.size);
   }
   return details;
-}
-
-/** Escapes LIKE wildcards so shoppers' text is matched literally. */
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 /**

@@ -4,7 +4,7 @@ import type { SizeChart as SizeChartData } from "@/lib/catalog/size-charts";
 export function SizeChart({ chart }: { chart: SizeChartData }) {
   return (
     <div>
-      <div className="overflow-x-auto rounded-lg border border-line">
+      <div className="overflow-x-auto rounded border border-line">
         <table className="w-full border-collapse text-left text-small">
           <caption className="sr-only">{chart.label} size chart, garment measurements</caption>
           <thead>
@@ -36,6 +36,7 @@ export function SizeChart({ chart }: { chart: SizeChartData }) {
           </tbody>
         </table>
       </div>
+      <p className="mt-2 text-small text-stone sm:hidden">Swipe for more sizes.</p>
       <p className="mt-4 text-small text-stone">{chart.note}</p>
     </div>
   );

@@ -3,8 +3,9 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/dal";
+import { guard } from "@/lib/forms/guard";
 import { getDb } from "@/lib/db";
-import { guard, isActionState, revalidateCatalog } from "./action-utils";
+import { isActionState, RELOAD_STATE, revalidateCatalog } from "./action-utils";
 import {
   addProductToCollection,
   createCollection,
@@ -23,8 +24,6 @@ import {
   type ActionState,
 } from "./parse";
 
-const reload = fail("Something is off with this page. Please reload it.");
-
 function refreshCollections(id?: number, slugs: string[] = []) {
   revalidateCatalog({
     adminPaths: ["/admin/collections", ...(id ? [`/admin/collections/${id}`] : []), "/admin/products"],
@@ -42,7 +41,7 @@ export async function createCollectionAction(
   const parsed = collectionSchema.safeParse(formStrings(formData));
   if (!parsed.success) return zodFailure(parsed.error);
 
-  const result = await guard(() => createCollection(getDb(), parsed.data));
+  const result = await guard(() => createCollection(getDb(), parsed.data), { label: "Admin action failed" });
   if (isActionState(result)) return result;
   if (!result.ok) return result.state;
 
@@ -57,11 +56,11 @@ export async function updateCollectionAction(
   await requireAdmin();
 
   const id = idSchema.safeParse(formData.get("collectionId"));
-  if (!id.success) return reload;
+  if (!id.success) return RELOAD_STATE;
   const parsed = collectionSchema.safeParse(formStrings(formData));
   if (!parsed.success) return zodFailure(parsed.error);
 
-  const result = await guard(() => updateCollection(getDb(), id.data, parsed.data));
+  const result = await guard(() => updateCollection(getDb(), id.data, parsed.data), { label: "Admin action failed" });
   if (isActionState(result)) return result;
   if (!result.ok) return result.state;
 
@@ -76,9 +75,9 @@ export async function deleteCollectionAction(
   await requireAdmin();
 
   const id = idSchema.safeParse(formData.get("collectionId"));
-  if (!id.success) return reload;
+  if (!id.success) return RELOAD_STATE;
 
-  const result = await guard(() => deleteCollection(getDb(), id.data));
+  const result = await guard(() => deleteCollection(getDb(), id.data), { label: "Admin action failed" });
   if (result.status !== "success") return result;
 
   refreshCollections(undefined, "slug" in result && result.slug ? [result.slug] : []);
@@ -101,7 +100,7 @@ export async function collectionProductAction(
   const parsed = membershipSchema.safeParse(formStrings(formData));
   if (!parsed.success) return parsed.error.issues.some((i) => i.path[0] === "productId")
     ? fail("Choose a product first.", { productId: "Choose a product." })
-    : reload;
+    : RELOAD_STATE;
   const { collectionId, productId, intent } = parsed.data;
 
   return guard(async () => {
@@ -114,5 +113,5 @@ export async function collectionProductAction(
           : await moveProductInCollection(db, collectionId, productId, intent === "up" ? -1 : 1);
     if (state.status === "success") refreshCollections(collectionId);
     return state;
-  });
+  }, { label: "Admin action failed" });
 }
