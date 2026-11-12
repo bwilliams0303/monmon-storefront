@@ -98,6 +98,15 @@ test.describe("contact form", () => {
     await expect(page.getByLabel("What is this about? (required)")).toHaveValue("");
   });
 
+  test("exposes one photo control to assistive technology, not the hidden file input too", async ({ page }) => {
+    await page.goto("/contact");
+    // The visually hidden file input must not be a second button next to "Browse photos".
+    await expect(page.getByRole("button", { name: /photos/i })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Browse photos" })).toBeVisible();
+    // It is still in the form, so the photos are submitted.
+    await expect(page.locator("input#photos")).toHaveAttribute("type", "file");
+  });
+
   test("attaches photos, lists them with a remove button, and sends them", async ({ page }) => {
     await page.goto("/contact");
     await fill(page);

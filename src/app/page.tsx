@@ -5,12 +5,13 @@ import { PrintBands } from "@/components/home/print-bands";
 import { StoryTeaser } from "@/components/home/story-teaser";
 import { getActiveProducts, getPrintSummaries } from "@/lib/catalog/queries";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
+import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
 
 export const metadata: Metadata = {
   title: { absolute: SITE_NAME },
   description: SITE_DESCRIPTION,
   alternates: { canonical: "/" },
-  openGraph: { title: SITE_NAME, description: SITE_DESCRIPTION, url: "/" },
+  openGraph: { title: SITE_NAME, description: SITE_DESCRIPTION, url: "/", ...DEFAULT_SHARE_IMAGES },
 };
 
 const FAVORITES_COUNT = 3;

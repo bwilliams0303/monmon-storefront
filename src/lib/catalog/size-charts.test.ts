@@ -24,13 +24,13 @@ describe("size charts", () => {
 
 describe("sizeChartFor", () => {
   it("takes the first audience in shop order", () => {
-    expect(sizeChartFor(["kids", "women"], [], "x")).toBe("women");
+    expect(sizeChartFor(["kids", "women"], "x")).toBe("women");
   });
   it("finds the dog bandana by collection or slug", () => {
-    expect(sizeChartFor([], ["dog-bandana"], "x")).toBe("dog");
-    expect(sizeChartFor([], [], "blossom-bandana")).toBe("dog");
+    expect(sizeChartFor(["dog-bandana"], "x")).toBe("dog");
+    expect(sizeChartFor([], "blossom-bandana")).toBe("dog");
   });
   it("returns null when nothing matches", () => {
-    expect(sizeChartFor([], ["essentials"], "classic-tee")).toBeNull();
+    expect(sizeChartFor(["essentials"], "classic-tee")).toBeNull();
   });
 });

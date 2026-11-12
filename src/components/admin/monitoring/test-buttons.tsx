@@ -19,10 +19,10 @@ export function MonitoringTestButtons({
   return (
     <div className="space-y-6">
       <section aria-labelledby="server-test-heading" className={cardClass}>
-        <h2 id="server-test-heading" className="text-lg font-medium text-ink-900">
+        <h2 id="server-test-heading" className="text-lg font-medium text-moss">
           Send a test server error
         </h2>
-        <p className="mt-1 mb-4 text-sm text-ink-600">
+        <p className="mt-1 mb-4 text-sm text-stone">
           Makes the website report one pretend error from its server. This is what happens when something really
           breaks behind the scenes.
         </p>
@@ -39,10 +39,10 @@ export function MonitoringTestButtons({
       </section>
 
       <section aria-labelledby="browser-test-heading" className={cardClass}>
-        <h2 id="browser-test-heading" className="text-lg font-medium text-ink-900">
+        <h2 id="browser-test-heading" className="text-lg font-medium text-moss">
           Send a test browser error
         </h2>
-        <p className="mt-1 mb-4 text-sm text-ink-600">
+        <p className="mt-1 mb-4 text-sm text-stone">
           Makes this page report one pretend error from your web browser. It travels a different way (through the
           site&apos;s own /pulse address), so this proves that route works.
         </p>

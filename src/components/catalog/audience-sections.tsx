@@ -7,7 +7,7 @@ import { AUDIENCES, type AudienceSlug } from "@/lib/catalog/shop";
 export function FitAndFabric({ audience, sizes }: { audience: AudienceSlug; sizes: string[] }) {
   const rows = fitAndFabricRows(audience, sizes);
   return (
-    <section aria-labelledby="fit-fabric-heading" className="container-page pt-24 sm:pt-[104px]">
+    <section aria-labelledby="fit-fabric-heading" className="container-page pt-24 sm:pt-26">
       <div className="flex flex-wrap bg-linen">
         <BrandPhoto
           name={AUDIENCE_CONTENT[audience].fitPhoto}
@@ -47,7 +47,7 @@ export function CompleteTheSet({
   const others = AUDIENCES.filter((a) => a.slug !== audience && available.has(a.slug));
   if (others.length === 0) return null;
   return (
-    <section aria-labelledby="family-set-heading" className="container-page pt-24 sm:pt-[104px]">
+    <section aria-labelledby="family-set-heading" className="container-page pt-24 sm:pt-26">
       <h2 id="family-set-heading" className="heading-serif text-center text-h2">
         Complete the family set
       </h2>

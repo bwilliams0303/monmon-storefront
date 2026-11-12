@@ -26,17 +26,17 @@ function Field(props: {
         name={id}
         required
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        aria-describedby={[error ? `${id}-error` : "", hint ? `${id}-hint` : ""].filter(Boolean).join(" ") || undefined}
         className="input w-full"
         {...input}
       />
-      {hint && !error ? (
+      {hint ? (
         <p id={`${id}-hint`} className="text-small text-stone">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="border-l-2 border-moss pl-3 text-small text-moss">
+        <p id={`${id}-error`} role="alert" className="field-error">
           {error}
         </p>
       ) : null}
@@ -95,7 +95,7 @@ export function ResetForm() {
       <p className="text-small text-stone">
         <Link
           href="/auth/forgot"
-          className="inline-flex min-h-[44px] items-center text-olive underline underline-offset-2 hover:text-olive-deep"
+          className="inline-flex min-h-11 items-center link-inline"
         >
           Send a new code
         </Link>

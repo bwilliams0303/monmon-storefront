@@ -26,10 +26,10 @@ export default function ErrorPage({
   return (
     <div role="alert" className="container-page flex flex-col items-center py-20 text-center sm:py-28">
       <LemonMark size={56} />
-      <h1 className="heading-serif mt-8 text-[40px] sm:text-[52px]">Something went wrong</h1>
+      <h1 className="heading-serif mt-8 page-title">Something went wrong</h1>
       <p className="mt-4 max-w-md text-lead text-stone">
         That page didn&apos;t load. Nothing was changed. Please try again. If it keeps happening,{" "}
-        <Link href="/contact" className="text-olive underline underline-offset-2 hover:text-olive-deep">contact us</Link>.
+        <Link href="/contact" className="link-inline">contact us</Link>.
       </p>
       <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
         <button type="button" onClick={() => retry()} className="btn-primary">

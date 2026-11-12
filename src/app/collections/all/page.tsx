@@ -4,6 +4,7 @@ import { loadListing } from "@/components/catalog/load-listing";
 import { getActiveProducts } from "@/lib/catalog/queries";
 import { parseListingSearchParams } from "@/lib/catalog/schemas";
 import { SITE_NAME } from "@/lib/site";
+import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
 
 const TITLE = "Shop all";
 const INTRO =
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/collections/all" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/collections/all" },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/collections/all", ...DEFAULT_SHARE_IMAGES },
 };
 
 export default async function AllProductsPage(props: PageProps<"/collections/all">) {

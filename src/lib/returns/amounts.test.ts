@@ -3,6 +3,7 @@ import {
   ReturnAmountError,
   allocate,
   computeReturnAmounts,
+  returnBlockedReasons,
   returnableQuantity,
   type AmountLine,
   type AmountOrder,
@@ -360,5 +361,32 @@ describe("an order with a free bandana", () => {
       alreadyPaidBackCents: 0,
     });
     expect(result.totalCents).toBe(freeOrder.totalCents);
+  });
+});
+
+describe("returnBlockedReasons", () => {
+  const payments = ["paid", "partially_refunded", "refunded"];
+  const fulfillments = ["unfulfilled", "on_hold", "shipped", "canceled"];
+  for (const paymentStatus of payments) {
+    for (const fulfillmentStatus of fulfillments) {
+      it(`${paymentStatus} + ${fulfillmentStatus}`, () => {
+        const expected = [
+          ...(fulfillmentStatus !== "shipped" ? ["not_shipped"] : []),
+          ...(paymentStatus === "refunded" ? ["refunded_in_full"] : []),
+        ];
+        expect(returnBlockedReasons({ paymentStatus, fulfillmentStatus })).toEqual(expected);
+      });
+    }
+  }
+
+  it("allows a shipped order that is paid or partly refunded", () => {
+    expect(returnBlockedReasons({ paymentStatus: "paid", fulfillmentStatus: "shipped" })).toEqual([]);
+    expect(returnBlockedReasons({ paymentStatus: "partially_refunded", fulfillmentStatus: "shipped" })).toEqual([]);
+  });
+
+  it("blocks a fully refunded shipped order", () => {
+    expect(returnBlockedReasons({ paymentStatus: "refunded", fulfillmentStatus: "shipped" })).toEqual([
+      "refunded_in_full",
+    ]);
   });
 });

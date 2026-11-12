@@ -6,7 +6,7 @@
 // alarms and anomaly-detection alarms all cost extra and are deliberately not used. The catalog
 // below is pinned at exactly 10 entries by alarm-specs.test.ts.
 
-export const alarmPrefix = "monmonweb-production";
+const alarmPrefix = "monmonweb-production";
 
 export type AlarmSpec = { id: string; name: string; description: string };
 

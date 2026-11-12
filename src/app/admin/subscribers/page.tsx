@@ -16,7 +16,7 @@ export default async function AdminSubscribersPage() {
     <div className="max-w-3xl space-y-8">
       <div>
         <h1 className="heading-serif text-3xl">Subscribers</h1>
-        <p className="mt-2 text-ink-600">
+        <p className="mt-2 text-stone">
           Everyone who joins the newsletter, from the website or by making an account, is kept in Klaviyo. See the
           list, send emails and download it there:{" "}
           <a href="https://www.klaviyo.com/lists" target="_blank" rel="noreferrer" className={linkClass}>
@@ -25,7 +25,7 @@ export default async function AdminSubscribersPage() {
           .
         </p>
         {waiting > 0 ? (
-          <p role="status" className="mt-3 text-sm font-medium text-ink-900">
+          <p role="status" className="mt-3 text-sm font-medium text-moss">
             {waiting} {waiting === 1 ? "signup is" : "signups are"} waiting to be sent to Klaviyo. This fixes itself;
             the site keeps trying every minute.
           </p>
@@ -33,10 +33,10 @@ export default async function AdminSubscribersPage() {
       </div>
 
       <section aria-labelledby="remove-heading" className={cardClass}>
-        <h2 id="remove-heading" className="text-lg font-medium text-ink-900">
+        <h2 id="remove-heading" className="text-lg font-medium text-moss">
           Remove someone from the newsletter
         </h2>
-        <p className="mt-1 mb-4 text-sm text-ink-600">
+        <p className="mt-1 mb-4 text-sm text-stone">
           Use this when a customer asks you to delete their account, or to stop the emails. They won&apos;t get any more
           marketing emails.
         </p>

@@ -1,26 +1,14 @@
 // Pure helpers and Zod schemas for the admin forms (no server-only imports, so tests can use them).
 import { z } from "zod";
 import { DEFAULT_STRIPE_TAX_CODE } from "@/lib/db/schema";
+import { fail, type ActionState } from "@/lib/forms/action-state";
+import { int4Id } from "@/lib/ids";
 import { slugify } from "./slug";
 
 export { slugify };
 
-/** What every admin server action returns to its form. */
-export type ActionState = {
-  status: "idle" | "success" | "error";
-  message: string;
-  /** Field name -> message, shown next to the field. */
-  fieldErrors?: Record<string, string>;
-};
-
-export const IDLE: ActionState = { status: "idle", message: "" };
-
-export const ok = (message: string): ActionState => ({ status: "success", message });
-
-export const fail = (
-  message: string,
-  fieldErrors?: Record<string, string>,
-): ActionState => ({ status: "error", message, fieldErrors });
+// The shared form result type and helpers live in src/lib/forms; re-exported so admin code keeps one import.
+export { IDLE, fail, formStrings, ok, type ActionState } from "@/lib/forms/action-state";
 
 const MAX_PRICE_CENTS = 10_000_000; // $100,000
 
@@ -70,7 +58,7 @@ const text = (label: string, max: number) =>
     .min(1, `Enter ${label}.`)
     .max(max, `That is too long (${max} characters at most).`);
 
-export const idSchema = z.coerce.number().int().positive();
+export const idSchema = int4Id;
 
 /**
  * The Print or Cut select on the product form: "" is None, a number is that collection, and
@@ -189,13 +177,4 @@ export function zodFailure(error: z.ZodError): ActionState {
     fieldErrors[key] ??= issue.message;
   }
   return fail("Please fix the highlighted fields.", fieldErrors);
-}
-
-/** FormData -> plain object of strings (last value wins; files are ignored). */
-export function formStrings(formData: FormData): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [key, value] of formData.entries()) {
-    if (typeof value === "string") out[key] = value;
-  }
-  return out;
 }

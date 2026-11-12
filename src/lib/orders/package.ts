@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { orders, packagePresets, type Db, type PackagePreset } from "@/lib/db";
+import { OPEN_FULFILLMENT_STATUSES } from "./status";
 
 /** Per-order outcome of a bulk operation. `error` is a message safe to show an admin. */
 export type OrderResult =
@@ -63,7 +64,7 @@ export async function setOrderPackage(
     .update(orders)
     .set({ packagePresetId: parsed.data.presetId })
     .where(
-      and(inArray(orders.id, ids), inArray(orders.fulfillmentStatus, ["unfulfilled", "on_hold"])),
+      and(inArray(orders.id, ids), inArray(orders.fulfillmentStatus, OPEN_FULFILLMENT_STATUSES)),
     )
     .returning({ id: orders.id });
   const updatedIds = new Set(updated.map((row) => row.id));

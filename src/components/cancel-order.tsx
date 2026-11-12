@@ -1,11 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import {
-  cancelGuestOrderAction,
-  cancelOrderAction,
-  type CancelOrderState,
-} from "@/lib/orders/cancel-actions";
+import { IDLE } from "@/lib/forms/action-state";
+import { cancelGuestOrderAction, cancelOrderAction } from "@/lib/orders/cancel-actions";
 import { cancelWindowPassedText } from "@/lib/orders/cancel-window";
 
 type Props = {
@@ -18,8 +15,6 @@ type Props = {
   /** "$59.50" */
   totalText: string;
 };
-
-const IDLE: CancelOrderState = { error: null, message: null };
 
 /**
  * Cancel for a full refund, while the cancel window is open. Two steps (button, then a confirm),
@@ -64,14 +59,14 @@ export function CancelOrder({ target, remainingMs, untilText, totalText }: Props
             can&apos;t be undone.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <button type="submit" disabled={pending} aria-busy={pending} className="btn-primary">
+            <button type="submit" disabled={pending} aria-busy={pending} className="btn-secondary">
               {pending ? "Canceling..." : `Yes, cancel and refund ${totalText}`}
             </button>
             <button
               type="button"
               disabled={pending}
               onClick={() => setConfirming(false)}
-              className="btn-secondary"
+              className="btn-primary"
             >
               Keep my order
             </button>
@@ -84,7 +79,7 @@ export function CancelOrder({ target, remainingMs, untilText, totalText }: Props
       )}
 
       <p role="alert" className="mt-2 min-h-5 text-small font-medium text-moss">
-        {state.error}
+        {state.status === "error" ? state.message : null}
       </p>
     </section>
   );

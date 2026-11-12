@@ -1,3 +1,4 @@
+import { INT4_MAX } from "@/lib/ids";
 import { absoluteUrl } from "@/lib/site";
 
 // Emails show product pictures as JPEG: the stored images are WebP, which Outlook for desktop
@@ -13,5 +14,5 @@ export function parseEmailImageFile(file: string): number | null {
   const match = /^([1-9]\d{0,9})\.jpg$/.exec(file);
   if (!match) return null;
   const id = Number(match[1]);
-  return id <= 2_147_483_647 ? id : null;
+  return id <= INT4_MAX ? id : null;
 }

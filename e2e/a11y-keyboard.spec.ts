@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { deleteTestOrder, insertTestOrder } from "./db";
+import { deleteTestOrder, insertTestOrder, variantBySku } from "./db";
 import { devAuthIsAdmin } from "./env";
 
 // Keyboard-only and layout checks that axe can't make: skip link, mobile menu, menus, focus
@@ -208,6 +208,21 @@ for (const path of ["/", "/collections/all", "/products/classic-tee", "/cart", "
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test("no sideways scrolling at 320px wide: /cart with items in it", async ({ page, context }) => {
+  const lines = await Promise.all(
+    ["NC-NAV-M", "ADDB-ALP-One size"].map(async (sku) => ({ variantId: (await variantBySku(sku)).id, quantity: 1 })),
+  );
+  await context.addCookies([
+    { name: "cart", value: encodeURIComponent(JSON.stringify(lines)), url: "http://localhost:" + (process.env.E2E_PORT ?? "3000") },
+  ]);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/cart");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("button", { name: /^Update/ }).first()).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
 
 test("every page has its own title", async ({ page }) => {
   const paths = [

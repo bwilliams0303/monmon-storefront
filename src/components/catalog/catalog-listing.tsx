@@ -58,7 +58,7 @@ export function CatalogListing({
 
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pt-8">
           <div className="min-w-0 flex-1 basis-80">
-            <h1 className="heading-serif text-[40px] leading-[1.05] sm:text-[52px]">{title}</h1>
+            <h1 className="heading-serif page-title leading-[1.05]">{title}</h1>
             {intro ? <p className="mt-3 max-w-xl text-stone">{intro}</p> : null}
             {note}
             <HolidayShippingNote />

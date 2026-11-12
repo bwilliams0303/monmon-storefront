@@ -217,7 +217,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "POT",
     priceCents: 5440,
     compareAtCents: 6400,
-    sizes: ["2T", "3T", "4T", "5T"],
+    sizes: KIDS_SIZES,
     colors: { "Pine & Ornament": "white" },
     collections: ["kids", "pine-and-ornament"],
   },

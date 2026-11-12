@@ -1,4 +1,4 @@
-import { orderNumber } from "@/lib/email/templates";
+import { orderNumber } from "@/lib/orders/display";
 import type { PrintableOrder } from "./types";
 
 export type PickListRow = {

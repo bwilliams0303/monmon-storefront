@@ -216,8 +216,8 @@ describe("discovery finds the whole admin surface", () => {
       ]),
     );
     expect(found.pages.length).toBeGreaterThanOrEqual(14);
-    // Every action module the filesystem scan found is represented (returns actions live outside /admin).
-    expect(found.actions.some((a) => a.label.startsWith("action src/lib/returns/actions.ts"))).toBe(true);
+    // Every action module the filesystem scan found is represented (returns actions live under /admin/returns).
+    expect(found.actions.some((a) => a.label.startsWith("action src/lib/admin/returns/actions.ts"))).toBe(true);
   });
 });
 

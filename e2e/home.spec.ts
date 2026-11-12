@@ -157,6 +157,24 @@ test("hovering a chip jumps to that cut", async ({ page }) => {
   await expect(activeChip(band)).toHaveText("Women");
 });
 
+test("focusing a chip announces which cut is now shown, and hovering stays silent", async ({ page }) => {
+  await page.goto("/");
+  const band = blossom(page);
+  const status = band.getByRole("status");
+  await expect(status).toHaveText("");
+
+  await band.getByRole("link", { name: "Kids" }).hover();
+  await expect(activeChip(band)).toHaveText("Kids");
+  await expect(status).toHaveText("");
+
+  await page.mouse.move(0, 0);
+  await band.getByRole("link", { name: "Men", exact: true }).focus();
+  await expect(activeChip(band)).toHaveText("Men");
+  await expect(status).toHaveText(/^Showing Men/);
+  await band.getByRole("link", { name: "Women" }).focus();
+  await expect(status).toHaveText(/^Showing Women/);
+});
+
 // The fake clock fires a timer at once, but React sets the next one only after it re-renders, so
 // advance one photo at a time.
 async function advance(page: Page, photos: number) {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { SHIP_FROM } from "./config";
-import { createShippoClient, ShippoError, ShippoUnknownOutcomeError } from "./shippo";
+import type { Order } from "@/lib/db";
+import { createShippoClient, ShippoError, ShippoUnknownOutcomeError, shippoAddressFor } from "./shippo";
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -139,6 +140,27 @@ describe("Shippo client", () => {
     expect(error).not.toBeInstanceOf(ShippoUnknownOutcomeError);
   });
 
+  it("treats an unreadable 2xx reply, or a purchase reply with no id or status, as an unknown outcome", async () => {
+    const html = createShippoClient(
+      "shippo_test_abc",
+      (async () => new Response("<html", { status: 200 })) as unknown as typeof fetch,
+    );
+    await expect(html.buyLabel("r1", "MM-1")).rejects.toBeInstanceOf(ShippoUnknownOutcomeError);
+    await expect(html.getTransaction("tx1")).rejects.toBeInstanceOf(ShippoUnknownOutcomeError);
+
+    const empty = createShippoClient(
+      "shippo_test_abc",
+      (async () => jsonResponse({})) as unknown as typeof fetch,
+    );
+    await expect(empty.buyLabel("r1", "MM-1")).rejects.toBeInstanceOf(ShippoUnknownOutcomeError);
+
+    const noStatus = createShippoClient(
+      "shippo_test_abc",
+      (async () => jsonResponse({ object_id: "tx1" })) as unknown as typeof fetch,
+    );
+    await expect(noStatus.buyLabel("r1", "MM-1")).rejects.toBeInstanceOf(ShippoUnknownOutcomeError);
+  });
+
   it("aborts every call before the 45 s server timeout: the purchase after 20 s, the rest after 10 s", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     try {
@@ -150,5 +172,37 @@ describe("Shippo client", () => {
     } finally {
       timeout.mockRestore();
     }
+  });
+});
+
+describe("shippoAddressFor", () => {
+  const order = (shippingAddress: Order["shippingAddress"]) =>
+    ({ email: "buyer@example.com", shippingAddress }) as Order;
+
+  it("maps the order's address and email to Shippo's field names", () => {
+    expect(
+      shippoAddressFor(
+        order({ name: "Pat", line1: "1 Test Ln", line2: "Apt 2", city: "Orem", state: "UT", postalCode: "84057", country: "US", phone: "8015550100" }),
+      ),
+    ).toEqual({
+      name: "Pat",
+      street1: "1 Test Ln",
+      street2: "Apt 2",
+      city: "Orem",
+      state: "UT",
+      zip: "84057",
+      country: "US",
+      phone: "8015550100",
+      email: "buyer@example.com",
+    });
+  });
+
+  it("leaves out an empty second line and phone, and returns null when the address is incomplete", () => {
+    const full = { name: "Pat", line1: "1 Test Ln", city: "Orem", state: "UT", postalCode: "84057", country: "US" };
+    const result = shippoAddressFor(order({ ...full, line2: "", phone: "" }));
+    expect(result).toEqual({ name: "Pat", street1: "1 Test Ln", city: "Orem", state: "UT", zip: "84057", country: "US", email: "buyer@example.com" });
+    expect(result).not.toHaveProperty("street2");
+    expect(shippoAddressFor(order({ ...full, city: "" }))).toBeNull();
+    expect(shippoAddressFor(order(null))).toBeNull();
   });
 });

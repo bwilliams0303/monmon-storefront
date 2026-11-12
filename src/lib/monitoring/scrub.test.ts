@@ -114,6 +114,27 @@ describe("scrubEvent", () => {
   });
 });
 
+describe("scrubEvent guest order token", () => {
+  const token = "3f2b8c1e-9a4d-4b7e-8c21-5d6f7a8b9c0d";
+
+  it("removes the UUID from the request url, breadcrumbs, spans and transaction", () => {
+    const event = {
+      transaction: `/orders/${token}`,
+      request: { method: "GET", url: `https://example.test/orders/${token}?x=1` },
+      breadcrumbs: [{ category: "navigation", data: { to: `/orders/${token}` } }],
+      spans: [
+        {
+          description: `GET /orders/${token}`,
+          data: { "http.target": `/orders/${token}` },
+        },
+      ],
+    } as unknown as TransactionEvent;
+    const out = scrubEvent(event);
+    expect(out).not.toBeNull();
+    expect(JSON.stringify(out)).not.toContain(token);
+  });
+});
+
 describe("scrubBreadcrumb", () => {
   it("redacts the message and drops nested and sensitive data", () => {
     const crumb = scrubBreadcrumb({

@@ -13,7 +13,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts", "infra/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "infra/**/*.test.ts", "load-tests/**/*.test.ts"],
     exclude: ["e2e/**", "node_modules/**"],
   },
 });

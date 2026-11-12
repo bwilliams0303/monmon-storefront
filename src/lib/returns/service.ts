@@ -2,6 +2,7 @@ import "server-only";
 import { reportError } from "@/lib/monitoring";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
+import { restockVariants } from "@/lib/catalog/stock";
 import { createOneTimeCode, type OneTimeStripe } from "@/lib/discounts/one-time";
 import {
   discountCodes,
@@ -9,15 +10,14 @@ import {
   orders,
   returnItems,
   returns,
-  variants,
   type Db,
   type Order,
   type Return,
 } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { refundEmail, storeCreditEmail } from "@/lib/email/returns";
-import { orderNumber } from "@/lib/email/templates";
-import { ReturnAmountError, computeReturnAmounts } from "./amounts";
+import { orderNumber } from "@/lib/orders/display";
+import { ReturnAmountError, computeReturnAmounts, returnBlockedReasons } from "./amounts";
 import type { ReturnFormInput } from "./schemas";
 
 /** The slice of Stripe the returns code uses (tests pass a fake). */
@@ -127,10 +127,11 @@ async function claimReturn(
         : { ok: false as const, error: "That request belongs to another order." };
     }
 
-    if (order.fulfillmentStatus !== "shipped") {
+    const blockedReasons = returnBlockedReasons(order);
+    if (blockedReasons.includes("not_shipped")) {
       return { ok: false as const, error: "A return can only be recorded after the order has shipped." };
     }
-    if (order.paymentStatus === "refunded") {
+    if (blockedReasons.includes("refunded_in_full")) {
       return { ok: false as const, error: "This order has already been refunded in full." };
     }
 
@@ -317,13 +318,7 @@ export async function finishReturn(returnId: number, deps: ReturnsDeps): Promise
         .from(returnItems)
         .innerJoin(orderItems, eq(orderItems.id, returnItems.orderItemId))
         .where(eq(returnItems.returnId, returnId));
-      for (const line of lines) {
-        if (line.variantId === null) continue; // the variant was deleted from the catalog
-        await tx
-          .update(variants)
-          .set({ stock: sql`${variants.stock} + ${line.quantity}` })
-          .where(eq(variants.id, line.variantId));
-      }
+      await restockVariants(tx, lines);
       await tx.update(returns).set({ restocked: true }).where(eq(returns.id, returnId));
     });
   } catch (error) {

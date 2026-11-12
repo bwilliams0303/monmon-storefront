@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
 import { orderItems, orders, type Db } from "@/lib/db";
-import { insideCancelWindow } from "@/lib/orders/cancel";
+import { cancelableNow } from "@/lib/orders/cancel";
 import { effectivePackage } from "@/lib/orders/package";
 import { SHIPPABLE_PAYMENT_STATUSES } from "@/lib/orders/status";
 import { listPackages } from "./packages";
@@ -58,8 +58,9 @@ export async function listOrders(db: Db, filter: OrderFilter, page: number) {
       hasLabel: sql<boolean>`${orders.shippoTransactionId} is not null`,
       canceledAt: orders.canceledAt,
       cancelClaimedAt: orders.cancelClaimedAt,
-      // The database clock decides, like the label purchase and the customer's cancel do.
-      inCancelWindow: insideCancelWindow(),
+      // The customer's own cancel rule, by the database clock (label purchase in progress, oversold,
+      // cancel claims and all), so the list never promises a cancel the customer cannot make.
+      customerCanCancel: sql<boolean>`coalesce(${cancelableNow()}, false)`,
       itemCount,
     })
     .from(orders)

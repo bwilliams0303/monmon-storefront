@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { planAdd } from "./add";
 import { cartLineInputSchema, setLineQuantity } from "./cookie";
-import { getCartFreeBandana } from "./free-bandana-data";
+import { getBandanaOptions, getCartFreeBandana, getVariantRoles } from "./free-bandana-data";
 import { getBuyableVariant } from "./queries";
 import {
   clearFreeBandanaVariant,
@@ -67,10 +67,17 @@ async function addToCart(variantId: number, quantity: number): Promise<AddToCart
 /**
  * The cart's "choose your print" buttons: adds one bandana by the normal add path (same checks,
  * same stock limits) and stays on the cart. Whether it is free is decided by the rules, not here.
+ * Only a current bandana option is accepted, and only while the cart has no bandana yet, so a
+ * double click, a second tab or a crafted post can never make the quantity more than 1.
  */
 export async function addBandanaAction(formData: FormData): Promise<void> {
   const parsed = formSchema.safeParse({ variantId: formData.get("variantId") });
   if (!parsed.success) return;
+  const options = await getBandanaOptions();
+  if (!options.some((option) => option.variantId === parsed.data.variantId)) return;
+  const cart = await readCart();
+  const roles = await getVariantRoles(cart.map((line) => line.variantId));
+  if ([...roles.values()].includes("bandana")) return;
   await addToCart(parsed.data.variantId, 1);
   refresh();
 }

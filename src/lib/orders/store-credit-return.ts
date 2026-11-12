@@ -1,6 +1,7 @@
 import "server-only";
 import { reportError } from "@/lib/monitoring";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { appendAttentionReason } from "./attention";
 import { discountCodes, orders, type Db, type Order } from "@/lib/db";
 import { createOneTimeCode, type OneTimeStripe } from "@/lib/discounts/one-time";
 
@@ -75,7 +76,7 @@ async function flagForAttention(db: Db, orderId: number) {
     .update(orders)
     .set({
       needsAttention: true,
-      attentionReason: sql`case when ${orders.attentionReason} is null or ${orders.attentionReason} = '' then ${note} else ${orders.attentionReason} || ' ' || ${note} end`,
+      attentionReason: appendAttentionReason(note),
     })
     .where(eq(orders.id, orderId))
     .catch((error) => reportError(error, { label: `Could not flag order ${orderId} for attention` }));

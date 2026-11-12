@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   centsToInput,
   collectionSchema,
+  idSchema,
   imageDetailsSchema,
   moveItem,
   parseDollarsToCents,
@@ -25,12 +26,24 @@ describe("parseDollarsToCents", () => {
     expect(parseDollarsToCents(input)).toBe(cents);
   });
 
-  it.each(["", " ", "abc", "-5", "5.", ".5", "1.234", "0", "0.00", "12abc", "1e3", "NaN", "100000.01", "9999999999999999"])(
-    "rejects %j",
-    (input) => {
-      expect(parseDollarsToCents(input)).toBeNull();
-    },
-  );
+  it.each([
+    "",
+    " ",
+    "abc",
+    "-5",
+    "5.",
+    ".5",
+    "1.234",
+    "0",
+    "0.00",
+    "12abc",
+    "1e3",
+    "NaN",
+    "100000.01",
+    "9999999999999999",
+  ])("rejects %j", (input) => {
+    expect(parseDollarsToCents(input)).toBeNull();
+  });
 
   it("never goes through floating point (19.99 stays 1999, 1.15 stays 115)", () => {
     expect(parseDollarsToCents("1.15")).toBe(115);
@@ -50,9 +63,12 @@ describe("parseStock", () => {
     expect(parseStock(" 12 ")).toBe(12);
   });
 
-  it.each(["-1", "1.5", "", "abc", "2000000", "1e2"])("rejects %j (stock can't be negative or fractional)", (input) => {
-    expect(parseStock(input)).toBeNull();
-  });
+  it.each(["-1", "1.5", "", "abc", "2000000", "1e2"])(
+    "rejects %j (stock can't be negative or fractional)",
+    (input) => {
+      expect(parseStock(input)).toBeNull();
+    },
+  );
 });
 
 describe("slugify", () => {
@@ -89,10 +105,21 @@ describe("moveItem", () => {
 });
 
 describe("variantSchema", () => {
-  const good = { size: "M", color: "Navy", sku: "TEE-NAVY-M", price: "28.00", stock: "5", position: "0" };
+  const good = {
+    size: "M",
+    color: "Navy",
+    sku: "TEE-NAVY-M",
+    price: "28.00",
+    stock: "5",
+    position: "0",
+  };
 
   it("turns dollars into cents and stock into a number", () => {
-    expect(variantSchema.parse(good)).toMatchObject({ price: 2800, stock: 5, sku: "TEE-NAVY-M" });
+    expect(variantSchema.parse(good)).toMatchObject({
+      price: 2800,
+      stock: 5,
+      sku: "TEE-NAVY-M",
+    });
   });
 
   it("rejects negative stock with a friendly message", () => {
@@ -103,20 +130,33 @@ describe("variantSchema", () => {
   });
 
   it("rejects bad prices, blank sizes and SKUs with spaces", () => {
-    expect(variantSchema.safeParse({ ...good, price: "twenty" }).success).toBe(false);
-    expect(variantSchema.safeParse({ ...good, price: "0" }).success).toBe(false);
-    expect(variantSchema.safeParse({ ...good, size: "  " }).success).toBe(false);
-    expect(variantSchema.safeParse({ ...good, sku: "has space" }).success).toBe(false);
+    expect(variantSchema.safeParse({ ...good, price: "twenty" }).success).toBe(
+      false,
+    );
+    expect(variantSchema.safeParse({ ...good, price: "0" }).success).toBe(
+      false,
+    );
+    expect(variantSchema.safeParse({ ...good, size: "  " }).success).toBe(
+      false,
+    );
+    expect(variantSchema.safeParse({ ...good, sku: "has space" }).success).toBe(
+      false,
+    );
   });
 
   describe("original price (optional)", () => {
     it("is null when left blank or missing", () => {
       expect(variantSchema.parse(good).compareAt).toBeNull();
-      expect(variantSchema.parse({ ...good, compareAt: "  " }).compareAt).toBeNull();
+      expect(
+        variantSchema.parse({ ...good, compareAt: "  " }).compareAt,
+      ).toBeNull();
     });
 
     it("turns dollars into cents when it is higher than the price", () => {
-      expect(variantSchema.parse({ ...good, price: "91.80", compareAt: "$108" }).compareAt).toBe(10800);
+      expect(
+        variantSchema.parse({ ...good, price: "91.80", compareAt: "$108" })
+          .compareAt,
+      ).toBe(10800);
     });
 
     it("says in plain words when it is not higher than the price", () => {
@@ -140,7 +180,9 @@ describe("variantSchema", () => {
   it("reads the stock the page was loaded with, if sent", () => {
     expect(variantSchema.parse({ ...good, stockWas: "9" }).stockWas).toBe(9);
     expect(variantSchema.parse(good).stockWas).toBeUndefined();
-    expect(variantSchema.parse({ ...good, stockWas: "junk" }).stockWas).toBeUndefined();
+    expect(
+      variantSchema.parse({ ...good, stockWas: "junk" }).stockWas,
+    ).toBeUndefined();
   });
 });
 
@@ -162,16 +204,40 @@ describe("productSchema, collectionSchema, imageDetailsSchema", () => {
   });
 
   it("rejects an unknown status, a blank name and a malformed tax code", () => {
-    expect(productSchema.safeParse({ ...product, status: "deleted" }).success).toBe(false);
-    expect(productSchema.safeParse({ ...product, name: "   " }).success).toBe(false);
-    expect(productSchema.safeParse({ ...product, stripeTaxCode: "abc" }).success).toBe(false);
-    expect(productSchema.safeParse({ ...product, collectionIds: ["x"] }).success).toBe(false);
+    expect(
+      productSchema.safeParse({ ...product, status: "deleted" }).success,
+    ).toBe(false);
+    expect(productSchema.safeParse({ ...product, name: "   " }).success).toBe(
+      false,
+    );
+    expect(
+      productSchema.safeParse({ ...product, stripeTaxCode: "abc" }).success,
+    ).toBe(false);
+    expect(
+      productSchema.safeParse({ ...product, collectionIds: ["x"] }).success,
+    ).toBe(false);
   });
 
   it("validates collections and image details", () => {
-    expect(collectionSchema.safeParse({ name: "", slug: "", description: "" }).success).toBe(false);
-    expect(imageDetailsSchema.safeParse({ alt: "a".repeat(301), color: "" }).success).toBe(false);
-    expect(imageDetailsSchema.parse({ alt: " Front ", color: "" }).alt).toBe("Front");
-    expect(imageDetailsSchema.safeParse({ alt: "  ", color: "" }).success).toBe(false);
+    expect(
+      collectionSchema.safeParse({ name: "", slug: "", description: "" })
+        .success,
+    ).toBe(false);
+    expect(
+      imageDetailsSchema.safeParse({ alt: "a".repeat(301), color: "" }).success,
+    ).toBe(false);
+    expect(imageDetailsSchema.parse({ alt: " Front ", color: "" }).alt).toBe(
+      "Front",
+    );
+    expect(imageDetailsSchema.safeParse({ alt: "  ", color: "" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("idSchema", () => {
+  it("accepts ids up to the Postgres int4 maximum and refuses larger ones", () => {
+    expect(idSchema.safeParse("2147483647").success).toBe(true);
+    expect(idSchema.safeParse("2147483648").success).toBe(false);
   });
 });

@@ -6,13 +6,14 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StickyTopBars } from "@/components/sticky-top-bars";
 import { WelcomeOffer } from "@/components/welcome-offer";
-import { formatPrice } from "@/lib/catalog/format";
+import { formatPriceShort } from "@/lib/catalog/format";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { isIndexable, isStoreClosed } from "@/lib/stage";
 import "./globals.css";
+import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
 
-// The header reads collections from the database and stock must be fresh, so
+// The header reads the cart and session cookies and stock must be fresh, so
 // render per request (also keeps `next build` from needing DATABASE_URL).
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export function generateMetadata(): Metadata {
     metadataBase: new URL(siteUrl()),
     title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
     description: SITE_DESCRIPTION,
-    openGraph: { siteName: SITE_NAME, type: "website" },
+    openGraph: { siteName: SITE_NAME, type: "website", ...DEFAULT_SHARE_IMAGES },
     ...(isIndexable() ? {} : { robots: { index: false, follow: false } }),
   };
 }
@@ -66,7 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <StickyTopBars>
           <AnnouncementBar
             storeClosed={isStoreClosed()}
-            message={`Free standard shipping from ${formatPrice(STORE_CONFIG.freeShippingThresholdCents).replace(/\.00$/, "")}`}
+            message={`Free standard shipping from ${formatPriceShort(STORE_CONFIG.freeShippingThresholdCents)}`}
           />
           {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
           <WelcomeOffer />

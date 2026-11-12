@@ -46,10 +46,14 @@ export default function GlobalError({
           <p style={{ color: "#6b6550" }}>
             The site hit an unexpected problem. Nothing was changed. Please try again.
           </p>
+          {/* Inline styles can't express :focus-visible, so the one rule lives here. */}
+          <style>{".retry:focus-visible{outline:2px solid #556037;outline-offset:2px}"}</style>
           <button
             type="button"
+            className="retry"
             onClick={() => retry()}
             style={{
+              minHeight: "44px",
               marginTop: "1.5rem",
               padding: "0.75rem 1.5rem",
               border: 0,

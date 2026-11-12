@@ -59,7 +59,7 @@ vi.mock("@/lib/auth/dal", async () => {
   };
 });
 
-import { IDLE as IDLE_REVIEW } from "@/lib/admin/catalog/parse";
+import { IDLE as IDLE_REVIEW } from "@/lib/forms/action-state";
 import { listCustomerStoreCredit } from "@/lib/returns/credit";
 import { cancelOrderAction } from "@/lib/orders/cancel-actions";
 import { submitReviewAction } from "@/lib/reviews/actions";
@@ -68,7 +68,7 @@ import AccountPage from "@/app/account/page";
 import OrderDetailPage from "@/app/account/orders/[id]/page";
 import { getCustomerOrder, listCustomerOrders } from "./orders";
 
-const IDLE = { error: null, message: null };
+const IDLE = IDLE_REVIEW;
 
 /** Everything the server would put in the page: the element tree's props (component types and React internals left out). */
 const pageData = (element: unknown) =>
@@ -266,7 +266,7 @@ describe.skipIf(!databaseUrl)("customer isolation: A against B (integration)", (
       signInAs(1);
       const before = await reload(bOrder.id);
       const state = await cancelOrderAction(IDLE, form({ orderId: String(bOrder.id) }));
-      expect(state.error).toBe("That order could not be found.");
+      expect(state.message).toBe("That order could not be found.");
       expect(held.refundCreate).not.toHaveBeenCalled();
       expect(await reload(bOrder.id)).toEqual(before);
     });
@@ -277,7 +277,7 @@ describe.skipIf(!databaseUrl)("customer isolation: A against B (integration)", (
         IDLE,
         form({ orderId: String(bOrder.id), customerId: String(b.id), customer_id: String(b.id) }),
       );
-      expect(state.error).toBe("That order could not be found.");
+      expect(state.message).toBe("That order could not be found.");
       expect(held.refundCreate).not.toHaveBeenCalled();
     });
 

@@ -18,6 +18,7 @@ const c = (name: string) => parseHex(t[name] ?? tailwind[name]);
 const tailwind: Record<string, string> = {
   white: "#ffffff",
   "red-50": "#fef2f2",
+  "red-100": "#ffe2e2",
   "red-700": "#b91c1c",
   "red-800": "#991b1b",
   "red-900": "#7f1d1d",
@@ -29,6 +30,8 @@ const tailwind: Record<string, string> = {
   "amber-100": "#fef3c7",
   "amber-900": "#78350f",
   "amber-950": "#451a03",
+  "violet-100": "#ede9fe",
+  "violet-900": "#4d179a",
 };
 
 const pageSurfaces = ["warm-white", "cream", "linen", "oat", "photo"] as const;
@@ -54,7 +57,7 @@ const textPairs: Pair[] = [
   { fg: "olive", bg: "linen", min: 4.5, note: "btn-secondary and btn-light hover" },
   { fg: "olive-deep", bg: "linen", min: 4.5, note: "link-caps hover" },
   { fg: "stone", bg: "oat", min: 4.5, note: "disabled btn-primary (Stone on Oat)" },
-  // The temporary Gift Guide link (header on Linen, phone menu on Linen); Christmas Red is only for it.
+  // The temporary Gift Guide link (header on Linen, phone menu on Linen). Sale prices also use Christmas Red (below).
   { fg: "christmas-red", bg: "linen", min: 4.5, note: "Gift Guide link in the header and the phone menu" },
   { fg: "christmas-red", bg: "warm-white", min: 4.5, note: "Gift Guide link, if the bar is ever on Warm White" },
   // Sale prices: the price charged in Christmas Red, the original crossed out in Stone, on whatever
@@ -72,11 +75,11 @@ const textPairs: Pair[] = [
   { fg: "moss", bg: "cream", min: 4.5, note: ".input text" },
   { fg: "stone", bg: "cream", min: 4.5, note: ".input placeholder (no opacity)" },
   // Admin: status pills, errors, notices.
-  { fg: "moss", bg: "cream", min: 4.5, note: "admin body text on cream-100" },
-  { fg: "stone", bg: "cream", min: 4.5, note: "admin hints (ink-600) on cream-100" },
-  { fg: "stone", bg: "oat", min: 4.5, note: "admin hints on cream-300" },
+  { fg: "moss", bg: "cream", min: 4.5, note: "admin body text on cream" },
+  { fg: "stone", bg: "cream", min: 4.5, note: "admin hints (stone) on cream" },
+  { fg: "stone", bg: "oat", min: 4.5, note: "admin hints on oat" },
   { fg: "moss", bg: "oat", min: 4.5, note: "admin draft pill" },
-  { fg: "warm-white", bg: "olive", min: 4.5, note: "admin primary button (sage-700)" },
+  { fg: "warm-white", bg: "olive", min: 4.5, note: "admin primary button (olive)" },
   { fg: "red-700", bg: "warm-white", min: 4.5, note: "admin errors" },
   { fg: "red-700", bg: "cream", min: 4.5, note: "admin errors, danger button" },
   { fg: "red-800", bg: "red-50", min: 4.5, note: "admin danger button hover" },
@@ -84,6 +87,8 @@ const textPairs: Pair[] = [
   { fg: "green-800", bg: "warm-white", min: 4.5, note: "admin success text" },
   { fg: "green-800", bg: "cream", min: 4.5, note: "admin success text" },
   { fg: "green-900", bg: "green-100", min: 4.5, note: "admin active pill" },
+  { fg: "red-900", bg: "red-100", min: 4.5, note: "admin refunded pill, order needs-attention tag" },
+  { fg: "violet-900", bg: "violet-100", min: 4.5, note: "admin on-hold pill" },
   { fg: "green-950", bg: "green-100", min: 4.5, note: "admin selected row" },
   { fg: "amber-900", bg: "amber-100", min: 4.5, note: "admin pending pill" },
   { fg: "amber-950", bg: "amber-50", min: 4.5, note: "admin notice" },
