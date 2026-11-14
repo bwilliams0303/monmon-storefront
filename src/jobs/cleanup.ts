@@ -1,5 +1,5 @@
-// Deletes rows that are clearly dead, so these tables don't grow forever. Part of the per-minute job
-// (src/jobs/expire-holds.ts), which runs it once an hour. Same import rules as that file: no
+// Deletes rows that are clearly dead, so these tables don't grow forever. Part of the scheduled job
+// (src/jobs/expire-holds.ts), which runs it in the first run of each hour. Same import rules as that file: no
 // "server-only" modules, relative imports only.
 import { and, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../lib/db"; // type only: erased, so "server-only" is never loaded

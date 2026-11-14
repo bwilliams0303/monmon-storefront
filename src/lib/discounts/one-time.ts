@@ -1,7 +1,7 @@
 // One-time discount codes (the thank-you code in order emails, store credit). Each is a Stripe
 // promotion code that can be redeemed once, mirrored in the `discount_codes` table.
 //
-// This runs in the Next server AND in the per-minute cron Lambda (see src/jobs/expire-holds.ts),
+// This runs in the Next server AND in the scheduled cron Lambda (see src/jobs/expire-holds.ts),
 // so it must NOT import "server-only", "@/lib/db" (index), "@/lib/env" or "@/lib/stripe".
 // Relative imports only, and the database and Stripe client are passed in.
 import { randomInt } from "node:crypto";

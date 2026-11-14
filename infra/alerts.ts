@@ -7,13 +7,13 @@
 // `monmonweb-production-`; definitions and plain-language descriptions in infra/alarm-specs.ts):
 //   1. web-error-reports   application error reports logged by the web function (log metric filter,
 //                          src/lib/monitoring/report.ts writes one JSON line per server error)
-//   2. cron-error-reports  the same for the per-minute cron function
+//   2. cron-error-reports  the same for the scheduled cron function (every 15 minutes)
 //   3. web-security-events a spike of security events on the web function (refused sign-ins,
 //                          rate-limit hits, admin denials; src/lib/monitoring/security-log.ts)
 //   4. web-failed          web function Errors + Throttles (one alarm for both: crashes, timeouts,
 //                          out-of-memory and refused requests write no error report above)
 //   5. cron-crashed        the cron function threw or timed out (its handler throws when a step failed)
-//   6. cron-not-running    the cron function stopped running (Invocations below 1 for 5 minutes)
+//   6. cron-not-running    the cron function stopped running (Invocations below 1 for two 15-minute periods)
 //   7. web-slow            web function p95 Duration over 25 s for 15 minutes
 //   8. cloudfront-5xx      visitors getting 5xx errors from CloudFront (metrics live in us-east-1)
 //   9. auth-triggers-failed either Cognito trigger function (AuthPreSignUp, AuthPostConfirmation) failed
@@ -29,6 +29,8 @@ import {
   cloudfront5xxQueries,
   cloudfrontBadMinutes,
   cloudfrontWindowMinutes,
+  cronNotRunningDatapoints,
+  cronNotRunningPeriodSeconds,
   emailReputationQueries,
   securityEventThreshold,
   webFailedQueries,
@@ -202,17 +204,17 @@ if (isProduction) {
     treatMissingData: "notBreaching",
   });
 
-  // The cron normally runs every minute. Five 1-minute periods that must ALL have fewer than 1
-  // invocation: one skipped minute does not alert, 5 silent minutes do. Lambda publishes nothing
-  // when there are no invocations, so missing data counts as breaching here.
+  // The cron normally runs every 15 minutes. Two 15-minute periods (one run each) that must BOTH
+  // have fewer than 1 invocation: one skipped run does not alert, 30 silent minutes do. Lambda
+  // publishes nothing when there are no invocations, so missing data counts as breaching here.
   createAlarm("cronNotRunning", {
     namespace: "AWS/Lambda",
     metricName: "Invocations",
     dimensions: { FunctionName: cronFunctionName },
     statistic: "Sum",
-    period: 60,
-    evaluationPeriods: 5,
-    datapointsToAlarm: 5,
+    period: cronNotRunningPeriodSeconds,
+    evaluationPeriods: cronNotRunningDatapoints,
+    datapointsToAlarm: cronNotRunningDatapoints,
     threshold: 1,
     comparisonOperator: "LessThanThreshold",
     treatMissingData: "breaching",

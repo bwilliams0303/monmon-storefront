@@ -44,7 +44,7 @@ function slowStripe(seconds: number) {
   } as never;
 }
 
-describe("the per-minute job's time budget", () => {
+describe("the scheduled job's time budget", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(MINUTE_30);
@@ -79,7 +79,7 @@ describe("the per-minute job's time budget", () => {
       budgetMs: 40_000,
       now: MINUTE_30,
     });
-    // Expiry's slice is half the budget (20 s): two sessions, three left for the next minute.
+    // Expiry's slice is half the budget (20 s): two sessions, three left for the next run.
     expect(result.expireHolds).toMatchObject({ released: ["cs_1", "cs_2"], deferred: 3 });
     expect(result.activateCodes).toEqual({ activated: 0, leftOff: 0, failed: 0 });
     expect(result.retryNewsletter).toEqual({ sent: 0, retryLater: 0, gaveUp: 0 });
@@ -96,16 +96,25 @@ describe("the per-minute job's time budget", () => {
     expect(result.cleanup).toBe("skipped");
   });
 
-  it("runs the cleanup in minute 0 only", async () => {
+  it("runs the cleanup in the first run of the hour only (minutes 0 to 14, so a late run still counts)", async () => {
     const budget = { budgetMs: 40_000 };
     const first = await runMinuteJob({ db: fakeDb([]), stripe: slowStripe(1), now: MINUTE_0, ...budget });
     expect(first.cleanup).toEqual({ stockHolds: 0, passwordResetCodes: 0, klaviyoOutbox: 0 });
-    const other = await runMinuteJob({ db: fakeDb([]), stripe: slowStripe(1), now: MINUTE_30, ...budget });
-    expect(other.cleanup).toBe("skipped");
+    const late = await runMinuteJob({
+      db: fakeDb([]),
+      stripe: slowStripe(1),
+      now: new Date("2026-11-08T11:14:59Z"),
+      ...budget,
+    });
+    expect(late.cleanup).toEqual({ stockHolds: 0, passwordResetCodes: 0, klaviyoOutbox: 0 });
+    for (const now of [new Date("2026-11-08T11:15:00Z"), MINUTE_30, new Date("2026-11-08T11:45:00Z")]) {
+      const other = await runMinuteJob({ db: fakeDb([]), stripe: slowStripe(1), now, ...budget });
+      expect(other.cleanup).toBe("skipped");
+    }
   });
 });
 
-describe("the per-minute job's failure check", () => {
+describe("the scheduled job's failure check", () => {
   const fine: MinuteJobResult = {
     expireHolds: { released: [], completed: [], failed: [], deferred: 0 },
     activateCodes: { activated: 0, leftOff: 0, failed: 0 },
@@ -134,7 +143,7 @@ describe("the per-minute job's failure check", () => {
   );
 });
 
-describe("the per-minute job's worst case against the Lambda timeout", () => {
+describe("the scheduled job's worst case against the Lambda timeout", () => {
   // The Lambda runs for the budget plus the safety margin (infra/cron.ts: 50 s).
   const lambdaMs = DEFAULT_BUDGET_MS + SAFETY_MARGIN_MS;
   const callMs = CRON_STRIPE_OPTIONS.timeout * (1 + CRON_STRIPE_OPTIONS.maxNetworkRetries);

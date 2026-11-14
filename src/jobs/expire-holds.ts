@@ -19,6 +19,7 @@ import { processOutbox, type OutboxResult } from "../lib/newsletter/outbox";
 import { appStageSchema, checkKeyForStage, paymentsTestModeSchema, type AppStage } from "../lib/stage";
 import { cleanupDeadRows, type CleanupResult } from "./cleanup";
 import { checkPaidWithoutOrder, type PaidSessionsStripe, type PaidWithoutOrderResult } from "./paid-without-order";
+import { isFirstRunOfHour } from "./schedule.ts";
 import { finishCronCheckIn, initCronSentry, startCronCheckIn } from "./sentry";
 
 /** The slice of the Stripe client the job uses (easy to fake in tests). */
@@ -33,9 +34,9 @@ export type ExpireHoldsResult = {
   released: string[];
   /** Sessions that completed (payment webhook owns them); their holds were left alone. */
   completed: string[];
-  /** Sessions that could not be processed this run; they are retried next minute. */
+  /** Sessions that could not be processed this run; they are retried next run. */
   failed: string[];
-  /** Lapsed sessions left for the next minute because this run's time budget was used up. */
+  /** Lapsed sessions left for the next run because this run's time budget was used up. */
   deferred: number;
 };
 
@@ -126,11 +127,11 @@ export const jobEnv = z
 export type MinuteJobResult = {
   expireHolds: ExpireHoldsResult | { error: string };
   activateCodes: ActivateResult | { error: string };
-  /** Paid Checkout Sessions with no order. "skipped" except every 5th minute, and without a stage. */
+  /** Paid Checkout Sessions with no order. "skipped" only without a stage. */
   paidWithoutOrder: PaidWithoutOrderResult | { error: string } | "skipped";
   /** Newsletter requests Klaviyo had not accepted yet. "skipped" when no Klaviyo key is configured. */
   retryNewsletter: OutboxResult | { error: string } | "skipped";
-  /** Dead rows deleted. "skipped" except in the first minute of each hour. */
+  /** Dead rows deleted. "skipped" except in the first run of each hour. */
   cleanup: CleanupResult | { error: string } | "skipped";
 };
 
@@ -158,15 +159,15 @@ export const STEP_DEADLINE_SHARE = {
 };
 
 /**
- * Everything the per-minute job does, in order: expire lapsed checkout holds, switch on
- * discount codes whose start time has passed (thank-you codes start when the customer's cancel
- * window ends), every 5 minutes look for paid Checkout Sessions that have no order (the webhook
- * did not deliver; see paid-without-order.ts), retry newsletter requests Klaviyo had not accepted, and, once an hour, delete dead
- * rows. Each step runs even if another threw, so a Stripe problem in one never stops the others.
+ * Everything the scheduled job does (every JOB_INTERVAL_MINUTES = 15 minutes; the function keeps
+ * its old name), in order: expire lapsed checkout holds, switch on discount codes whose start time
+ * has passed (thank-you codes start when the customer's cancel window ends), look for paid Checkout
+ * Sessions that have no order (the webhook did not deliver; see paid-without-order.ts), retry
+ * newsletter requests Klaviyo had not accepted, and, in the first run of each hour, delete dead rows. Each step runs even if another threw, so a Stripe problem in one never stops the others.
  * Returns what each step did; a step that threw reports its error instead.
  *
  * Each step has a deadline inside `budgetMs`: past it, it stops starting new work and leaves the rest
- * for the next minute, so a backlog of Stripe sessions can't starve the steps after it.
+ * for the next run, so a backlog of Stripe sessions can't starve the steps after it.
  */
 export async function runMinuteJob(deps: {
   db: Db;
@@ -177,7 +178,7 @@ export async function runMinuteJob(deps: {
   newsletter?: NewsletterClient | null;
   /** Milliseconds all the steps may take together. Default: DEFAULT_BUDGET_MS. */
   budgetMs?: number;
-  /** The current time (tests set it); the cleanup runs when its minute is 0. */
+  /** The current time (tests set it); the cleanup runs when this is the first run of the hour. */
   now?: Date;
 }): Promise<MinuteJobResult> {
   const startedAt = Date.now();
@@ -227,7 +228,7 @@ export async function runMinuteJob(deps: {
       processOutbox(deps.db, newsletter, deadline("retryNewsletter")),
     );
   }
-  if (now.getUTCMinutes() === 0 && Date.now() < deadline("cleanup")) {
+  if (isFirstRunOfHour(now) && Date.now() < deadline("cleanup")) {
     result.cleanup = await runStep("Cleaning up dead rows failed", () => cleanupDeadRows(deps.db, now));
   }
   return result;
@@ -235,7 +236,7 @@ export async function runMinuteJob(deps: {
 
 /**
  * The cron's Stripe client: a short timeout so one slow call can't outlast the Lambda (the default
- * is 80 seconds), and no automatic retry, because the next minute is the retry. A retry would double
+ * is 80 seconds), and no automatic retry, because the next run is the retry (JOB_INTERVAL_MINUTES from now). A retry would double
  * the worst case of a call (budget.test.ts works out that it must stay inside the Lambda's margin).
  */
 export const CRON_STRIPE_OPTIONS = { maxNetworkRetries: 0, timeout: 8_000 } as const;
@@ -244,7 +245,7 @@ export const CRON_STRIPE_OPTIONS = { maxNetworkRetries: 0, timeout: 8_000 } as c
 type LambdaContext = { getRemainingTimeInMillis?: () => number };
 
 /**
- * Lambda entry point, invoked every minute by EventBridge. Throws after all steps have run if
+ * Lambda entry point, invoked every 15 minutes (JOB_INTERVAL_MINUTES) by EventBridge Scheduler. Throws after all steps have run if
  * any failed, so the failure shows up in the Lambda's error metrics.
  */
 export async function handler(_event?: unknown, context?: LambdaContext): Promise<MinuteJobResult> {
