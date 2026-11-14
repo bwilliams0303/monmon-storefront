@@ -584,6 +584,977 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
     });
   });
 
+  describe("getPrintSummaries batching", () => {
+    const photo = (productId: number, name: string, position: number) => ({
+      ...imageValues(productId, null, position),
+      url400: `/${name}-400.webp`,
+      url800: `/${name}-800.webp`,
+      url1600: `/${name}-1600.webp`,
+    });
+
+    async function makePrint(tx: TestTx, id: string, n: number) {
+      const [print] = await tx
+        .insert(collections)
+        .values({ slug: `batch${n}-${id}`, name: `Batch ${n} ${id}`, kind: "print" })
+        .returning();
+      return print;
+    }
+
+    async function cutIds(tx: TestTx) {
+      const cuts = await tx
+        .select()
+        .from(collections)
+        .where(inArray(collections.slug, ["women", "men", "kids", "baby", "dog"]));
+      return (slug: string) => cuts.find((c) => c.slug === slug)!.id;
+    }
+
+    /** Wraps a transaction so every `select` (one database query each) is counted. */
+    function counting(tx: TestTx) {
+      const counter = { queries: 0 };
+      const wrapped = new Proxy(tx, {
+        get(target, prop, receiver) {
+          if (prop === "select") {
+            return (...args: unknown[]) => {
+              counter.queries += 1;
+              return (target.select as (...a: unknown[]) => unknown)(...args);
+            };
+          }
+          return Reflect.get(target, prop, receiver);
+        },
+      }) as TestTx;
+      return { wrapped, counter };
+    }
+
+    /** The result with the random per-run tag and image row ids replaced, so it can be pinned. */
+    const normalise = (value: unknown, id: string) =>
+      JSON.parse(JSON.stringify(value).replaceAll(id, "T").replace(/"id":\d+/g, '"id":0'));
+
+    it("returns the same summaries for overlapping prints, sales, sold-out stock and many photos", async () => {
+      await inRollback(async (tx) => {
+        const id = tag();
+        const cut = await cutIds(tx);
+        const [p1, p2, p3] = [await makePrint(tx, id, 1), await makePrint(tx, id, 2), await makePrint(tx, id, 3)];
+        const member = (productId: number, printId: number, audience: string | null) => [
+          { productId, collectionId: printId },
+          ...(audience ? [{ productId, collectionId: cut(audience) }] : []),
+        ];
+
+        // In prints 1 and 2, women and men, one sale variant, one cheaper but inactive variant.
+        const shared = await insertProduct(tx, `${id}-shared`, {
+          variants: [
+            { color: "Pine", size: "S", priceCents: 5000, stock: 2 },
+            { color: "Pine", size: "M", priceCents: 4000, compareAtCents: 6000, stock: 2 },
+            { color: "Pine", size: "L", priceCents: 100, stock: 2, active: false },
+          ],
+        });
+        // Women, sold out (still counted in From).
+        const soldOut = await insertProduct(tx, `${id}-soldout`, {
+          variants: [{ color: "Pine", size: "S", priceCents: 3500, stock: 0 }],
+        });
+        const bandana = await insertProduct(tx, `${id}-bandana`, {
+          variants: [{ color: "Pine", size: "S", priceCents: 1500, stock: 3 }],
+        });
+        const kids = await insertProduct(tx, `${id}-kids`, {
+          variants: [{ color: "Pine", size: "4", priceCents: 3000, stock: 3 }],
+        });
+        await tx.insert(images).values([
+          ...[0, 1, 2, 3, 4].map((n) => photo(shared.product.id, `${id}-sh${n}`, n)),
+          photo(soldOut.product.id, `${id}-so0`, 0),
+          photo(soldOut.product.id, `${id}-so1`, 1),
+          photo(bandana.product.id, `${id}-bd0`, 0),
+          ...[0, 1, 2].map((n) => photo(kids.product.id, `${id}-kd${n}`, n)),
+        ]);
+        await tx.insert(productCollections).values([
+          ...member(shared.product.id, p1.id, "women"),
+          { productId: shared.product.id, collectionId: p2.id },
+          { productId: shared.product.id, collectionId: cut("men") },
+          ...member(soldOut.product.id, p1.id, "women"),
+          ...member(bandana.product.id, p1.id, "dog"),
+          ...member(kids.product.id, p2.id, "kids"),
+        ]);
+
+        // Print 3: five audiences with six photos each, so the per-audience and per-print caps apply.
+        for (const slug of ["women", "men", "kids", "baby", "dog"]) {
+          const prod = await insertProduct(tx, `${id}-c-${slug}`, {
+            variants: [{ color: "Pine", size: "M", priceCents: slug === "dog" ? 1200 : 4800, stock: 1 }],
+          });
+          await tx.insert(images).values([0, 1, 2, 3, 4, 5].map((n) => photo(prod.product.id, `${id}-c-${slug}-${n}`, n)));
+          await tx.insert(productCollections).values(member(prod.product.id, p3.id, slug));
+        }
+
+        const mine = (await getPrintSummaries(tx)).filter((s) => s.slug.endsWith(id));
+        expect(mine.map((s) => s.slug)).toEqual([`batch1-${id}`, `batch2-${id}`, `batch3-${id}`]);
+        expect(normalise(mine, id)).toMatchInlineSnapshot(`
+          [
+            {
+              "audiences": [
+                {
+                  "label": "Women",
+                  "slug": "women",
+                },
+                {
+                  "label": "Men",
+                  "slug": "men",
+                },
+                {
+                  "label": "Dog",
+                  "slug": "dog",
+                },
+              ],
+              "description": "",
+              "from": {
+                "compareAtCents": null,
+                "priceCents": 3500,
+              },
+              "image": {
+                "alt": "alt",
+                "height": 2000,
+                "id": 0,
+                "url1600": "/T-sh0-1600.webp",
+                "url400": "/T-sh0-400.webp",
+                "url800": "/T-sh0-800.webp",
+                "variantId": null,
+                "width": 1600,
+              },
+              "name": "Batch 1 T",
+              "slides": [
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 3500,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh0-1600.webp",
+                    "url400": "/T-sh0-400.webp",
+                    "url800": "/T-sh0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 3500,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-so0-1600.webp",
+                    "url400": "/T-so0-400.webp",
+                    "url800": "/T-so0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 3500,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh1-1600.webp",
+                    "url400": "/T-sh1-400.webp",
+                    "url800": "/T-sh1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 3500,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-so1-1600.webp",
+                    "url400": "/T-so1-400.webp",
+                    "url800": "/T-so1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh0-1600.webp",
+                    "url400": "/T-sh0-400.webp",
+                    "url800": "/T-sh0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh1-1600.webp",
+                    "url400": "/T-sh1-400.webp",
+                    "url800": "/T-sh1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh2-1600.webp",
+                    "url400": "/T-sh2-400.webp",
+                    "url800": "/T-sh2-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh3-1600.webp",
+                    "url400": "/T-sh3-400.webp",
+                    "url800": "/T-sh3-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Dog",
+                    "slug": "dog",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 1500,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-bd0-1600.webp",
+                    "url400": "/T-bd0-400.webp",
+                    "url800": "/T-bd0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+              ],
+              "slug": "batch1-T",
+            },
+            {
+              "audiences": [
+                {
+                  "label": "Women",
+                  "slug": "women",
+                },
+                {
+                  "label": "Men",
+                  "slug": "men",
+                },
+                {
+                  "label": "Kids",
+                  "slug": "kids",
+                },
+              ],
+              "description": "",
+              "from": {
+                "compareAtCents": null,
+                "priceCents": 3000,
+              },
+              "image": {
+                "alt": "alt",
+                "height": 2000,
+                "id": 0,
+                "url1600": "/T-sh0-1600.webp",
+                "url400": "/T-sh0-400.webp",
+                "url800": "/T-sh0-800.webp",
+                "variantId": null,
+                "width": 1600,
+              },
+              "name": "Batch 2 T",
+              "slides": [
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh0-1600.webp",
+                    "url400": "/T-sh0-400.webp",
+                    "url800": "/T-sh0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh1-1600.webp",
+                    "url400": "/T-sh1-400.webp",
+                    "url800": "/T-sh1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh2-1600.webp",
+                    "url400": "/T-sh2-400.webp",
+                    "url800": "/T-sh2-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh3-1600.webp",
+                    "url400": "/T-sh3-400.webp",
+                    "url800": "/T-sh3-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh0-1600.webp",
+                    "url400": "/T-sh0-400.webp",
+                    "url800": "/T-sh0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh1-1600.webp",
+                    "url400": "/T-sh1-400.webp",
+                    "url800": "/T-sh1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh2-1600.webp",
+                    "url400": "/T-sh2-400.webp",
+                    "url800": "/T-sh2-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": 6000,
+                    "priceCents": 4000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-sh3-1600.webp",
+                    "url400": "/T-sh3-400.webp",
+                    "url800": "/T-sh3-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Kids",
+                    "slug": "kids",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 3000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-kd0-1600.webp",
+                    "url400": "/T-kd0-400.webp",
+                    "url800": "/T-kd0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Kids",
+                    "slug": "kids",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 3000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-kd1-1600.webp",
+                    "url400": "/T-kd1-400.webp",
+                    "url800": "/T-kd1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Kids",
+                    "slug": "kids",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 3000,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-kd2-1600.webp",
+                    "url400": "/T-kd2-400.webp",
+                    "url800": "/T-kd2-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+              ],
+              "slug": "batch2-T",
+            },
+            {
+              "audiences": [
+                {
+                  "label": "Women",
+                  "slug": "women",
+                },
+                {
+                  "label": "Men",
+                  "slug": "men",
+                },
+                {
+                  "label": "Kids",
+                  "slug": "kids",
+                },
+                {
+                  "label": "Baby",
+                  "slug": "baby",
+                },
+                {
+                  "label": "Dog",
+                  "slug": "dog",
+                },
+              ],
+              "description": "",
+              "from": {
+                "compareAtCents": null,
+                "priceCents": 4800,
+              },
+              "image": {
+                "alt": "alt",
+                "height": 2000,
+                "id": 0,
+                "url1600": "/T-c-women-0-1600.webp",
+                "url400": "/T-c-women-0-400.webp",
+                "url800": "/T-c-women-0-800.webp",
+                "variantId": null,
+                "width": 1600,
+              },
+              "name": "Batch 3 T",
+              "slides": [
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-women-0-1600.webp",
+                    "url400": "/T-c-women-0-400.webp",
+                    "url800": "/T-c-women-0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-women-1-1600.webp",
+                    "url400": "/T-c-women-1-400.webp",
+                    "url800": "/T-c-women-1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-women-2-1600.webp",
+                    "url400": "/T-c-women-2-400.webp",
+                    "url800": "/T-c-women-2-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Women",
+                    "slug": "women",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-women-3-1600.webp",
+                    "url400": "/T-c-women-3-400.webp",
+                    "url800": "/T-c-women-3-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-men-0-1600.webp",
+                    "url400": "/T-c-men-0-400.webp",
+                    "url800": "/T-c-men-0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-men-1-1600.webp",
+                    "url400": "/T-c-men-1-400.webp",
+                    "url800": "/T-c-men-1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-men-2-1600.webp",
+                    "url400": "/T-c-men-2-400.webp",
+                    "url800": "/T-c-men-2-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Men",
+                    "slug": "men",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-men-3-1600.webp",
+                    "url400": "/T-c-men-3-400.webp",
+                    "url800": "/T-c-men-3-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Kids",
+                    "slug": "kids",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-kids-0-1600.webp",
+                    "url400": "/T-c-kids-0-400.webp",
+                    "url800": "/T-c-kids-0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Kids",
+                    "slug": "kids",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-kids-1-1600.webp",
+                    "url400": "/T-c-kids-1-400.webp",
+                    "url800": "/T-c-kids-1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Kids",
+                    "slug": "kids",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-kids-2-1600.webp",
+                    "url400": "/T-c-kids-2-400.webp",
+                    "url800": "/T-c-kids-2-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Kids",
+                    "slug": "kids",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-kids-3-1600.webp",
+                    "url400": "/T-c-kids-3-400.webp",
+                    "url800": "/T-c-kids-3-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Baby",
+                    "slug": "baby",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-baby-0-1600.webp",
+                    "url400": "/T-c-baby-0-400.webp",
+                    "url800": "/T-c-baby-0-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Baby",
+                    "slug": "baby",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-baby-1-1600.webp",
+                    "url400": "/T-c-baby-1-400.webp",
+                    "url800": "/T-c-baby-1-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Baby",
+                    "slug": "baby",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-baby-2-1600.webp",
+                    "url400": "/T-c-baby-2-400.webp",
+                    "url800": "/T-c-baby-2-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+                {
+                  "audience": {
+                    "label": "Baby",
+                    "slug": "baby",
+                  },
+                  "from": {
+                    "compareAtCents": null,
+                    "priceCents": 4800,
+                  },
+                  "image": {
+                    "alt": "alt",
+                    "height": 2000,
+                    "id": 0,
+                    "url1600": "/T-c-baby-3-1600.webp",
+                    "url400": "/T-c-baby-3-400.webp",
+                    "url800": "/T-c-baby-3-800.webp",
+                    "variantId": null,
+                    "width": 1600,
+                  },
+                },
+              ],
+              "slug": "batch3-T",
+            },
+          ]
+        `);
+      });
+    });
+
+    it("runs the same number of queries for one print as for three", async () => {
+      await inRollback(async (tx) => {
+        const id = tag();
+        const cut = await cutIds(tx);
+        const addPrint = async (n: number) => {
+          const print = await makePrint(tx, id, n);
+          const prod = await insertProduct(tx, `${id}-q${n}`, {
+            variants: [{ color: "Pine", size: "M", priceCents: 4000, stock: 1 }],
+          });
+          await tx.insert(images).values(photo(prod.product.id, `${id}-q${n}`, 0));
+          await tx.insert(productCollections).values([
+            { productId: prod.product.id, collectionId: print.id },
+            { productId: prod.product.id, collectionId: cut("women") },
+          ]);
+        };
+
+        await addPrint(1);
+        const one = counting(tx);
+        const onePrint = (await getPrintSummaries(one.wrapped)).filter((s) => s.slug.endsWith(id));
+        await addPrint(2);
+        await addPrint(3);
+        const three = counting(tx);
+        const threePrints = (await getPrintSummaries(three.wrapped)).filter((s) => s.slug.endsWith(id));
+
+        expect(onePrint).toHaveLength(1);
+        expect(threePrints).toHaveLength(3);
+        expect(three.counter.queries).toBe(one.counter.queries);
+      });
+    });
+  });
+
   it("includes only active products in sitemap entries", async () => {
     await inRollback(async (tx) => {
       const id = tag();
