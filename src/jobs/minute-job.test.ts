@@ -5,7 +5,7 @@ import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import { runMinuteJob } from "./expire-holds";
 
-describe("the per-minute job stays a standalone Lambda", () => {
+describe("the scheduled job stays a standalone Lambda", () => {
   it("imports nothing that needs Next.js", () => {
     const source = readFileSync(new URL("./expire-holds.ts", import.meta.url), "utf8");
     const imports = source.split("\n").filter((line) => /^\s*import .* from /.test(line));
@@ -33,7 +33,7 @@ function fakeDb(options: { expireFails?: boolean; activateFails?: boolean }) {
   } as unknown as Db;
 }
 
-/** Not minute 0, so the hourly cleanup does not run against the fake database. */
+/** Not the first run of the hour, so the hourly cleanup does not run against the fake database. */
 const QUIET_MINUTE = new Date("2026-11-08T10:30:00Z");
 
 const noStripe = {
@@ -57,21 +57,20 @@ describe("runMinuteJob", () => {
     expect(withClient.retryNewsletter).toEqual({ sent: 0, retryLater: 0, gaveUp: 0 });
   });
 
-  it("skips the paid-without-order check without a stage and off the 5-minute minutes", async () => {
+  it("skips the paid-without-order check without a stage", async () => {
     const list = vi.fn();
     const stripe = { ...(noStripe as object), checkout: { sessions: { retrieve: vi.fn(), expire: vi.fn(), list } } } as never;
-    const noStage = await runMinuteJob({ db: fakeDb({}), stripe, now: new Date("2026-11-08T10:35:00Z") });
+    const noStage = await runMinuteJob({ db: fakeDb({}), stripe, now: new Date("2026-11-08T10:30:00Z") });
     expect(noStage.paidWithoutOrder).toBe("skipped");
-    const offMinute = await runMinuteJob({ db: fakeDb({}), stripe, stage: "development", now: new Date("2026-11-08T10:32:00Z") });
-    expect(offMinute.paidWithoutOrder).toBe("skipped");
     expect(list).not.toHaveBeenCalled();
   });
 
-  it("runs the paid-without-order check on a 5-minute minute and records its result", async () => {
+  it("runs the paid-without-order check on every run, at any minute, and records its result", async () => {
     const list = vi.fn(async () => ({ data: [], has_more: false }));
     const stripe = { ...(noStripe as object), checkout: { sessions: { retrieve: vi.fn(), expire: vi.fn(), list } } } as never;
     const result = await runMinuteJob({ db: fakeDb({}), stripe, stage: "development", now: QUIET_MINUTE });
-    expect(list).toHaveBeenCalledTimes(1);
+    await runMinuteJob({ db: fakeDb({}), stripe, stage: "development", now: new Date("2026-11-08T10:47:00Z") });
+    expect(list).toHaveBeenCalledTimes(2);
     expect(result.paidWithoutOrder).toEqual({ checked: 0, reported: [], stillMissing: null, incomplete: false });
   });
 

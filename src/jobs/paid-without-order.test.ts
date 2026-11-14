@@ -18,9 +18,9 @@ vi.mock("../lib/monitoring", async (importOriginal) => ({
 }));
 
 const MIN = 60_000;
-/** Minute 30, so only the 5-minute check runs: it owns payments after 10:20 up to 10:25. */
+/** Minute 30, so only the 15-minute check runs: it owns payments after 10:10 up to 10:25. */
 const NOW = new Date("2026-11-10T10:30:00Z");
-/** Minute 0: the hourly summary runs too. Its 5-minute window is after 10:50 up to 10:55. */
+/** Minute 0: the hourly summary runs too. Its 15-minute window is after 10:40 up to 10:55. */
 const HOURLY = new Date("2026-11-10T11:00:00Z");
 
 const ago = (now: Date, minutes: number) => Math.floor((now.getTime() - minutes * MIN) / 1000);
@@ -71,11 +71,11 @@ describe("paidAtMs", () => {
     );
   });
 
-  it("falls back to a late bound after creation when there is no charge time", () => {
+  it("falls back to a late bound after creation (hold time plus one job interval) when there is no charge time", () => {
     const created = 1_000_000;
     for (const payment_intent of [null, "pi_1", { latest_charge: "ch_1" }, { latest_charge: null }, undefined]) {
       const at = paidAtMs({ id: "x", created, payment_status: "paid", payment_intent });
-      expect(at).toBe(created * 1000 + 18 * MIN);
+      expect(at).toBe(created * 1000 + 30 * MIN);
     }
   });
 });
@@ -144,13 +144,12 @@ describe.skipIf(!databaseUrl)("checkPaidWithoutOrder (integration)", () => {
       expect(reported).not.toHaveBeenCalled();
     }));
 
-  it("reports a session once across consecutive runs 5 minutes apart", () =>
+  it("reports a session once across consecutive runs 15 minutes apart", () =>
     inRollback(async (tx) => {
       // Paid at 10:08 (UTC). The run at 10:15 sees it 7 minutes old; the runs before and after must not.
       const paid = session(NOW, 22); // 10:08
       const { stripe } = fakeStripe([paid]);
-      const minutes = ["10:05", "10:10", "10:15", "10:20", "10:25", "10:30", "10:35"];
-      for (const time of minutes) {
+      for (const time of ["09:45", "10:00", "10:15", "10:30", "10:45"]) {
         // A late start inside the minute must not move the window.
         await check(tx, stripe, new Date(`2026-11-10T${time}:41Z`));
       }
@@ -158,13 +157,22 @@ describe.skipIf(!databaseUrl)("checkPaidWithoutOrder (integration)", () => {
       expect(reported.mock.calls[0][0].message).toContain(paid.id);
     }));
 
-  it("covers every payment minute exactly once across back-to-back runs", () =>
+  it("covers every payment minute exactly once across back-to-back runs, each reported 5 to 20 minutes after payment", () =>
     inRollback(async (tx) => {
-      const sessions = Array.from({ length: 30 }, (_, i) => session(NOW, 20 + i)); // paid 10:10 .. 09:41
+      const sessions = Array.from({ length: 90 }, (_, i) => session(NOW, 20 + i)); // paid 10:10 .. 08:41
       const { stripe } = fakeStripe(sessions);
-      for (let minute = 0; minute < 120; minute += 5) {
-        const at = new Date(Date.UTC(2026, 10, 10, 9 + Math.floor(minute / 60), minute % 60, 0));
+      const paidAt = new Map(sessions.map((s) => [s.id, (s.payment_intent as { latest_charge: { created: number } }).latest_charge.created * 1000]));
+      const delays: number[] = [];
+      let seen = 0;
+      for (let minute = 0; minute < 180; minute += 15) {
+        // Every run starts 41 seconds late.
+        const at = new Date(Date.UTC(2026, 10, 10, 8 + Math.floor(minute / 60), minute % 60, 41));
         await check(tx, stripe, at);
+        for (; seen < reported.mock.calls.length; seen++) {
+          const message = (reported.mock.calls[seen][0] as Error).message;
+          if (!message.startsWith("Paid checkout session ")) continue;
+          delays.push((at.getTime() - paidAt.get(message.split(" ")[3])!) / MIN);
+        }
       }
       const ids = reported.mock.calls
         .map(([error]) => (error as Error).message)
@@ -172,17 +180,30 @@ describe.skipIf(!databaseUrl)("checkPaidWithoutOrder (integration)", () => {
         .map((message) => message.split(" ")[3]);
       // Every session was reported, and none twice.
       expect(ids.sort()).toEqual(sessions.map((s) => s.id).sort());
+      // The worst case from payment to the report is the grace period plus one full window.
+      expect(Math.min(...delays)).toBeGreaterThan(5);
+      expect(Math.max(...delays)).toBeLessThan(20 + 1);
     }));
 
-  it("does nothing except on minutes divisible by 5", () =>
+  it("hands a payment on a window edge to exactly one run: the later one owns its end, the earlier one its start", () =>
+    inRollback(async (tx) => {
+      const edge = session(NOW, 20); // exactly 10:10: the end of the 09:55 to 10:10 window, the start of the next
+      const { stripe } = fakeStripe([edge]);
+      await check(tx, stripe, new Date("2026-11-10T10:30:00Z"));
+      expect(reported).not.toHaveBeenCalled();
+      await check(tx, stripe, new Date("2026-11-10T10:15:00Z"));
+      expect(reported).toHaveBeenCalledTimes(1);
+    }));
+
+  it("acts on every run, whatever the minute (the schedule decides when it runs, not this check)", () =>
     inRollback(async (tx) => {
       const { stripe, list } = fakeStripe([session(NOW, 7)]);
-      for (const minute of [1, 2, 3, 4, 6, 29, 31, 59]) {
+      const minutes = [1, 2, 5, 7, 14, 15, 29, 31, 59];
+      for (const minute of minutes) {
         const result = await check(tx, stripe, new Date(Date.UTC(2026, 10, 10, 10, minute, 0)));
-        expect(result).toBe("skipped");
+        expect(result).not.toBe("skipped");
       }
-      expect(list).not.toHaveBeenCalled();
-      expect(reported).not.toHaveBeenCalled();
+      expect(list).toHaveBeenCalledTimes(minutes.length);
     }));
 
   it("asks Stripe only for completed sessions created recently, with the charge expanded", () =>
@@ -191,19 +212,22 @@ describe.skipIf(!databaseUrl)("checkPaidWithoutOrder (integration)", () => {
       await check(tx, stripe, NOW);
       const params = list.mock.calls[0][0] as unknown as Record<string, unknown>;
       expect(params).toMatchObject({ status: "complete", limit: 100, expand: ["data.payment_intent.latest_charge"] });
-      // 10:20 window start minus a 1 hour look-back for sessions paid long after they were created.
-      expect((params.created as { gte: number }).gte).toBe(Math.floor(Date.parse("2026-11-10T09:20:00Z") / 1000));
+      // 10:10 window start minus a 1 hour look-back for sessions paid long after they were created.
+      expect((params.created as { gte: number }).gte).toBe(Math.floor(Date.parse("2026-11-10T09:10:00Z") / 1000));
     }));
 
   it("uses the safe bound when the charge time is missing, so it waits longer before alerting", () =>
     inRollback(async (tx) => {
-      // Created 20 minutes ago: bound = created + 18 minutes = 2 minutes ago, too recent. Silent.
-      const early = session(NOW, 0, { created: ago(NOW, 20), payment_intent: "pi_1" });
+      // Created 28 minutes ago: bound = created + 30 minutes = 2 minutes from now, too recent. Silent.
+      const early = session(NOW, 0, { created: ago(NOW, 28), payment_intent: "pi_1" });
       await check(tx, fakeStripe([early]).stripe, NOW);
       expect(reported).not.toHaveBeenCalled();
-      // Created 29 minutes ago: bound = 11 minutes ago, which is before this run's window: not this run's.
-      // Created 24 minutes ago: bound = 6 minutes ago, inside the window: reported.
-      const late = session(NOW, 0, { created: ago(NOW, 24), payment_intent: null });
+      // Created 55 minutes ago: bound = 25 minutes ago, before this run's window: not this run's.
+      const before = session(NOW, 0, { created: ago(NOW, 55), payment_intent: null });
+      await check(tx, fakeStripe([before]).stripe, NOW);
+      expect(reported).not.toHaveBeenCalled();
+      // Created 40 minutes ago: bound = 10 minutes ago, inside the window: reported.
+      const late = session(NOW, 0, { created: ago(NOW, 40), payment_intent: null });
       await check(tx, fakeStripe([late]).stripe, NOW);
       expect(reported).toHaveBeenCalledTimes(1);
     }));
@@ -239,6 +263,20 @@ describe.skipIf(!databaseUrl)("checkPaidWithoutOrder (integration)", () => {
         expect(message).toContain("13 paid checkout session(s)");
         expect(message).toContain("and 3 more");
         expect(message.match(/cs_test_/g)).toHaveLength(SUMMARY_MAX_IDS);
+      }));
+
+    it("runs on the first run of the hour only, even when that run starts a little late", () =>
+      inRollback(async (tx) => {
+        const old = session(HOURLY, 120);
+        const { stripe } = fakeStripe([old]);
+        const summaries = () =>
+          reported.mock.calls.filter(([error]) => (error as Error).message.includes("still have no order")).length;
+        for (const time of ["10:15", "10:30", "10:45"]) await check(tx, stripe, new Date(`2026-11-10T${time}:00Z`));
+        expect(summaries()).toBe(0);
+        await check(tx, stripe, new Date("2026-11-10T11:03:00Z")); // a late first run of the hour
+        expect(summaries()).toBe(1);
+        await check(tx, stripe, new Date("2026-11-10T11:15:00Z"));
+        expect(summaries()).toBe(1);
       }));
 
     it("says nothing when nothing is missing", () =>

@@ -1,6 +1,6 @@
 // The safety net for the worst silent failure: a customer paid in Stripe but no order exists here
 // (the webhook is misconfigured, rejected for a wrong secret, or never delivered). Part of the
-// per-minute job (src/jobs/expire-holds.ts). It only DETECTS and reports; it never creates orders.
+// scheduled job (src/jobs/expire-holds.ts, every 15 minutes). It only DETECTS and reports; it never creates orders.
 // Same import rules as that file: no "server-only" modules, no "@/" aliases, relative imports only.
 import { inArray } from "drizzle-orm";
 import type Stripe from "stripe";
@@ -10,6 +10,7 @@ import { isOurPaidSession } from "../lib/orders/session-rules.ts";
 import { reportError } from "../lib/monitoring";
 import type { AppStage } from "../lib/stage";
 import { STORE_CONFIG } from "../lib/store-config";
+import { isFirstRunOfHour, JOB_INTERVAL_MINUTES } from "./schedule.ts";
 
 /** The slice of a Checkout Session this check reads. A real `Stripe.Checkout.Session` fits it. */
 export type PaidCheckoutSession = {
@@ -34,7 +35,7 @@ export type PaidSessionsStripe = {
 export type PaidWithoutOrderResult = {
   /** Paid sessions of this stage that were looked at. */
   checked: number;
-  /** Sessions reported this run as newly detected (no order, paid 5 to 10 minutes ago). */
+  /** Sessions reported this run as newly detected (no order, paid 5 to 20 minutes ago). */
   reported: string[];
   /** Hourly run only: how many paid sessions from the last 48 hours still have no order. Null otherwise. */
   stillMissing: number | null;
@@ -45,8 +46,8 @@ export type PaidWithoutOrderResult = {
 const MINUTE_MS = 60_000;
 /** The webhook normally lands within seconds, and Stripe retries a failure within minutes: wait this long. */
 export const GRACE_MINUTES = 5;
-/** How wide each 5-minute run's window is. Runs are 5 minutes apart, so the windows tile with no gap or overlap. */
-export const WINDOW_MINUTES = 5;
+/** How wide each run's window is: the job interval. Runs are that far apart, so the windows tile with no gap or overlap. */
+export const WINDOW_MINUTES = JOB_INTERVAL_MINUTES;
 /** The hourly summary looks this far back. */
 export const SUMMARY_HOURS = 48;
 /** Most session ids named in the hourly summary report. */
@@ -59,10 +60,11 @@ export const SUMMARY_MAX_IDS = 10;
 const CREATED_LOOKBACK_MS = 60 * MINUTE_MS;
 /**
  * Used only when Stripe's answer carries no charge time: the latest the session can have been paid
- * (the hold time plus the cron's minute-by-minute lag), counted from its creation. A late bound is
- * the safe one: the check then waits longer rather than alerting before the webhook had its chance.
+ * (the hold time plus the cron's lag, which is at most one job interval), counted from its creation.
+ * A late bound is the safe one: the check then waits longer rather than alerting before the webhook
+ * had its chance.
  */
-const UNKNOWN_PAYMENT_DELAY_MS = (STORE_CONFIG.holdMinutes + 3) * MINUTE_MS;
+const UNKNOWN_PAYMENT_DELAY_MS = (STORE_CONFIG.holdMinutes + JOB_INTERVAL_MINUTES) * MINUTE_MS;
 const PAGE_SIZE = 100;
 /** Most pages (of PAGE_SIZE) read per run: bounds the Stripe calls and time. 500 sessions in about 1 hour is far above this store. */
 export const MAX_PAGES = 5;
@@ -81,25 +83,31 @@ export function paidAtMs(session: PaidCheckoutSession): number {
 }
 
 /**
- * Which paid sessions have no order, and which of them to say something about. Call it every minute;
- * it does nothing unless the minute is divisible by 5.
+ * Which paid sessions have no order, and which of them to say something about. Call it on every
+ * run of the job (every JOB_INTERVAL_MINUTES = 15 minutes); the schedule decides when it runs, and
+ * the windows below only tile exactly if it is called on every scheduled run.
  *
  * Decision, using the job's clock rounded DOWN to the minute (`t`) so a late-starting Lambda cannot
  * shift anything. A paid session of this stage whose payment time `p` is known:
  * - `p` newer than t - 5 min: too recent, the webhook may still be on its way. Silent.
- * - t - 10 min < p <= t - 5 min and no order: report it, one `reportError` per session. Runs are
- *   exactly 5 minutes apart, so each session falls in exactly one run's window: reported once, not
- *   every 5 minutes. Worst case from payment to the first alert is just under 10 minutes plus the
- *   run itself (about 10 minutes; up to about 28 if Stripe did not return the charge time and the
- *   bound is used). If a run is skipped (the Lambda did not fire), its window is not re-reported;
- *   those sessions appear in the next hourly summary (at most about 1 hour later).
- * - Minute 0 of each hour: also list every session with no order paid at least 10 minutes ago and
- *   within 48 hours, in ONE report (up to SUMMARY_MAX_IDS ids and the total). This repeats a
- *   still-missing session once an hour, for 48 hours, then it is forgotten. This run's own
- *   newly detected sessions are in their own reports, not repeated in the summary.
+ * - t - 20 min < p <= t - 5 min and no order: report it, one `reportError` per session. Runs are
+ *   exactly 15 minutes apart, so each session falls in exactly one run's window: reported once, not
+ *   every run. Worst case from payment to the first alert is just under 20 minutes plus the run
+ *   itself (about 20 minutes; a payment just after one window closes waits 5 minutes of grace plus
+ *   a whole 15-minute interval). If Stripe did not return the charge time and the bound is used, the
+ *   bound is up to hold time plus one interval (30 minutes) after creation, so the alert comes up to
+ *   about 50 minutes after creation. If a run is skipped (the Lambda did not fire), its window is
+ *   not re-reported; those sessions appear in the next hourly summary (at most about 80 minutes
+ *   later: a payment just after the skipped window opened, when the skipped run was itself the
+ *   hourly one, waits 20 minutes of window plus the 60 minutes to the next hourly run).
+ * - The first run of each hour (see isFirstRunOfHour): also list every session with no order paid at
+ *   least 20 minutes ago (before this run's window) and within 48 hours, in ONE report (up to
+ *   SUMMARY_MAX_IDS ids and the total). This repeats a still-missing session once an hour, for 48
+ *   hours, then it is forgotten. This run's own newly detected sessions are in their own reports,
+ *   not repeated in the summary.
  *
  * Stripe cost: one `checkout.sessions.list` call per page of 100 sessions: 1 call for a normal
- * 5-minute run, up to MAX_PAGES for the hourly one. Database cost: one query per run.
+ * run, up to MAX_PAGES for the hourly one. Database cost: one query per run.
  *
  * Throws on a Stripe or database failure (a failure of the check itself); the caller records it as a
  * step failure. Finding a missing order is NOT a failure: the report is the alarm.
@@ -112,12 +120,10 @@ export async function checkPaidWithoutOrder(deps: {
   now: Date;
   /** Epoch ms; no new page is fetched after it (the result is then `incomplete`). */
   deadline?: number;
-}): Promise<PaidWithoutOrderResult | "skipped"> {
+}): Promise<PaidWithoutOrderResult> {
   const { db, stripe, stage } = deps;
   const t = Math.floor(deps.now.getTime() / MINUTE_MS) * MINUTE_MS;
-  const minute = new Date(t).getUTCMinutes();
-  if (minute % WINDOW_MINUTES !== 0) return "skipped";
-  const hourly = minute === 0;
+  const hourly = isFirstRunOfHour(new Date(t));
 
   const windowEnd = t - GRACE_MINUTES * MINUTE_MS;
   const windowStart = windowEnd - WINDOW_MINUTES * MINUTE_MS;
@@ -146,7 +152,7 @@ export async function checkPaidWithoutOrder(deps: {
   const ours = sessions.filter((session) => isOurPaidSession(session, stage));
   const candidates = ours
     .map((session) => ({ id: session.id, paidAt: paidAtMs(session) }))
-    // The 5-minute run owns (windowStart, windowEnd]; the previous run owned everything up to windowStart.
+    // This run owns (windowStart, windowEnd]; the previous run owned everything up to windowStart.
     .filter(({ paidAt }) => paidAt <= windowEnd && (hourly ? paidAt >= oldest : paidAt > windowStart));
 
   const result: PaidWithoutOrderResult = {
