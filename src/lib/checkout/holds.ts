@@ -72,7 +72,7 @@ export type HoldClient = {
  * the first hold row, so it is freed by every path that frees the hold (release, expiry, conversion).
  * The code's row is locked first, so two checkouts racing for one use queue up and the second is
  * refused (`discountTaken`). A reservation whose hold has lapsed but not yet been swept by the
- * per-minute job no longer counts: it is cleared here.
+ * scheduled job (every 15 minutes) no longer counts: it is cleared here.
  */
 export async function reserveStock(
   cart: readonly CartLine[],

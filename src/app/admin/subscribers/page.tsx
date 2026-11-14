@@ -27,7 +27,7 @@ export default async function AdminSubscribersPage() {
         {waiting > 0 ? (
           <p role="status" className="mt-3 text-sm font-medium text-moss">
             {waiting} {waiting === 1 ? "signup is" : "signups are"} waiting to be sent to Klaviyo. This fixes itself;
-            the site keeps trying every minute.
+            the site keeps trying every 15 minutes.
           </p>
         ) : null}
       </div>

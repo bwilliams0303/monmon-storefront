@@ -45,3 +45,14 @@ describe("isFirstRunOfHour", () => {
     expect(runs.filter(isFirstRunOfHour)).toHaveLength(1);
   });
 });
+
+describe("what the admin is told about the retry timing", () => {
+  it("says 15 minutes, not a minute, on the subscribers page and in the removal message", () => {
+    const page = read("../app/admin/subscribers/page.tsx");
+    const actions = read("../lib/admin/subscribers/actions.ts");
+    expect(page).toContain("the site keeps trying every 15 minutes");
+    expect(page).not.toMatch(/every minute/);
+    expect(actions).toContain("will be sent automatically, usually within about 15 minutes.");
+    expect(actions).not.toMatch(/within a few minutes/);
+  });
+});

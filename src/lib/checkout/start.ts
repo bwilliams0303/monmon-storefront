@@ -163,7 +163,7 @@ export async function startCheckout(
     try {
       if (sessionId) await deps.stripe.checkout.sessions.expire(sessionId);
     } catch {
-      // Best effort: the per-minute job (src/jobs/expire-holds.ts) also expires sessions whose hold lapsed.
+      // Best effort: the scheduled job (src/jobs/expire-holds.ts, every 15 minutes) also expires sessions whose hold lapsed.
     }
     // A coupon made for a session that never opened is of no use to anyone.
     if (couponId) await deps.stripe.coupons.del(couponId).catch(() => undefined);

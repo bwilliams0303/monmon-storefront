@@ -28,7 +28,7 @@ export async function removeSubscriberAction(_prev: ActionState, formData: FormD
           return ok("Done. That address was removed from the newsletter in Klaviyo.");
         case "queued":
           return ok(
-            "Klaviyo isn't answering right now. The removal is saved and will be sent automatically within a few minutes.",
+            "Klaviyo isn't answering right now. The removal is saved and will be sent automatically, usually within about 15 minutes.",
           );
         case "logged":
           return ok("Klaviyo isn't connected on this computer, so nothing was sent.");
