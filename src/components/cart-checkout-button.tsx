@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useCartBusy } from "@/components/cart-pending";
 import { checkoutAction } from "@/lib/checkout/actions";
 import { IDLE, type ActionState } from "@/lib/forms/action-state";
 
@@ -9,13 +10,14 @@ import { IDLE, type ActionState } from "@/lib/forms/action-state";
  * On success the server redirects to Stripe's hosted page.
  */
 export function CartCheckoutButton({ disabled }: { disabled: boolean }) {
+  const cartBusy = useCartBusy(); // an update the server has not confirmed yet
   const [state, action, pending] = useActionState<ActionState>(checkoutAction, IDLE);
 
   return (
     <form action={action}>
       <button
         type="submit"
-        disabled={disabled || pending}
+        disabled={disabled || pending || cartBusy}
         aria-busy={pending}
         className="btn-primary w-full"
       >
