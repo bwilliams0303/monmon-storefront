@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isFirstRunOfHour, JOB_INTERVAL_MINUTES, JOB_SCHEDULE_CRONTAB, JOB_SCHEDULE_EXPRESSION } from "./schedule";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("the job schedule", () => {
   it("is every 15 minutes, and the runs line up with the clock hour", () => {
@@ -9,6 +12,17 @@ describe("the job schedule", () => {
     expect(JOB_SCHEDULE_CRONTAB).toBe("*/15 * * * *");
   });
 
+  it("is the schedule infra/cron.ts deploys (clock-aligned cron, not a rate)", () => {
+    const code = read("../../infra/cron.ts").replace(/^\s*\/\/.*$/gm, "");
+    expect(code).toContain(`schedule: "${JOB_SCHEDULE_EXPRESSION}"`);
+    expect(code).not.toMatch(/rate\(/);
+  });
+
+  it("keeps the Lambda's timeout well inside one interval", () => {
+    const timeout = read("../../infra/cron.ts").match(/timeout: "(\d+) seconds"/);
+    expect(timeout).not.toBeNull();
+    expect(Number(timeout![1])).toBeLessThan(JOB_INTERVAL_MINUTES * 60);
+  });
 });
 
 describe("isFirstRunOfHour", () => {

@@ -8,6 +8,7 @@ import {
   linkedErrorsIntegration,
   nodeContextIntegration,
 } from "@sentry/node";
+import { JOB_SCHEDULE_CRONTAB } from "./schedule.ts";
 import { commonSentryOptions, sentryDsn, sentryStage } from "../lib/monitoring/sentry-options";
 
 /** Starts Sentry once per Lambda container. Without a real DSN (SENTRY_DSN) it does nothing. */
@@ -28,14 +29,19 @@ export const CRON_MONITOR_SLUG = "expire-holds";
 
 /** Sentry creates or updates the monitor from this on every check-in, so nobody sets it up by hand. */
 export const CRON_MONITOR_CONFIG = {
-  schedule: { type: "interval", value: 1, unit: "minute" },
-  /** Minutes late before a check-in counts as missed. */
+  /** The same clock-aligned schedule AWS runs (infra/cron.ts): :00, :15, :30 and :45 UTC. */
+  schedule: { type: "crontab", value: JOB_SCHEDULE_CRONTAB },
+  /** Minutes late before a check-in counts as missed. Unchanged: EventBridge starts runs within seconds, and 5 is well under the 15-minute interval. */
   checkinMargin: 5,
-  /** Minutes a run may stay in progress before it counts as failed. The Lambda's own timeout is shorter. */
+  /** Minutes a run may stay in progress before it counts as failed. Unchanged: the Lambda's own timeout (50 seconds) is shorter. */
   maxRuntime: 2,
   timezone: "UTC",
-  /** Consecutive failed or missed check-ins before Sentry raises an issue (and emails). */
-  failureIssueThreshold: 5,
+  /**
+   * Consecutive failed or missed check-ins before Sentry raises an issue (and emails). Was 5 when
+   * runs were a minute apart (5 minutes); 2 now is 30 minutes, the same silence the cron-not-running
+   * alarm waits for. Five would mean 75 minutes.
+   */
+  failureIssueThreshold: 2,
   /** Consecutive good check-ins that close it. */
   recoveryThreshold: 1,
 } as const;

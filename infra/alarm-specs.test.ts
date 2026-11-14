@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { JOB_INTERVAL_MINUTES } from "../src/jobs/schedule";
 import {
   alarmSpecs,
   authTriggerQueries,
   cloudfront5xxQueries,
+  cronNotRunningDatapoints,
+  cronNotRunningPeriodSeconds,
   emailReputationQueries,
   sesBounceRateThreshold,
   sesComplaintRateThreshold,
@@ -45,6 +48,42 @@ describe("alarm catalog", () => {
   it("keeps the slow threshold above the longest legitimate request (20 s) and below the timeout (45 s)", () => {
     expect(webSlowThresholdMs).toBeGreaterThan(20_000);
     expect(webSlowThresholdMs).toBeLessThan(45_000);
+  });
+
+  describe("cron-not-running (the job runs every 15 minutes)", () => {
+    const block = alertsSource.slice(alertsSource.indexOf('createAlarm("cronNotRunning"'));
+    const alarm = block.slice(0, block.indexOf("});"));
+
+    it("uses one period per job interval and needs two empty periods in a row", () => {
+      expect(cronNotRunningPeriodSeconds).toBe(JOB_INTERVAL_MINUTES * 60);
+      expect(cronNotRunningDatapoints).toBe(2);
+      // One skipped run leaves one empty period: no alert. 30 silent minutes leave two: alert.
+      expect(cronNotRunningDatapoints * JOB_INTERVAL_MINUTES).toBe(30);
+    });
+
+    it("stays one standard-resolution alarm (periods of 60 seconds or more, one MetricAlarm call site)", () => {
+      expect(cronNotRunningPeriodSeconds).toBeGreaterThanOrEqual(60);
+      expect(cronNotRunningPeriodSeconds % 60).toBe(0);
+      expect(alertsSource.match(/new aws\.cloudwatch\.MetricAlarm\(/g)).toHaveLength(1);
+      expect(alertsSource.match(/"cronNotRunning"/g)).toHaveLength(1);
+    });
+
+    it("is built from those values and counts missing data as breaching (no runs publish no data)", () => {
+      expect(alarm).toContain("period: cronNotRunningPeriodSeconds");
+      expect(alarm).toContain("evaluationPeriods: cronNotRunningDatapoints");
+      expect(alarm).toContain("datapointsToAlarm: cronNotRunningDatapoints");
+      expect(alarm).toContain('metricName: "Invocations"');
+      expect(alarm).toContain('comparisonOperator: "LessThanThreshold"');
+      expect(alarm).toContain('treatMissingData: "breaching"');
+      expect(alarm).not.toMatch(/period: 60\b/);
+    });
+
+    it("tells the owner the real schedule and silence time", () => {
+      const text = alarmSpecs.cronNotRunning.description;
+      expect(text).toContain(`every ${JOB_INTERVAL_MINUTES} minutes`);
+      expect(text).toContain(`${cronNotRunningDatapoints * JOB_INTERVAL_MINUTES} minutes`);
+      expect(text).not.toMatch(/every minute|last 5 minutes/);
+    });
   });
 
   it("tells the owner which metric to open for the merged web alarm", () => {

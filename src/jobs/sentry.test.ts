@@ -14,6 +14,7 @@ vi.mock("@sentry/node", () => ({
   nodeContextIntegration: vi.fn(),
 }));
 
+import { JOB_INTERVAL_MINUTES, JOB_SCHEDULE_CRONTAB } from "./schedule";
 import { CRON_MONITOR_CONFIG, CRON_MONITOR_SLUG, finishCronCheckIn, startCronCheckIn } from "./sentry";
 
 beforeEach(() => {
@@ -26,13 +27,21 @@ describe("cron check-ins", () => {
   it("uses the one monitor slug and the agreed monitor settings", () => {
     expect(CRON_MONITOR_SLUG).toBe("expire-holds");
     expect(CRON_MONITOR_CONFIG).toEqual({
-      schedule: { type: "interval", value: 1, unit: "minute" },
+      schedule: { type: "crontab", value: "*/15 * * * *" },
       checkinMargin: 5,
       maxRuntime: 2,
       timezone: "UTC",
-      failureIssueThreshold: 5,
+      failureIssueThreshold: 2,
       recoveryThreshold: 1,
     });
+  });
+
+  it("follows the job's schedule and keeps the margins inside one interval", () => {
+    expect(CRON_MONITOR_CONFIG.schedule).toEqual({ type: "crontab", value: JOB_SCHEDULE_CRONTAB });
+    expect(CRON_MONITOR_CONFIG.checkinMargin).toBeLessThan(JOB_INTERVAL_MINUTES);
+    expect(CRON_MONITOR_CONFIG.maxRuntime).toBeLessThan(JOB_INTERVAL_MINUTES);
+    // Two missed or failed runs in a row (30 silent minutes) raise an issue, matching the cron-not-running alarm.
+    expect(CRON_MONITOR_CONFIG.failureIssueThreshold * JOB_INTERVAL_MINUTES).toBe(30);
   });
 
   it("sends in_progress with the monitor config, then ok with the same id and a duration", () => {
