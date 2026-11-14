@@ -31,6 +31,11 @@ export const site = new sst.aws.Nextjs("Web", {
   // CloudFront Functions at the edge: the origin lock, the trusted client IP, nosniff/HSTS on static
   // files, and on staging the team's username and password (infra/edge.ts).
   edge: siteEdge,
+  // Production keeps 1 server instance warm. A warm request takes about 60 ms but a cold start takes
+  // 2 to 3 seconds, and a quiet store is cold most of the time. SST runs a tiny scheduled job that
+  // pings the function every 5 minutes; the ping returns before any page code or database call runs.
+  // Cost: pennies a month. Other stages keep none (staging is paused to save money).
+  warm: $app.stage === "production" ? 1 : 0,
   server: {
     // sharp is a native module (product photos, email images); SST installs it for the function's
     // architecture, since the bundle would otherwise lack the Linux binary.
