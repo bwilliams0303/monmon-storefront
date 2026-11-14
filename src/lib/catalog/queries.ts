@@ -243,36 +243,57 @@ export const PRINT_SLIDES_PER_PRINT = 16;
  */
 export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintSummary[]> {
   const taxonomy = await getShopTaxonomy(db);
-  const summaries: PrintSummary[] = [];
 
-  // One read of the photos of every product that is in a print, by position, so each product's
-  // first photo comes before any product's second. Taxonomy only holds active products.
-  const printProductIds = [...taxonomy.productPrints].filter(([, prints]) => prints.length > 0).map(([id]) => id);
-  const photoRows =
-    printProductIds.length === 0
-      ? []
-      : await db
-          .select(imageColumns)
-          .from(images)
-          .where(inArray(images.productId, printProductIds))
-          .orderBy(asc(images.position), asc(images.productId), asc(images.id));
-
-  for (const slug of taxonomy.printSlugs) {
+  // Every print that has active products, with its product ids in id order.
+  const printGroups = taxonomy.printSlugs.flatMap((slug) => {
     const collection = taxonomy.collections.get(slug);
-    if (!collection) continue;
     const productIds = [...taxonomy.productPrints]
       .filter(([, prints]) => prints.includes(slug))
-      .map(([id]) => id);
-    if (productIds.length === 0) continue;
+      .map(([id]) => id)
+      .sort((a, b) => a - b);
+    return collection && productIds.length > 0 ? [{ slug, collection, productIds }] : [];
+  });
+  if (printGroups.length === 0) return [];
 
-    const rows = await db
-      .select({ id: products.id, slug: products.slug, name: products.name })
-      .from(products)
-      .where(inArray(products.id, productIds));
-    const cards = await toCards(rows, db);
+  // One read each, for every print at once, so the query count does not grow with the number of
+  // prints. Photos are by position, so each product's first photo comes before any product's second.
+  // Taxonomy only holds active products. Sold-out state is not part of a print summary, so
+  // availability is not read.
+  const allProductIds = [...new Set(printGroups.flatMap((g) => g.productIds))];
+  const [variantRows, photoRows] = await Promise.all([
+    db
+      .select({
+        productId: variants.productId,
+        priceCents: variants.priceCents,
+        compareAtCents: variants.compareAtCents,
+      })
+      .from(variants)
+      .where(and(inArray(variants.productId, allProductIds), eq(variants.active, true))),
+    db
+      .select(imageColumns)
+      .from(images)
+      .where(inArray(images.productId, allProductIds))
+      .orderBy(asc(images.position), asc(images.productId), asc(images.id)),
+  ]);
+  const lowestByProduct = new Map<number, ReturnType<typeof lowestPoint>>();
+  for (const id of allProductIds) {
+    lowestByProduct.set(id, lowestPoint(variantRows.filter((v) => v.productId === id)));
+  }
+  // The first photo of each product (rows are already in position order).
+  const firstPhoto = new Map<number, (typeof photoRows)[number]>();
+  for (const row of photoRows) if (!firstPhoto.has(row.productId)) firstPhoto.set(row.productId, row);
+  const cards = (ids: number[]) =>
+    ids.map((id) => {
+      const photo = firstPhoto.get(id);
+      return { id, image: photo ? toImage(photo) : null, lowest: lowestByProduct.get(id) ?? null };
+    });
+
+  const summaries: PrintSummary[] = [];
+  for (const { slug, collection, productIds } of printGroups) {
+    const printCards = cards(productIds);
     // Dog products (bandanas) cost far less than the pajamas, so they would make every print look cheap.
     const from = lowestPoint(
-      cards.flatMap((c) =>
+      printCards.flatMap((c) =>
         taxonomy.productAudiences.get(c.id)?.includes("dog") || !c.lowest ? [] : [c.lowest],
       ),
     );
@@ -285,7 +306,7 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
     for (const audience of audiences) {
       // This cut's own lowest price: only products in both the print and this cut (Dog included).
       const cutFrom = lowestPoint(
-        cards.flatMap((c) => (taxonomy.productAudiences.get(c.id)?.includes(audience.slug) && c.lowest ? [c.lowest] : [])),
+        printCards.flatMap((c) => (taxonomy.productAudiences.get(c.id)?.includes(audience.slug) && c.lowest ? [c.lowest] : [])),
       );
       const urls = new Set<string>();
       for (const row of printPhotos) {
@@ -295,7 +316,7 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
         slides.push({ audience, image: toImage(row), from: cutFrom });
       }
     }
-    const image = cards.find((c) => c.image)?.image ?? null;
+    const image = printCards.find((c) => c.image)?.image ?? null;
     if (slides.length === 0 && image) slides.push({ audience: null, image, from });
 
     summaries.push({

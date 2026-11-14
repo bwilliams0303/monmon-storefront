@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { CartStatus, CART_HEADING_ID } from "@/components/cart-status";
 import { CartLineSubmit } from "@/components/cart-line-submit";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
+import { CartLineIntent, CartLineItem, CartBandanaFrame, CartFigure, CartLineTotal, CartPendingProvider, CartSummaryFrame } from "@/components/cart-pending";
 import { FreeBandanaMessages, type FreeBandanaView } from "@/components/cart-free-bandana";
 import { CartDiscount, type AppliedDiscount } from "@/components/cart-discount";
 import { HolidayShippingNote } from "@/components/holiday-shipping-note";
@@ -170,10 +171,13 @@ export default async function CartPage(props: PageProps<"/cart">) {
       <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif page-title focus:outline-none">Cart</h1>
       {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
 
+      <CartPendingProvider>
       <div className="mt-8 grid gap-10 sm:mt-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
         {/* self-start: don't stretch to the summary's height, or the bottom hairline floats far below the last item. */}
         <div className="self-start">
-          <FreeBandanaMessages view={bandanaView} />
+          <CartBandanaFrame>
+            <FreeBandanaMessages view={bandanaView} />
+          </CartBandanaFrame>
           <ul className="divide-y divide-line border-y border-line">
             {detail.lines.map((line) => {
               const warning = lineWarning(line);
@@ -181,7 +185,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
               // Screen-reader name that tells variants of one product apart.
               const itemName = [line.productName ?? "item", line.variantLabel].filter(Boolean).join(", ");
               return (
-                <li key={line.variantId} className="flex gap-4 py-6 sm:gap-6">
+                <CartLineItem key={line.variantId} variantId={line.variantId}>
                   <div className="aspect-4/5 w-24 shrink-0 overflow-hidden bg-photo sm:w-32">
                     {line.image ? (
                       <ProductImage
@@ -232,7 +236,14 @@ export default async function CartPage(props: PageProps<"/cart">) {
                         )}
                       </div>
                       {unavailable ? null : (
-                        <p className="text-moss">{formatPrice(line.lineTotalCents)}</p>
+                        <CartLineTotal
+                          variantId={line.variantId}
+                          quantity={line.quantity}
+                          unitPriceCents={line.unitPriceCents}
+                          totalCents={line.lineTotalCents}
+                          // The free bandana line's total follows a server rule, so it is never worked out here.
+                          guessTotal={line.role !== "bandana" && line.freeUnits === 0}
+                        />
                       )}
                     </div>
 
@@ -252,6 +263,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                           className="flex min-w-0 flex-wrap items-center gap-x-2"
                         >
                           <input type="hidden" name="variantId" value={line.variantId} />
+                          <CartLineIntent kind="set" />
                           <label htmlFor={`qty-${line.variantId}`} className="label-caps">
                             Quantity
                             <span className="sr-only"> for {itemName}</span>
@@ -282,6 +294,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                       )}
                       <form action={removeFromCartAction}>
                         <input type="hidden" name="variantId" value={line.variantId} />
+                        <CartLineIntent kind="remove" />
                         <CartLineSubmit
                           label="Remove"
                           pendingLabel="Removing..."
@@ -292,13 +305,13 @@ export default async function CartPage(props: PageProps<"/cart">) {
                       </form>
                     </div>
                   </div>
-                </li>
+                </CartLineItem>
               );
             })}
           </ul>
         </div>
 
-        <aside aria-labelledby="summary-heading" className="card h-fit lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)]">
+        <CartSummaryFrame className="card h-fit lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)]">
           <h2 id="summary-heading" className="heading-serif text-h4">
             Order summary
           </h2>
@@ -306,12 +319,16 @@ export default async function CartPage(props: PageProps<"/cart">) {
           <dl className="mt-5 space-y-2 text-moss">
             <div className="flex justify-between">
               <dt>Subtotal</dt>
-              <dd>{formatPrice(detail.subtotalCents)}</dd>
+              <dd>
+                <CartFigure>{formatPrice(detail.subtotalCents)}</CartFigure>
+              </dd>
             </div>
             {discount?.terms && discount.offCents > 0 ? (
               <div className="flex justify-between">
                 <dt>Discount</dt>
-                <dd>-{formatPrice(discount.offCents)}</dd>
+                <dd>
+                  <CartFigure>-{formatPrice(discount.offCents)}</CartFigure>
+                </dd>
               </div>
             ) : null}
             <div className="flex justify-between">
@@ -330,7 +347,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
 
           <div className="mt-5 border-t border-line pt-5">
             <p className="text-small text-moss">
-              {freeShippingMessage(itemsAfterDiscount, discount?.terms != null)}
+              <CartFigure align="left">{freeShippingMessage(itemsAfterDiscount, discount?.terms != null)}</CartFigure>
             </p>
             <div aria-hidden="true" className="mt-3 h-1 w-full bg-line-strong">
               <div className="h-full bg-olive" style={{ width: `${progress}%` }} />
@@ -380,8 +397,9 @@ export default async function CartPage(props: PageProps<"/cart">) {
               policies.
             </p>
           </div>
-        </aside>
+        </CartSummaryFrame>
       </div>
+      </CartPendingProvider>
     </div>
     </>
   );

@@ -262,6 +262,36 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     expect(message.text).not.toMatch(/mailto:/);
   });
 
+  it("saves one row per returned line, with the right quantities", async () => {
+    const { order, a, b, va } = await makeOrder();
+    const [c] = await testDb
+      .insert(orderItems)
+      .values({ orderId: order.id, variantId: va.id, productName: "Tee C", variantLabel: "Black / M", sku: va.sku, unitPriceCents: 1000, quantity: 3 })
+      .returning();
+    const { stripe } = fakeStripe();
+    const { deps } = makeDeps(stripe);
+
+    const result = await recordReturn(
+      form(order.id, [
+        { orderItemId: a.id, quantity: 1 },
+        { orderItemId: b.id, quantity: 2 },
+        { orderItemId: c.id, quantity: 2 },
+      ]),
+      "admin@example.com",
+      deps,
+    );
+
+    expect(result.ok).toBe(true);
+    const saved = await testDb.select().from(returnItems).where(inArray(returnItems.orderItemId, [a.id, b.id, c.id]));
+    expect(saved).toHaveLength(3);
+    expect(Object.fromEntries(saved.map((row) => [row.orderItemId, row.quantity]))).toEqual({
+      [a.id]: 1,
+      [b.id]: 2,
+      [c.id]: 2,
+    });
+    await trackCodes(order.id);
+  });
+
   it("does not restock when asked not to", async () => {
     const { order, a, va } = await makeOrder();
     const { deps } = makeDeps(fakeStripe().stripe);
@@ -339,6 +369,24 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     await expect(testDb.insert(returnItems).values({ returnId: second.id, orderItemId: b.id, quantity: 1 })).rejects.toMatchObject({
       cause: { message: expect.stringContaining("More units returned than bought") },
     });
+  });
+
+  it("is stopped by the database even when the lines come in one multi-row insert", async () => {
+    const { order, b } = await makeOrder(); // B was bought twice
+    const [ret] = await testDb
+      .insert(returns)
+      .values({
+        orderId: order.id, requestId: crypto.randomUUID(), adminEmail: "a@example.com", reason: "other",
+        resolution: "store_credit", itemCents: 1, discountCents: 0, taxCents: 0, totalCents: 1, restock: false,
+      })
+      .returning();
+    await expect(
+      testDb.insert(returnItems).values([
+        { returnId: ret.id, orderItemId: b.id, quantity: 2 },
+        { returnId: ret.id, orderItemId: b.id, quantity: 1 },
+      ]),
+    ).rejects.toThrow();
+    expect(await testDb.select().from(returnItems).where(eq(returnItems.returnId, ret.id))).toHaveLength(0);
   });
 
   it("refunds part of the payment to the card with a key that is unique to the return", async () => {
