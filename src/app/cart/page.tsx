@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { CartStatus, CART_HEADING_ID } from "@/components/cart-status";
 import { CartLineSubmit } from "@/components/cart-line-submit";
 import { CartCheckoutButton } from "@/components/cart-checkout-button";
-import { CartLineIntent, CartLineItem, CartLineTotal, CartPendingProvider, CartSummaryFrame } from "@/components/cart-pending";
+import { CartLineIntent, CartLineItem, CartBandanaFrame, CartFigure, CartLineTotal, CartPendingProvider, CartSummaryFrame } from "@/components/cart-pending";
 import { FreeBandanaMessages, type FreeBandanaView } from "@/components/cart-free-bandana";
 import { CartDiscount, type AppliedDiscount } from "@/components/cart-discount";
 import { HolidayShippingNote } from "@/components/holiday-shipping-note";
@@ -175,7 +175,9 @@ export default async function CartPage(props: PageProps<"/cart">) {
       <div className="mt-8 grid gap-10 sm:mt-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
         {/* self-start: don't stretch to the summary's height, or the bottom hairline floats far below the last item. */}
         <div className="self-start">
-          <FreeBandanaMessages view={bandanaView} />
+          <CartBandanaFrame>
+            <FreeBandanaMessages view={bandanaView} />
+          </CartBandanaFrame>
           <ul className="divide-y divide-line border-y border-line">
             {detail.lines.map((line) => {
               const warning = lineWarning(line);
@@ -314,15 +316,19 @@ export default async function CartPage(props: PageProps<"/cart">) {
             Order summary
           </h2>
           {/* Every charge Stripe will add is listed here: items, shipping (below), then tax at checkout. */}
-          <dl className="mt-5 space-y-2 text-moss group-aria-busy/summary:text-stone">
+          <dl className="mt-5 space-y-2 text-moss">
             <div className="flex justify-between">
               <dt>Subtotal</dt>
-              <dd>{formatPrice(detail.subtotalCents)}</dd>
+              <dd>
+                <CartFigure>{formatPrice(detail.subtotalCents)}</CartFigure>
+              </dd>
             </div>
             {discount?.terms && discount.offCents > 0 ? (
               <div className="flex justify-between">
                 <dt>Discount</dt>
-                <dd>-{formatPrice(discount.offCents)}</dd>
+                <dd>
+                  <CartFigure>-{formatPrice(discount.offCents)}</CartFigure>
+                </dd>
               </div>
             ) : null}
             <div className="flex justify-between">
@@ -340,8 +346,8 @@ export default async function CartPage(props: PageProps<"/cart">) {
           </div>
 
           <div className="mt-5 border-t border-line pt-5">
-            <p className="text-small text-moss group-aria-busy/summary:text-stone">
-              {freeShippingMessage(itemsAfterDiscount, discount?.terms != null)}
+            <p className="text-small text-moss">
+              <CartFigure align="left">{freeShippingMessage(itemsAfterDiscount, discount?.terms != null)}</CartFigure>
             </p>
             <div aria-hidden="true" className="mt-3 h-1 w-full bg-line-strong">
               <div className="h-full bg-olive" style={{ width: `${progress}%` }} />

@@ -100,7 +100,48 @@ export function CartSummaryFrame({ children, className }: { children: ReactNode;
   const busy = useCartBusy();
   return (
     <aside aria-labelledby="summary-heading" aria-busy={busy} className={`group/summary ${className}`}>
+      {busy ? (
+        <p role="status" className="sr-only">
+          Updating...
+        </p>
+      ) : null}
       {children}
     </aside>
+  );
+}
+
+/**
+ * A server-owned money figure or sentence. While an update is pending it is replaced by
+ * "Updating..." (muted, at the figure's right or left edge); the real content stays in place,
+ * invisible, so nothing moves. The real content returns when the server's page arrives.
+ */
+export function CartFigure({
+  children,
+  align = "right",
+  className = "",
+}: {
+  children: ReactNode;
+  align?: "left" | "right";
+  className?: string;
+}) {
+  const busy = useCartBusy();
+  return (
+    <span className={`relative ${align === "left" ? "block" : "inline-block"} ${className}`}>
+      <span className={busy ? "invisible" : undefined}>{children}</span>
+      {busy ? (
+        <span aria-hidden="true" className={`absolute top-0 whitespace-nowrap text-stone ${align === "right" ? "right-0" : "left-0"}`}>
+          Updating...
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Mutes the free bandana messages (children use `group-aria-busy/bandana:text-stone`) while an update is pending. */
+export function CartBandanaFrame({ children }: { children: ReactNode }) {
+  return (
+    <div aria-busy={useCartBusy()} className="group/bandana">
+      {children}
+    </div>
   );
 }

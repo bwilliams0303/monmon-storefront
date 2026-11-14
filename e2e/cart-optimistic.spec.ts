@@ -41,14 +41,22 @@ test("a quantity change shows at once; the summary waits for the server", async 
   await expect(page.getByLabel("Quantity")).toHaveValue("5");
   await expect(summaryOf(page)).toHaveAttribute("aria-busy", "true");
   await expect(page.getByRole("button", { name: "Checkout" })).toBeDisabled();
-  // Nothing in the summary was guessed: it still shows the old subtotal and shipping message.
-  await expect(summaryOf(page).getByText("$32.00")).toBeVisible();
-  await expect(summaryOf(page).getByText(/Add \$118\.00 more for free standard shipping/)).toBeVisible();
+  // No stale figure reads as current: the subtotal and the free-shipping sentence say "Updating...".
+  const subtotalRow = summaryOf(page).locator("div", { has: page.locator("dt", { hasText: "Subtotal" }) });
+  await expect(subtotalRow).toContainText("Updating...");
+  // innerText leaves out the invisible old figure, which keeps the row's size.
+  expect(await subtotalRow.evaluate((el) => (el as HTMLElement).innerText)).not.toContain("$32.00");
+  await expect(summaryOf(page).getByText(/Add \$118\.00 more for free standard shipping/)).toBeHidden();
+  // Only the fixed prices of the static paragraph remain readable.
+  const readable = await summaryOf(page).evaluate((el) => (el as HTMLElement).innerText);
+  const amounts = (readable.match(/\$\d+\.\d{2}/g) ?? []).filter((a) => !["$8.00", "$150.00", "$15.00"].includes(a));
+  expect(amounts).toEqual([]);
 
   release();
 
   await expect(summaryOf(page).getByText("Your order qualifies for free standard shipping.")).toBeVisible();
   await expect(summaryOf(page).getByText("$160.00").first()).toBeVisible();
+  await expect(summaryOf(page).getByText("Updating...")).toHaveCount(0);
   await expect(summaryOf(page)).toHaveAttribute("aria-busy", "false");
   await expect(page.getByRole("button", { name: "Checkout" })).toBeEnabled();
   await expect(page.getByLabel("Quantity")).toHaveValue("5");
