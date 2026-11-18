@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "audit:prod": "node scripts/audit.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "typecheck:infra": "tsc --noEmit -p tsconfig.infra.json",
     "stripe:listen": "stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired,charge.refunded --forward-to localhost:3000/api/webhooks/stripe",
