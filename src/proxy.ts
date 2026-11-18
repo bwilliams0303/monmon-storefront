@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { devSession } from "@/lib/auth/dev";
 import { ORIGIN_VERIFY_HEADER, originVerified } from "@/lib/origin-lock";
+import { loadSecrets } from "@/lib/secrets/load";
 import { siteUrl } from "@/lib/site";
 
 /**
@@ -29,7 +30,10 @@ function originLock(request: NextRequest): NextResponse | undefined {
  * - no cookies: send to sign in (admin goes straight to Google)
  * - only a refresh token (the ID token cookie expired): refresh, then come back
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  // Secrets come from Parameter Store on a deployed server; the origin lock needs one. A failed
+  // load throws (no request passes) and the next request tries again.
+  await loadSecrets();
   const locked = originLock(request);
   if (locked) return locked;
 

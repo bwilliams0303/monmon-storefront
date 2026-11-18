@@ -10,7 +10,17 @@ import {
   type TestTx,
 } from "@/lib/catalog/test-db";
 import type { Db } from "@/lib/db";
-import { expireLapsedHolds, jobEnv, type ExpireStripe } from "./expire-holds";
+import { loadSecrets } from "../lib/secrets/load.ts";
+import { expireLapsedHolds, handler, jobEnv, type ExpireStripe } from "./expire-holds";
+
+vi.mock("../lib/secrets/load.ts", () => ({ loadSecrets: vi.fn(async () => {}) }));
+
+describe("handler (secrets)", () => {
+  it("loads secrets before reading its environment", async () => {
+    vi.mocked(loadSecrets).mockRejectedValueOnce(new Error("Could not load secrets from Parameter Store: missing X"));
+    await expect(handler()).rejects.toThrow("Could not load secrets");
+  });
+});
 
 describe("jobEnv (Stripe key per stage)", () => {
   const parse = (extra: Record<string, string>) =>
