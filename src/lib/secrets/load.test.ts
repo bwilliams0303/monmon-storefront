@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadSecrets, resetSecretsCache } from "./load.ts";
+import { loadSecrets, resetSecretsCache, type FetchParameters } from "./load.ts";
+
+type Env = Record<string, string | undefined>;
 
 beforeEach(() => resetSecretsCache());
 
-const base = (): NodeJS.ProcessEnv => ({
+const base = (): Env => ({
   SECRETS_PATH: "/monmonweb/staging",
   SECRET_NAMES: "DATABASE_URL,STRIPE_SECRET_KEY",
 });
@@ -21,7 +23,7 @@ describe("loadSecrets", () => {
 
   it("sets each variable from its parameter", async () => {
     const env = base();
-    const fetchParameters = vi.fn(async (_names: string[]) => stored);
+    const fetchParameters = vi.fn<FetchParameters>(async () => stored);
     await loadSecrets({ env, fetchParameters });
     expect(fetchParameters).toHaveBeenCalledTimes(1);
     expect(fetchParameters).toHaveBeenCalledWith([
@@ -67,7 +69,7 @@ describe("loadSecrets", () => {
   });
 
   it("loads once under concurrency", async () => {
-    const fetchParameters = vi.fn(async (_names: string[]) => stored);
+    const fetchParameters = vi.fn<FetchParameters>(async () => stored);
     const env = base();
     await Promise.all([loadSecrets({ env, fetchParameters }), loadSecrets({ env, fetchParameters })]);
     await loadSecrets({ env, fetchParameters });

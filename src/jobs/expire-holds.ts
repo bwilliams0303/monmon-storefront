@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { Db } from "../lib/db"; // type only: erased, so "server-only" is never loaded
 import { releaseHoldsBySession } from "../lib/checkout/hold-release.ts";
 import { createPool } from "../lib/db/connect";
+import { loadSecrets } from "../lib/secrets/load.ts";
 import { activateDueCodes, type ActivateResult, type OneTimeStripe } from "../lib/discounts/one-time";
 import * as schema from "../lib/db/schema";
 import { stockHolds } from "../lib/db/schema";
@@ -281,6 +282,7 @@ export function stepsFailed(result: MinuteJobResult): boolean {
 class StepsFailedError extends Error {}
 
 async function runHandler(context?: LambdaContext): Promise<MinuteJobResult> {
+  await loadSecrets();
   const config = jobEnv.parse(process.env);
   const pool = createPool(config.DATABASE_URL);
   try {

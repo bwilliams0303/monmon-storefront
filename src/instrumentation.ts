@@ -1,6 +1,7 @@
 import type { Instrumentation } from "next";
 import { reportError } from "@/lib/monitoring/report";
 import { flushVendor } from "@/lib/monitoring/vendor";
+import { loadSecrets } from "@/lib/secrets/load";
 
 /**
  * Starts Sentry in the Node.js server before the first request (no-op without SENTRY_DSN). Next 16
@@ -8,7 +9,16 @@ import { flushVendor } from "@/lib/monitoring/vendor";
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Never throws: the proxy loads secrets again on each request (so a failure retries) and
+    // refuses requests while they are missing.
+    let secretsError: unknown;
+    try {
+      await loadSecrets();
+    } catch (error) {
+      secretsError = error;
+    }
     await import("./sentry.server.config");
+    if (secretsError) reportError(secretsError, { label: "Secrets failed to load at startup" });
   }
 }
 

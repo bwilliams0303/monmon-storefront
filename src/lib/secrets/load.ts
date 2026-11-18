@@ -2,6 +2,8 @@
 // Also runs inside plain Lambda handlers (the job, the sign-in triggers): no "server-only", no
 // "@/" imports. Errors name variables and error types only, never a value.
 
+type Env = Record<string, string | undefined>;
+
 /** Full parameter names in, { fullName: value } out. Names the store does not have are absent. */
 export type FetchParameters = (names: string[]) => Promise<Record<string, string>>;
 
@@ -28,7 +30,7 @@ const defaultFetch: FetchParameters = async (names) => {
   return found;
 };
 
-async function load(env: NodeJS.ProcessEnv, fetchParameters: FetchParameters): Promise<void> {
+async function load(env: Env, fetchParameters: FetchParameters): Promise<void> {
   const path = env.SECRETS_PATH;
   if (!path) return;
 
@@ -67,7 +69,7 @@ async function load(env: NodeJS.ProcessEnv, fetchParameters: FetchParameters): P
  * retries. A stored value replaces one already in the environment.
  */
 export function loadSecrets(
-  deps: { env?: NodeJS.ProcessEnv; fetchParameters?: FetchParameters } = {},
+  deps: { env?: Env; fetchParameters?: FetchParameters } = {},
 ): Promise<void> {
   const { env = process.env, fetchParameters = defaultFetch } = deps;
   if (!env.SECRETS_PATH) return Promise.resolve();
