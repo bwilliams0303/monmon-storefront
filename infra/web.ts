@@ -1,13 +1,6 @@
-import {
-  adminEmails,
-  databaseUrl,
-  klaviyoPrivateKey,
-  passwordResetSecret,
-  sentryDsn,
-  shippoApiToken,
-  stripeSecretKey,
-  stripeWebhookSecret,
-} from "./secrets";
+import { sentryDsn } from "./secrets";
+import { WEB_SECRETS } from "./secret-names";
+import { secretAccess } from "./parameters";
 import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
 import {
@@ -19,9 +12,11 @@ import {
   siteUrl,
 } from "./domain";
 import { paymentsEnvironment } from "./payments";
-import { originVerifySecret, siteEdge } from "./edge";
+import { siteEdge } from "./edge";
 import { storeEnvironment } from "./store";
 import { klaviyoListId } from "./newsletter";
+
+const secrets = secretAccess(WEB_SECRETS);
 
 // AWS_REGION is reserved by Lambda and provided automatically at runtime.
 export const site = new sst.aws.Nextjs("Web", {
@@ -66,6 +61,8 @@ export const site = new sst.aws.Nextjs("Web", {
       ],
       resources: [userPool.arn],
     },
+    // The server reads its secrets from Parameter Store at cold start (src/lib/secrets), only its own.
+    secrets.permission,
   ],
   environment: {
     // Selects the key rules in src/lib/env.ts: live Stripe/Shippo keys only in "production"
@@ -74,17 +71,11 @@ export const site = new sst.aws.Nextjs("Web", {
     ...paymentsEnvironment,
     // STORE_CLOSED=true while production checkout is closed to the public (infra/store.ts).
     ...storeEnvironment,
-    DATABASE_URL: databaseUrl.value,
-    STRIPE_SECRET_KEY: stripeSecretKey.value,
-    STRIPE_WEBHOOK_SECRET: stripeWebhookSecret.value,
-    SHIPPO_API_TOKEN: shippoApiToken.value,
-    ADMIN_EMAILS: adminEmails.value,
-    PASSWORD_RESET_SECRET: passwordResetSecret.value,
+    // The eight secrets (database, Stripe, Shippo, Klaviyo, password reset, origin lock, admin emails)
+    // are not variables: this names where the server finds them (infra/parameters.ts).
+    ...secrets.environment,
     // Klaviyo keeps the newsletter list (src/lib/newsletter). The list differs per stage (infra/newsletter.ts).
-    KLAVIYO_PRIVATE_KEY: klaviyoPrivateKey.value,
     KLAVIYO_LIST_ID: klaviyoListId,
-    // Requests must carry this in x-monmon-origin-verify, which only CloudFront adds (src/proxy.ts).
-    ORIGIN_VERIFY_SECRET: originVerifySecret,
     IMAGES_BUCKET: imagesBucket.name,
     IMAGES_CDN_URL: imagesCdnUrl,
     COGNITO_USER_POOL_ID: userPool.id,

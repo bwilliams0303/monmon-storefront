@@ -1,6 +1,10 @@
 import { paymentsEnvironment } from "./payments";
 import { klaviyoListId } from "./newsletter";
-import { databaseUrl, klaviyoPrivateKey, sentryDsn, stripeSecretKey } from "./secrets";
+import { sentryDsn } from "./secrets";
+import { JOB_SECRETS } from "./secret-names";
+import { secretAccess } from "./parameters";
+
+const secrets = secretAccess(JOB_SECRETS);
 
 // The scheduled job (src/jobs/expire-holds.ts), every 15 minutes on every stage so the Neon database
 // can sleep between runs (owner, 2026-11-13). Its steps:
@@ -13,7 +17,7 @@ import { databaseUrl, klaviyoPrivateKey, sentryDsn, stripeSecretKey } from "./se
 // - In the first run of each hour, deletes dead rows (src/jobs/cleanup.ts).
 // The steps share the timeout below: each stops starting new work at its own deadline
 // (src/jobs/expire-holds.ts), so keep that file's budget in step with it.
-// Needs the database, Stripe and Klaviyo, set below.
+// Needs the database, Stripe and Klaviyo, read from Parameter Store at cold start (infra/parameters.ts).
 // The handler must not import "server-only" modules (see src/jobs/expire-holds.ts).
 export const expireHolds = new sst.aws.CronV2("ExpireHolds", {
   // Clock-aligned (:00, :15, :30, :45 UTC), not "rate(15 minutes)": the hourly clean-up and the
@@ -23,12 +27,11 @@ export const expireHolds = new sst.aws.CronV2("ExpireHolds", {
   function: {
     handler: "src/jobs/expire-holds.handler",
     timeout: "50 seconds",
+    permissions: [secrets.permission],
     environment: {
       APP_STAGE: $app.stage,
       ...paymentsEnvironment,
-      DATABASE_URL: databaseUrl.value,
-      STRIPE_SECRET_KEY: stripeSecretKey.value,
-      KLAVIYO_PRIVATE_KEY: klaviyoPrivateKey.value,
+      ...secrets.environment,
       KLAVIYO_LIST_ID: klaviyoListId,
       // Sentry (src/jobs/sentry.ts). Empty means off.
       SENTRY_DSN: sentryDsn.value,
