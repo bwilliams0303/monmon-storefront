@@ -1,4 +1,6 @@
 // Values are never kept in code. Set them per stage with `sst secret set <Name> <value>`.
+// The ones a server needs at run time are written to SSM Parameter Store by the deploy and read at
+// cold start (infra/parameters.ts), never passed as Lambda environment variables.
 
 export const databaseUrl = new sst.Secret("DatabaseUrl");
 export const stripeSecretKey = new sst.Secret("StripeSecretKey");
