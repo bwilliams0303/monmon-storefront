@@ -20,18 +20,23 @@ export const paymentsTestModeSchema = z
   .optional()
   .transform((value) => value === "true");
 
-/** Key prefix each secret must have: live keys only in production, unless it is on test keys. */
-export function requiredPrefix(
+/**
+ * Key prefixes each secret may have: live keys only in production, unless it is on test keys.
+ * Stripe has two kinds of secret key and both are accepted in the matching mode: standard (`sk_`)
+ * and restricted (`rk_`). The dashboard's "Full access, except sensitive operations" option makes
+ * an `rk_` key, which is what production should use: it cannot move money out of the account.
+ */
+export function acceptedPrefixes(
   stage: AppStage,
   kind: "stripe" | "shippo",
   paymentsTestMode = false,
-): string {
-  const live = stage === "production" && !paymentsTestMode;
-  if (kind === "stripe") return live ? "sk_live_" : "sk_test_";
-  return live ? "shippo_live_" : "shippo_test_";
+): string[] {
+  const mode = stage === "production" && !paymentsTestMode ? "live" : "test";
+  if (kind === "stripe") return [`sk_${mode}_`, `rk_${mode}_`];
+  return [`shippo_${mode}_`];
 }
 
-/** Adds a Zod issue on `variable` when `value` does not have the prefix required for `stage`. */
+/** Adds a Zod issue on `variable` when `value` has none of the prefixes accepted for `stage`. */
 export function checkKeyForStage(
   ctx: z.RefinementCtx,
   stage: AppStage,
@@ -40,13 +45,13 @@ export function checkKeyForStage(
   value: string | undefined,
   paymentsTestMode = false,
 ): void {
-  const prefix = requiredPrefix(stage, kind, paymentsTestMode);
-  if (!value || value.startsWith(prefix)) return; // missing is reported by the field itself
+  const prefixes = acceptedPrefixes(stage, kind, paymentsTestMode);
+  if (!value || prefixes.some((prefix) => value.startsWith(prefix))) return; // missing is reported by the field itself
   let when: string;
   if (stage !== "production") when = `APP_STAGE is ${stage} (test mode only)`;
   else if (paymentsTestMode) when = "APP_STAGE is production and PAYMENTS_TEST_MODE is true (test mode only)";
   else when = "APP_STAGE is production (live mode only; PAYMENTS_TEST_MODE is not true)";
-  ctx.addIssue({ code: "custom", path: [variable], message: `must start with ${prefix} when ${when}` });
+  ctx.addIssue({ code: "custom", path: [variable], message: `must start with ${prefixes.join(" or ")} when ${when}` });
 }
 
 type EnvSource = Record<string, string | undefined>;

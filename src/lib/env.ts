@@ -18,7 +18,7 @@ const fields = z.object({
   // Database
   DATABASE_URL: z.string().min(1),
 
-  // Stripe (sk_live_ only in production without PAYMENTS_TEST_MODE, otherwise sk_test_; checked below)
+  // Stripe (sk_live_ or rk_live_ only in production without PAYMENTS_TEST_MODE, otherwise sk_test_ or rk_test_; checked below)
   STRIPE_SECRET_KEY: z.string().min(1),
   STRIPE_WEBHOOK_SECRET: z.string().min(1),
 

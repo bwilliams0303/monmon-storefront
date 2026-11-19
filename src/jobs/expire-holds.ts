@@ -102,7 +102,7 @@ export async function expireLapsedHolds(deps: {
   return result;
 }
 
-/** Same Stripe key rule as src/lib/env.ts: sk_live_ only in production without PAYMENTS_TEST_MODE. */
+/** Same Stripe key rule as src/lib/env.ts: live keys (sk_live_ or rk_live_) only in production without PAYMENTS_TEST_MODE. */
 export const jobEnv = z
   .object({
     APP_STAGE: appStageSchema,

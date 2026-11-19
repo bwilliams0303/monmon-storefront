@@ -30,6 +30,16 @@ describe("jobEnv (Stripe key per stage)", () => {
     expect(parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "sk_live_abc" }).success).toBe(true);
   });
 
+  it("accepts a restricted key only in the matching mode", () => {
+    expect(parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "rk_live_abc" }).success).toBe(true);
+    expect(parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "rk_test_abc" }).success).toBe(false);
+    expect(parse({ APP_STAGE: "staging", STRIPE_SECRET_KEY: "rk_test_abc" }).success).toBe(true);
+    expect(parse({ APP_STAGE: "staging", STRIPE_SECRET_KEY: "rk_live_abc" }).success).toBe(false);
+    expect(
+      parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", STRIPE_SECRET_KEY: "rk_live_abc" }).success,
+    ).toBe(false);
+  });
+
   it("rejects a test key in production", () => {
     const result = parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "sk_test_abc" });
     expect(result.success).toBe(false);
@@ -56,7 +66,7 @@ describe("jobEnv (Stripe key per stage)", () => {
       const result = parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", STRIPE_SECRET_KEY: "sk_live_abc" });
       expect(result.success).toBe(false);
       expect(JSON.stringify(result.error?.issues)).toContain(
-        "sk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true",
+        "sk_test_ or rk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true",
       );
     });
 
