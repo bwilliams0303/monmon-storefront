@@ -12,7 +12,7 @@ let cached: Stripe | undefined;
 
 /**
  * Server-side Stripe client, created on first use so builds work without keys.
- * `env()` only accepts `sk_live_` keys when APP_STAGE is production, so every other stage
+ * `env()` only accepts live keys (`sk_live_` or restricted `rk_live_`) when APP_STAGE is production, so every other stage
  * can only ever talk to test mode.
  */
 export function getStripe(): Stripe {
