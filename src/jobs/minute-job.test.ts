@@ -5,7 +5,7 @@ import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import { runMinuteJob } from "./expire-holds";
 
-describe("the per-minute job stays a standalone Lambda", () => {
+describe("the scheduled job stays a standalone Lambda", () => {
   it("imports nothing that needs Next.js", () => {
     const source = readFileSync(new URL("./expire-holds.ts", import.meta.url), "utf8");
     const imports = source.split("\n").filter((line) => /^\s*import .* from /.test(line));
@@ -33,6 +33,9 @@ function fakeDb(options: { expireFails?: boolean; activateFails?: boolean }) {
   } as unknown as Db;
 }
 
+/** Not the first run of the hour, so the hourly cleanup does not run against the fake database. */
+const QUIET_MINUTE = new Date("2026-11-08T10:30:00Z");
+
 const noStripe = {
   checkout: { sessions: { retrieve: vi.fn(), expire: vi.fn() } },
   coupons: { create: vi.fn(), del: vi.fn() },
@@ -41,14 +44,50 @@ const noStripe = {
 
 describe("runMinuteJob", () => {
   it("runs both steps and reports their results", async () => {
-    const result = await runMinuteJob({ db: fakeDb({}), stripe: noStripe });
-    expect(result.expireHolds).toEqual({ released: [], completed: [], failed: [] });
+    const result = await runMinuteJob({ db: fakeDb({}), stripe: noStripe, now: QUIET_MINUTE });
+    expect(result.expireHolds).toEqual({ released: [], completed: [], failed: [], deferred: 0 });
     expect(result.activateCodes).toEqual({ activated: 0, leftOff: 0, failed: 0 });
+  });
+
+  it("retries newsletter requests only when a Klaviyo client is given", async () => {
+    const without = await runMinuteJob({ db: fakeDb({}), stripe: noStripe, now: QUIET_MINUTE });
+    expect(without.retryNewsletter).toBe("skipped");
+    const client = { subscribe: vi.fn(), unsubscribe: vi.fn() };
+    const withClient = await runMinuteJob({ db: fakeDb({}), stripe: noStripe, newsletter: client, now: QUIET_MINUTE });
+    expect(withClient.retryNewsletter).toEqual({ sent: 0, retryLater: 0, gaveUp: 0 });
+  });
+
+  it("skips the paid-without-order check without a stage", async () => {
+    const list = vi.fn();
+    const stripe = { ...(noStripe as object), checkout: { sessions: { retrieve: vi.fn(), expire: vi.fn(), list } } } as never;
+    const noStage = await runMinuteJob({ db: fakeDb({}), stripe, now: new Date("2026-11-08T10:30:00Z") });
+    expect(noStage.paidWithoutOrder).toBe("skipped");
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("runs the paid-without-order check on every run, at any minute, and records its result", async () => {
+    const list = vi.fn(async () => ({ data: [], has_more: false }));
+    const stripe = { ...(noStripe as object), checkout: { sessions: { retrieve: vi.fn(), expire: vi.fn(), list } } } as never;
+    const result = await runMinuteJob({ db: fakeDb({}), stripe, stage: "development", now: QUIET_MINUTE });
+    await runMinuteJob({ db: fakeDb({}), stripe, stage: "development", now: new Date("2026-11-08T10:47:00Z") });
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(result.paidWithoutOrder).toEqual({ checked: 0, reported: [], stillMissing: null, incomplete: false });
+  });
+
+  it("records a failure of the check itself as a step error and still runs the later steps", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const list = vi.fn().mockRejectedValue(new Error("stripe is down"));
+    const stripe = { ...(noStripe as object), checkout: { sessions: { retrieve: vi.fn(), expire: vi.fn(), list } } } as never;
+    const client = { subscribe: vi.fn(), unsubscribe: vi.fn() };
+    const result = await runMinuteJob({ db: fakeDb({}), stripe, stage: "development", newsletter: client, now: QUIET_MINUTE });
+    error.mockRestore();
+    expect(result.paidWithoutOrder).toEqual({ error: "stripe is down" });
+    expect(result.retryNewsletter).toEqual({ sent: 0, retryLater: 0, gaveUp: 0 });
   });
 
   it("still switches codes on when expiring holds throws", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const result = await runMinuteJob({ db: fakeDb({ expireFails: true }), stripe: noStripe });
+    const result = await runMinuteJob({ db: fakeDb({ expireFails: true }), stripe: noStripe, now: QUIET_MINUTE });
     error.mockRestore();
     expect(result.expireHolds).toEqual({ error: "expire step is broken" });
     expect(result.activateCodes).toEqual({ activated: 0, leftOff: 0, failed: 0 });
@@ -56,9 +95,9 @@ describe("runMinuteJob", () => {
 
   it("still expires holds when switching codes on throws", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const result = await runMinuteJob({ db: fakeDb({ activateFails: true }), stripe: noStripe });
+    const result = await runMinuteJob({ db: fakeDb({ activateFails: true }), stripe: noStripe, now: QUIET_MINUTE });
     error.mockRestore();
-    expect(result.expireHolds).toEqual({ released: [], completed: [], failed: [] });
+    expect(result.expireHolds).toEqual({ released: [], completed: [], failed: [], deferred: 0 });
     expect(result.activateCodes).toEqual({ error: "activate step is broken" });
   });
 });

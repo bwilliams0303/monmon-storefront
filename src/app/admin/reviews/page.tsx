@@ -11,14 +11,13 @@ import {
 } from "@/lib/admin/reviews/service";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
+import { formatReviewDate } from "@/lib/reviews/format";
 
 const TAB_LABELS: Record<ReviewStatus, string> = {
   pending: "Waiting for review",
   approved: "Approved",
   rejected: "Rejected",
 };
-
-const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "America/Denver" });
 
 export default async function AdminReviewsPage(props: PageProps<"/admin/reviews">) {
   await requireAdmin("/admin/reviews");
@@ -31,10 +30,21 @@ export default async function AdminReviewsPage(props: PageProps<"/admin/reviews"
   return (
     <div className="max-w-3xl">
       <h1 className="heading-serif text-3xl">Reviews</h1>
-      <p className="mt-2 text-ink-600">
+      <p className="mt-2 text-stone">
         Only customers who bought the product can leave a review. Approve a review to show it on the
         product page.
       </p>
+
+      <aside aria-labelledby="review-rules-heading" className={`${cardClass} mt-6`}>
+        <h2 id="review-rules-heading" className="font-medium text-moss">
+          Which reviews to approve
+        </h2>
+        <p className="mt-1 text-sm text-moss">
+          Approve every honest review, good or bad. A 1-star review from a real customer should be
+          approved just like a 5-star one. Only reject a review if it is spam, rude or offensive,
+          shares someone&apos;s private information, or is not about the product.
+        </p>
+      </aside>
 
       <nav aria-label="Review status" className="mt-6 flex flex-wrap gap-2">
         {REVIEW_STATUSES.map((s) => (
@@ -44,8 +54,8 @@ export default async function AdminReviewsPage(props: PageProps<"/admin/reviews"
             aria-current={s === status ? "page" : undefined}
             className={`rounded-full border px-4 py-1.5 text-sm font-medium ${
               s === status
-                ? "border-sage-700 bg-sage-700 text-cream-100"
-                : "border-line text-ink-900 hover:bg-cream-300"
+                ? "border-olive bg-olive text-cream"
+                : "border-line text-moss hover:bg-oat"
             }`}
           >
             {TAB_LABELS[s]} ({counts[s]})
@@ -54,7 +64,7 @@ export default async function AdminReviewsPage(props: PageProps<"/admin/reviews"
       </nav>
 
       {rows.length === 0 ? (
-        <p className="mt-8 text-ink-600">
+        <p className="mt-8 text-stone">
           {status === "pending" ? "Nothing is waiting for review. You're all caught up." : "No reviews here."}
         </p>
       ) : (
@@ -91,12 +101,12 @@ function ReviewCard({ row }: { row: ReviewRow }) {
       </div>
       <p className="mt-2 text-sm font-medium" aria-label={`${row.rating} out of 5 stars`}>
         {"★".repeat(row.rating)}
-        <span className="text-ink-600">{"★".repeat(5 - row.rating)}</span>{" "}
-        <span className="text-ink-900">{row.title}</span>
+        <span className="text-stone">{"★".repeat(5 - row.rating)}</span>{" "}
+        <span className="text-moss">{row.title}</span>
       </p>
-      {row.body ? <p className="mt-2 whitespace-pre-line text-sm text-ink-900">{row.body}</p> : null}
-      <p className="mt-2 text-xs text-ink-600">
-        {row.customerEmail} · {dateFormat.format(row.createdAt)}
+      {row.body ? <p className="mt-2 whitespace-pre-line text-sm text-moss">{row.body}</p> : null}
+      <p className="mt-2 text-xs text-stone">
+        {row.customerEmail} · {formatReviewDate(row.createdAt)}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {actions.map((a) => (

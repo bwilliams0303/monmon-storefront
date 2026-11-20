@@ -20,7 +20,13 @@ export type SecurityHeaderEnv = {
   IMAGES_CDN_URL?: string;
   /** Cognito managed login; the sign-out form redirects there. */
   COGNITO_DOMAIN?: string;
+  /** The contact form's optional CAPTCHA: Cloudflare Turnstile is allowed only when BOTH keys are set. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
 };
+
+/** Cloudflare Turnstile loads its script from here and renders the challenge in a frame from here. */
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 /** Stripe hosted Checkout: the checkout form redirects there if it posts before JavaScript loads. */
 const STRIPE_CHECKOUT_ORIGIN = "https://checkout.stripe.com";
@@ -45,17 +51,21 @@ export function contentSecurityPolicy(env: SecurityHeaderEnv): string {
   const isDev = env.NODE_ENV === "development";
   const imagesCdn = originOf(env.IMAGES_CDN_URL);
   const cognito = originOf(env.COGNITO_DOMAIN);
+  // Same rule as captchaConfig() in src/lib/support/captcha.ts: both keys, otherwise nothing is allowed.
+  const turnstile = Boolean(env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim());
 
   const directives: [string, ...(string | undefined | false)[]][] = [
     ["default-src", "'self'"],
-    ["script-src", "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'"],
+    ["script-src", "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'", turnstile && TURNSTILE_ORIGIN],
     ["style-src", "'self'", "'unsafe-inline'"],
     // blob: and data: cover photo previews in the admin and inline SVGs.
     ["img-src", "'self'", "blob:", "data:", imagesCdn],
     // next/font serves the Google fonts from this site.
     ["font-src", "'self'"],
+    // The home hero's background video comes from the same CDN as the photos.
+    ["media-src", "'self'", imagesCdn],
     ["connect-src", "'self'", isDev && "ws:"],
-    ["frame-src", "'none'"],
+    ["frame-src", turnstile ? TURNSTILE_ORIGIN : "'none'"],
     ["object-src", "'none'"],
     ["base-uri", "'self'"],
     ["form-action", "'self'", STRIPE_CHECKOUT_ORIGIN, cognito],
@@ -83,7 +93,16 @@ export function securityHeaders(env: SecurityHeaderEnv): Header[] {
     { key: "X-Frame-Options", value: "DENY" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+    // Nothing on the site uses these. Payment is off because Stripe Checkout and its Apple Pay /
+    // Google Pay run on stripe.com (a redirect), never on a page of this site.
+    {
+      key: "Permissions-Policy",
+      value:
+        "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), interest-cohort=()",
+    },
+    // Windows opened from other sites (Stripe and Cognito are full redirects, not popups) get no
+    // handle on this one. Links here that open a new tab already use rel="noopener".
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   ];
   // Browsers ignore HSTS over http, and sending it from localhost would only cause confusion.
   if (isHttpsSite(env)) {

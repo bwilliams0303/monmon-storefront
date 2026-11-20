@@ -1,5 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { orderNumber } from "@/lib/email/templates";
+import { isHttpsUrlOnHosts } from "@/lib/https-url";
+import { orderNumber } from "@/lib/orders/display";
+import { reportError } from "@/lib/monitoring";
 import { sanitizeText, wrapText } from "./text";
 
 /**
@@ -21,19 +23,7 @@ const MAX_REDIRECTS = 3;
 
 /** True only for an https URL on the default port, without credentials, on an allow-listed host. */
 export function isAllowedLabelUrl(raw: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  return (
-    url.protocol === "https:" &&
-    (url.port === "" || url.port === "443") &&
-    url.username === "" &&
-    url.password === "" &&
-    SHIPPO_LABEL_HOSTS.includes(url.hostname.toLowerCase())
-  );
+  return isHttpsUrlOnHosts(raw, SHIPPO_LABEL_HOSTS);
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -141,7 +131,8 @@ export async function mergeLabelPdfs(downloads: readonly LabelDownload[]): Promi
       const source = await PDFDocument.load(download.bytes);
       const pages = await merged.copyPages(source, source.getPageIndices());
       for (const page of pages) merged.addPage(page);
-    } catch {
+    } catch (error) {
+      reportError(error, { label: `Label PDF for order ${download.orderId} could not be read` });
       failed.push(download.orderId);
     }
   }

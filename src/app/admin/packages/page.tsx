@@ -19,7 +19,7 @@ export default async function AdminPackagesPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="heading-serif text-3xl">Package sizes</h1>
-      <p className="mt-2 text-sm text-ink-600">
+      <p className="mt-2 text-sm text-stone">
         Box sizes you pick from when buying a shipping label. Weight is the packed weight in ounces
         (16 oz = 1 lb). The default is preselected on every order.
       </p>
@@ -27,10 +27,10 @@ export default async function AdminPackagesPage() {
       <ul className="mt-6 space-y-4">
         {presets.map((preset) => (
           <li key={preset.id} className="rounded-lg border border-line p-4">
-            <p className="mb-3 font-medium text-ink-900">
+            <p className="mb-3 font-medium text-moss">
               {preset.name}
               {preset.isDefault ? (
-                <span className="ml-2 rounded bg-sage-700 px-2 py-0.5 text-xs text-cream-100">Default</span>
+                <span className="ml-2 rounded bg-olive px-2 py-0.5 text-xs text-cream">Default</span>
               ) : null}
             </p>
             <ActionForm action={savePackageAction} label="Save changes" pendingLabel="Saving...">
@@ -62,7 +62,7 @@ export default async function AdminPackagesPage() {
       </ul>
 
       <section aria-labelledby="add-package" className="mt-8 rounded-lg border border-line p-4">
-        <h2 id="add-package" className="mb-3 text-lg font-semibold text-ink-900">
+        <h2 id="add-package" className="mb-3 text-lg font-semibold text-moss">
           Add a package size
         </h2>
         <ActionForm action={savePackageAction} label="Add package" pendingLabel="Adding..." variant="primary">

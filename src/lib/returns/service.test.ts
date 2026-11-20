@@ -1,6 +1,6 @@
 import { eq, inArray, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, products, tag, variants } from "@/lib/catalog/test-db";
 import { discountCodes, orderItems, orders, returnItems, returns, type Db } from "@/lib/db";
 import { parseReturnForm } from "./schemas";
 import {
@@ -241,7 +241,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
       adminEmail: "admin@example.com",
     });
     expect(row.completedAt).not.toBeNull();
-    expect(row.code).toMatch(/^CREDIT[A-Z2-9]{8}$/);
+    expect(row.code).toMatch(/^CREDIT[A-Z2-9]{12}$/);
     expect(row.items).toEqual([expect.objectContaining({ orderItemId: b.id, quantity: 1, productName: "Tee B" })]);
     expect(await stockOf(vb.id)).toBe(11);
 
@@ -257,9 +257,39 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     expect(message.text).toContain(row.code);
     expect(message.text).toContain("$29.16");
     expect(message.text).toContain("never expires");
-    // The shared email footer carries the help line; these emails add none of their own.
-    expect(message.text).not.toContain("[contact email]");
-    expect(message.text).not.toMatch(/Questions\?/);
+    // Help goes through the contact form, never an address.
+    expect(message.text).toContain("/contact?topic=returns&order=MM-");
+    expect(message.text).not.toMatch(/mailto:/);
+  });
+
+  it("saves one row per returned line, with the right quantities", async () => {
+    const { order, a, b, va } = await makeOrder();
+    const [c] = await testDb
+      .insert(orderItems)
+      .values({ orderId: order.id, variantId: va.id, productName: "Tee C", variantLabel: "Black / M", sku: va.sku, unitPriceCents: 1000, quantity: 3 })
+      .returning();
+    const { stripe } = fakeStripe();
+    const { deps } = makeDeps(stripe);
+
+    const result = await recordReturn(
+      form(order.id, [
+        { orderItemId: a.id, quantity: 1 },
+        { orderItemId: b.id, quantity: 2 },
+        { orderItemId: c.id, quantity: 2 },
+      ]),
+      "admin@example.com",
+      deps,
+    );
+
+    expect(result.ok).toBe(true);
+    const saved = await testDb.select().from(returnItems).where(inArray(returnItems.orderItemId, [a.id, b.id, c.id]));
+    expect(saved).toHaveLength(3);
+    expect(Object.fromEntries(saved.map((row) => [row.orderItemId, row.quantity]))).toEqual({
+      [a.id]: 1,
+      [b.id]: 2,
+      [c.id]: 2,
+    });
+    await trackCodes(order.id);
   });
 
   it("does not restock when asked not to", async () => {
@@ -272,7 +302,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     await trackCodes(order.id);
   });
 
-  it("makes one return, one code and one email when the same form is submitted twice at once", async () => {
+  it("makes one return, one code and one email when the same form is submitted twice at once", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const { order, b, vb } = await makeOrder();
     const { stripe, state } = fakeStripe();
     const { deps, sendEmail } = makeDeps(stripe);
@@ -298,7 +328,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     expect(state.couponsCreated).toBe(1);
   });
 
-  it("never returns more than was bought, even with 5 submits at the same time", async () => {
+  it("never returns more than was bought, even with 5 submits at the same time", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const { order, b, vb } = await makeOrder(); // B was bought twice
     const { stripe } = fakeStripe();
     const { deps } = makeDeps(stripe);
@@ -339,6 +369,24 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     await expect(testDb.insert(returnItems).values({ returnId: second.id, orderItemId: b.id, quantity: 1 })).rejects.toMatchObject({
       cause: { message: expect.stringContaining("More units returned than bought") },
     });
+  });
+
+  it("is stopped by the database even when the lines come in one multi-row insert", async () => {
+    const { order, b } = await makeOrder(); // B was bought twice
+    const [ret] = await testDb
+      .insert(returns)
+      .values({
+        orderId: order.id, requestId: crypto.randomUUID(), adminEmail: "a@example.com", reason: "other",
+        resolution: "store_credit", itemCents: 1, discountCents: 0, taxCents: 0, totalCents: 1, restock: false,
+      })
+      .returning();
+    await expect(
+      testDb.insert(returnItems).values([
+        { returnId: ret.id, orderItemId: b.id, quantity: 2 },
+        { returnId: ret.id, orderItemId: b.id, quantity: 1 },
+      ]),
+    ).rejects.toThrow();
+    expect(await testDb.select().from(returnItems).where(eq(returnItems.returnId, ret.id))).toHaveLength(0);
   });
 
   it("refunds part of the payment to the card with a key that is unique to the return", async () => {
@@ -430,7 +478,7 @@ describe.skipIf(!databaseUrl)("returns (integration)", () => {
     expect((await listReturns(db, order.id))[0].stripeRefundId).toBe(`re_${run}_lost`);
   });
 
-  it("only lets two requests finish one return one at a time", async () => {
+  it("only lets two requests finish one return one at a time", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const { order, b } = await makeOrder();
     const { stripe, state } = fakeStripe();
     const { deps } = makeDeps(stripe);

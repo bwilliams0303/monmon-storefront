@@ -71,6 +71,83 @@
       "when": 1791938465724,
       "tag": "0009_cancel_window",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792121755809,
+      "tag": "0010_newsletter_signups",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792963125556,
+      "tag": "0011_wide_gambit",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1793162461058,
+      "tag": "0012_overconfident_sleeper",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1793409783603,
+      "tag": "0013_unique_black_cat",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1793413106106,
+      "tag": "0014_overjoyed_sabretooth",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1794069572960,
+      "tag": "0015_collection_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794070273284,
+      "tag": "0016_sale_prices",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794102227696,
+      "tag": "0017_shipping_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794155942477,
+      "tag": "0018_discount_reservations",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794158515140,
+      "tag": "0019_rls_backstop",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795142273193,
+      "tag": "0020_instagram_sync",
+      "breakpoints": true
     }
   ]
 }

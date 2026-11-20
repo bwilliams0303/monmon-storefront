@@ -1,13 +1,14 @@
 // One-time discount codes (the thank-you code in order emails, store credit). Each is a Stripe
 // promotion code that can be redeemed once, mirrored in the `discount_codes` table.
 //
-// This runs in the Next server AND in the per-minute cron Lambda (see src/jobs/expire-holds.ts),
+// This runs in the Next server AND in the scheduled cron Lambda (see src/jobs/expire-holds.ts),
 // so it must NOT import "server-only", "@/lib/db" (index), "@/lib/env" or "@/lib/stripe".
 // Relative imports only, and the database and Stripe client are passed in.
 import { randomInt } from "node:crypto";
 import { and, asc, eq, isNotNull, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import type { Db } from "../db"; // type only: erased, so "server-only" is never loaded
+import { reportError } from "../monitoring/report";
 import {
   discountCodes,
   orders,
@@ -22,6 +23,11 @@ export type OneTimeStripe = {
   coupons: Pick<Stripe["coupons"], "create" | "del">;
   promotionCodes: Pick<Stripe["promotionCodes"], "create" | "update" | "list">;
 };
+
+/** Reason saved on the order's thank-you code when the customer cancels. Also the retry key for switching it off. */
+export const CODE_OFF_REASON_CANCELED = "Order canceled";
+/** Reason saved on the thank-you code when the order is fully refunded any other way. */
+export const CODE_OFF_REASON_REFUNDED = "Order refunded";
 
 export type OneTimeDeps = { db: Db; stripe: OneTimeStripe };
 
@@ -39,15 +45,20 @@ export type IssuedCode = {
 
 /** No 0/O, 1/I or L, so a code read off an email can't be mistyped. Letters and digits only (Stripe allows a-z, A-Z, 0-9, -). */
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const CODE_SUFFIX_LENGTH = 8;
+/**
+ * Random characters after the prefix. A store-credit code is worth real money and anyone can try
+ * codes at checkout, so it gets 12 (31^12, about 59 bits). Thank-you codes are small and keep 8.
+ * Longest result is CREDIT + 12 = 18, inside the 3 to 20 characters the admin's code rules allow.
+ */
+const CODE_SUFFIX_LENGTH = { thank_you: 8, store_credit: 12, welcome: 8 } as const;
 const MAX_CODE_ATTEMPTS = 5;
 
-const CODE_PREFIXES = { thank_you: "THANKS", store_credit: "CREDIT" } as const;
+const CODE_PREFIXES = { thank_you: "THANKS", store_credit: "CREDIT", welcome: "WELCOME" } as const;
 
-/** e.g. THANKS7K2M9XQA: a readable prefix then 8 random characters (31^8 combinations). Always 3 to 20 letters and numbers, so the admin's code rules accept it. */
-export function generateCode(prefix: string): string {
+/** e.g. THANKS7K2M9XQA: a readable prefix then random characters (8 by default, 31^8 combinations). Always 3 to 20 letters and numbers, so the admin's code rules accept it. */
+export function generateCode(prefix: string, suffixLength: number = CODE_SUFFIX_LENGTH.thank_you): string {
   let suffix = "";
-  for (let i = 0; i < CODE_SUFFIX_LENGTH; i++) suffix += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  for (let i = 0; i < suffixLength; i++) suffix += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
   return `${prefix}${suffix}`;
 }
 
@@ -178,7 +189,7 @@ export async function issueThankYouCode(
       const [claimed] = await db
         .insert(discountCodes)
         .values({
-          code: generateCode(CODE_PREFIXES.thank_you),
+          code: generateCode(CODE_PREFIXES.thank_you, CODE_SUFFIX_LENGTH.thank_you),
           kind: "thank_you",
           sourceOrderId: orderId,
           stripeCouponId: offer.stripeCouponId,
@@ -201,28 +212,38 @@ export async function issueThankYouCode(
 // ---- Any other one-time code (store credit) ----
 
 /**
- * A one-time code worth a fixed dollar amount, usable once, with no expiry and active
- * straight away unless told otherwise. If Stripe fails, nothing is kept and the error is thrown.
+ * A one-time code worth a fixed dollar amount (store credit) or a percentage (welcome code),
+ * usable once, with no expiry and active straight away unless told otherwise. If Stripe fails,
+ * nothing is kept and the error is thrown. Give exactly one of `amountOffCents` / `percentOff`.
  */
 export async function createOneTimeCode(
   { db, stripe }: OneTimeDeps,
   input: {
     kind?: Exclude<DiscountKind, "promo">;
-    amountOffCents: number;
+    amountOffCents?: number;
+    percentOff?: number;
     sourceOrderId?: number | null;
+    /** For `welcome` codes: the only customer who can use it. */
+    issuedToCustomerId?: number | null;
     expiresAt?: Date | null;
     activatesAt?: Date | null;
   },
 ): Promise<IssuedCode> {
   const kind = input.kind ?? "store_credit";
-  if (!Number.isSafeInteger(input.amountOffCents) || input.amountOffCents <= 0) {
+  const { amountOffCents = null, percentOff = null } = input;
+  if ((amountOffCents === null) === (percentOff === null)) {
+    throw new Error("A one-time code needs either an amount in cents or a percent, not both");
+  }
+  if (amountOffCents !== null && (!Number.isSafeInteger(amountOffCents) || amountOffCents <= 0)) {
     throw new Error("A one-time code needs a positive amount in cents");
   }
+  if (percentOff !== null && (!Number.isInteger(percentOff) || percentOff < 1 || percentOff > 100)) {
+    throw new Error("A one-time code's percent must be a whole number from 1 to 100");
+  }
   const coupon = await stripe.coupons.create({
-    amount_off: input.amountOffCents,
-    currency: "usd",
+    ...(amountOffCents !== null ? { amount_off: amountOffCents, currency: "usd" } : { percent_off: percentOff as number }),
     duration: "once",
-    name: kind === "store_credit" ? "Store credit" : "One-time code",
+    name: kind === "store_credit" ? "Store credit" : kind === "welcome" ? "Welcome code" : "One-time code",
   });
 
   let row: DiscountCode | undefined;
@@ -232,11 +253,13 @@ export async function createOneTimeCode(
       [row] = await db
         .insert(discountCodes)
         .values({
-          code: generateCode(CODE_PREFIXES[kind]),
+          code: generateCode(CODE_PREFIXES[kind], CODE_SUFFIX_LENGTH[kind]),
           kind,
           sourceOrderId: input.sourceOrderId ?? null,
+          issuedToCustomerId: input.issuedToCustomerId ?? null,
           stripeCouponId: coupon.id,
-          amountOffCents: input.amountOffCents,
+          amountOffCents,
+          percentOff,
           maxRedemptions: 1,
           active: false,
           activatesAt: input.activatesAt ?? null,
@@ -281,6 +304,8 @@ export type ActivateResult = {
 export async function activateDueCodes(
   { db, stripe }: OneTimeDeps,
   now: Date = new Date(),
+  /** Epoch ms. Once passed, no new code is started; the rest wait for the next run. */
+  deadline?: number,
 ): Promise<ActivateResult> {
   const due = await db
     .select({
@@ -305,14 +330,15 @@ export async function activateDueCodes(
 
   const result: ActivateResult = { activated: 0, leftOff: 0, failed: 0 };
   for (const { code, orderId, paymentStatus, fulfillmentStatus } of due) {
+    if (deadline !== undefined && Date.now() >= deadline) break;
     try {
       let reason: string | null = null;
       if (orderId === null) {
         if (code.kind === "thank_you") reason = "Order not found";
       } else if (fulfillmentStatus === "canceled") {
-        reason = "Order canceled";
+        reason = CODE_OFF_REASON_CANCELED;
       } else if (paymentStatus !== "paid") {
-        reason = "Order refunded";
+        reason = CODE_OFF_REASON_REFUNDED;
       }
       if (!reason && code.expiresAt && code.expiresAt.getTime() <= now.getTime()) {
         reason = "Expired before it started";
@@ -355,7 +381,7 @@ export async function activateDueCodes(
         result.leftOff++;
       }
     } catch (error) {
-      console.error(`Could not switch on discount code ${code.id}:`, error);
+      reportError(error, { label: `Could not switch on discount code ${code.id}` });
       result.failed++;
     }
   }
@@ -408,7 +434,7 @@ export async function deactivateUnusedCodesForOrder(
       }
       result.deactivated++;
     } catch (error) {
-      console.error(`Could not switch off discount code ${row.id}:`, error);
+      reportError(error, { label: `Could not switch off discount code ${row.id}` });
       result.failed++;
     }
   }

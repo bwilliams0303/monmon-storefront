@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { formatOrderDate } from "@/app/account/format";
+import { formatOrderDate, orderNumber } from "@/lib/orders/display";
 import { OrdersTable } from "@/components/admin/orders/list/orders-table";
 import type { ListRow, PresetOption } from "@/components/admin/orders/list/helpers";
 import { listOrders } from "@/lib/admin/orders/queries";
@@ -8,7 +8,6 @@ import { orderListQuerySchema, type OrderFilter } from "@/lib/admin/orders/schem
 import { requireAdmin } from "@/lib/auth/dal";
 import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
-import { orderNumber } from "@/lib/email/templates";
 import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
 
 export const metadata: Metadata = { title: "Orders" };
@@ -47,19 +46,14 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
     paymentStatus: order.paymentStatus,
     fulfillmentStatus: order.fulfillmentStatus,
     shipping: order.shippingRateName,
+    express: order.shippingService === "express",
     packagePresetId: order.packagePresetId,
     packageName: order.packageName,
     hasLabel: order.hasLabel,
     needsAttention: order.needsAttention,
-    cancelableUntil:
-      order.inCancelWindow &&
-      order.paymentStatus === "paid" &&
-      (order.fulfillmentStatus === "unfulfilled" || order.fulfillmentStatus === "on_hold") &&
-      !order.hasLabel &&
-      !order.cancelClaimedAt &&
-      !order.canceledAt
-        ? formatMoment(cancelDeadline(order.createdAt), new Date())
-        : null,
+    cancelableUntil: order.customerCanCancel
+      ? formatMoment(cancelDeadline(order.createdAt), new Date())
+      : null,
     canceledByCustomer: order.canceledAt !== null,
   }));
   const options: PresetOption[] = presets.map((preset) => ({
@@ -70,7 +64,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
   }));
 
   const link =
-    "rounded underline hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700";
+    "rounded underline hover:text-moss focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive";
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -82,10 +76,10 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
             key={f.value}
             href={href(f.value, 1)}
             aria-current={f.value === filter ? "page" : undefined}
-            className={`rounded-full border px-4 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sage-700 ${
+            className={`rounded-full border px-4 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive ${
               f.value === filter
-                ? "border-sage-700 bg-sage-700 text-cream-100"
-                : "border-line text-ink-900 hover:bg-cream-300"
+                ? "border-olive bg-olive text-cream"
+                : "border-line text-moss hover:bg-oat"
             }`}
           >
             {f.label}
@@ -94,7 +88,7 @@ export default async function AdminOrdersPage(props: PageProps<"/admin/orders">)
       </nav>
 
       {listRows.length === 0 ? (
-        <p className="mt-8 text-ink-600">No orders here.</p>
+        <p className="mt-8 text-stone">No orders here.</p>
       ) : (
         <OrdersTable key={`${filter}-${page}`} rows={listRows} presets={options} />
       )}

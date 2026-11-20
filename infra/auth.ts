@@ -5,7 +5,9 @@
 // Cognito MFA (Google handles it). Two Lambda triggers merge accounts that
 // share a verified email (see src/auth-triggers/link-accounts.ts).
 import { sesIdentityArn, sesSender, siteUrl } from "./domain";
-import { adminEmails, googleClientId, googleClientSecret } from "./secrets";
+import { googleClientId, googleClientSecret } from "./secrets";
+import { AUTH_TRIGGER_SECRETS } from "./secret-names";
+import { secretAccess } from "./parameters";
 
 // Cognito sends sign-up and MFA emails through SES (required for email MFA), from the
 // wearmonmon.com domain identity (see infra/domain.ts).
@@ -25,15 +27,21 @@ if (!isProduction) {
 // Each trigger gets its own role limited to this pool. The policy is a separate
 // resource so it can reference the pool's ARN (the pool references the function).
 function authTrigger(name: string, handler: string) {
+  const secrets = secretAccess(AUTH_TRIGGER_SECRETS);
   return new sst.aws.Function(name, {
     handler,
     timeout: "10 seconds",
-    // Admin emails are never merged (see link-accounts.ts).
-    environment: { ADMIN_EMAILS: adminEmails.value },
+    // Admin emails are never merged (see link-accounts.ts). They are read from Parameter Store at
+    // cold start, not kept in the environment (infra/parameters.ts).
+    environment: secrets.environment,
+    permissions: [secrets.permission],
   });
 }
-const preSignUp = authTrigger("AuthPreSignUp", "src/auth-triggers/pre-sign-up.handler");
-const postConfirmation = authTrigger(
+export const preSignUp = authTrigger(
+  "AuthPreSignUp",
+  "src/auth-triggers/pre-sign-up.handler",
+);
+export const postConfirmation = authTrigger(
   "AuthPostConfirmation",
   "src/auth-triggers/post-confirmation.handler",
 );
@@ -60,6 +68,10 @@ export const userPool = new sst.aws.CognitoUserPool("Auth", {
     userPool: {
       userPoolTier: "ESSENTIALS",
       mfaConfiguration,
+      // Production's pool holds every real customer account; refuse deletion (console, CLI or
+      // `sst remove`) until someone turns this off by hand. Other stages stay deletable so they
+      // can be torn down (docs/DEPLOYMENT.md, "Production protections").
+      deletionProtection: isProduction ? "ACTIVE" : "INACTIVE",
       // Cognito cannot email a reset code to a user whose MFA is email, so its self-service
       // "Forgot your password?" would dead-end. Turn it off; the site runs its own reset flow
       // (src/lib/auth/password-reset) and sets the password with AdminSetUserPassword.
@@ -106,7 +118,9 @@ for (const [name, fn] of [
               "cognito-idp:AdminLinkProviderForUser",
               // Only the post-confirmation merge deletes (a Google_ profile that has never
               // been linked, so its identity can be re-linked to the native user).
-              ...(fn === postConfirmation ? ["cognito-idp:AdminDeleteUser"] : []),
+              ...(fn === postConfirmation
+                ? ["cognito-idp:AdminDeleteUser"]
+                : []),
             ],
             Resource: arn,
           },
@@ -160,7 +174,9 @@ export const webClient = userPool.addClient("WebClient", {
 // Managed login (v2) needs a branding record per client; start from Cognito's defaults.
 // The pool id is read through the domain URL so the domain (version 2) exists first.
 new aws.cognito.ManagedLoginBranding("WebBranding", {
-  userPoolId: $resolve([userPool.domainUrl!, userPool.id]).apply(([, id]) => id),
+  userPoolId: $resolve([userPool.domainUrl!, userPool.id]).apply(
+    ([, id]) => id,
+  ),
   clientId: webClient.id,
   useCognitoProvidedValues: true,
 });

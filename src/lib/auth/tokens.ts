@@ -1,5 +1,6 @@
 import { CognitoJwtVerifier } from "aws-jwt-verify";
 import { z } from "zod";
+import { reportError } from "@/lib/monitoring";
 import { sessionFromClaims, type Session } from "./session";
 
 /** Anything that verifies a Cognito ID token and returns its claims (throws if invalid). */
@@ -44,6 +45,9 @@ export type TokenSet = {
 
 type FetchFn = typeof fetch;
 
+/** Cognito answers in well under a second; the web Lambda dies at 45 s, so a hung call must give up early. */
+const COGNITO_TIMEOUT_MS = 5_000;
+
 async function postToken(
   endpoint: CognitoEndpoint,
   body: Record<string, string>,
@@ -54,6 +58,7 @@ async function postToken(
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: endpoint.clientId, ...body }),
     cache: "no-store",
+    signal: AbortSignal.timeout(COGNITO_TIMEOUT_MS),
   });
   // A 5xx is Cognito having trouble, not a verdict on the token: throw so callers can tell.
   if (response.status >= 500) throw new Error(`Cognito token endpoint returned ${response.status}`);
@@ -106,9 +111,11 @@ export async function revokeRefreshToken(
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ client_id: endpoint.clientId, token: refreshToken }),
       cache: "no-store",
+      signal: AbortSignal.timeout(COGNITO_TIMEOUT_MS),
     });
-  } catch {
-    // The cookies are cleared either way.
+  } catch (error) {
+    // The cookies are cleared either way, but the refresh token stays valid at Cognito.
+    reportError(error, { label: "[auth] refresh token revoke request failed" });
   }
 }
 
@@ -139,7 +146,7 @@ export async function resolveSession(
     refreshed = await refreshTokens(deps.endpoint, tokens.refreshToken, deps.fetchFn);
   } catch (error) {
     // Network trouble or a Cognito outage: signed out for this request, but keep the cookies.
-    console.error("Token refresh failed:", error instanceof Error ? error.message : error);
+    reportError(error, { label: "[auth] token refresh failed (Cognito outage or network)" });
     return { session: null };
   }
   const session = refreshed ? await verifyIdToken(refreshed.idToken, deps.verifier) : null;

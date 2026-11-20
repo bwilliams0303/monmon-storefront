@@ -18,12 +18,20 @@ const validEnv = {
   NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
 };
 
+/** What a deployed stage looks like: https everywhere, a Neon-style database URL, no S3 emulator. */
+const deployedBase = {
+  DATABASE_URL: "postgresql://user:pass@ep-quiet-123.us-west-2.aws.neon.tech/monmon?sslmode=require",
+  NEXT_PUBLIC_SITE_URL: "https://wearmonmon.com",
+  COGNITO_DOMAIN: "https://monmon.auth.us-west-2.amazoncognito.com",
+};
+
 const original = { ...process.env };
 
 function setEnv(overrides: Record<string, string | undefined> = {}) {
-  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT", "APP_STAGE", "PAYMENTS_TEST_MODE"])
+  for (const key of [...Object.keys(validEnv), "S3_ENDPOINT", "APP_STAGE", "PAYMENTS_TEST_MODE", "SUPPORT_INBOX_EMAIL", "TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "CONTACT_LIMIT_PER_IP"])
     delete process.env[key];
-  for (const [key, value] of Object.entries({ ...validEnv, ...overrides })) {
+  const deployed = overrides.APP_STAGE === "staging" || overrides.APP_STAGE === "production";
+  for (const [key, value] of Object.entries({ ...validEnv, ...(deployed ? deployedBase : {}), ...overrides })) {
     if (value !== undefined) process.env[key] = value;
   }
   resetEnvCache();
@@ -84,10 +92,24 @@ describe("env()", () => {
       expect(env().APP_STAGE).toBe("production");
     });
 
+    it("accepts a restricted live Stripe key in production and refuses a restricted test one", () => {
+      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "rk_live_abc123" });
+      expect(env().APP_STAGE).toBe("production");
+      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "rk_test_abc123" });
+      expect(() => env()).toThrow(/STRIPE_SECRET_KEY: must start with sk_live_ or rk_live_/);
+    });
+
+    it("accepts a restricted test Stripe key in staging and refuses a restricted live one", () => {
+      setEnv({ APP_STAGE: "staging", ...test, STRIPE_SECRET_KEY: "rk_test_abc123" });
+      expect(env().APP_STAGE).toBe("staging");
+      setEnv({ APP_STAGE: "staging", ...test, STRIPE_SECRET_KEY: "rk_live_abc123" });
+      expect(() => env()).toThrow(/STRIPE_SECRET_KEY: must start with sk_test_ or rk_test_/);
+    });
+
     it("rejects a test Stripe key in production", () => {
       setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "sk_test_abc123" });
       expect(() => env()).toThrow(
-        /STRIPE_SECRET_KEY: must start with sk_live_ when APP_STAGE is production/,
+        /STRIPE_SECRET_KEY: must start with sk_live_ or rk_live_ when APP_STAGE is production/,
       );
     });
 
@@ -108,7 +130,7 @@ describe("env()", () => {
     it("rejects a live Stripe key in staging", () => {
       setEnv({ APP_STAGE: "staging", STRIPE_SECRET_KEY: "sk_live_abc123" });
       expect(() => env()).toThrow(
-        /STRIPE_SECRET_KEY: must start with sk_test_ when APP_STAGE is staging/,
+        /STRIPE_SECRET_KEY: must start with sk_test_ or rk_test_ when APP_STAGE is staging/,
       );
     });
 
@@ -121,9 +143,63 @@ describe("env()", () => {
 
     it("treats an unset stage like development: live keys are rejected", () => {
       setEnv({ STRIPE_SECRET_KEY: "sk_live_abc123" });
-      expect(() => env()).toThrow(/sk_test_ when APP_STAGE is development/);
+      expect(() => env()).toThrow(/sk_test_ or rk_test_ when APP_STAGE is development/);
       setEnv({ SHIPPO_API_TOKEN: "shippo_live_abc123" });
       expect(() => env()).toThrow(/SHIPPO_API_TOKEN/);
+    });
+
+    describe("https on deployed stages", () => {
+      const stages = ["staging", "production"] as const;
+      const keys = (stage: string) => (stage === "production" ? live : test);
+
+      it("accepts a Neon-style https setup, with and without sslmode", () => {
+        for (const stage of stages) {
+          setEnv({ APP_STAGE: stage, ...keys(stage) });
+          expect(env().APP_STAGE).toBe(stage);
+          setEnv({
+            APP_STAGE: stage,
+            ...keys(stage),
+            DATABASE_URL: "postgresql://user:pass@ep-quiet-123.neon.tech/monmon",
+          });
+          expect(env().APP_STAGE).toBe(stage);
+        }
+      });
+
+      it("rejects an http site URL, image CDN URL or Cognito domain", () => {
+        for (const stage of stages) {
+          setEnv({ APP_STAGE: stage, ...keys(stage), NEXT_PUBLIC_SITE_URL: "http://wearmonmon.com" });
+          expect(() => env()).toThrow(/NEXT_PUBLIC_SITE_URL: must be an https:\/\/ URL/);
+          setEnv({ APP_STAGE: stage, ...keys(stage), IMAGES_CDN_URL: "http://cdn.example.com" });
+          expect(() => env()).toThrow(/IMAGES_CDN_URL: must be an https:\/\/ URL/);
+          setEnv({ APP_STAGE: stage, ...keys(stage), COGNITO_DOMAIN: "http://monmon.auth.example.com" });
+          expect(() => env()).toThrow(/COGNITO_DOMAIN: must be an https:\/\/ URL/);
+          setEnv({ APP_STAGE: stage, ...keys(stage), COGNITO_DOMAIN: "monmon.auth.example.com" });
+          expect(() => env()).toThrow(/COGNITO_DOMAIN/);
+        }
+      });
+
+      it("rejects the local S3 emulator endpoint", () => {
+        setEnv({ APP_STAGE: "staging", ...test, S3_ENDPOINT: "http://localhost:9090" });
+        expect(() => env()).toThrow(/S3_ENDPOINT: must not be set/);
+      });
+
+      it("rejects a local database and sslmode opt-outs", () => {
+        setEnv({ APP_STAGE: "staging", ...test, DATABASE_URL: "postgres://u:p@localhost:5432/monmon" });
+        expect(() => env()).toThrow(/DATABASE_URL: must not point at a local database/);
+        for (const mode of ["disable", "allow", "prefer"]) {
+          setEnv({
+            APP_STAGE: "staging",
+            ...test,
+            DATABASE_URL: `postgresql://u:p@ep-1.neon.tech/monmon?sslmode=${mode}`,
+          });
+          expect(() => env()).toThrow(/DATABASE_URL: must not use sslmode/);
+        }
+      });
+
+      it("leaves local development on http and localhost", () => {
+        setEnv({ APP_STAGE: "development", ...test, S3_ENDPOINT: "http://localhost:9090" });
+        expect(env().NEXT_PUBLIC_SITE_URL).toBe("http://localhost:3000");
+      });
     });
 
     describe("PAYMENTS_TEST_MODE (production on test keys)", () => {
@@ -136,7 +212,7 @@ describe("env()", () => {
       it("refuses live keys in production when it is true, naming the variable and mode", () => {
         setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", ...test, STRIPE_SECRET_KEY: "sk_live_abc123" });
         expect(() => env()).toThrow(
-          /STRIPE_SECRET_KEY: must start with sk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true/,
+          /STRIPE_SECRET_KEY: must start with sk_test_ or rk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true/,
         );
         setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", ...test, SHIPPO_API_TOKEN: "shippo_live_abc123" });
         expect(() => env()).toThrow(
@@ -147,7 +223,7 @@ describe("env()", () => {
       it("still requires live keys in production when it is unset or false", () => {
         for (const flag of [undefined, "false"]) {
           setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: flag, ...test });
-          expect(() => env()).toThrow(/sk_live_ when APP_STAGE is production/);
+          expect(() => env()).toThrow(/sk_live_ or rk_live_ when APP_STAGE is production/);
           setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: flag, ...live });
           expect(env().PAYMENTS_TEST_MODE).toBe(false);
         }
@@ -158,7 +234,7 @@ describe("env()", () => {
           setEnv({ APP_STAGE: stage, PAYMENTS_TEST_MODE: "true", ...test });
           expect(env().APP_STAGE).toBe(stage);
           setEnv({ APP_STAGE: stage, PAYMENTS_TEST_MODE: "true", ...live });
-          expect(() => env()).toThrow(new RegExp(`sk_test_ when APP_STAGE is ${stage}`));
+          expect(() => env()).toThrow(new RegExp(`sk_test_ or rk_test_ when APP_STAGE is ${stage}`));
         }
       });
 
@@ -169,7 +245,8 @@ describe("env()", () => {
     });
 
     it("rejects an unrecognized key prefix", () => {
-      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "rk_live_abc123" });
+      // A publishable key pasted by mistake: live mode, but not a secret key.
+      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "pk_live_abc123" });
       expect(() => env()).toThrow(/STRIPE_SECRET_KEY/);
     });
   });
@@ -194,5 +271,17 @@ describe("env()", () => {
       "owner@example.com",
       "second@example.com",
     ]);
+  });
+
+  it("treats the contact-form settings as optional, and a blank value as unset", () => {
+    setEnv({ SUPPORT_INBOX_EMAIL: "", TURNSTILE_SITE_KEY: "", TURNSTILE_SECRET_KEY: " " });
+    expect(env()).toMatchObject({ SUPPORT_INBOX_EMAIL: undefined, TURNSTILE_SITE_KEY: undefined, TURNSTILE_SECRET_KEY: undefined });
+  });
+
+  it("reads the contact-form settings and rejects a malformed inbox address", () => {
+    setEnv({ SUPPORT_INBOX_EMAIL: "support@example.com", CONTACT_LIMIT_PER_IP: "5/60" });
+    expect(env()).toMatchObject({ SUPPORT_INBOX_EMAIL: "support@example.com", CONTACT_LIMIT_PER_IP: "5/60" });
+    setEnv({ SUPPORT_INBOX_EMAIL: "not an email" });
+    expect(() => env()).toThrow(/SUPPORT_INBOX_EMAIL/);
   });
 });

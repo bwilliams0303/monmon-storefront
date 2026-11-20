@@ -11,11 +11,14 @@ import {
   products,
   stockHolds,
   variants,
+  type CollectionKind,
   type Db,
 } from "@/lib/db";
+import { escapeLike } from "@/lib/db/like";
 import { deleteProductImage } from "@/lib/images";
 import { isUniqueViolation, type Executor } from "./db-utils";
-import { fail, ok, slugify, type ActionState, type productSchema } from "./parse";
+import { addToCollectionEnd } from "./collections";
+import { fail, ok, slugify, type ActionState, type KindChoice, type productSchema } from "./parse";
 
 export type ProductInput = z.output<typeof productSchema>;
 
@@ -31,7 +34,7 @@ export type ProductListRow = {
 
 /** Escapes % and _ so a search for "50%" is literal. */
 function likePattern(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return `%${escapeLike(q)}%`;
 }
 
 /** Products for the list page, newest edit first. `q` searches names. */
@@ -87,6 +90,8 @@ export type AdminVariant = {
   size: string;
   color: string;
   priceCents: number;
+  /** The crossed-out "original price"; null when the variant is not on sale. */
+  compareAtCents: number | null;
   position: number;
   active: boolean;
   /** Units on the shelf. */
@@ -130,6 +135,7 @@ export async function variantsWithHolds(
       size: row.size,
       color: row.color,
       priceCents: row.priceCents,
+      compareAtCents: row.compareAtCents,
       position: row.position,
       active: row.active,
       onHand: row.stock,
@@ -143,7 +149,8 @@ export type AdminProductDetail = {
   product: typeof products.$inferSelect;
   variants: AdminVariant[];
   images: (typeof images.$inferSelect)[];
-  collections: { id: number; name: string; selected: boolean }[];
+  /** Every collection with its kind, and whether this product is in it. */
+  collections: { id: number; name: string; kind: CollectionKind; selected: boolean }[];
   /** True once any order contains one of this product's variants. */
   hasOrders: boolean;
 };
@@ -163,7 +170,7 @@ export async function getProductForAdmin(
       .where(eq(images.productId, id))
       .orderBy(asc(images.position), asc(images.id)),
     db
-      .select({ id: collections.id, name: collections.name })
+      .select({ id: collections.id, name: collections.name, kind: collections.kind })
       .from(collections)
       .orderBy(asc(collections.name)),
     db
@@ -242,44 +249,89 @@ const slugTakenState = fail("Please fix the highlighted fields.", {
   slug: "Another product already uses this web address.",
 });
 
-/** Replaces a product's collection memberships; new ones go to the end of their collection. */
+/** The ids of the collections of one kind that the product is in. */
+async function membershipsOfKind(tx: Executor, productId: number, kind: CollectionKind): Promise<number[]> {
+  const rows = await tx
+    .select({ id: collections.id })
+    .from(productCollections)
+    .innerJoin(collections, eq(collections.id, productCollections.collectionId))
+    .where(and(eq(productCollections.productId, productId), eq(collections.kind, kind)));
+  return rows.map((r) => r.id);
+}
+
+async function removeMemberships(tx: Executor, productId: number, collectionIds: number[]) {
+  if (collectionIds.length === 0) return;
+  await tx
+    .delete(productCollections)
+    .where(and(eq(productCollections.productId, productId), inArray(productCollections.collectionId, collectionIds)));
+}
+
+/**
+ * Replaces a product's memberships in the plain "other" groups (Essentials, New arrivals...).
+ * Its print and cut are left alone, whatever ids arrive: those go through setProductPrintAndCut.
+ */
 export async function setProductCollections(
   tx: Executor,
   productId: number,
   collectionIds: readonly number[],
 ): Promise<void> {
-  const wanted = [...new Set(collectionIds)];
-  const existing = await tx
-    .select({ collectionId: productCollections.collectionId })
-    .from(productCollections)
-    .where(eq(productCollections.productId, productId));
-  const have = new Set(existing.map((e) => e.collectionId));
+  const have = await membershipsOfKind(tx, productId, "other");
+  const wanted = collectionIds.length
+    ? (
+        await tx
+          .select({ id: collections.id })
+          .from(collections)
+          .where(and(inArray(collections.id, [...new Set(collectionIds)]), eq(collections.kind, "other")))
+      ).map((r) => r.id)
+    : [];
 
-  const toRemove = [...have].filter((id) => !wanted.includes(id));
-  if (toRemove.length > 0) {
-    await tx
-      .delete(productCollections)
-      .where(
-        and(
-          eq(productCollections.productId, productId),
-          inArray(productCollections.collectionId, toRemove),
-        ),
-      );
+  await removeMemberships(tx, productId, have.filter((id) => !wanted.includes(id)));
+  for (const collectionId of wanted.filter((id) => !have.includes(id))) {
+    await addToCollectionEnd(tx, productId, collectionId);
   }
+}
 
-  const toAdd = wanted.filter((id) => !have.has(id));
-  if (toAdd.length > 0) {
-    // Ignore ids that are not real collections (stale form, tampering).
-    const real = await tx
-      .select({ id: collections.id })
-      .from(collections)
-      .where(inArray(collections.id, toAdd));
-    for (const { id: collectionId } of real) {
-      await tx.insert(productCollections).values({
-        productId,
-        collectionId,
-        position: sql`(select coalesce(max(${productCollections.position}) + 1, 0) from ${productCollections} where ${productCollections.collectionId} = ${collectionId})`,
-      });
+/** The collection a choice points at must exist and be of the expected kind. */
+async function choiceIsValid(tx: Executor, kind: CollectionKind, choice: KindChoice): Promise<boolean> {
+  if (choice === "keep" || choice === null) return true;
+  const [row] = await tx
+    .select({ id: collections.id })
+    .from(collections)
+    .where(and(eq(collections.id, choice), eq(collections.kind, kind)));
+  return Boolean(row);
+}
+
+/** Checks the Print and Cut selects of a product form; returns an error to show, or null. */
+export async function checkPrintAndCut(
+  tx: Executor,
+  input: { printId: KindChoice; cutId: KindChoice },
+): Promise<ActionState | null> {
+  const fieldErrors: Record<string, string> = {};
+  if (!(await choiceIsValid(tx, "print", input.printId))) fieldErrors.printId = "Choose a print from the list.";
+  if (!(await choiceIsValid(tx, "cut", input.cutId))) fieldErrors.cutId = "Choose a cut from the list.";
+  return Object.keys(fieldErrors).length > 0 ? fail("Please fix the highlighted fields.", fieldErrors) : null;
+}
+
+/**
+ * Sets a product's one print and one cut. For each: "keep" changes nothing (also how a product
+ * that is wrongly in two prints stays as it is until someone picks one), null removes it, and an
+ * id replaces whatever the product had of that kind. Other groups are never touched.
+ */
+export async function setProductPrintAndCut(
+  tx: Executor,
+  productId: number,
+  input: { printId: KindChoice; cutId: KindChoice },
+): Promise<void> {
+  for (const [kind, choice] of [
+    ["print", input.printId],
+    ["cut", input.cutId],
+  ] as const) {
+    if (choice === "keep") continue;
+    const have = await membershipsOfKind(tx, productId, kind);
+    await removeMemberships(tx, productId, have.filter((id) => id !== choice));
+    if (choice !== null && !have.includes(choice)) {
+      // Defensive: only a real collection of this kind (checkPrintAndCut gives the friendly error).
+      if (await choiceIsValid(tx, kind, choice)) await addToCollectionEnd(tx, productId, choice);
     }
   }
 }
@@ -295,6 +347,8 @@ export async function createProduct(
 ): Promise<CreateProductResult> {
   const resolved = await resolveProductSlug(db, input);
   if (!resolved.ok) return resolved;
+  const invalid = await checkPrintAndCut(db, input);
+  if (invalid) return { ok: false, state: invalid };
 
   try {
     const id = await db.transaction(async (tx) => {
@@ -309,6 +363,7 @@ export async function createProduct(
         })
         .returning({ id: products.id });
       await setProductCollections(tx, row.id, input.collectionIds);
+      await setProductPrintAndCut(tx, row.id, input);
       return row.id;
     });
     return { ok: true, id, slug: resolved.slug };
@@ -332,6 +387,8 @@ export async function updateProduct(
 
   const resolved = await resolveProductSlug(db, input, id);
   if (!resolved.ok) return resolved;
+  const invalid = await checkPrintAndCut(db, input);
+  if (invalid) return { ok: false, state: invalid };
 
   if (input.status === "active") {
     const [live] = await db
@@ -362,6 +419,7 @@ export async function updateProduct(
         })
         .where(eq(products.id, id));
       await setProductCollections(tx, id, input.collectionIds);
+      await setProductPrintAndCut(tx, id, input);
     });
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, state: slugTakenState };

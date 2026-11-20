@@ -1,23 +1,32 @@
 import { safeHttpUrl } from "@/lib/orders/display";
-import { SITE_NAME, siteUrl } from "@/lib/site";
+import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
+import { SITE_NAME, contactUrl, siteUrl } from "@/lib/site";
 
 // The shared look of every email: a branded shell plus small section helpers.
 // Email clients are picky: table layout, inline styles only, no external CSS, no scripts.
 // Colours are the brand tokens from src/app/globals.css.
+//
+// Legal note (CAN-SPAM): every email built here is TRANSACTIONAL (order confirmation, shipping,
+// cancellation, returns, password codes), so it carries no unsubscribe link: its main purpose is
+// the order itself. Keep it that way: order details first, and anything promotional (such as the
+// thank-you code) after them and visibly secondary. Any MARKETING email (the "Join the list"
+// newsletter, announcements) must NOT use this shell or SES. It must go through a separate
+// service, with a working unsubscribe link and our postal address in every message.
 
 export const COLORS = {
   page: "#efeadf", // oat
   card: "#f7f3ea", // cream
-  line: "#d1d1c4", // sage softened into cream
+  onOlive: "#fbf8f1", // warm white, text on an Olive button
+  line: "#d9d1bf", // line-strong
   heading: "#556037", // olive
   text: "#49513f", // moss
-  muted: "#6e6852", // stone
+  muted: "#6b6550", // stone
   accent: "#eed084", // lemon (fills only, never text)
   accentSoft: "#f4e5c0", // lemon soft
 } as const;
 
 const SERIF = "Georgia,'Times New Roman',serif";
-const SANS = "Jost,Helvetica,Arial,sans-serif";
+export const SANS = "Jost,Helvetica,Arial,sans-serif";
 
 export const escapeHtml = (value: string) =>
   value
@@ -56,10 +65,10 @@ export function paragraph(text: string): Section {
 
 /** A small capital label above a block, like the site's `label-caps`. */
 export function labelHtml(label: string): string {
-  return `<div style="font-family:${SANS};font-size:12px;line-height:16px;letter-spacing:0.16em;text-transform:uppercase;color:${COLORS.muted};">${escapeHtml(label)}</div>`;
+  return `<div style="font-family:${SANS};font-size:12px;line-height:16px;letter-spacing:0.14em;text-transform:uppercase;color:${COLORS.muted};">${escapeHtml(label)}</div>`;
 }
 
-/** A square button. Skipped (empty section) when the link is not http(s). */
+/** A button like the site's .btn-primary / .btn-secondary (Outlook ignores the rounded corners). Skipped (empty section) when the link is not http(s). */
 export function button(
   label: string,
   url: string | null,
@@ -68,12 +77,12 @@ export function button(
   const href = safeHttpUrl(url);
   if (!href) return EMPTY_SECTION;
   const fill = style === "primary" ? COLORS.heading : "transparent";
-  const ink = style === "primary" ? COLORS.card : COLORS.heading;
+  const ink = style === "primary" ? COLORS.onOlive : COLORS.heading;
   return {
     html: block(
       `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td ${
         style === "primary" ? `bgcolor="${COLORS.heading}" ` : ""
-      }style="background:${fill};border:1px solid ${COLORS.heading};padding:14px 32px;"><a href="${escapeHtml(href)}" style="font-family:${SANS};font-size:15px;line-height:22px;color:${ink};text-decoration:none;display:inline-block;">${escapeHtml(label)}</a></td></tr></table>`,
+      }style="background:${fill};border:1px solid ${COLORS.heading};border-radius:4px;padding:14px 32px;"><a href="${escapeHtml(href)}" style="font-family:${SANS};font-size:14px;line-height:20px;letter-spacing:0.08em;color:${ink};text-decoration:none;display:inline-block;">${escapeHtml(label)}</a></td></tr></table>`,
       20,
     ),
     text: `${label}: ${href}`,
@@ -104,9 +113,8 @@ export function labelled(label: string, lines: readonly string[]): Section {
   };
 }
 
-/** In every email's footer: the store has no customer-service inbox yet, so replies go nowhere. */
-const NO_REPLY_NOTE =
-  "This address doesn't accept replies. Questions about an order or a return? See our returns policy:";
+/** In every email's footer: replies go nowhere, so point to the contact form (no address is published). */
+const NO_REPLY_NOTE = "This address doesn't accept replies. Need help? Use our contact form:";
 
 type ShellInput = {
   /** The subject, also the document title. */
@@ -122,7 +130,8 @@ export function emailShell({ title, preheader, sections }: ShellInput): {
   text: string;
 } {
   const origin = siteUrl();
-  const returnsUrl = `${origin}/policies/returns`;
+  const contactFormUrl = contactUrl();
+  const privacyUrl = `${origin}/policies/privacy`;
   // Gmail does not draw SVG, so the logo is the PNG, at an absolute URL.
   const logo = `${origin}/brand/mon-mon-logo.png`;
   const parts = sections.filter((section) => section.html || section.text);
@@ -146,8 +155,9 @@ export function emailShell({ title, preheader, sections }: ShellInput): {
 <tr><td bgcolor="${COLORS.card}" style="background:${COLORS.card};border:1px solid ${COLORS.line};padding:32px 28px 4px 28px;">
 ${parts.map((section) => section.html).join("\n")}
 </td></tr>
-<tr><td align="center" style="padding:20px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(SITE_NAME)}<br>Orem, Utah<br><a href="${escapeHtml(origin)}" style="color:${COLORS.muted};">${escapeHtml(origin.replace(/^https?:\/\//, ""))}</a></td></tr>
-<tr><td align="center" style="padding:12px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(NO_REPLY_NOTE)} <a href="${escapeHtml(returnsUrl)}" style="color:${COLORS.muted};">${escapeHtml(returnsUrl)}</a></td></tr>
+<tr><td align="center" style="padding:20px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(SITE_NAME)}<br>${escapeHtml(BUSINESS_FACTS.legalName)}<br><a href="${escapeHtml(origin)}" style="color:${COLORS.muted};">${escapeHtml(origin.replace(/^https?:\/\//, ""))}</a></td></tr>
+<tr><td align="center" style="padding:12px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};">${escapeHtml(NO_REPLY_NOTE)} <a href="${escapeHtml(contactFormUrl)}" style="color:${COLORS.muted};">${escapeHtml(contactFormUrl)}</a></td></tr>
+<tr><td align="center" style="padding:8px 12px 0 12px;font-family:${SANS};font-size:12px;line-height:18px;color:${COLORS.muted};"><a href="${escapeHtml(privacyUrl)}" style="color:${COLORS.muted};">Privacy policy</a></td></tr>
 </table>
 </td></tr>
 </table>
@@ -156,7 +166,7 @@ ${parts.map((section) => section.html).join("\n")}
 
   const text = [
     ...parts.map((section) => section.text).filter(Boolean),
-    `--\n${SITE_NAME}, Orem, Utah\n${origin}\n\n${NO_REPLY_NOTE} ${returnsUrl}`,
+    `--\n${SITE_NAME}\n${BUSINESS_FACTS.legalName}\n${origin}\n\n${NO_REPLY_NOTE} ${contactFormUrl}\n\nPrivacy policy: ${privacyUrl}`,
   ].join("\n\n");
 
   return { html, text: `${text}\n` };

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CancelOrder } from "@/components/cancel-order";
 import { OrderDetail } from "@/components/order-detail";
@@ -9,6 +8,7 @@ import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { getCancelState } from "@/lib/orders/cancel";
 import { formatMoment } from "@/lib/orders/cancel-window";
+import { orderNumber } from "@/lib/orders/display";
 import { getThankYouView } from "@/lib/orders/thank-you";
 import { attachItemImages } from "@/lib/orders/view";
 import { getReviewTargets } from "@/lib/reviews/service";
@@ -35,13 +35,16 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
   ]);
 
   return (
-    <OrderDetail order={order} items={items} reviewTargets={reviewTargets} thankYou={thankYou}>
-      <Link
-        href="/account"
-        className="mt-4 inline-block text-sm text-ink-600 underline hover:text-ink-900"
-      >
-        All orders
-      </Link>
+    <OrderDetail
+      order={order}
+      items={items}
+      reviewTargets={reviewTargets}
+      thankYou={thankYou}
+      breadcrumbs={[
+        { href: "/account", label: "All orders" },
+        { label: orderNumber(order) },
+      ]}
+    >
       {/* The only place an order can be canceled: email, then account, then this order. */}
       {cancel.canCancel ? (
         <CancelOrder
@@ -51,7 +54,7 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
           totalText={formatPrice(order.totalCents)}
         />
       ) : cancel.note ? (
-        <p className="mt-6 border border-line bg-cream-200 p-4 text-sm text-ink-900">{cancel.note}</p>
+        <p className="card mt-6 text-small text-moss">{cancel.note}</p>
       ) : null}
     </OrderDetail>
   );

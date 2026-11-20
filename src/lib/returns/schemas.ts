@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { checkboxSchema, int4Id } from "@/lib/ids";
 import { RETURN_REASONS, RETURN_RESOLUTIONS, isOurMistake } from "./reasons";
 
 /** The most different items one return may list (an order can never have this many lines). */
 const MAX_RETURN_LINES = 50;
 
-const id = z.coerce.number().int().positive().max(2_147_483_647);
-const checkbox = z.preprocess((value) => value === "on" || value === "true", z.boolean());
+const id = int4Id;
+const checkbox = checkboxSchema;
 
 export const returnFormSchema = z
   .object({

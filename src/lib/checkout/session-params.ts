@@ -1,7 +1,19 @@
 import type Stripe from "stripe";
 import type { AppStage } from "@/lib/stage";
+import { freeLineDescription } from "@/lib/cart/free-bandana";
+import { BUSINESS_FACTS, DELIVERY_ESTIMATE_BUSINESS_DAYS } from "@/lib/policies/business-facts";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
+import { itemsTotalAfterCode, type DiscountTerms } from "@/lib/discounts/sale";
+import { qualifiesForFreeShipping } from "@/lib/checkout/free-shipping";
+import { christmasShippingNotice } from "@/lib/holiday-shipping";
+import type { ShippingService } from "@/lib/shipping/service";
 import { STORE_CONFIG, STRIPE_MIN_SESSION_MINUTES } from "@/lib/store-config";
+import {
+  FLAG_ON,
+  LINE_METADATA,
+  SESSION_METADATA,
+  SHIPPING_RATE_METADATA,
+} from "./stripe-metadata.ts";
 
 /** Stripe's product tax code for shipping charges. */
 export const STRIPE_SHIPPING_TAX_CODE = "txcd_92010001";
@@ -13,9 +25,23 @@ export type CheckoutItem = {
   /** e.g. "Black / M" */
   variantLabel: string;
   unitPriceCents: number;
+  /** The variant is on sale (it has an original price); discount codes skip it (see discounts/sale.ts). */
+  onSale: boolean;
   quantity: number;
   stripeTaxCode: string;
+  /**
+   * The one free unit of the free bandana (see cart/free-bandana.ts): a $0 line of quantity 1. The
+   * same variant's remaining units are a separate line at the regular price.
+   */
+  free?: boolean;
 };
+
+/** The cart as discount codes see it. The free bandana is left out: there is nothing to take off it. */
+export function discountLinesOf(items: readonly CheckoutItem[]) {
+  return items
+    .filter((item) => !item.free)
+    .map((item) => ({ totalCents: item.unitPriceCents * item.quantity, onSale: item.onSale }));
+}
 
 export function subtotalCents(items: readonly CheckoutItem[]): number {
   return items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
@@ -23,7 +49,13 @@ export function subtotalCents(items: readonly CheckoutItem[]): number {
 
 type ShippingOption = Stripe.Checkout.SessionCreateParams.ShippingOption;
 
-function shippingOption(displayName: string, amountCents: number): ShippingOption {
+/**
+ * Stripe's delivery estimate is shown next to each option. It counts business days from the
+ * purchase, so it includes our packing time (the numbers live in business-facts.ts, which also
+ * words the shipping policy).
+ */
+function shippingOption(service: ShippingService, displayName: string, amountCents: number): ShippingOption {
+  const days = DELIVERY_ESTIMATE_BUSINESS_DAYS[service];
   return {
     shipping_rate_data: {
       type: "fixed_amount",
@@ -31,18 +63,36 @@ function shippingOption(displayName: string, amountCents: number): ShippingOptio
       fixed_amount: { amount: amountCents, currency: "usd" },
       tax_behavior: "exclusive",
       tax_code: STRIPE_SHIPPING_TAX_CODE,
+      delivery_estimate: {
+        minimum: { unit: "business_day", value: days.minimum },
+        maximum: { unit: "business_day", value: days.maximum },
+      },
+      // The webhook reads this back (through the expanded shipping rate) to save the order's service.
+      metadata: { [SHIPPING_RATE_METADATA.service]: service },
     },
   };
 }
 
 /**
- * Free shipping only when the subtotal reaches the threshold; otherwise the
- * flat rate. Exactly one option is offered.
+ * Two options, standard first. Standard is free when the items total reaches the threshold,
+ * otherwise the flat rate; express is always its flat rate. The total passed in is AFTER any
+ * discount code and BEFORE tax (see itemsTotalAfterDiscount for why tax can't be counted), and the
+ * cart page shows the same rule. Both are flat prices because Stripe needs the options before the
+ * shopper types an address; the label service is matched when the label is bought.
  */
-export function buildShippingOptions(subtotal: number): ShippingOption[] {
-  return subtotal >= STORE_CONFIG.freeShippingThresholdCents
-    ? [shippingOption("Free shipping", 0)]
-    : [shippingOption("Standard shipping", STORE_CONFIG.shippingFlatRateCents)];
+export function buildShippingOptions(itemsTotalAfterDiscountCents: number): ShippingOption[] {
+  const free = qualifiesForFreeShipping(itemsTotalAfterDiscountCents);
+  return [
+    free
+      ? shippingOption("standard", "Free standard shipping", 0)
+      : shippingOption("standard", "Standard shipping", STORE_CONFIG.shippingFlatRateCents),
+    shippingOption("express", "Express shipping", STORE_CONFIG.expressShippingRateCents),
+  ];
+}
+
+/** Shown above the shipping address on Stripe's page while the Christmas dates apply. */
+export function checkoutShippingAddressText(now: Date = new Date()): string | null {
+  return christmasShippingNotice(now);
 }
 
 export function buildLineItems(
@@ -56,20 +106,32 @@ export function buildLineItems(
       tax_behavior: "exclusive",
       product_data: {
         name: item.productName,
-        description: item.variantLabel,
+        description: item.free ? freeLineDescription(item.variantLabel) : item.variantLabel,
         tax_code: item.stripeTaxCode,
-        metadata: { variantId: String(item.variantId) },
+        // The webhook copies onSale onto the order's lines, so a return knows which lines the discount covered.
+        // freeBandana marks the $0 line, so the webhook can tell it from a line that was charged nothing by mistake.
+        metadata: {
+          [LINE_METADATA.variantId]: String(item.variantId),
+          ...(item.onSale ? { [LINE_METADATA.onSale]: FLAG_ON } : {}),
+          ...(item.free ? { [LINE_METADATA.freeBandana]: FLAG_ON } : {}),
+        },
       },
     },
   }));
 }
 
 /**
- * Shown above the Pay button (Stripe allows up to 1200 characters). The cancel hour comes from the
- * config. The 30 days for returns is the returns policy's number (src/lib/policies).
+ * Shown above the Pay button (Stripe allows up to 1200 characters, and renders Markdown links).
+ * The first line is the agreement: we use `custom_text.submit` rather than Stripe's own
+ * terms-of-service checkbox, which needs a Terms URL set in the Stripe dashboard. The links are
+ * absolute because they open from Stripe's domain. The cancel hour comes from the config and the
+ * return window from the policy facts, so this text matches the policy pages.
  */
-export function checkoutSubmitMessage(): string {
-  return `Changed your mind? You can cancel within ${cancelWindowText()} of ordering for a full refund. After that, unworn items with tags can be returned within 30 days for store credit.`;
+export function checkoutSubmitMessage(baseUrl: string): string {
+  return [
+    `By paying, you agree to our [Terms](${baseUrl}/policies/terms) and our [Returns & refunds policy](${baseUrl}/policies/returns).`,
+    `Changed your mind? You can cancel within ${cancelWindowText()} of ordering for a full refund. After that, unworn items with tags can be returned within ${BUSINESS_FACTS.returnWindowDays} days for store credit.`,
+  ].join("\n\n");
 }
 
 export function buildSessionParams(input: {
@@ -87,10 +149,24 @@ export function buildSessionParams(input: {
    * customer id is stored in the session metadata so the webhook can link the order.
    */
   customer?: { id: number; email: string };
+  /**
+   * The discount code the shopper applied in the cart, already checked by validateDiscountCode.
+   * Passed as `discounts`, not `allow_promotion_codes` (Stripe allows only one of the two): the
+   * Stripe page has no code box, so every code goes through our checks first. Its value also
+   * decides free shipping, which is counted after the discount.
+   *
+   * A code that leaves out sale items cannot be a Stripe promotion code (it would take money off
+   * every line), so startCheckout makes a one-off coupon for the exact amount and passes its id as
+   * `couponId`; our discount code's id then rides in the session metadata for the webhook.
+   * Stripe spreads a coupon's amount across all the lines, which is fine for tax: it only moves a
+   * few cents of tax between lines, never the total.
+   */
+  discount?: DiscountTerms & { id: number; promotionCodeId: string; couponId?: string };
   /** Epoch seconds "now"; injectable for tests. */
   nowSeconds?: number;
 }): Stripe.Checkout.SessionCreateParams {
   const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const shippingNote = checkoutShippingAddressText(new Date(now * 1000));
   return {
     mode: "payment",
     // Immediate methods only: a delayed payment could complete after the 15 minute
@@ -100,16 +176,30 @@ export function buildSessionParams(input: {
     line_items: buildLineItems(input.items),
     automatic_tax: { enabled: true },
     shipping_address_collection: { allowed_countries: ["US"] },
-    shipping_options: buildShippingOptions(subtotalCents(input.items)),
-    allow_promotion_codes: true,
-    custom_text: { submit: { message: checkoutSubmitMessage() } },
+    shipping_options: buildShippingOptions(itemsTotalAfterCode(discountLinesOf(input.items), input.discount)),
+    ...(input.discount
+      ? {
+          discounts: [
+            input.discount.couponId
+              ? { coupon: input.discount.couponId }
+              : { promotion_code: input.discount.promotionCodeId },
+          ],
+        }
+      : {}),
+    custom_text: {
+      submit: { message: checkoutSubmitMessage(input.baseUrl) },
+      ...(shippingNote ? { shipping_address: { message: shippingNote } } : {}),
+    },
     expires_at: now + STRIPE_MIN_SESSION_MINUTES * 60,
     success_url: `${input.baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${input.baseUrl}/checkout/cancel?session_id={CHECKOUT_SESSION_ID}`,
     metadata: {
-      holdIds: input.holdIds.join(","),
-      stage: input.stage,
-      ...(input.customer ? { customerId: String(input.customer.id) } : {}),
+      [SESSION_METADATA.holdIds]: input.holdIds.join(","),
+      [SESSION_METADATA.stage]: input.stage,
+      ...(input.customer ? { [SESSION_METADATA.customerId]: String(input.customer.id) } : {}),
+      ...(input.discount?.couponId
+        ? { [SESSION_METADATA.discountCodeId]: String(input.discount.id) }
+        : {}),
     },
     ...(input.customer ? { customer_email: input.customer.email } : {}),
   };

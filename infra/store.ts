@@ -1,15 +1,17 @@
-// Is production in PRELAUNCH mode?
+// Is production's checkout open to the public?
 //
-// While true, the production site is ONLY a signup page ("Join the list") plus the policy pages.
-// SST sets PRELAUNCH=true on production's web function (no other stage gets it) and src/proxy.ts
-// then redirects every other page to the home page and refuses every server action and every
-// POST except /api/join and the Stripe webhook. Nothing else is reachable, whatever the URL.
+// While false, the production site is "store closed": products, prices, the cart and policies are
+// visible, a site-wide "opening soon" banner is shown, and checkout is refused for everyone EXCEPT
+// signed-in admins (so the owner can make one real purchase and refund it before launch). It sets
+// STORE_CLOSED=true on production's web function only; staging is never closed.
 //
-// THIS FILE EXISTS ONLY ON THE PRELAUNCH BRANCH, cut from `main`. When the real store launches,
-// the merge from `development` must keep development's full store and remove this mode (or set
-// this constant to false). See docs/DEPLOYMENT.md, "Prelaunch mode".
-export const productionPrelaunch = true;
+// This is separate from `productionUsesTestKeys` (infra/payments.ts), which only chooses test or
+// live Stripe/Shippo keys. Production on test keys is always closed regardless of this constant.
+//
+// FLIP THIS TO true to open the store to the public, then redeploy production
+// (docs/DEPLOYMENT.md, "Going live on production").
+export const productionCheckoutOpen = false;
 
-/** Environment variables for the web function: only production, while prelaunch, sets one. */
-export const prelaunchEnvironment: Record<string, string> =
-  $app.stage === "production" && productionPrelaunch ? { PRELAUNCH: "true" } : {};
+/** Environment variables for the web function: only a closed production store sets one. */
+export const storeEnvironment: Record<string, string> =
+  $app.stage === "production" && !productionCheckoutOpen ? { STORE_CLOSED: "true" } : {};

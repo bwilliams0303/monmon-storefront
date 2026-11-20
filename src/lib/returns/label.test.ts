@@ -1,6 +1,6 @@
 import { eq, like } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orders, packagePresets, returnLabels, type Db } from "@/lib/db";
 import type { ShippoClient } from "@/lib/shipping/shippo";
 import { emailReturnLabel, finishReturnLabel, listReturnLabels, resendReturnLabelEmail } from "./label";
@@ -47,7 +47,7 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
     return order;
   }
 
-  function fakeShippo(options: { failRates?: number; pending?: boolean } = {}) {
+  function fakeShippo(options: { failRates?: number; pending?: boolean; labelUrl?: string; trackingUrl?: string } = {}) {
     let failRates = options.failRates ?? 0;
     const getRates = vi.fn(async (input: { isReturn?: boolean }) => {
       void input;
@@ -66,8 +66,8 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
         transactionId: `tx_${run}_${++counter}`,
         status: options.pending ? ("PENDING" as const) : ("SUCCESS" as const),
         trackingNumber: options.pending ? null : "9201TRACK",
-        trackingUrl: options.pending ? null : "https://track.example/9201TRACK",
-        labelUrl: options.pending ? null : "https://shippo.example/label.pdf",
+        trackingUrl: options.pending ? null : (options.trackingUrl ?? "https://tools.usps.com/go/TrackConfirmAction?tLabels=9201TRACK"),
+        labelUrl: options.pending ? null : (options.labelUrl ?? "https://deliver.goshippo.com/label.pdf"),
         messages: [],
         rateId,
       };
@@ -76,8 +76,8 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
       transactionId,
       status: "SUCCESS" as const,
       trackingNumber: "9201TRACK",
-      trackingUrl: "https://track.example/9201TRACK",
-      labelUrl: "https://shippo.example/label.pdf",
+      trackingUrl: "https://tools.usps.com/go/TrackConfirmAction?tLabels=9201TRACK",
+      labelUrl: "https://deliver.goshippo.com/label.pdf",
       messages: [],
       rateId: "rate_usps",
     }));
@@ -105,7 +105,7 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
       service: "Ground Advantage",
       costCents: 657,
       trackingNumber: "9201TRACK",
-      labelUrl: "https://shippo.example/label.pdf",
+      labelUrl: "https://deliver.goshippo.com/label.pdf",
       adminEmail: "admin@example.com",
       claimedAt: null,
     });
@@ -114,12 +114,24 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
     const message = sendEmail.mock.calls[0][0] as { to: string; subject: string; text: string };
     expect(message.to).toBe("buyer@example.com");
     expect(message.subject).toMatch(/prepaid return label/);
-    expect(message.text).toContain("https://shippo.example/label.pdf");
+    expect(message.text).toContain("https://deliver.goshippo.com/label.pdf");
     expect(message.text).toContain("9201TRACK");
     expect(message.text).not.toMatch(/reply to this email/i);
   });
 
-  it("buys one label and sends one email when the same button is clicked twice", async () => {
+  it("sends a label for any approved return: the order's reason does not matter", async () => {
+    // Label purchase never looks at why the customer is returning; the admin pressing the button is the approval.
+    const order = await makeOrder();
+    const { shippo, getRates } = fakeShippo();
+    const sendEmail = vi.fn(async (message: unknown) => void message);
+    const result = await emailReturnLabel({ orderId: order.id, requestId: crypto.randomUUID() }, "admin@example.com", { db, shippo, sendEmail });
+    expect(result).toMatchObject({ ok: true });
+    expect(getRates.mock.calls[0][0]).toMatchObject({ isReturn: true });
+    const message = sendEmail.mock.calls[0][0] as { text: string };
+    expect(message.text).toMatch(/store credit/);
+  });
+
+  it("buys one label and sends one email when the same button is clicked twice", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const order = await makeOrder();
     const { shippo, buyLabel } = fakeShippo();
     const sendEmail = vi.fn(async (message: unknown) => void message);
@@ -171,6 +183,38 @@ describe.skipIf(!databaseUrl)("prepaid return labels (integration)", () => {
     expect(slow.buyLabel).toHaveBeenCalledTimes(1);
     expect(slow.getTransaction).toHaveBeenCalledTimes(1);
     expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves no tracking link that is off the carrier allow-list, but still emails the label", async () => {
+    const order = await makeOrder();
+    const { shippo } = fakeShippo({ trackingUrl: "https://evil.example/track" });
+    const sendEmail = vi.fn(async (message: unknown) => void message);
+
+    const result = await emailReturnLabel({ orderId: order.id, requestId: crypto.randomUUID() }, "a@example.com", { db, shippo, sendEmail });
+
+    expect(result).toMatchObject({ ok: true });
+    const [label] = await listReturnLabels(db, order.id);
+    expect(label).toMatchObject({ trackingUrl: null, labelUrl: "https://deliver.goshippo.com/label.pdf" });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails and does not save or email a label link that is not on a Shippo host", async () => {
+    const order = await makeOrder();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { shippo, buyLabel } = fakeShippo({ labelUrl: "https://evil.example/label.pdf" });
+    const sendEmail = vi.fn(async (message: unknown) => void message);
+
+    const result = await emailReturnLabel({ orderId: order.id, requestId: crypto.randomUUID() }, "a@example.com", { db, shippo, sendEmail });
+
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("not on a Shippo address") });
+    const [label] = await listReturnLabels(db, order.id);
+    expect(label).toMatchObject({ labelUrl: null, claimedAt: null, emailSentAt: null });
+    expect(label.shippoTransactionId).toMatch(/^tx_/);
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(buyLabel).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(logged.mock.calls[0][0]))).toMatchObject({ level: "error" });
+    logged.mockRestore();
   });
 
   it("refuses an order that has not shipped or has no complete address", async () => {

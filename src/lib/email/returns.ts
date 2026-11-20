@@ -13,11 +13,11 @@ import {
   paragraph,
   type Section,
 } from "./layout";
-import { orderNumber, orderViewUrl } from "./templates";
+import { needHelpSection, orderNumber, orderViewUrl } from "./templates";
 
 // Emails for returns and store credit. They use the shared look from layout.ts; the wording is here
-// so it is easy to review in one place. The shell adds the shared footer (no replies, link to the
-// returns policy), so these emails add no contact line of their own.
+// so it is easy to review in one place. Each one ends with the "Need help?" Contact Us button
+// (topic returns), and the shell's footer also points to the contact form.
 
 type OrderRef = Pick<Order, "id" | "email" | "viewToken">;
 
@@ -44,7 +44,7 @@ export function storeCreditEmail(input: {
     paragraph(intro),
     callout("Your store credit code", code, `Worth ${amount}. It never expires.`),
     labelled("How to use it", [
-      "At checkout, type the code into the promotion code box and choose Apply.",
+      "Enter it in the Discount code box in your cart, then check out.",
       "A code works for one checkout, and one code can be used per checkout.",
       "If your order costs less than the code is worth, we will email you a new code for the rest.",
     ]),
@@ -52,6 +52,7 @@ export function storeCreditEmail(input: {
       "Please keep this email safe and treat the code like cash: anyone who has it can spend it, and we can't replace a code that was lost or shared.",
     ),
     button("Start shopping", absoluteUrl("/collections/all"), "secondary"),
+    needHelpSection(order, "returns"),
   ];
   const body = emailShell({ title: subject, preheader: `${amount} of store credit, ready to use.`, sections });
   return { to: order.email, subject, ...body };
@@ -76,12 +77,13 @@ export function refundEmail(input: {
       `Refunds usually show up within ${BUSINESS_FACTS.refundProcessingDays}, though your bank can take a few more days.`,
     ),
     button("View your order", orderViewUrl(order), "secondary"),
+    needHelpSection(order, "returns"),
   ];
   const body = emailShell({ title: subject, preheader: `${amount} is on its way back to your card.`, sections });
   return { to: order.email, subject, ...body };
 }
 
-/** Sent with a prepaid return label when the mistake was ours. */
+/** Sent with a prepaid return label once the owner has approved a return, whatever the reason. */
 export function returnLabelEmail(input: {
   order: OrderRef;
   labelUrl: string;
@@ -95,18 +97,23 @@ export function returnLabelEmail(input: {
   const sections: Section[] = [
     heading("Your prepaid return label"),
     paragraph(
-      `We are sorry about the problem with order ${number}. Here is a prepaid label to send the item back. It costs you nothing.`,
+      `We have approved your return for order ${number}. Here is a prepaid label to send your items back. The label is prepaid, so you pay nothing.`,
     ),
     button("Print your return label", labelUrl),
     labelled("How to send it back", [
-      "1. Print the label and stick it on the outside of the package. Cover any old labels.",
-      "2. Put the item in the package with its tags still attached.",
-      `3. Drop it off with ${carrier ?? "the carrier"}.`,
-      "Once we have it, we will send your replacement or refund your card, whichever you picked.",
+      "1. Pack the items in a box or a sturdy mailer, with the tags still attached.",
+      "2. Print the label and stick it on the outside of the package. Cover any old labels or barcodes.",
+      `3. Drop the package off with ${carrier ?? "the carrier"}. You can leave it at a drop-off point or hand it to them, and you don't need to pay or fill in anything.`,
+    ]),
+    labelled("What happens next", [
+      "Once we receive your items, we will finish your return.",
+      "Wrong size or changed your mind: you get store credit by email.",
+      "Damaged, defective or wrong item: we refund your original card.",
     ]),
     trackingNumber ? callout("Return tracking number", trackingNumber, carrier ?? undefined) : EMPTY_SECTION,
     button("Track the return", trackingUrl, "secondary"),
+    needHelpSection(order, "returns"),
   ];
-  const body = emailShell({ title: subject, preheader: "Print this label and send the item back for free.", sections });
+  const body = emailShell({ title: subject, preheader: "Print this label and send your return back for free.", sections });
   return { to: order.email, subject, ...body };
 }

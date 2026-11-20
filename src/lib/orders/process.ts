@@ -45,12 +45,12 @@ export async function processCheckoutSession(
 
   const result = await createOrder(buildOrderDraft(session, lineItems.data), deps.db);
   await recordOrderDiscount(deps.db, result.orderId, session);
-  // Never throws. The webhook passes the full Stripe client (typed narrowly as OrdersStripe), which
-  // has the coupon and promotion code calls; tests pass `creditStripe`.
+  // Never throws. OrdersStripe already includes the coupon and promotion code calls; tests pass
+  // `creditStripe` to fake just those.
   await issueLeftoverCredit(
     {
       db: deps.db,
-      stripe: deps.creditStripe ?? (deps.stripe as unknown as OneTimeStripe),
+      stripe: deps.creditStripe ?? deps.stripe,
       sendEmail: deps.sendEmail,
     },
     result.orderId,

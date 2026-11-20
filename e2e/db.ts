@@ -146,3 +146,56 @@ export async function customerIdByEmail(email: string): Promise<number | null> {
   const rows = await query<{ id: number }>("select id from customers where lower(email) = lower($1)", [email]);
   return rows[0]?.id ?? null;
 }
+
+/**
+ * A discount code row straight in the DB, as the admin or the order emails would make one. The
+ * Stripe promotion code id is fake: the cart's Apply button only reads our table (Stripe is only
+ * called when a checkout starts). Returns the row id.
+ */
+export async function insertTestDiscountCode(input: {
+  code: string;
+  kind: "promo" | "thank_you" | "store_credit";
+  percentOff?: number;
+  amountOffCents?: number;
+}): Promise<number> {
+  const rows = await query<{ id: number }>(
+    `insert into discount_codes (code, kind, stripe_promotion_code_id, stripe_coupon_id, percent_off, amount_off_cents, active)
+     values ($1, $2::discount_kind, $3, $4, $5, $6, true) returning id`,
+    [
+      input.code,
+      input.kind,
+      `promo_e2e_${input.code}`,
+      `coupon_e2e_${input.code}`,
+      input.percentOff ?? null,
+      input.amountOffCents ?? null,
+    ],
+  );
+  return rows[0].id;
+}
+
+/** Removes codes made by `insertTestDiscountCode`; orders that used them go first (see `deleteTestOrder`). */
+export async function deleteTestDiscountCode(codeId: number): Promise<void> {
+  await query("delete from discount_codes where id = $1", [codeId]);
+}
+
+/** Marks a test order as having used a discount code. */
+export async function setOrderDiscountCode(orderId: number, codeId: number): Promise<void> {
+  await query("update orders set discount_code_id = $2 where id = $1", [orderId, codeId]);
+}
+
+/** Adds `n` visible Instagram posts (ig_media_id "e2e-home-N"; the photo is a file already in /public/photos). */
+export async function insertTestSocialPosts(n: number): Promise<void> {
+  for (let i = 1; i <= n; i++) {
+    await query(
+      `insert into social_posts (ig_media_id, permalink, media_type, url_400, url_800, width, height, posted_at)
+       values ($1, $2, 'IMAGE', '/photos/story-1-800.webp', '/photos/story-1-800.webp', 800, 800, now() - ($3 || ' hours')::interval)
+       on conflict (ig_media_id) do nothing`,
+      [`e2e-home-${i}`, `https://www.instagram.com/p/e2e${i}/`, String(i)],
+    );
+  }
+}
+
+/** Removes the posts made by `insertTestSocialPosts`. */
+export async function deleteTestSocialPosts(): Promise<void> {
+  await query("delete from social_posts where ig_media_id like 'e2e-home-%'");
+}

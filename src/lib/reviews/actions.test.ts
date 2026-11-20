@@ -11,7 +11,7 @@ vi.mock("@/lib/auth/config", () => ({ authConfig: () => ({ adminEmails: [] }) })
 vi.mock("@/lib/db", () => ({ getDb: () => getDb() }));
 
 const upsertCustomer = vi.fn();
-vi.mock("@/lib/auth/customer", () => ({ upsertCustomer: (...args: unknown[]) => upsertCustomer(...args) }));
+vi.mock("@/lib/auth/request-customer", () => ({ upsertRequestCustomer: (...args: unknown[]) => upsertCustomer(...args) }));
 const consumeRateLimit = vi.fn();
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
@@ -20,7 +20,7 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
 const submitReview = vi.fn();
 vi.mock("./service", () => ({ submitReview: (...args: unknown[]) => submitReview(...args) }));
 
-import { IDLE } from "@/lib/admin/catalog/parse";
+import { IDLE } from "@/lib/forms/action-state";
 import { REVIEW_SUBMIT_LIMIT } from "@/lib/rate-limit/limits";
 import { submitReviewAction } from "./actions";
 

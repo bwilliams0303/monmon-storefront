@@ -1,52 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ID_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/auth/constants";
 import { devSession } from "@/lib/auth/dev";
-import { isPrelaunchReadable, PRELAUNCH_POST_PATHS } from "@/lib/prelaunch";
+import { ORIGIN_VERIFY_HEADER, originVerified } from "@/lib/origin-lock";
+import { loadSecrets } from "@/lib/secrets/load";
 import { siteUrl } from "@/lib/site";
-import { isPrelaunch } from "@/lib/stage";
 
 /**
- * PRELAUNCH LOCKDOWN (PRELAUNCH=true, production only; see infra/store.ts). The first thing the
- * proxy does, for every request, on every path. Only the signup page, the policy pages and a few
- * files can be read, and only the signup form and the Stripe webhook can be posted to:
- *
- * - a `next-action` header is refused on ANY path: Next forwards a server action to whichever
- *   route it was posted to, so POST / with another page's action id could reach any action;
- * - GET and HEAD of anything not on the allow list is a TEMPORARY redirect home (never cached);
- * - every other method is refused, which also stops form posts to a page that carry a server
- *   action id in the body instead of the header.
- *
- * The gate lives here, not in a page or the CloudFront config, so it also covers requests that go
- * straight to the Lambda URL.
+ * Origin lock. The server's Lambda function URL is public, so a request that skipped CloudFront
+ * (and with it the staging password and the trusted client IP) is refused: CloudFront adds a secret
+ * header to every request (infra/edge.ts) and this checks it. No ORIGIN_VERIFY_SECRET (next dev,
+ * CI, e2e) means no check. A deployed stage (APP_STAGE staging or production) without the secret
+ * refuses everything rather than silently running unlocked.
  */
-function prelaunchGate(request: NextRequest): NextResponse {
-  const { pathname } = request.nextUrl;
-  const deny = (status: number, body: string) =>
-    new NextResponse(body, { status, headers: { "Cache-Control": "no-store" } });
+const DEPLOYED_STAGES = new Set(["staging", "production"]);
 
-  if (request.headers.has("next-action")) return deny(403, "Forbidden");
-
-  if (request.method === "POST") {
-    return PRELAUNCH_POST_PATHS.has(pathname) ? NextResponse.next() : deny(403, "Forbidden");
-  }
-  if (request.method !== "GET" && request.method !== "HEAD") return deny(403, "Forbidden");
-
-  if (isPrelaunchReadable(pathname, process.env.NODE_ENV === "development")) return NextResponse.next();
-
-  // 307, never 301/308: browsers keep a permanent redirect, and this one must end at launch.
-  const response = NextResponse.redirect(new URL("/", siteUrl()), 307);
-  response.headers.set("Cache-Control", "no-store");
-  return response;
-}
-
-/** Pages that need a signed-in session (the proxy matcher is wider than these). */
-function needsSession(pathname: string): boolean {
-  return (
-    pathname === "/account" ||
-    pathname.startsWith("/account/") ||
-    pathname === "/admin" ||
-    pathname.startsWith("/admin/")
-  );
+function originLock(request: NextRequest): NextResponse | undefined {
+  const secret = process.env.ORIGIN_VERIFY_SECRET;
+  if (!secret && !DEPLOYED_STAGES.has(process.env.APP_STAGE ?? "")) return undefined;
+  if (secret && originVerified(request.headers.get(ORIGIN_VERIFY_HEADER), secret)) return undefined;
+  return new NextResponse(null, { status: 403, headers: { "Cache-Control": "no-store" } });
 }
 
 /**
@@ -58,15 +30,19 @@ function needsSession(pathname: string): boolean {
  * - no cookies: send to sign in (admin goes straight to Google)
  * - only a refresh token (the ID token cookie expired): refresh, then come back
  */
-export function proxy(request: NextRequest) {
-  if (isPrelaunch()) return prelaunchGate(request);
+export async function proxy(request: NextRequest) {
+  // Secrets come from Parameter Store on a deployed server; the origin lock needs one. A failed
+  // load throws (no request passes) and the next request tries again.
+  await loadSecrets();
+  const locked = originLock(request);
+  if (locked) return locked;
 
   const { pathname, search } = request.nextUrl;
-  if (!needsSession(pathname)) return NextResponse.next();
-  if (devSession()) return NextResponse.next();
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+  const needsSession = isAdmin || pathname === "/account" || pathname.startsWith("/account/");
+  if (!needsSession || devSession(request.cookies)) return NextResponse.next();
 
   const returnTo = `${pathname}${search}`;
-  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
 
   if (request.cookies.has(ID_TOKEN_COOKIE)) return NextResponse.next();
 
@@ -80,8 +56,9 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-// Every request except Next's static files and the favicon. Prelaunch mode (above) must see every
-// path; outside prelaunch, proxy() lets everything but /account and /admin straight through.
+// Every request that reaches the server, so the origin lock covers all of it. Only /account and
+// /admin then need a session (checked in the function). Static files never reach the server: they
+// are served from S3 by CloudFront.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon\\.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

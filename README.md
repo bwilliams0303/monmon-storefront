@@ -1,6 +1,6 @@
 # MonMonWeb
 
-Custom online storefront for a clothing business, replacing Shopify.
+Custom online storefront for a clothing business, built from scratch.
 
 ## Stack
 
@@ -14,7 +14,7 @@ This Next.js version has breaking changes from older ones. Read the guides in `n
 
 ## Prerequisites
 
-- Node 24
+- Node 24 (pinned in `.nvmrc`: run `nvm use` in the repo folder). On an Apple-silicon Mac, use an arm64 build; Intel builds need Rosetta.
 - Docker (for local Postgres, the Neon WebSocket proxy and the S3 emulator)
 - Optional: the [Stripe CLI](https://docs.stripe.com/stripe-cli), only to test webhooks
 
@@ -130,7 +130,7 @@ src/app/            routes: storefront, /cart, /checkout, /account, /admin, /aut
 src/components/     shared UI (storefront, admin, reviews)
 src/lib/            server logic by domain: catalog, cart, checkout, orders, auth, admin, images,
                     reviews, shipping, email, db (schema + client), env, stripe
-src/proxy.ts        optimistic redirect for /account and /admin (real checks are in src/lib/auth/dal.ts)
+src/proxy.ts        origin lock (403 unless the request came through CloudFront) and optimistic redirect for /account and /admin (real checks are in src/lib/auth/dal.ts)
 drizzle/            generated SQL migrations
 scripts/            migrate and seed scripts
 infra/, sst.config.ts   SST (AWS) infrastructure
@@ -140,10 +140,10 @@ docs/               PLAN.md (roadmap), STATUS.md (status, decisions, deploy prer
 
 ## Branches and environments
 
-`feature/*` -> PR -> `development` (local testing, Stripe "Development" sandbox) -> `staging` (deployed SST stage `staging`, Stripe "Staging" sandbox) -> `main` (deployed stage `production`, Stripe live mode). Pushing to `staging` deploys staging automatically; production deploys only from a manual "Run workflow" of the Deploy action on `main`. SST sets `APP_STAGE` on deploy; live Stripe/Shippo keys are accepted only when it is `production`. Details and the one-time AWS/GitHub setup: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+`feature/*` -> PR -> `development` (local testing) -> `staging` (deployed SST stage `staging`) -> `main` (deployed stage `production`). Development and staging share one Stripe sandbox, "Mon Mon LLC sandbox"; production uses it too during prelaunch and switches to live mode at launch. Pushing to `staging` deploys staging automatically; production deploys only from a manual "Run workflow" of the Deploy action on `main`. SST sets `APP_STAGE` on deploy; live Stripe/Shippo keys are accepted only when it is `production`. Details and the one-time AWS/GitHub setup: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 For local webhooks, run `npm run stripe:listen` (needs the Stripe CLI) and put the printed `whsec_...` into `STRIPE_WEBHOOK_SECRET` in `.env.local`.
 
 ## Deploying
 
-Nothing is deployed yet. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deploy workflow and setup. See [docs/STATUS.md](docs/STATUS.md) ("Needed from the human before a deploy") and [docs/PLAN.md](docs/PLAN.md) for prerequisites, placeholders to replace and open decisions.
+Staging (`https://staging.wearmonmon.com`, password-protected) runs the full store. Production (`https://wearmonmon.com`) is a prelaunch signup page until launch. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deploy workflow and setup. See [docs/STATUS.md](docs/STATUS.md) ("Needed from the human before a deploy") and [docs/PLAN.md](docs/PLAN.md) for prerequisites, placeholders to replace and open decisions.

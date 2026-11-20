@@ -1,6 +1,9 @@
+import { SHIP_FROM } from "@/lib/shipping/config";
 import { describe, expect, it } from "vitest";
 import type { Order } from "@/lib/db/schema";
+import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import { buildEmailPreviews } from "./preview";
+import { refundEmail, returnLabelEmail, storeCreditEmail } from "./returns";
 import {
   orderApologyEmail,
   orderCanceledEmail,
@@ -50,6 +53,7 @@ const items: EmailItem[] = [
     sku: "T-1",
     unitPriceCents: 2500,
     quantity: 2,
+    discountApplies: true,
     image: { url: "https://cdn.example.com/products/1/a-400.webp", alt: 'Tee "front"' },
   },
   {
@@ -61,6 +65,7 @@ const items: EmailItem[] = [
     sku: "S-1",
     unitPriceCents: 1000,
     quantity: 1,
+    discountApplies: true,
     image: null,
   },
 ];
@@ -150,7 +155,7 @@ describe("order confirmation email", () => {
     expect(member.html).not.toContain("View your order below");
     expect(email.text.indexOf("Changed your mind?")).toBeLessThan(email.text.indexOf("View your order:"));
     for (const body of [email, member]) {
-      expect(body.html.match(/<a /g)).toHaveLength(4); // logo, View button, site footer, returns policy
+      expect(body.html.match(/<a /g)).toHaveLength(6); // logo, View button, Contact Us button, site footer, footer contact form, privacy policy
       expect(body.text).not.toMatch(/cancel[^\n]*https?:/i);
     }
   });
@@ -179,6 +184,26 @@ describe("order confirmation email", () => {
       thankYouCode: { code: "THANKSAAAAAAAA", percentOff: null, amountOffCents: 500, activatesAt: null, expiresAt: null },
     });
     expect(dollars.text).toContain("$5.00 off your next order");
+  });
+
+  it("keeps the email transactional: the thank-you code comes after the order details", () => {
+    const withCode = orderConfirmationEmail({
+      order: baseOrder,
+      items,
+      thankYouCode: { code: "THANKSAAAAAAAA", percentOff: 10, amountOffCents: null, activatesAt: null, expiresAt: null },
+    });
+    const code = withCode.text.indexOf("THANKSAAAAAAAA");
+    expect(code).toBeGreaterThan(withCode.text.indexOf("What happens next"));
+    expect(code).toBeGreaterThan(withCode.text.indexOf("View your order:"));
+    expect(code).toBeGreaterThan(withCode.text.indexOf("Total"));
+  });
+
+  it("names the business and links the privacy policy in the footer, with no unsubscribe link", () => {
+    for (const body of [email.html, email.text]) {
+      expect(body).toContain(BUSINESS_FACTS.legalName);
+      expect(body).toContain("/policies/privacy");
+      expect(body.toLowerCase()).not.toContain("unsubscribe");
+    }
   });
 
   it("has no code block without a code", () => {
@@ -318,13 +343,41 @@ describe("every email", () => {
     passwordResetCodeEmail({ to: "a@example.com", code: "01234567", expiresInMinutes: 15 }),
   ];
 
-  it("says replies are not read and links to the returns policy, in both formats", () => {
+  it("says replies are not read and links to the contact form, in both formats", () => {
     for (const email of all) {
-      expect(email.html).toContain("This address doesn&#39;t accept replies. Questions about an order or a return?");
+      expect(email.html).toContain("This address doesn&#39;t accept replies. Need help? Use our contact form:");
       expect(email.text).toContain(
-        "This address doesn't accept replies. Questions about an order or a return? See our returns policy: http://localhost:3000/policies/returns",
+        "This address doesn't accept replies. Need help? Use our contact form: http://localhost:3000/contact",
       );
-      expect(email.html).toContain('href="http://localhost:3000/policies/returns"');
+      expect(email.html).toContain('href="http://localhost:3000/contact"');
+    }
+  });
+
+  it("never contains a mailto link or a support address", () => {
+    const withReturns = [
+      ...all,
+      storeCreditEmail({ order: baseOrder, amountCents: 1000, code: "CREDIT1", source: "return" }),
+      refundEmail({ order: baseOrder, amountCents: 1000, includesShipping: false }),
+      returnLabelEmail({
+        order: baseOrder,
+        labelUrl: "https://example.com/label.pdf",
+        trackingNumber: "123",
+        trackingUrl: "https://example.com/t",
+        carrier: "USPS",
+      }),
+    ];
+    for (const email of withReturns) {
+      expect(email.html).not.toMatch(/mailto:/i);
+      expect(email.text).not.toMatch(/mailto:/i);
+      expect(`${email.html}\n${email.text}`).not.toMatch(/[\w.-]+@(?!example\.com)[\w-]+\.[a-z]{2,}/i);
+    }
+  });
+
+  it("tells the customer to use the Discount code box in the cart, not a promotion code box", () => {
+    for (const source of ["return", "leftover"] as const) {
+      const email = storeCreditEmail({ order: baseOrder, amountCents: 1000, code: "CREDIT1", source });
+      expect(email.text).toContain("Enter it in the Discount code box in your cart, then check out.");
+      expect(email.text).not.toMatch(/promotion code/i);
     }
   });
 
@@ -332,3 +385,70 @@ describe("every email", () => {
     for (const email of all) expect(email.text).not.toMatch(/reply to this|just reply|simply reply/i);
   });
 });
+
+describe("return label email", () => {
+  const message = returnLabelEmail({
+    order: baseOrder,
+    labelUrl: "https://example.com/l.pdf",
+    trackingNumber: "9201TRACK",
+    trackingUrl: null,
+    carrier: "USPS",
+  });
+
+  it("says the label is prepaid for any approved return, not only our mistakes", () => {
+    expect(message.text).toMatch(/prepaid, so you pay nothing/);
+    expect(message.text).not.toMatch(/sorry about the problem|our mistake|only for/i);
+  });
+
+  it("explains packing, drop-off and what happens once we receive the items", () => {
+    expect(message.text).toMatch(/Pack the items/);
+    expect(message.text).toMatch(/Drop the package off with USPS/);
+    expect(message.text).toMatch(/Wrong size or changed your mind: you get store credit/);
+    expect(message.text).toMatch(/Damaged, defective or wrong item: we refund your original card/);
+  });
+
+  it("keeps the Contact Us footer and never shows a street address", () => {
+    expect(message.text).toContain("/contact?");
+    expect(message.text).not.toContain(SHIP_FROM.street1);
+    expect(message.html).not.toContain(SHIP_FROM.street1);
+  });
+});
+
+describe("Need help? Contact Us button", () => {
+  const url = "http://localhost:3000/contact?order=MM-42";
+  const orderEmails = [
+    ["confirmation", orderConfirmationEmail({ order: baseOrder, items })],
+    ["shipped", orderShippedEmail({ order: shippedOrder, items })],
+    ["canceled", orderCanceledEmail({ order: baseOrder, items })],
+    ["apology", orderApologyEmail({ order: baseOrder, items })],
+  ] as const;
+
+  it.each(orderEmails)("is in the %s email with the order number filled in", (_name, email) => {
+    expect(email.html).toContain("Need help?");
+    expect(email.html).toContain(`href="${url}"`);
+    expect(email.html).toContain(">Contact Us</a>");
+    expect(email.text).toContain(`Need help? Contact us: ${url}`);
+  });
+
+  it("is in the returns, refund and store credit emails, with the returns topic", () => {
+    const returnsUrl = "http://localhost:3000/contact?topic=returns&order=MM-42";
+    for (const email of [
+      storeCreditEmail({ order: baseOrder, amountCents: 1000, code: "CREDIT1", source: "return" }),
+      refundEmail({ order: baseOrder, amountCents: 1000, includesShipping: true }),
+      returnLabelEmail({ order: baseOrder, labelUrl: "https://example.com/l.pdf", trackingNumber: null, trackingUrl: null, carrier: null }),
+    ]) {
+      expect(email.html).toContain(`href="${escapeAmp(returnsUrl)}"`);
+      expect(email.html).toContain(">Contact Us</a>");
+      expect(email.text).toContain(`Need help? Contact us: ${returnsUrl}`);
+    }
+  });
+
+  it("is left out of the password reset email", () => {
+    const email = passwordResetCodeEmail({ to: "a@example.com", code: "01234567", expiresInMinutes: 15 });
+    expect(email.html).not.toContain(">Contact Us</a>");
+  });
+});
+
+function escapeAmp(value: string): string {
+  return value.replaceAll("&", "&amp;");
+}

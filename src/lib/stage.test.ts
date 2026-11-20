@@ -1,56 +1,44 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { isBrowseOnly, isIndexable, isPrelaunch } from "./stage";
+import { describe, expect, it } from "vitest";
+import { isIndexable, isStoreClosed } from "./stage";
 
-afterEach(() => vi.unstubAllEnvs());
-
-describe("isPrelaunch", () => {
-  it("is on only for the exact value true", () => {
-    expect(isPrelaunch({ PRELAUNCH: "true" })).toBe(true);
-    for (const value of ["TRUE", "1", "false", "", "yes"]) {
-      expect(isPrelaunch({ PRELAUNCH: value }), value).toBe(false);
+describe("isStoreClosed", () => {
+  it("is open in production and development unless STORE_CLOSED or PAYMENTS_TEST_MODE is true", () => {
+    for (const APP_STAGE of ["production", "development"]) {
+      expect(isStoreClosed({ APP_STAGE })).toBe(false);
+      expect(isStoreClosed({ APP_STAGE, STORE_CLOSED: "false", PAYMENTS_TEST_MODE: "false" })).toBe(false);
+      expect(isStoreClosed({ APP_STAGE, STORE_CLOSED: "true" })).toBe(true);
+      expect(isStoreClosed({ APP_STAGE, PAYMENTS_TEST_MODE: "true" })).toBe(true);
+      expect(isStoreClosed({ APP_STAGE, STORE_CLOSED: "true", PAYMENTS_TEST_MODE: "true" })).toBe(true);
     }
-    expect(isPrelaunch({})).toBe(false);
   });
 
-  it("does not depend on the stage", () => {
-    expect(isPrelaunch({ APP_STAGE: "production", PRELAUNCH: "true" })).toBe(true);
-    expect(isPrelaunch({ APP_STAGE: "production" })).toBe(false);
-  });
-
-  it("reads process.env by default", () => {
-    vi.stubEnv("PRELAUNCH", "true");
-    expect(isPrelaunch()).toBe(true);
-    vi.stubEnv("PRELAUNCH", "");
-    expect(isPrelaunch()).toBe(false);
-  });
-});
-
-describe("isBrowseOnly", () => {
-  it("is on in production only while PAYMENTS_TEST_MODE is true", () => {
-    expect(isBrowseOnly({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true" })).toBe(true);
-    expect(isBrowseOnly({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "false" })).toBe(false);
-    expect(isBrowseOnly({ APP_STAGE: "production" })).toBe(false);
+  it("keeps production closed on sandbox keys even when the store is marked open", () => {
+    expect(isStoreClosed({ APP_STAGE: "production", STORE_CLOSED: "false", PAYMENTS_TEST_MODE: "true" })).toBe(true);
   });
 
   it("never applies to staging", () => {
-    expect(isBrowseOnly({ APP_STAGE: "staging", PAYMENTS_TEST_MODE: "true" })).toBe(false);
-    expect(isBrowseOnly({ APP_STAGE: "staging" })).toBe(false);
+    expect(isStoreClosed({ APP_STAGE: "staging" })).toBe(false);
+    expect(isStoreClosed({ APP_STAGE: "staging", STORE_CLOSED: "true" })).toBe(false);
+    expect(isStoreClosed({ APP_STAGE: "staging", PAYMENTS_TEST_MODE: "true" })).toBe(false);
+    expect(isStoreClosed({ APP_STAGE: "staging", STORE_CLOSED: "true", PAYMENTS_TEST_MODE: "true" })).toBe(false);
   });
 
-  it("applies in development only when PAYMENTS_TEST_MODE is true (a local preview)", () => {
-    expect(isBrowseOnly({ APP_STAGE: "development", PAYMENTS_TEST_MODE: "true" })).toBe(true);
-    expect(isBrowseOnly({ APP_STAGE: "development" })).toBe(false);
-    expect(isBrowseOnly({})).toBe(false);
-    expect(isBrowseOnly({ PAYMENTS_TEST_MODE: "true" })).toBe(true);
+  it("treats an unset stage as development, so a laptop can preview the closed store", () => {
+    expect(isStoreClosed({})).toBe(false);
+    expect(isStoreClosed({ STORE_CLOSED: "true" })).toBe(true);
+    expect(isStoreClosed({ PAYMENTS_TEST_MODE: "true" })).toBe(true);
   });
 
   it("only treats the exact value true as on", () => {
-    expect(isBrowseOnly({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "TRUE" })).toBe(false);
-    expect(isBrowseOnly({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "1" })).toBe(false);
+    for (const value of ["TRUE", "1", "yes", ""]) {
+      expect(isStoreClosed({ APP_STAGE: "production", STORE_CLOSED: value })).toBe(false);
+      expect(isStoreClosed({ APP_STAGE: "production", PAYMENTS_TEST_MODE: value })).toBe(false);
+    }
   });
 
   it("fails closed on an unrecognised stage", () => {
-    expect(isBrowseOnly({ APP_STAGE: "prod" })).toBe(true);
+    expect(isStoreClosed({ APP_STAGE: "prod" })).toBe(true);
+    expect(isStoreClosed({ APP_STAGE: "prod", STORE_CLOSED: "false" })).toBe(true);
   });
 });
 

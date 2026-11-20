@@ -2,9 +2,15 @@ import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { createTestDb, databaseUrl, images, productCollections, tag, type TestTx } from "@/lib/catalog/test-db";
 import { collections, orderItems, orders, type Db } from "@/lib/db";
-import { addProductToCollection, createCollection, moveProductInCollection } from "./collections";
+import {
+  addProductToCollection,
+  createCollection,
+  deleteCollection,
+  moveProductInCollection,
+  updateCollection,
+} from "./collections";
 import { colorToVariantId, moveImage, updateImageDetails } from "./images";
-import { productSchema, variantSchema } from "./parse";
+import { collectionSchema, productSchema, variantSchema } from "./parse";
 import { createProduct, deleteProduct, getProductForAdmin, listProducts, updateProduct } from "./products";
 import { addVariant, setVariantActive, updateVariant } from "./variants";
 
@@ -190,6 +196,61 @@ describe.skipIf(!databaseUrl)("admin catalog (database)", () => {
       });
     });
 
+    it("saves, shows and clears an original price (a sale)", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const { id } = await newProduct(db);
+        await addVariant(db, id, variantInput({ price: "91.80", compareAt: "108.00" }));
+        const [v] = (await getProductForAdmin(db, id))!.variants;
+        expect(v).toMatchObject({ priceCents: 9180, compareAtCents: 10800 });
+
+        await updateVariant(db, v.id, { ...variantInput({ price: "91.80", compareAt: "" }), sku: v.sku });
+        expect((await getProductForAdmin(db, id))!.variants[0].compareAtCents).toBeNull();
+      });
+    });
+
+    it("refuses an original price that is not higher than the price, with a plain error", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const { id } = await newProduct(db);
+        const bad = { ...variantInput(), compareAt: 2800 }; // price is 2800 too
+
+        const added = await addVariant(db, id, bad);
+        expect(added).toMatchObject({
+          status: "error",
+          fieldErrors: { compareAt: "The original price must be higher than the price." },
+        });
+        expect((await getProductForAdmin(db, id))!.variants).toHaveLength(0);
+
+        await addVariant(db, id, variantInput());
+        const [v] = (await getProductForAdmin(db, id))!.variants;
+        const updated = await updateVariant(db, v.id, { ...bad, sku: v.sku });
+        expect(updated.status).toBe("error");
+        expect((await getProductForAdmin(db, id))!.variants[0].compareAtCents).toBeNull();
+      });
+    });
+
+    it("the database itself refuses an original price that is not higher than the price", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const { id } = await newProduct(db);
+        await addVariant(db, id, variantInput());
+        const [v] = (await getProductForAdmin(db, id))!.variants;
+        const { variants } = await import("@/lib/db");
+        for (const compareAt of [2800, 2000]) {
+          const error = await tx
+            .transaction(async (savepoint) => {
+              await savepoint.update(variants).set({ compareAtCents: compareAt }).where(eq(variants.id, v.id));
+            })
+            .then(() => null, (e: unknown) => e as { cause?: { constraint?: string } });
+          expect(error?.cause?.constraint).toBe("variants_compare_at_above_price");
+        }
+        // Higher is fine, and so is none.
+        await tx.update(variants).set({ compareAtCents: 2801 }).where(eq(variants.id, v.id));
+        await tx.update(variants).set({ compareAtCents: null }).where(eq(variants.id, v.id));
+      });
+    });
+
     it("hides and restores a variant, but not the last one of a live product", async () => {
       await inRollback(async (tx) => {
         const db = asDb(tx);
@@ -313,7 +374,7 @@ describe.skipIf(!databaseUrl)("admin catalog (database)", () => {
     it("assigns products from the product form and orders them within a collection", async () => {
       await inRollback(async (tx) => {
         const db = asDb(tx);
-        const made = await createCollection(db, { name: `Hoodies ${tag()}`, slug: "", description: "" });
+        const made = await createCollection(db, { name: `Hoodies ${tag()}`, slug: "", description: "", kind: "other" });
         if (!made.ok) throw new Error("setup failed");
 
         const a = await newProduct(db, `A ${tag()}`, { collectionIds: [made.id] });
@@ -340,15 +401,204 @@ describe.skipIf(!databaseUrl)("admin catalog (database)", () => {
       });
     });
 
-    it("rejects a duplicate collection address and the reserved 'all'", async () => {
+    it("rejects a duplicate collection address, the reserved 'all' and the slugs of the cuts", async () => {
       await inRollback(async (tx) => {
         const db = asDb(tx);
         const slug = `col-${tag()}`;
         expect((await createCollection(db, { name: "One", slug, description: "" })).ok).toBe(true);
         expect((await createCollection(db, { name: "Two", slug, description: "" })).ok).toBe(false);
         expect((await createCollection(db, { name: "All", slug: "all", description: "" })).ok).toBe(false);
+        // The cuts are the fixed list in code: nobody can make a collection that takes their address.
+        expect((await createCollection(db, { name: "Men", slug: "men", description: "", kind: "other" })).ok).toBe(false);
+        expect((await createCollection(db, { name: "Dog", slug: "dog", description: "" })).ok).toBe(false);
         const rows = await tx.select().from(collections).where(eq(collections.slug, slug));
         expect(rows).toHaveLength(1);
+      });
+    });
+  });
+
+  describe("collection kinds", () => {
+    async function newCollection(tx: TestTx, kind: "print" | "cut" | "other", name = `${kind} ${tag()}`) {
+      const [row] = await tx
+        .insert(collections)
+        .values({ slug: `k-${tag()}`, name, kind })
+        .returning();
+      return row;
+    }
+    const kindsOf = async (tx: TestTx, productId: number) =>
+      (
+        await tx
+          .select({ id: productCollections.collectionId })
+          .from(productCollections)
+          .where(eq(productCollections.productId, productId))
+      )
+        .map((r) => r.id)
+        .sort((a, b) => a - b);
+
+    it("only lets the admin create prints and other groups (a print by default)", async () => {
+      expect(collectionSchema.safeParse({ name: "X", slug: "", description: "", kind: "cut" }).success).toBe(false);
+      expect(collectionSchema.safeParse({ name: "X", slug: "", description: "", kind: "bogus" }).success).toBe(false);
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const made = await createCollection(db, { name: "Spring Fern", slug: `fern-${tag()}`, description: "" });
+        if (!made.ok) throw new Error("setup failed");
+        const [row] = await tx.select().from(collections).where(eq(collections.id, made.id));
+        expect(row.kind).toBe("print");
+        const group = await createCollection(db, { name: "Sale", slug: `sale-${tag()}`, description: "", kind: "other" });
+        if (!group.ok) throw new Error("setup failed");
+        const [other] = await tx.select().from(collections).where(eq(collections.id, group.id));
+        expect(other.kind).toBe("other");
+      });
+    });
+
+    it("lets a print and a group swap kinds, but a cut never changes name, address or kind", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const print = await newCollection(tx, "print", "Fern");
+        const cut = await newCollection(tx, "cut", "Cutty");
+
+        const swapped = await updateCollection(db, print.id, {
+          name: "Fern group",
+          slug: print.slug,
+          description: "d",
+          kind: "other",
+        });
+        expect(swapped.ok).toBe(true);
+        expect((await tx.select().from(collections).where(eq(collections.id, print.id)))[0].kind).toBe("other");
+
+        const edited = await updateCollection(db, cut.id, {
+          name: "Renamed",
+          slug: "new-address",
+          description: "A new description",
+          kind: "other",
+        });
+        expect(edited.ok).toBe(true);
+        const [after] = await tx.select().from(collections).where(eq(collections.id, cut.id));
+        expect(after).toMatchObject({ name: "Cutty", slug: cut.slug, kind: "cut", description: "A new description" });
+      });
+    });
+
+    it("refuses to delete a cut, and deletes a print without touching its products", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const cut = await newCollection(tx, "cut", "Cutty");
+        const print = await newCollection(tx, "print");
+        const product = await newProduct(db);
+        await tx.insert(productCollections).values({ productId: product.id, collectionId: print.id });
+
+        const refused = await deleteCollection(db, cut.id);
+        expect(refused.status).toBe("error");
+        expect(refused.message).toContain("Cutty");
+        expect(await tx.select().from(collections).where(eq(collections.id, cut.id))).toHaveLength(1);
+
+        expect((await deleteCollection(db, print.id)).status).toBe("success");
+        expect(await tx.select().from(collections).where(eq(collections.id, print.id))).toHaveLength(0);
+        expect((await getProductForAdmin(db, product.id))?.product.id).toBe(product.id);
+        expect((await deleteCollection(db, 2_000_000_000)).status).toBe("error");
+      });
+    });
+
+    it("sets one print and one cut, replacing only those and never touching other groups", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const [p1, p2] = [await newCollection(tx, "print"), await newCollection(tx, "print")];
+        const [c1, c2] = [await newCollection(tx, "cut"), await newCollection(tx, "cut")];
+        const group = await newCollection(tx, "other");
+        const product = await newProduct(db, `T ${tag()}`, { collectionIds: [group.id], printId: p1.id, cutId: c1.id });
+        expect(await kindsOf(tx, product.id)).toEqual([group.id, p1.id, c1.id].sort((a, b) => a - b));
+
+        // Changing the selects swaps just those; the other group stays.
+        await updateProduct(db, product.id, productInput("T", { collectionIds: [group.id], printId: p2.id, cutId: c2.id }));
+        expect(await kindsOf(tx, product.id)).toEqual([group.id, p2.id, c2.id].sort((a, b) => a - b));
+
+        // Unticking the group leaves the print and cut; "None" removes the print only.
+        await updateProduct(db, product.id, productInput("T", { collectionIds: [], printId: "", cutId: "keep" }));
+        expect(await kindsOf(tx, product.id)).toEqual([c2.id]);
+
+        // A form that doesn't mention print or cut (an older caller) changes neither.
+        await updateProduct(db, product.id, productInput("T"));
+        expect(await kindsOf(tx, product.id)).toEqual([c2.id]);
+      });
+    });
+
+    it("ignores print and cut ids sent as other groups, and rejects the wrong kind in a select", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const print = await newCollection(tx, "print");
+        const cut = await newCollection(tx, "cut");
+        const group = await newCollection(tx, "other");
+        const product = await newProduct(db, `T ${tag()}`);
+
+        // The checkbox list only covers "other" groups: a stray print id there is dropped.
+        await updateProduct(db, product.id, productInput("T", { collectionIds: [print.id, group.id] }));
+        expect(await kindsOf(tx, product.id)).toEqual([group.id]);
+
+        // A cut in the Print select (or a group in the Cut select) is refused and changes nothing.
+        const wrongPrint = await updateProduct(db, product.id, productInput("T", { printId: cut.id }));
+        expect(wrongPrint.ok).toBe(false);
+        const wrongCut = await updateProduct(db, product.id, productInput("T", { cutId: group.id }));
+        expect(wrongCut.ok).toBe(false);
+        const made = await createProduct(db, productInput(`U ${tag()}`, { printId: group.id }));
+        expect(made.ok).toBe(false);
+        expect(await kindsOf(tx, product.id)).toEqual([group.id]);
+      });
+    });
+
+    it("keeps a product that is in two prints as it is until one is chosen", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const [p1, p2] = [await newCollection(tx, "print"), await newCollection(tx, "print")];
+        const product = await newProduct(db, `T ${tag()}`);
+        await tx.insert(productCollections).values([
+          { productId: product.id, collectionId: p1.id },
+          { productId: product.id, collectionId: p2.id },
+        ]);
+        const both = [p1.id, p2.id].sort((a, b) => a - b);
+
+        // Saving the form untouched ("keep") loses neither.
+        await updateProduct(db, product.id, productInput("T", { printId: "keep" }));
+        expect(await kindsOf(tx, product.id)).toEqual(both);
+        const detail = await getProductForAdmin(db, product.id);
+        expect(detail?.collections.filter((c) => c.kind === "print" && c.selected)).toHaveLength(2);
+
+        // Choosing one replaces both with it.
+        await updateProduct(db, product.id, productInput("T", { printId: p2.id }));
+        expect(await kindsOf(tx, product.id)).toEqual([p2.id]);
+      });
+    });
+
+    for (const kind of ["cut", "print"] as const) {
+      it(`refuses to add a product to a second ${kind} from the collection page`, async () => {
+        await inRollback(async (tx) => {
+          const db = asDb(tx);
+          const first = await newCollection(tx, kind, `First ${kind}`);
+          const second = await newCollection(tx, kind, `Second ${kind}`);
+          const name = `Tee ${tag()}`;
+          const product = await newProduct(db, name);
+          await tx.insert(productCollections).values({ productId: product.id, collectionId: first.id });
+
+          const result = await addProductToCollection(db, second.id, product.id);
+          expect(result.status).toBe("error");
+          expect(result.message).toBe(
+            `${name} is already in First ${kind}. A product can be in only one ${kind}, so change it on the product's page.`,
+          );
+          expect(await kindsOf(tx, product.id)).toEqual([first.id]);
+
+          // Adding it to the collection it is already in stays a harmless no-op.
+          expect((await addProductToCollection(db, first.id, product.id)).status).toBe("success");
+          expect(await kindsOf(tx, product.id)).toEqual([first.id]);
+        });
+      });
+    }
+
+    it("still lets a product join any number of other groups from the collection page", async () => {
+      await inRollback(async (tx) => {
+        const db = asDb(tx);
+        const [g1, g2] = [await newCollection(tx, "other"), await newCollection(tx, "other")];
+        const product = await newProduct(db, `Tee ${tag()}`);
+        expect((await addProductToCollection(db, g1.id, product.id)).status).toBe("success");
+        expect((await addProductToCollection(db, g2.id, product.id)).status).toBe("success");
+        expect(await kindsOf(tx, product.id)).toEqual([g1.id, g2.id].sort((a, b) => a - b));
       });
     });
   });

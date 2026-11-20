@@ -3,7 +3,7 @@ import { and, asc, eq, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { images, products, variants, type Db } from "@/lib/db";
 import { isUniqueViolation, type Executor } from "./db-utils";
-import { fail, ok, type ActionState, type variantSchema } from "./parse";
+import { COMPARE_AT_MESSAGE, fail, ok, type ActionState, type variantSchema } from "./parse";
 
 export type VariantInput = z.output<typeof variantSchema>;
 
@@ -66,6 +66,13 @@ async function duplicateCombo(
   return Boolean(row);
 }
 
+/** The same rule as the form's, for callers that skip it; the database refuses it too. */
+const badCompareAt = fail("Please fix the highlighted fields.", { compareAt: COMPARE_AT_MESSAGE });
+
+function compareAtIsBad(input: VariantInput): boolean {
+  return input.compareAt !== null && input.compareAt <= input.price;
+}
+
 const duplicateState = fail("That size and color is already listed for this product.", {
   size: "Already listed with this color.",
 });
@@ -76,6 +83,7 @@ export async function addVariant(
   input: VariantInput,
 ): Promise<ActionState> {
   if (input.stock < 0) return fail("Stock can't be negative.", { stock: "Can't be negative." });
+  if (compareAtIsBad(input)) return badCompareAt;
   const [product] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId));
   if (!product) return fail("That product no longer exists.");
   if (await duplicateCombo(db, productId, input.size, input.color)) return duplicateState;
@@ -87,6 +95,7 @@ export async function addVariant(
       size: input.size,
       color: input.color,
       priceCents: input.price,
+      compareAtCents: input.compareAt,
       stock: input.stock,
       position: input.position,
     });
@@ -104,6 +113,7 @@ export async function updateVariant(
 ): Promise<ActionState> {
   // Stock must never go below zero (the database refuses it too).
   if (input.stock < 0) return fail("Stock can't be negative.", { stock: "Can't be negative." });
+  if (compareAtIsBad(input)) return badCompareAt;
   const [current] = await db.select().from(variants).where(eq(variants.id, variantId));
   if (!current) return fail("That item no longer exists.");
   if (current.active && (await duplicateCombo(db, current.productId, input.size, input.color, variantId))) {
@@ -119,6 +129,7 @@ export async function updateVariant(
           size: input.size,
           color: input.color,
           priceCents: input.price,
+          compareAtCents: input.compareAt,
           // Untouched stock is left to whatever it is now (a sale may have happened).
           ...(input.stockWas === input.stock ? {} : { stock: input.stock }),
           position: input.position,

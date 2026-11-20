@@ -4,7 +4,7 @@
 // (see cancel.ts); these helpers only compute and word the deadline.
 // Relative imports with .ts: status.ts imports this and the schema imports status.ts, and the
 // schema is loaded by plain-Node scripts.
-import { STORE_CONFIG } from "../store-config.ts";
+import { SHOP_TIME_ZONE, STORE_CONFIG } from "../store-config.ts";
 
 const MINUTE_MS = 60 * 1000;
 
@@ -30,22 +30,21 @@ export function cancelWindowPassedText(minutes: number = STORE_CONFIG.cancelWind
   return `Cancellation is open for ${cancelWindowText(minutes)} after ordering, and that time has passed for this order.`;
 }
 
-const SHOP_ZONE = "America/Denver";
 const timeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: SHOP_ZONE,
+  timeZone: SHOP_TIME_ZONE,
   hour: "numeric",
   minute: "2-digit",
   timeZoneName: "short",
 });
 const dayTimeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: SHOP_ZONE,
+  timeZone: SHOP_TIME_ZONE,
   month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
   timeZoneName: "short",
 });
-const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_ZONE });
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TIME_ZONE });
 
 /**
  * A moment in the shop's time zone: "3:45 PM MDT" when it falls on the same calendar day as

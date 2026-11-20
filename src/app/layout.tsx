@@ -1,26 +1,42 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Jost } from "next/font/google";
-import { BrowseOnlyBanner } from "@/components/browse-only-banner";
-import { PrelaunchFooter, PrelaunchShell } from "@/components/prelaunch/shell";
+import localFont from "next/font/local";
+import { AnnouncementBar } from "@/components/announcement-bar";
+import { JoinList } from "@/components/join-list";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { StickyTopBars } from "@/components/sticky-top-bars";
+import { WelcomeOffer } from "@/components/welcome-offer";
+import { announcementMessages } from "@/lib/announcements";
+import { hasSessionCookie } from "@/lib/auth/dal";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
-import { isBrowseOnly, isIndexable, isPrelaunch } from "@/lib/stage";
+import { isIndexable, isStoreClosed } from "@/lib/stage";
 import "./globals.css";
+import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
 
-// The header reads collections from the database and stock must be fresh, so
+// The header reads the cart and session cookies and stock must be fresh, so
 // render per request (also keeps `next build` from needing DATABASE_URL).
 export const dynamic = "force-dynamic";
 
-// Brand fonts (docs/brand/README.md): two fonts, no italics. Jost is everything readable (body,
-// prices, buttons, captions); Cormorant Garamond is headings (500) and the wordmark (600).
-// Exposed to Tailwind as font-sans and font-display through the variables mapped in globals.css.
-const jost = Jost({ variable: "--font-jost", subsets: ["latin"], weight: "400", display: "swap" });
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
-  subsets: ["latin"],
-  weight: ["500", "600"],
+// Brand fonts (docs/brand/USAGE.md): two fonts, no italics. Jost Regular (400) is everything
+// readable: body, prices, buttons, navigation, small capitals. 500 is loaded only for the odd word
+// of emphasis (<strong>, form errors). Cormorant Garamond is headings (500) and the wordmark
+// (600). Exposed to Tailwind as font-sans and font-display through globals.css.
+// Self-hosted from ./fonts (Google Fonts' latin variable files, SIL Open Font License, see the OFL
+// files there) rather than next/font/google: that one downloads the fonts during `next build`, and
+// Turbopack intermittently failed to parse Google's reply, breaking CI and deploy builds.
+const jost = localFont({
+  src: "./fonts/jost-latin.woff2",
+  variable: "--font-jost",
+  weight: "400 500",
   display: "swap",
+  adjustFontFallback: "Arial",
+});
+const cormorant = localFont({
+  src: "./fonts/cormorant-garamond-latin.woff2",
+  variable: "--font-cormorant",
+  weight: "500 600",
+  display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
 // Read per request (the layout is dynamic) so APP_STAGE is the deployed value, not the build's.
@@ -30,45 +46,40 @@ export function generateMetadata(): Metadata {
     metadataBase: new URL(siteUrl()),
     title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
     description: SITE_DESCRIPTION,
-    openGraph: { siteName: SITE_NAME, type: "website" },
+    openGraph: { siteName: SITE_NAME, type: "website", ...DEFAULT_SHARE_IMAGES },
     ...(isIndexable() ? {} : { robots: { index: false, follow: false } }),
   };
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
-  // Prelaunch mode (PRELAUNCH=true, production only): no banner, header or footer of the shop. The
-  // site header reads the database; the signup page must not need one to render.
-  const prelaunch = isPrelaunch();
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const signedIn = await hasSessionCookie();
   return (
     <html
       lang="en"
       className={`${jost.variable} ${cormorant.variable} h-full antialiased`}
     >
-      <body
-        className="flex min-h-full flex-col"
-        style={prelaunch ? { background: "var(--color-warm-white)" } : undefined}
-      >
+      <body className="flex min-h-full flex-col">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:bg-cream focus:px-3 focus:py-2 focus:text-moss focus:outline-2 focus:outline-olive"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-warm-white focus:px-3 focus:py-2 focus:text-moss focus:outline-2 focus:outline-olive"
         >
           Skip to content
         </a>
-        {prelaunch ? (
-          <>
-            <PrelaunchShell>{children}</PrelaunchShell>
-            <PrelaunchFooter />
-          </>
-        ) : (
-          <>
-            {isBrowseOnly() ? <BrowseOnlyBanner /> : null}
-            <SiteHeader />
-            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 focus:outline-none sm:px-6 sm:py-16">
-              {children}
-            </main>
-            <SiteFooter />
-          </>
-        )}
+        <StickyTopBars>
+          <AnnouncementBar
+            messages={announcementMessages({ now: new Date(), signedIn, storeClosed: isStoreClosed() })}
+          />
+          {/* Pinned with the banner above, so the navbar follows the visitor down the page. */}
+          <SiteHeader />
+        </StickyTopBars>
+        {/* Signed-out visitors only: the account offer popup (a modal; the banner carries the same offer afterwards). */}
+        <WelcomeOffer />
+        {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
+        <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
+          {children}
+        </main>
+        <JoinList />
+        <SiteFooter />
       </body>
     </html>
   );

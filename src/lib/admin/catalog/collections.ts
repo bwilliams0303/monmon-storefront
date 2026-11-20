@@ -1,9 +1,11 @@
 import "server-only";
 import { and, asc, eq, ne, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { isAudienceSlug } from "@/lib/catalog/audience-content";
+import { AUDIENCES } from "@/lib/catalog/shop";
 import { slugSchema } from "@/lib/catalog/schemas";
-import { collections, productCollections, products, type Db } from "@/lib/db";
-import { isUniqueViolation } from "./db-utils";
+import { collections, productCollections, products, type CollectionKind, type Db } from "@/lib/db";
+import { isUniqueViolation, type Executor } from "./db-utils";
 import { fail, moveItem, ok, slugify, type ActionState, type collectionSchema } from "./parse";
 
 export type CollectionInput = z.output<typeof collectionSchema>;
@@ -12,6 +14,7 @@ export type CollectionListRow = {
   id: number;
   name: string;
   slug: string;
+  kind: CollectionKind;
   productCount: number;
 };
 
@@ -21,13 +24,40 @@ export async function listCollections(db: Db): Promise<CollectionListRow[]> {
       id: collections.id,
       name: collections.name,
       slug: collections.slug,
+      kind: collections.kind,
       productCount: sql<number>`count(${productCollections.productId})::int`,
     })
     .from(collections)
     .leftJoin(productCollections, eq(productCollections.collectionId, collections.id))
     .groupBy(collections.id)
-    .orderBy(asc(collections.name));
+    // Prints keep the order the shop shows them in (oldest first); the rest go alphabetically.
+    .orderBy(asc(collections.id));
   return rows;
+}
+
+export type CollectionOption = { id: number; name: string; kind: CollectionKind };
+
+/** Every collection, A to Z, for the pick lists on the product forms. */
+export async function listCollectionOptions(db: Db): Promise<CollectionOption[]> {
+  return db
+    .select({ id: collections.id, name: collections.name, kind: collections.kind })
+    .from(collections)
+    .orderBy(asc(collections.name));
+}
+
+/** Cuts follow the fixed order in code (header order), prints are oldest first, groups are A to Z. */
+export function groupCollections(rows: readonly CollectionListRow[]) {
+  const cutOrder = (slug: string) => {
+    const index = AUDIENCES.findIndex((a) => a.slug === slug);
+    return index === -1 ? AUDIENCES.length : index;
+  };
+  return {
+    prints: rows.filter((r) => r.kind === "print"),
+    cuts: rows.filter((r) => r.kind === "cut").sort((a, b) => cutOrder(a.slug) - cutOrder(b.slug)),
+    others: rows
+      .filter((r) => r.kind === "other")
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  };
 }
 
 export type CollectionDetail = {
@@ -75,6 +105,15 @@ async function resolveCollectionSlug(
       }),
     };
   }
+  // The slugs of the cuts belong to the fixed list in code, even if that cut's row doesn't exist yet.
+  if (isAudienceSlug(slug)) {
+    return {
+      ok: false,
+      state: fail("Please fix the highlighted fields.", {
+        slug: "That web address belongs to one of the cuts (Women, Men, Kids, Baby, Dog). Choose another.",
+      }),
+    };
+  }
   // "all" is the built-in /collections/all page.
   const [taken] = await db
     .select({ id: collections.id })
@@ -100,7 +139,13 @@ export async function createCollection(
   try {
     const [row] = await db
       .insert(collections)
-      .values({ name: input.name, slug: resolved.slug, description: input.description })
+      // Cuts can't be made here (input.kind has no "cut"); a missing kind means a print.
+      .values({
+        name: input.name,
+        slug: resolved.slug,
+        description: input.description,
+        kind: input.kind ?? "print",
+      })
       .returning({ id: collections.id });
     return { ok: true, id: row.id };
   } catch (error) {
@@ -123,12 +168,24 @@ export async function updateCollection(
 ): Promise<{ ok: true; slug: string; previousSlug: string } | { ok: false; state: ActionState }> {
   const [current] = await db.select().from(collections).where(eq(collections.id, id));
   if (!current) return { ok: false, state: fail("That collection no longer exists.") };
+
+  // A cut is part of the fixed list in code: only its description can change.
+  if (current.kind === "cut") {
+    await db.update(collections).set({ description: input.description }).where(eq(collections.id, id));
+    return { ok: true, slug: current.slug, previousSlug: current.slug };
+  }
+
   const resolved = await resolveCollectionSlug(db, input, id);
   if (!resolved.ok) return resolved;
   try {
     await db
       .update(collections)
-      .set({ name: input.name, slug: resolved.slug, description: input.description })
+      .set({
+        name: input.name,
+        slug: resolved.slug,
+        description: input.description,
+        kind: input.kind ?? current.kind,
+      })
       .where(eq(collections.id, id));
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -146,19 +203,20 @@ export async function updateCollection(
 
 /** Deletes the collection only; its products stay in the shop. */
 export async function deleteCollection(db: Db, id: number): Promise<ActionState & { slug?: string }> {
-  const [row] = await db.delete(collections).where(eq(collections.id, id)).returning();
-  if (!row) return fail("That collection no longer exists.");
+  // Cuts are never deleted: the header and shop filters are built from them.
+  const [row] = await db
+    .delete(collections)
+    .where(and(eq(collections.id, id), ne(collections.kind, "cut")))
+    .returning();
+  if (!row) {
+    const [cut] = await db.select({ name: collections.name }).from(collections).where(eq(collections.id, id));
+    return fail(cut ? `${cut.name} is one of the fixed cuts and can't be deleted.` : "That collection no longer exists.");
+  }
   return { ...ok("Collection deleted. Its products are still in the shop."), slug: row.slug };
 }
 
-export async function addProductToCollection(
-  db: Db,
-  collectionId: number,
-  productId: number,
-): Promise<ActionState> {
-  const [collection] = await db.select({ id: collections.id }).from(collections).where(eq(collections.id, collectionId));
-  const [product] = await db.select({ id: products.id }).from(products).where(eq(products.id, productId));
-  if (!collection || !product) return fail("That collection or product no longer exists.");
+/** Puts a product at the end of a collection (does nothing if it is already in it). */
+export async function addToCollectionEnd(db: Executor, productId: number, collectionId: number) {
   await db
     .insert(productCollections)
     .values({
@@ -167,6 +225,40 @@ export async function addProductToCollection(
       position: sql`(select coalesce(max(${productCollections.position}) + 1, 0) from ${productCollections} where ${productCollections.collectionId} = ${collectionId})`,
     })
     .onConflictDoNothing();
+}
+
+export async function addProductToCollection(
+  db: Db,
+  collectionId: number,
+  productId: number,
+): Promise<ActionState> {
+  const [collection] = await db
+    .select({ id: collections.id, kind: collections.kind })
+    .from(collections)
+    .where(eq(collections.id, collectionId));
+  const [product] = await db.select({ id: products.id, name: products.name }).from(products).where(eq(products.id, productId));
+  if (!collection || !product) return fail("That collection or product no longer exists.");
+  // The product form allows one print and one cut per product; keep this path to the same rule.
+  if (collection.kind === "print" || collection.kind === "cut") {
+    const [other] = await db
+      .select({ name: collections.name })
+      .from(productCollections)
+      .innerJoin(collections, eq(collections.id, productCollections.collectionId))
+      .where(
+        and(
+          eq(productCollections.productId, productId),
+          eq(collections.kind, collection.kind),
+          ne(collections.id, collectionId),
+        ),
+      )
+      .limit(1);
+    if (other) {
+      return fail(
+        `${product.name} is already in ${other.name}. A product can be in only one ${collection.kind}, so change it on the product's page.`,
+      );
+    }
+  }
+  await addToCollectionEnd(db, productId, collectionId);
   return ok("Added.");
 }
 

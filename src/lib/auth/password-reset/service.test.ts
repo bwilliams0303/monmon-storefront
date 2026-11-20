@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { emailHash } from "@/lib/monitoring";
 import { eq, like } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { passwordResetCodes, type Db } from "@/lib/db";
 import type { EmailMessage } from "@/lib/email";
 import { hashCode } from "./code";
@@ -74,7 +75,7 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
     resetPassword(deps(), { email, code, password });
 
   describe("requesting a code", () => {
-    it("looks the same for a password user, a Google-only user and an unknown address", async () => {
+    it("looks the same for a password user, a Google-only user and an unknown address", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const [native, google, unknown] = [newEmail(), newEmail(), newEmail()];
       nativeUser(native);
       directory.set(google, [{ username: "Google_1", native: false }]);
@@ -151,7 +152,7 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect(sent).toHaveLength(1);
     });
 
-    it("does not let parallel requests get past the limits", async () => {
+    it("does not let parallel requests get past the limits", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const email = newEmail();
       nativeUser(email);
       await Promise.all(Array.from({ length: 6 }, () => requestPasswordReset(deps(), { email })));
@@ -159,7 +160,7 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect(await rows(email)).toHaveLength(1);
     });
 
-    it("a new code invalidates the older one", async () => {
+    it("keeps an earlier code valid when a new one is requested, so a stranger cannot kill it", async () => {
       const email = newEmail();
       nativeUser(email);
       await requestPasswordReset(deps(), { email });
@@ -169,9 +170,15 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       const second = lastCode();
       expect(second).not.toBe(first);
 
-      expect(await reset(email, first)).toEqual({ ok: false, reason: "invalid_code" });
-      expect(setPassword).not.toHaveBeenCalled();
-      expect(await reset(email, second)).toEqual({ ok: true });
+      expect(await reset(email, first)).toEqual({ ok: true });
+      expect(setPassword).toHaveBeenCalledTimes(1);
+      // A successful reset retires the sibling code too.
+      expect(await reset(email, second)).toEqual({ ok: false, reason: "invalid_code" });
+      expect(setPassword).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps guess odds low: guesses per address times codes per hour stay at the old 15", () => {
+      expect(MAX_ATTEMPTS * MAX_CODES_PER_HOUR).toBeLessThanOrEqual(15);
     });
   });
 
@@ -200,7 +207,30 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect(setPassword).toHaveBeenCalledTimes(1);
     });
 
-    it("does not let parallel submissions both succeed", async () => {
+    it("logs password_reset_failed with a hashed email for a wrong code, and nothing for a good one", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const { email, code } = await issue();
+        expect(await reset(email, code)).toEqual({ ok: true });
+        expect(warn).not.toHaveBeenCalled();
+
+        expect(await reset(email, wrongCode(code))).toEqual({ ok: false, reason: "invalid_code" });
+        expect(warn).toHaveBeenCalledTimes(1);
+        const line = String(warn.mock.calls[0][0]);
+        expect(line).not.toContain(email);
+        expect(line).not.toContain(code);
+        expect(JSON.parse(line)).toEqual({
+          level: "warn",
+          event: "password_reset_failed",
+          reason: "invalid_code",
+          emailHash: emailHash(email),
+        });
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it("does not let parallel submissions both succeed", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { email, code } = await issue();
       const results = await Promise.all(Array.from({ length: 5 }, () => reset(email, code)));
       expect(results.filter((r) => r.ok)).toHaveLength(1);
@@ -220,7 +250,7 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect(await reset(email, code)).toEqual({ ok: true });
     });
 
-    it("locks the code after 5 wrong guesses, even for the right code", async () => {
+    it("locks the address after 5 wrong guesses, even for the right code", async () => {
       const { email, code } = await issue();
       for (let i = 0; i < MAX_ATTEMPTS; i++) {
         expect(await reset(email, wrongCode(code))).toEqual({ ok: false, reason: "invalid_code" });
@@ -231,7 +261,44 @@ describe.skipIf(!databaseUrl)("password reset service (integration)", () => {
       expect((await rows(email))[0].attempts).toBe(MAX_ATTEMPTS);
     });
 
-    it("counts parallel guesses atomically", async () => {
+    it("shares the 5 wrong guesses across all of an address's live codes", async () => {
+      const email = newEmail();
+      nativeUser(email);
+      await requestPasswordReset(deps(), { email });
+      const first = lastCode();
+      advance(COOLDOWN_SECONDS + 1);
+      await requestPasswordReset(deps(), { email });
+      const second = lastCode();
+
+      // Someone who can only guess burns the shared budget...
+      for (let i = 0; i < MAX_ATTEMPTS; i++) await reset(email, wrongCode(first + second));
+      // ...so neither code works any more (brute force stays capped at 5 guesses in total).
+      expect(await reset(email, first)).toEqual({ ok: false, reason: "invalid_code" });
+      expect(await reset(email, second)).toEqual({ ok: false, reason: "invalid_code" });
+      expect(setPassword).not.toHaveBeenCalled();
+      const total = (await rows(email)).reduce((sum, row) => sum + row.attempts, 0);
+      expect(total).toBe(MAX_ATTEMPTS);
+    });
+
+    it("lifts the lock once the locked codes expire, with a fresh budget for a new code", async () => {
+      const { email, code } = await issue();
+      for (let i = 0; i < MAX_ATTEMPTS; i++) await reset(email, wrongCode(code));
+      expect(await reset(email, code)).toEqual({ ok: false, reason: "invalid_code" });
+
+      advance(CODE_TTL_MINUTES * 60 + 1);
+      await requestPasswordReset(deps(), { email });
+      expect(await reset(email, lastCode())).toEqual({ ok: true });
+    });
+
+    it("does not count guesses when the address has no live code", async () => {
+      const email = newEmail();
+      for (let i = 0; i < 10; i++) await reset(email, "12345678");
+      nativeUser(email);
+      await requestPasswordReset(deps(), { email });
+      expect(await reset(email, lastCode())).toEqual({ ok: true });
+    });
+
+    it("counts parallel guesses atomically", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
       const { email, code } = await issue();
       await Promise.all(Array.from({ length: 12 }, () => reset(email, wrongCode(code))));
       expect((await rows(email))[0].attempts).toBe(MAX_ATTEMPTS);

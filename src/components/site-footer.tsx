@@ -1,48 +1,47 @@
 import Link from "next/link";
-import { LemonMark } from "@/components/brand/lemon-mark";
-import { SITE_NAME } from "@/lib/site";
-
-const LINKS = [
-  { href: "/collections/all", label: "Shop all" },
-  { href: "/about", label: "About" },
-  { href: "/policies/shipping", label: "Shipping" },
-  { href: "/policies/returns", label: "Returns" },
-  { href: "/policies/privacy", label: "Privacy" },
-  { href: "/policies/terms", label: "Terms" },
-] as const;
+import { FullLogo } from "@/components/brand/logo";
+import { FOOTER_COLUMNS } from "@/lib/nav";
+import { BUSINESS_FACTS, isPlaceholder } from "@/lib/policies/business-facts";
 
 /**
- * The end of the day: an Oat panel, everything centred, the lemon (with its crescent moon)
- * rising over the tagline. This is the chrome's only lemon.
+ * Linen footer: the full logo and the tagline on the left, three short link columns, and a
+ * hairline over the copyright line (the legal name, from BUSINESS_FACTS). No address
+ * or location here, per the owner's rule; the site never publishes one.
+ * The footer is on every page, so a fact still in [brackets] is left out (the store name stands in
+ * for the legal name) rather than shown; the policy pages show the brackets on purpose.
  */
 export function SiteFooter() {
+  const ownerName = isPlaceholder(BUSINESS_FACTS.legalName) ? BUSINESS_FACTS.storeName : BUSINESS_FACTS.legalName;
   return (
-    <footer className="mt-24 bg-oat px-4 py-20 text-center sm:mt-32 sm:px-6 sm:py-24">
-      <div className="mx-auto flex max-w-3xl flex-col items-center">
-        <LemonMark size={48} />
-        <p className="heading-serif mt-8 text-h3">
-          Made for slow mornings <br className="sm:hidden" />
-          and soft nights.
-        </p>
-        <nav aria-label="Footer" className="mt-14 w-full">
-          <ul className="mx-auto grid max-w-xs grid-cols-2 text-small sm:flex sm:max-w-none sm:flex-wrap sm:justify-center sm:gap-x-10">
-            {LINKS.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className="inline-flex min-h-11 items-center text-moss underline-offset-4 hover:text-olive hover:underline"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <p className="mt-10 text-label text-stone">
-          <span className="block sm:inline">A family business in Orem, Utah.</span>{" "}
-          <span className="mt-1 block sm:mt-0 sm:ml-2 sm:inline">
-            &copy; {new Date().getFullYear()} {SITE_NAME}
-          </span>
+    <footer className="bg-linen">
+      <div className="container-page flex flex-wrap gap-x-10 gap-y-12 pb-10 pt-16">
+        <div className="flex flex-[2_1_260px] flex-col gap-4">
+          <Link href="/" aria-label="Mon Mon, home" className="self-start">
+            <FullLogo className="h-auto w-[132px]" />
+          </Link>
+          <p className="max-w-[280px] text-small text-stone">Made for slow mornings and soft nights.</p>
+        </div>
+        {FOOTER_COLUMNS.map((column) => (
+          <nav key={column.title} aria-label={`${column.title} links`} className="flex-[1_1_160px]">
+            <h2 className="label-caps">{column.title}</h2>
+            <ul className="mt-3 space-y-0.5 text-small">
+              {column.links.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="inline-flex min-h-9 items-center text-moss underline-offset-4 hover:text-olive hover:underline"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+      <div className="container-page">
+        <p className="border-t border-line pb-8 pt-5 text-label text-stone">
+          &copy; {new Date().getFullYear()} {ownerName}
         </p>
       </div>
     </footer>

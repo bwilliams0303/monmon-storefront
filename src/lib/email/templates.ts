@@ -1,14 +1,15 @@
 import { formatPrice } from "@/lib/catalog/format";
+import { FREE_BANDANA_LABEL, isFreeBandanaLine } from "@/lib/cart/free-bandana";
 import type { Order, OrderItem } from "@/lib/db/schema";
 import { cancelDeadline, formatMoment } from "@/lib/orders/cancel-window";
-import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
 import {
   addressLines,
   formatOrderDate,
+  orderNumber,
   safeHttpUrl,
   totalsRows,
 } from "@/lib/orders/display";
-import { SITE_NAME, absoluteUrl, siteUrl } from "@/lib/site";
+import { SITE_NAME, absoluteUrl, contactUrl, siteUrl } from "@/lib/site";
 import type { EmailMessage } from "./index";
 import {
   COLORS,
@@ -22,6 +23,7 @@ import {
   labelHtml,
   labelled,
   paragraph,
+  SANS,
   type Section,
 } from "./layout";
 
@@ -47,17 +49,14 @@ export type EmailThankYouCode = {
   expiresAt: Date | null;
 };
 
-/** Order number shown to customers. TODO: confirm the format with the owner. */
-export function orderNumber(order: Pick<Order, "id">): string {
-  return `MM-${order.id}`;
-}
+// The order number lives with the other order display helpers; re-exported here for existing importers.
+export { orderNumber };
 
 /** The private page for this order. The token in the link is the only credential. */
 export function orderViewUrl(order: Pick<Order, "viewToken">): string {
   return `${siteUrl()}/orders/${order.viewToken}`;
 }
 
-const SANS = "Jost,Helvetica,Arial,sans-serif";
 const PHOTO = 80;
 
 // ---------------------------------------------------------------------------
@@ -100,7 +99,7 @@ function itemsSection(items: readonly EmailItem[], title: string): Section {
       : `<div style="width:${PHOTO}px;height:${PHOTO}px;background:${COLORS.page};">&nbsp;</div>`;
     return `<tr><td style="border-top:1px solid ${COLORS.line};padding:16px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td width="${PHOTO}" valign="top" style="width:${PHOTO}px;">${photo}</td>
-<td valign="top" style="padding:0 12px;font-family:${SANS};font-size:16px;line-height:24px;color:${COLORS.text};">${escapeHtml(item.productName)}<br><span style="font-size:14px;line-height:22px;color:${COLORS.muted};">${escapeHtml(item.variantLabel)}<br>Qty ${item.quantity}</span></td>
+<td valign="top" style="padding:0 12px;font-family:${SANS};font-size:16px;line-height:24px;color:${COLORS.text};">${escapeHtml(item.productName)}<br><span style="font-size:14px;line-height:22px;color:${COLORS.muted};">${escapeHtml(item.variantLabel)}${isFreeBandanaLine(item) ? `<br>${FREE_BANDANA_LABEL}` : ""}<br>Qty ${item.quantity}</span></td>
 <td valign="top" align="right" style="font-family:${SANS};font-size:16px;line-height:24px;color:${COLORS.text};white-space:nowrap;">${escapeHtml(formatPrice(item.unitPriceCents * item.quantity))}</td>
 </tr></table></td></tr>`;
   });
@@ -113,7 +112,7 @@ function itemsSection(items: readonly EmailItem[], title: string): Section {
       `${title}:`,
       ...items.map(
         (item) =>
-          `${item.quantity} x ${item.productName} (${item.variantLabel}): ${formatPrice(item.unitPriceCents * item.quantity)}`,
+          `${item.quantity} x ${item.productName} (${item.variantLabel}${isFreeBandanaLine(item) ? `, ${FREE_BANDANA_LABEL.toLowerCase()}` : ""}): ${formatPrice(item.unitPriceCents * item.quantity)}`,
       ),
     ].join("\n"),
   };
@@ -140,20 +139,15 @@ function addressSection(order: Order): Section {
   return lines.length > 0 ? labelled("Shipping address", lines) : EMPTY_SECTION;
 }
 
-function contactLine(): Section {
-  const email = BUSINESS_FACTS.contactEmail;
-  const text = `Questions about your order? Email us at ${email}.`;
-  // The placeholder in business-facts is not an address yet; only link a real one.
-  const link = /^[^\s@<>]+@[^\s@<>]+$/.test(email)
-    ? `<a href="mailto:${escapeHtml(email)}" style="color:${COLORS.heading};">${escapeHtml(email)}</a>`
-    : escapeHtml(email);
-  return {
-    html: block(
-      `<p style="margin:0;font-size:14px;line-height:22px;color:${COLORS.muted};">Questions about your order? Email us at ${link}.</p>`,
-      24,
-    ),
-    text,
-  };
+/**
+ * "Need help?" with a Contact Us button that opens the contact form with this order's number
+ * filled in. No email address appears anywhere: every customer message starts at the form.
+ */
+export function needHelpSection(order: Pick<Order, "id">, topic?: string): Section {
+  const url = contactUrl({ order: orderNumber(order), topic });
+  const intro = paragraph("Need help?");
+  const action = button("Contact Us", url, "secondary");
+  return { html: intro.html + action.html, text: `Need help? Contact us: ${url}` };
 }
 
 /**
@@ -235,7 +229,7 @@ export function orderConfirmationEmail(
       "You can check on your order any time with the button above.",
     ]),
     thankYouSection(order, input.thankYouCode),
-    contactLine(),
+    needHelpSection(order),
   ];
   const body = emailShell({
     title: subject,
@@ -263,7 +257,7 @@ export function orderCanceledEmail(
     viewOrderButton(order),
     itemsSection(items, "What was in the order"),
     totalsSection(order),
-    contactLine(),
+    needHelpSection(order),
   ];
   const body = emailShell({
     title: subject,
@@ -292,7 +286,7 @@ export function orderApologyEmail(
     viewOrderButton(order),
     itemsSection(items, "Here is what was in the order"),
     totalsSection(order),
-    contactLine(),
+    needHelpSection(order),
   ];
   const body = emailShell({
     title: subject,
@@ -319,7 +313,7 @@ export function orderShippedEmail(input: OrderEmailInput): EmailMessage {
     viewOrderButton(order, "secondary"),
     itemsSection(items, "In this shipment"),
     addressSection(order),
-    contactLine(),
+    needHelpSection(order),
   ];
   const body = emailShell({
     title: subject,
@@ -332,7 +326,7 @@ export function orderShippedEmail(input: OrderEmailInput): EmailMessage {
 }
 
 // ---------------------------------------------------------------------------
-// Password reset emails (same wording as before, in the branded shell)
+// Password reset emails (sent in the branded email shell)
 // ---------------------------------------------------------------------------
 
 /** Sent when someone asks to reset a password; carries the one-time code. */

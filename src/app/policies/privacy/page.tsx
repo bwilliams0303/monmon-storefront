@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BUSINESS_FACTS } from "@/lib/policies/business-facts";
+import { STORE_CONFIG } from "@/lib/store-config";
 import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 
 // TODO (before launch): have this reviewed by a lawyer before launch; this is starter text, not
@@ -7,19 +9,20 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //
 // Every statement below was checked against the code (see the notes in each section). Keep it that
 // way: when the code changes, change the text.
-// - The vendor list must match what the site actually uses (Stripe incl. Stripe Tax, AWS
-//   hosting/Cognito/SES/S3, Neon, Google sign-in). Update it when a vendor is added or removed.
+// - The vendor list must match what the site actually uses (Stripe incl. Stripe Tax, Shippo, AWS
+//   hosting/Cognito/SES/S3, Neon, Sentry error reports, Google sign-in). Update it when a vendor is
+//   added or removed. Sentry is described as the code behaves (src/lib/monitoring: no IP, no user,
+//   no session recording, redacted by scrub.ts); "no analytics" below stays true because it only
+//   receives errors. It is off until a DSN is set, but the policy covers the live setup.
 // - Written to cover California's CalOPPA and Delaware's DOPPA notice items (categories collected,
 //   third-party sharing, how to review and correct, Do Not Track, how changes are announced,
 //   effective date) and COPPA (children under 13). It does NOT claim a "Notice at Collection" or
 //   a CCPA/state-law rights process, because a business this size is likely under those laws'
 //   thresholds. Ask the lawyer whether that stays true as the business grows.
-// - Copied from staging for prelaunch production, which publishes no way to contact us (owner's
-//   decision, 2026-11-04): no email, no address, no form. At launch, development's version (with
-//   the contact form) replaces this file.
-// - Deletion is handled by hand (there is no delete-my-account button).
+// - Deletion is handled by hand through the contact form (there is no delete-my-account button).
 // - The email list lives in Klaviyo (src/lib/newsletter, docs/KLAVIYO.md). Klaviyo adds the
-//   unsubscribe link and our mailing address to every campaign, so the wording below promises both.
+//   unsubscribe link to every campaign, so the wording below promises one. This page never mentions
+//   a business address (owner's rule, 2026-11-07: marketing emails carry whatever the law requires).
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -38,13 +41,9 @@ export default function PrivacyPolicyPage() {
       <PolicySection title="Who we are">
         <p>
           This site is run by {BUSINESS_FACTS.legalName} (&quot;{BUSINESS_FACTS.storeName}&quot;,
-          &quot;we&quot;), a small family clothing business. This policy explains what we do with
-          your personal information when you visit the site, shop, or sign in. You will be able to contact us through this site once we launch.
-        </p>
-        <p>
-          Our shop has not opened yet. For now, the only personal information this site asks for is the
-          email address you give us to join our email list. The parts of this policy about orders,
-          accounts and reviews will apply once the shop opens.
+          &quot;we&quot;), a small family clothing business based in {BUSINESS_FACTS.basedIn}. This policy explains what we do with
+          your personal information when you visit the site, shop, or sign in. Questions? Use our{" "}
+          <Link href="/contact?topic=account">contact form</Link>.
         </p>
       </PolicySection>
 
@@ -52,13 +51,16 @@ export default function PrivacyPolicyPage() {
         <p>We collect only what we need to run the shop.</p>
         <PolicyList>
           <li>
-            <strong className={strong}>When you check out:</strong> your name, email and what you bought. Stripe collects them on its payment page and passes them to us. Stripe
+            <strong className={strong}>When you check out:</strong> your name, email, shipping address
+            and what you bought. Stripe collects them on its payment page and passes them to us. Stripe
             may also pass us a billing postal code, or a phone number if your payment method or wallet
             supplies one. We never see or store your card number. Stripe gives us the order result, the
             amounts, and the card brand and last four digits.
           </li>
           <li>
-            <strong className={strong}>Order history:</strong> every order we take is saved with its items, prices, tax and status.
+            <strong className={strong}>Order history:</strong> every order we take is saved with its
+            items, prices, tax, shipping, tracking number and status. If you ask for a return, we also
+            save the return, its reason, and any store credit code we give you.
           </li>
           <li>
             <strong className={strong}>If you create an account or sign in:</strong> your email and name.
@@ -76,7 +78,7 @@ export default function PrivacyPolicyPage() {
             to Klaviyo, which stores our list, along with where you joined from (the website or that you made an account).
           </li>
           <li>
-            <strong className={strong}>Messages:</strong> anything you send us.
+            <strong className={strong}>Messages:</strong> anything you send us through our contact form or by email.
           </li>
           <li>
             <strong className={strong}>Technical information:</strong> when you use the site, your IP
@@ -91,9 +93,9 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Why we use it">
         <PolicyList>
-          <li>To take payment and work out sales tax.</li>
-          <li>To email you order confirmations and sign-in or reset codes.</li>
-          <li>To handle customer service.</li>
+          <li>To take payment, work out sales tax, and pack and ship your order.</li>
+          <li>To email you order confirmations, shipping updates, return and refund notices, and sign-in or reset codes.</li>
+          <li>To handle returns, refunds, store credit and customer service.</li>
           <li>To show reviews from people who bought the product.</li>
           <li>To keep the site secure and to prevent fraud and abuse.</li>
           <li>
@@ -111,7 +113,12 @@ export default function PrivacyPolicyPage() {
         </p>
         <PolicyList>
           <li>
-            <strong className={strong}>Stripe:</strong> takes your payment and works out sales tax. Stripe also uses its own tools to spot fraud.
+            <strong className={strong}>Stripe:</strong> takes your payment, works out sales tax from your
+            shipping address, and handles refunds. Stripe also uses its own tools to spot fraud.
+          </li>
+          <li>
+            <strong className={strong}>Shippo and the carriers (such as USPS):</strong> your name, address,
+            email and phone number if we have one, so we can buy a shipping label and deliver your package.
           </li>
           <li>
             <strong className={strong}>Amazon Web Services (AWS):</strong> hosts this website and stores
@@ -124,6 +131,12 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong className={strong}>Neon:</strong> the database company that stores our orders,
             accounts and reviews.
+          </li>
+          <li>
+            <strong className={strong}>Sentry:</strong> receives a technical error report when something on the
+            site breaks, so we can fix it. The report holds the error, the page address (without anything after
+            a question mark) and your browser type. We strip email addresses and sign-in details from it before
+            it is sent, and we do not send your IP address or record what you do on the site.
           </li>
           <li>
             <strong className={strong}>Google:</strong> only if you choose Sign in with Google.
@@ -147,7 +160,9 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Cookies">
         <p>
-          We use only the cookies the site needs to work, such as your cart and staying signed in.
+          We use only the cookies the site needs to work, such as your cart and staying signed in. See
+          our{" "}
+          <Link href="/policies/cookies">cookie policy</Link> for the full list.
         </p>
       </PolicySection>
 
@@ -161,8 +176,8 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="Welcome offer and the email record we keep">
         <p>
-          New accounts get a one-time welcome code for 10% off one order,
-          one per email address. To stop the same person
+          New accounts get a one-time welcome code for {STORE_CONFIG.welcomeOfferPercentOff}% off one order,
+          one per email address (see our <Link href="/policies/terms">terms</Link>). To stop the same person
           claiming it again, for fraud and abuse prevention, we keep a scrambled (one-way hashed) record of the
           email address. It can&apos;t be turned back into your email address. We keep it even after your
           account is deleted.
@@ -171,8 +186,8 @@ export default function PrivacyPolicyPage() {
 
       <PolicySection title="How long we keep it">
         <p>
-          We keep order records for as long as tax and accounting law requires, which we expect to be{" "}
-          {BUSINESS_FACTS.recordRetentionYears} years. Account details, reviews, password reset
+          We keep order records for {BUSINESS_FACTS.recordRetentionYears} years. After that, we delete them
+          unless you have ordered from us or been in touch within the past year. Account details, reviews, password reset
           records and your email list sign-up stay until you ask us to delete them (the scrambled email record
           above is the exception). The scrambled security
           records that slow down repeated attempts are cleared after a short time.
@@ -182,23 +197,26 @@ export default function PrivacyPolicyPage() {
       <PolicySection title="Seeing, fixing and deleting your information">
         <PolicyList>
           <li>
-            <strong className={strong}>See it:</strong> once the shop is open, sign in and open your account page to see your orders. For
-            anything else we hold about you, contact us once we launch and we will send it to you.
+            <strong className={strong}>See it:</strong> sign in and open your{" "}
+            <Link href="/account">account page</Link> to see your orders and store credit. For anything
+            else we hold about you, use our <Link href="/contact?topic=account">contact form</Link> and we will send it to you.
           </li>
           <li>
-            <strong className={strong}>Fix it:</strong> contact us once we launch to tell us what is wrong and what it
+            <strong className={strong}>Fix it:</strong> use our <Link href="/contact?topic=account">contact form</Link> to tell us what is wrong and what it
             should say, and we will correct it.
           </li>
           <li>
-            <strong className={strong}>Delete it:</strong> contact us once we launch, giving the email address you used with us,
-            to ask us to delete your information. There is no delete button on the site. We will confirm it is you, then delete your account,
-            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list), usually within{" "}
-            {BUSINESS_FACTS.privacyRequestTime}.
+            <strong className={strong}>Delete it:</strong> use our <Link href="/contact?topic=account">contact form</Link>, writing from the email address you used with us,
+            to ask us to delete your information. There is no delete button on the site. We answer privacy requests within{" "}
+            {BUSINESS_FACTS.privacyRequestTime}. We will confirm it is you, then delete your account,
+            your sign-in profile, your reviews, any password reset records and your email list sign-up (so you leave our newsletter list).
           </li>
         </PolicyList>
         <p>
-          What we can&apos;t delete: records the law makes us keep. That mostly means order records (your name, what you bought and what you paid) for {BUSINESS_FACTS.recordRetentionYears}{" "}
-          years for tax purposes. We keep those, but we take them off your account. Stripe keeps its own records under its own policies.
+          What we can&apos;t delete right away: records we keep for tax and accounting. That mostly means order records (your
+          name, shipping address, what you bought and what you paid), which we keep for {BUSINESS_FACTS.recordRetentionYears}{" "}
+          years. We keep those, but we take them off your account. Stripe and the carriers
+          keep their own records under their own policies.
         </p>
         <p>
           We also keep the scrambled email record described above, so the welcome offer can&apos;t be claimed
@@ -210,9 +228,10 @@ export default function PrivacyPolicyPage() {
       <PolicySection title="Marketing email">
         <p>
           We send marketing emails (promotions, new arrivals and our newsletter) to people who joined our list or
-          created an account. Every marketing email will have an unsubscribe link, which is how to stop them at any time. We use Klaviyo
+          created an account. Every marketing email will have an unsubscribe link, and you can also use our{" "}
+          <Link href="/contact?topic=account">contact form</Link> at any time and we will take you off. We use Klaviyo
           to store our email list and send these emails, and Klaviyo handles the unsubscribe link. Order and
-          account emails (receipts, password and sign-in codes) are not
+          account emails (receipts, shipping updates, password and sign-in codes, return labels) are not
           marketing, so you will still get those. We do not send text messages.
         </p>
       </PolicySection>
@@ -221,7 +240,7 @@ export default function PrivacyPolicyPage() {
         <p>
           We sell clothes for kids and babies, but we sell them to adults. This site is not directed to
           children under 13, and we do not knowingly collect information from them. If you are a parent or
-          guardian and think a child has given us information, contact us once we launch and we will delete it.
+          guardian and think a child has given us information, use our <Link href="/contact?topic=account">contact form</Link> and we will delete it.
         </p>
       </PolicySection>
 
@@ -233,9 +252,9 @@ export default function PrivacyPolicyPage() {
         </p>
       </PolicySection>
 
-      <PolicySection title="Where your data goes">
+      <PolicySection title="Where we ship, and where your data goes">
         <p>
-          Our service providers may process information
+          We sell to customers in the United States only. Our service providers may process information
           in the United States.
         </p>
       </PolicySection>
@@ -248,9 +267,9 @@ export default function PrivacyPolicyPage() {
         </p>
       </PolicySection>
 
-      <PolicySection title="Contacting us and our launch">
+      <PolicySection title="Contact">
         <p>
-          We are not taking messages yet. We plan to launch later this month, in November 2026, and we will offer a way to contact us when we do. To stop our emails at any time, use the unsubscribe link in any of them.
+          Use our <Link href="/contact?topic=account">contact form</Link>.
         </p>
       </PolicySection>
     </PolicyPage>

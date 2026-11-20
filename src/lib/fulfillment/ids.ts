@@ -1,12 +1,9 @@
 import { z } from "zod";
+import { int4IdFromString } from "../ids.ts";
 
 export const MAX_PRINT_ORDERS = 100;
 
-const orderId = z
-  .string()
-  .regex(/^[1-9]\d{0,9}$/, "Order ids must be positive integers.")
-  .transform(Number)
-  .pipe(z.number().int().max(2_147_483_647, "Order ids must be positive integers."));
+const orderId = int4IdFromString("Order ids must be positive integers.");
 
 const idsSchema = z
   .array(orderId)

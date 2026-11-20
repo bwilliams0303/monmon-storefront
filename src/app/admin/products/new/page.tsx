@@ -1,18 +1,20 @@
-import { asc } from "drizzle-orm";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, Field, SubmitButton } from "@/components/admin/catalog/action-form";
 import { NameSlugFields } from "@/components/admin/catalog/name-slug-fields";
+import { PrintCutFields } from "@/components/admin/catalog/print-cut-fields";
 import { cardClass, inputClass, linkClass } from "@/components/admin/catalog/styles";
 import { createProductAction } from "@/lib/admin/catalog/product-actions";
+import { listCollectionOptions } from "@/lib/admin/catalog/collections";
 import { requireAdmin } from "@/lib/auth/dal";
-import { getDb, collections, DEFAULT_STRIPE_TAX_CODE } from "@/lib/db";
+import { getDb, DEFAULT_STRIPE_TAX_CODE } from "@/lib/db";
+
+export const metadata: Metadata = { title: "New product" };
 
 export default async function NewProductPage() {
   await requireAdmin("/admin/products/new");
-  const allCollections = await getDb()
-    .select({ id: collections.id, name: collections.name })
-    .from(collections)
-    .orderBy(asc(collections.name));
+  const allCollections = await listCollectionOptions(getDb());
+  const otherGroups = allCollections.filter((c) => c.kind === "other");
 
   return (
     <div className="max-w-2xl">
@@ -20,7 +22,7 @@ export default async function NewProductPage() {
         Back to products
       </Link>
       <h1 className="mt-3 heading-serif text-3xl">Add a product</h1>
-      <p className="mt-2 text-ink-600">
+      <p className="mt-2 text-stone">
         It starts as a draft that only you can see. After saving you can add sizes, colors, prices
         and photos, then make it live.
       </p>
@@ -42,11 +44,12 @@ export default async function NewProductPage() {
             className={inputClass}
           />
         </Field>
-        {allCollections.length > 0 ? (
+        <PrintCutFields collections={allCollections.map((c) => ({ ...c, selected: false }))} />
+        {otherGroups.length > 0 ? (
           <fieldset>
-            <legend className="text-sm font-medium text-ink-900">Collections</legend>
+            <legend className="text-sm font-medium text-moss">Other groups</legend>
             <div className="mt-2 space-y-1">
-              {allCollections.map((c) => (
+              {otherGroups.map((c) => (
                 <label key={c.id} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="collectionId" value={c.id} />
                   {c.name}

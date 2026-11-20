@@ -24,6 +24,9 @@ test.describe("admin returns", { tag: "@dev-auth" }, () => {
     await expect(section).toBeVisible();
     await expect(section.getByText("No returns on this order.")).toBeVisible();
     await expect(section.getByRole("button", { name: "Email a prepaid return label" })).toBeVisible();
+    // The label is for any approved return, not only our mistakes.
+    await expect(section.getByText(/Send this only after you've approved the return\. The shop pays for the label/)).toBeVisible();
+    await expect(section.getByText(/our mistakes only/i)).toHaveCount(0);
 
     // Nothing chosen yet.
     await expect(section.getByText("Choose the items to see the amount.")).toBeVisible();
@@ -78,7 +81,7 @@ test.describe("admin returns", { tag: "@dev-auth" }, () => {
 test.describe("returns policy page", () => {
   test("describes cancelling, store credit and our mistakes", async ({ page }) => {
     await page.goto("/policies/returns");
-    await expect(page.getByRole("heading", { level: 1, name: "Returns policy" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Returns & refunds" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Cancel within 1 hour for a full refund" })).toBeVisible();
     await expect(page.getByText(/sign in, open the order in your account and select Cancel order/)).toBeVisible();
     await expect(page.getByText(/select View your order in your order confirmation email, then select Cancel order/)).toBeVisible();
@@ -91,8 +94,10 @@ test.describe("returns policy page", () => {
     await expect(page.getByText(/Original shipping is not included/)).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: "Damaged, defective or wrong items" })).toBeVisible();
     await expect(page.getByText(/photos of the item with the tag still attached/)).toBeVisible();
-    await expect(page.getByText(/prepaid return label/)).toBeVisible();
-    // Still-unfinished facts stay visibly bracketed.
-    await expect(page.getByText(/\[contact email\]/).first()).toBeVisible();
+    await expect(page.getByText(/prepaid return label/).first()).toBeVisible();
+    // Help goes through the contact form (no email address anywhere on the page).
+    await expect(page.getByRole("main").locator('a[href="/contact?topic=returns"]').first()).toBeVisible();
+    await expect(page.getByRole("main").locator('a[href="/contact?topic=damaged"]').first()).toBeVisible();
+    await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   });
 });

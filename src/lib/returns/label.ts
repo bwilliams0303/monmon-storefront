@@ -1,11 +1,14 @@
 import "server-only";
 import { and, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { orders, packagePresets, returnLabels, type Db, type Order, type ReturnLabel } from "@/lib/db";
+import { orders, packagePresets, returnLabels, type Db, type ReturnLabel } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { returnLabelEmail } from "@/lib/email/returns";
 import { effectivePackage } from "@/lib/orders/package";
+import { reportError } from "@/lib/monitoring";
+import { isTrustedLabelUrl, safeTrackingUrl } from "@/lib/shipping/links";
+import { returnBlockedReasons } from "./amounts";
 import { pickRate } from "@/lib/shipping/rates";
-import { ShippoError, type ShippoAddress, type ShippoClient } from "@/lib/shipping/shippo";
+import { ShippoError, shippoAddressFor, type ShippoClient } from "@/lib/shipping/shippo";
 
 export type ReturnLabelDeps = { db: Db; shippo: ShippoClient; sendEmail: SendEmail };
 
@@ -16,29 +19,14 @@ const CLAIM_TIMEOUT_MINUTES = 5;
 
 const fail = (error: string): ReturnLabelResult => ({ ok: false, error });
 
-function customerAddress(order: Order): ShippoAddress | null {
-  const a = order.shippingAddress;
-  if (!a?.name || !a.line1 || !a.city || !a.state || !a.postalCode || !a.country) return null;
-  return {
-    name: a.name,
-    street1: a.line1,
-    ...(a.line2 ? { street2: a.line2 } : {}),
-    city: a.city,
-    state: a.state,
-    zip: a.postalCode,
-    country: a.country,
-    ...(a.phone ? { phone: a.phone } : {}),
-    email: order.email,
-  };
-}
-
 export function listReturnLabels(db: Db, orderId: number): Promise<ReturnLabel[]> {
   return db.select().from(returnLabels).where(eq(returnLabels.orderId, orderId)).orderBy(desc(returnLabels.id));
 }
 
 /**
  * Buys a prepaid Shippo RETURN label (customer's address back to ours, in the order's package) and
- * emails it to the customer. For our own mistakes only, so the customer pays nothing.
+ * emails it to the customer. For any return the owner has approved, whatever the reason: the shop
+ * always pays and the customer pays nothing. Pressing the button is the approval.
  *
  * Shippo makes return labels scan-based: they cost nothing until the carrier scans them, so a label
  * that is never used is never charged. Shippo wants the shipment described like the outbound one
@@ -62,8 +50,8 @@ export async function emailReturnLabel(
     if (!order) return { error: "That order could not be found." };
     const [same] = await tx.select().from(returnLabels).where(eq(returnLabels.requestId, input.requestId));
     if (same) return same.orderId === order.id ? { row: same } : { error: "That request belongs to another order." };
-    if (order.fulfillmentStatus !== "shipped") return { error: "A return label can be sent once the order has shipped." };
-    if (!customerAddress(order)) {
+    if (returnBlockedReasons(order).includes("not_shipped")) return { error: "A return label can be sent once the order has shipped." };
+    if (!shippoAddressFor(order)) {
       return { error: "The shipping address on this order is incomplete, so a label cannot be bought." };
     }
     const [row] = await tx
@@ -105,7 +93,7 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
     if (!order) return fail("That order could not be found.");
 
     if (!claimed.shippoTransactionId) {
-      const address = customerAddress(order);
+      const address = shippoAddressFor(order);
       if (!address) return fail("The shipping address on this order is incomplete, so a label cannot be bought.");
       const presets = await db.select().from(packagePresets);
       const preset = effectivePackage(order, presets);
@@ -117,12 +105,13 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
         isReturn: true,
       });
       const rate = pickRate(rates);
-      if (!rate) return fail("Shippo returned no usable rates for this return label.");
+      if (!rate) return fail("Shippo returned no USPS or UPS rates for this return label.");
 
       const purchase = await shippo.buyLabel(rate.id, `Return for order ${order.id}`);
       if (purchase.status === "ERROR") {
         return fail(`Shippo could not create the label. ${purchase.messages.slice(0, 2).join(" ")} Nothing was charged.`.trim());
       }
+      const labelUrlTrusted = isTrustedLabelUrl(purchase.labelUrl);
       try {
         await db
           .update(returnLabels)
@@ -132,25 +121,34 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
             service: rate.service,
             costCents: rate.amountCents,
             trackingNumber: purchase.trackingNumber,
-            trackingUrl: purchase.trackingUrl,
-            labelUrl: purchase.labelUrl,
+            trackingUrl: safeTrackingUrl(purchase.trackingUrl),
+            labelUrl: labelUrlTrusted ? purchase.labelUrl : null,
           })
           .where(eq(returnLabels.id, labelId));
       } catch (error) {
-        console.error(`RETURN LABEL BOUGHT BUT NOT SAVED: label ${labelId}, Shippo transaction ${purchase.transactionId}`, error);
+        reportError(error, {
+          label: `RETURN LABEL BOUGHT BUT NOT SAVED: label ${labelId}, Shippo transaction ${purchase.transactionId}`,
+        });
         keepClaim = true;
         return fail(
           `A label was bought (Shippo transaction ${purchase.transactionId}) but it could not be saved. Do not try again; ask the developer.`,
         );
       }
+      if (!labelUrlTrusted) return untrustedLabelLink(labelId, purchase.transactionId);
     } else if (!claimed.labelUrl) {
       // Bought earlier but still being created: look again.
       const purchase = await shippo.getTransaction(claimed.shippoTransactionId);
       if (purchase.status === "SUCCESS") {
+        const labelUrlTrusted = isTrustedLabelUrl(purchase.labelUrl);
         await db
           .update(returnLabels)
-          .set({ trackingNumber: purchase.trackingNumber, trackingUrl: purchase.trackingUrl, labelUrl: purchase.labelUrl })
+          .set({
+            trackingNumber: purchase.trackingNumber,
+            trackingUrl: safeTrackingUrl(purchase.trackingUrl),
+            labelUrl: labelUrlTrusted ? purchase.labelUrl : null,
+          })
           .where(eq(returnLabels.id, labelId));
+        if (!labelUrlTrusted) return untrustedLabelLink(labelId, purchase.transactionId);
       }
     }
   } catch (error) {
@@ -168,15 +166,25 @@ export async function finishReturnLabel(labelId: number, deps: ReturnLabelDeps):
   try {
     await sendReturnLabelEmailOnce(labelId, deps);
   } catch (error) {
-    console.error(`Return label email ${labelId} failed`, error);
+    reportError(error, { label: `Return label email ${labelId} failed` });
     return { ok: true, message: 'The label was bought, but the email could not be sent. Use "Resend email".' };
   }
   return { ok: true, message: "Return label bought and emailed to the customer." };
 }
 
+/** Shippo gave a label link off its own hosts: it is not saved. The transaction id is, so no second label is bought. */
+function untrustedLabelLink(labelId: number, transactionId: string): ReturnLabelResult {
+  reportError(new Error("Shippo returned a label link on an unexpected host"), {
+    label: `RETURN LABEL BOUGHT BUT NOT SAVED: label ${labelId}, Shippo transaction ${transactionId}`,
+  });
+  return fail(
+    `A label was bought (Shippo transaction ${transactionId}) but its link was not on a Shippo address, so it was not saved. Do not try again; ask the developer.`,
+  );
+}
+
 function friendly(error: unknown): string {
   if (error instanceof ShippoError) return `${error.message} Nothing was saved.`;
-  console.error("Buying a return label failed", error);
+  reportError(error, { label: "Buying a return label failed" });
   return "Something went wrong while buying the label. If a label was bought, clicking Try again will finish it without buying another.";
 }
 
@@ -220,7 +228,7 @@ export async function resendReturnLabelEmail(
     await deps.sendEmail(await loadEmail(label, deps.db));
     await deps.db.update(returnLabels).set({ emailSentAt: new Date() }).where(eq(returnLabels.id, labelId));
   } catch (error) {
-    console.error(`Resending return label email ${labelId} failed`, error);
+    reportError(error, { label: `Resending return label email ${labelId} failed` });
     return fail("The email could not be sent. Try again in a minute.");
   }
   return { ok: true, message: "Email sent." };

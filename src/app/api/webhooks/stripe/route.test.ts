@@ -104,12 +104,62 @@ describe("POST /api/webhooks/stripe", () => {
   const post = (headers: Record<string, string> = {}, payload = body) =>
     POST(new Request("http://localhost/api/webhooks/stripe", { method: "POST", body: payload, headers }));
 
+  it("answers 500 and reports the error when the config is broken, without logging a rejection", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    resetEnvCache();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await post({ "stripe-signature": sign() });
+    expect(response.status).toBe(500);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("returns 400 without a signature", async () => {
     expect((await post()).status).toBe(400);
   });
 
   it("returns 400 for an invalid signature", async () => {
     expect((await post({ "stripe-signature": "t=1,v1=bad" })).status).toBe(400);
+  });
+
+  describe("a rejected request is a security event, not an error report", () => {
+    const events = (warn: { mock: { calls: unknown[][] } }) =>
+      warn.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>);
+
+    it("logs missing_signature", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      expect((await post()).status).toBe(400);
+      expect(events(warn)).toEqual([
+        { level: "warn", event: "stripe_webhook_rejected", path: "/api/webhooks/stripe", reason: "missing_signature" },
+      ]);
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it("logs bad_signature without any text from the request or the error", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await post({ "stripe-signature": sign(body, "whsec_other") });
+      expect(events(warn)).toEqual([
+        { level: "warn", event: "stripe_webhook_rejected", path: "/api/webhooks/stripe", reason: "bad_signature" },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/evt_test_1|payload|expected/i);
+    });
+
+    it("logs stale_timestamp", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const stale = sign(body, secret, Math.floor(Date.now() / 1000) - 6 * 60);
+      await post({ "stripe-signature": stale });
+      expect(events(warn)[0]).toMatchObject({ event: "stripe_webhook_rejected", reason: "stale_timestamp" });
+    });
+
+    it("logs wrong_mode for a live event sent to a test stage", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await post({ "stripe-signature": sign(liveBody) }, liveBody);
+      expect(events(warn)).toEqual([
+        { level: "warn", event: "stripe_webhook_rejected", path: "/api/webhooks/stripe", reason: "wrong_mode" },
+      ]);
+    });
   });
 
   it("returns 200 for a signed event type it does not handle", async () => {

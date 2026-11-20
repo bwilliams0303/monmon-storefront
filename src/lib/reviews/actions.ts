@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { fail, formStrings, type ActionState } from "@/lib/admin/catalog/parse";
+import { reportError } from "@/lib/monitoring";
+import { fail, formStrings, type ActionState } from "@/lib/forms/action-state";
 import { authConfig } from "@/lib/auth/config";
-import { upsertCustomer } from "@/lib/auth/customer";
+import { upsertRequestCustomer } from "@/lib/auth/request-customer";
 import { getSession } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
 import { consumeRateLimit, waitText } from "@/lib/rate-limit";
@@ -19,7 +20,7 @@ export async function submitReviewAction(
 
   try {
     const db = getDb();
-    const customer = await upsertCustomer(db, session, authConfig().adminEmails);
+    const customer = await upsertRequestCustomer(db, session, authConfig().adminEmails);
     const limit = await consumeRateLimit(db, `review:${customer.id}`, REVIEW_SUBMIT_LIMIT);
     if (!limit.allowed) {
       return fail(
@@ -34,7 +35,7 @@ export async function submitReviewAction(
     }
     return fail(result.message, result.fieldErrors);
   } catch (error) {
-    console.error("Saving a review failed:", error);
+    reportError(error, { label: "Saving a review failed" });
     return fail("Something went wrong on our side. Please try again.");
   }
 }

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { createTestDb, databaseUrl, tag, type TestTx } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
+import { OVERSOLD_REASON_PREFIX } from "@/lib/orders/create";
 import { listOrders } from "./queries";
 
 // Rolled back after each test. The package table is emptied inside the transaction
@@ -112,6 +113,52 @@ describe.skipIf(!databaseUrl)("orders list query (integration)", () => {
       expect(await idsFor("refunded")).toEqual([refunded.id]);
       expect(await idsFor("attention")).toEqual([flagged.id]);
       expect((await idsFor("all")).length).toBe(5);
+    });
+  });
+
+  it("says whether the customer could still cancel, by the same rule as the cancel itself", async () => {
+    await inRollback(async (tx) => {
+      const { order, t } = await setup(tx);
+      const minutesAgo = (m: number) => new Date(Date.now() - m * 60 * 1000);
+      const open = await order({ createdAt: minutesAgo(10) });
+      const onHold = await order({ createdAt: minutesAgo(10), fulfillmentStatus: "on_hold" });
+      const labelInProgress = await order({ createdAt: minutesAgo(10), labelClaimedAt: new Date() });
+      const oversold = await order({
+        createdAt: minutesAgo(10),
+        needsAttention: true,
+        attentionReason: `${OVERSOLD_REASON_PREFIX} sold out`,
+      });
+      const otherAttention = await order({
+        createdAt: minutesAgo(10),
+        needsAttention: true,
+        attentionReason: "Something else",
+      });
+      const freshCancelClaim = await order({ createdAt: minutesAgo(10), cancelClaimedAt: new Date() });
+      const staleCancelClaim = await order({ createdAt: minutesAgo(10), cancelClaimedAt: minutesAgo(30) });
+      const tooLate = await order({ createdAt: minutesAgo(24 * 60) });
+      const shipped = await order({ createdAt: minutesAgo(10), fulfillmentStatus: "shipped" });
+      const labelBought = await order({ createdAt: minutesAgo(10), shippoTransactionId: `tx_${tag()}` });
+
+      // These orders have real dates, so orders other test files commit meanwhile can push them
+      // off page 1: read every page.
+      const rows: Awaited<ReturnType<typeof listOrders>>["rows"] = [];
+      for (let page = 1; ; page++) {
+        const result = await listOrders(t, "all", page);
+        rows.push(...result.rows);
+        if (!result.hasNext) break;
+      }
+      const can = (id: number) => rows.find((row) => row.id === id)?.customerCanCancel;
+
+      expect(can(open.id)).toBe(true);
+      expect(can(onHold.id)).toBe(true);
+      expect(can(otherAttention.id)).toBe(true);
+      expect(can(staleCancelClaim.id)).toBe(true);
+      expect(can(labelInProgress.id)).toBe(false);
+      expect(can(oversold.id)).toBe(false);
+      expect(can(freshCancelClaim.id)).toBe(false);
+      expect(can(tooLate.id)).toBe(false);
+      expect(can(shipped.id)).toBe(false);
+      expect(can(labelBought.id)).toBe(false);
     });
   });
 });

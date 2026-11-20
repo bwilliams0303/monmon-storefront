@@ -15,11 +15,12 @@ import {
   type PresetOption,
 } from "./helpers";
 import { Modal, focusRing, primaryButton, secondaryButton } from "./modal";
+import { NewTabNote } from "@/components/new-tab-note";
 
 export type RunBulk = (call: () => Promise<BulkActionResult>) => void;
 
 const optionBox =
-  "flex cursor-pointer items-start gap-3 rounded-md border border-line p-3 has-[:checked]:border-sage-700 has-[:checked]:bg-cream-300";
+  "flex cursor-pointer items-start gap-3 rounded-md border border-line p-3 has-[:checked]:border-olive has-[:checked]:bg-oat";
 
 function countLabel(n: number) {
   return `${n} ${n === 1 ? "order" : "orders"}`;
@@ -41,7 +42,7 @@ export function SetPackageDialog({
 
   return (
     <Modal title="Set package" onClose={onClose}>
-      <p className="mt-2 text-sm text-ink-600">
+      <p className="mt-2 text-sm text-stone">
         Choose the package size for {countLabel(rows.length)}. Orders that already shipped are
         skipped. The shipping label is bought with this package.
       </p>
@@ -58,7 +59,7 @@ export function SetPackageDialog({
           />
           <span>
             <span className="block text-sm font-medium">Default</span>
-            <span className="block text-sm text-ink-600">
+            <span className="block text-sm text-stone">
               {defaultPreset ? `Use the default package (${defaultPreset.name}).` : "No packages set up yet."}
             </span>
           </span>
@@ -75,7 +76,7 @@ export function SetPackageDialog({
             />
             <span>
               <span className="block text-sm font-medium">{preset.name}</span>
-              <span className="block text-sm text-ink-600">{preset.description}</span>
+              <span className="block text-sm text-stone">{preset.description}</span>
             </span>
           </label>
         ))}
@@ -132,7 +133,7 @@ export function StatusDialog({
 
   return (
     <Modal title="Change fulfillment status" onClose={onClose}>
-      <p className="mt-2 text-sm text-ink-600">
+      <p className="mt-2 text-sm text-stone">
         Set the status of {countLabel(rows.length)}. Orders that cannot move to that status (for
         example a shipped order that cannot be put on hold) are skipped and listed afterwards.
       </p>
@@ -150,7 +151,7 @@ export function StatusDialog({
             />
             <span>
               <span className="block text-sm font-medium">{status.label}</span>
-              <span className="block text-sm text-ink-600">{status.help}</span>
+              <span className="block text-sm text-stone">{status.help}</span>
             </span>
           </label>
         ))}
@@ -233,7 +234,7 @@ export function BuyLabelsDialog({
         outcome = result.ok
           ? { ok: true, text: "Label bought." }
           : { ok: false, text: result.error };
-        if (result.ok && result.message.includes("could not be sent")) {
+        if (result.ok && !result.emailSent) {
           outcome = { ok: true, text: "Label bought, but the shipped email could not be sent." };
         }
       } catch {
@@ -260,11 +261,11 @@ export function BuyLabelsDialog({
       {phase === "confirm" ? (
         <>
           {eligible.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-900">
+            <p className="mt-3 text-sm text-moss">
               None of the selected orders can have a label bought right now.
             </p>
           ) : (
-            <p className="mt-3 text-sm text-ink-900">
+            <p className="mt-3 text-sm text-moss">
               <strong>{countLabel(eligible.length)}</strong> will get a label, using the package shown.
               Postage is charged to your Shippo account and each customer is emailed their tracking link.
             </p>
@@ -275,9 +276,9 @@ export function BuyLabelsDialog({
               {eligible.map((row) => (
                 <li key={row.id} className="flex flex-wrap justify-between gap-x-4 px-3 py-2">
                   <span className="font-medium">
-                    {row.number} <span className="font-normal text-ink-600">{row.customer}</span>
+                    {row.number} <span className="font-normal text-stone">{row.customer}</span>
                   </span>
-                  <span className="text-ink-900">{row.packageName}</span>
+                  <span className="text-moss">{row.packageName}</span>
                 </li>
               ))}
             </ul>
@@ -288,11 +289,11 @@ export function BuyLabelsDialog({
               <h3 className="mt-4 text-sm font-semibold">
                 Will be skipped ({skipped.length})
               </h3>
-              <ul className="mt-2 divide-y divide-line rounded-md border border-line bg-cream-300 text-sm">
+              <ul className="mt-2 divide-y divide-line rounded-md border border-line bg-oat text-sm">
                 {skipped.map(({ row, reason }) => (
                   <li key={row.id} className="px-3 py-2">
                     <span className="font-medium">{row.number}</span>{" "}
-                    <span className="text-ink-900">{reason}</span>
+                    <span className="text-moss">{reason}</span>
                   </li>
                 ))}
               </ul>
@@ -312,7 +313,7 @@ export function BuyLabelsDialog({
         </>
       ) : (
         <>
-          <p role="status" className="mt-3 text-sm font-medium text-ink-900">
+          <p role="status" className="mt-3 text-sm font-medium text-moss">
             {phase === "running"
               ? `Buying ${position} of ${eligible.length}...`
               : stopped
@@ -323,7 +324,7 @@ export function BuyLabelsDialog({
             aria-label="Label purchase progress"
             value={done}
             max={eligible.length}
-            className="mt-2 h-3 w-full accent-sage-700"
+            className="mt-2 h-3 w-full accent-olive"
           />
           <ul className="mt-3 divide-y divide-line rounded-md border border-line text-sm">
             {eligible.map((row) => {
@@ -333,7 +334,7 @@ export function BuyLabelsDialog({
                   <span className="font-medium">{row.number}</span>
                   <span
                     className={
-                      outcome ? (outcome.ok ? "text-green-800" : "font-medium text-red-700") : "text-ink-600"
+                      outcome ? (outcome.ok ? "text-green-800" : "font-medium text-red-700") : "text-stone"
                     }
                   >
                     {outcome ? outcome.text : phase === "running" ? "Waiting" : "Not tried"}
@@ -342,7 +343,7 @@ export function BuyLabelsDialog({
               );
             })}
           </ul>
-          <p className="mt-3 text-sm text-ink-600">
+          <p className="mt-3 text-sm text-stone">
             {phase === "running"
               ? "Keep this page open until it finishes. If it closes, labels already bought stay bought and nothing is bought twice."
               : failed.length > 0
@@ -371,6 +372,7 @@ export function BuyLabelsDialog({
                       className={`${primaryButton} inline-block`}
                     >
                       Print {bought.length} {bought.length === 1 ? "label" : "labels"}
+                      <NewTabNote />
                     </a>
                     <a
                       href={printUrl("packing-slips", bought.map((row) => row.id))}
@@ -379,6 +381,7 @@ export function BuyLabelsDialog({
                       className={`${secondaryButton} inline-block`}
                     >
                       Print packing slips
+                      <NewTabNote />
                     </a>
                   </>
                 ) : null}

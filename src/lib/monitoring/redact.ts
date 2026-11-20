@@ -27,8 +27,13 @@ const PATTERNS: Array<[RegExp, string]> = [
     new RegExp(`(\\b(?:${SECRET_KEYS})["']?\\s*[:=]\\s*)(?:"[^"]*"|'[^']*'|[^\\s,;&]+)`, "gi"),
     `$1${REDACTED}`,
   ],
+  // Stripe names the code in some errors: "An active promotion code with `code: SUMMER10` already exists".
+  [/(`code:\s*)[^`]+`/gi, `$1${REDACTED}\``],
   // Query-string values (one-time codes, OAuth state, emails in links).
   [/([?&][^=\s&#"']+=)[^&\s#"']+/g, `$1${REDACTED}`],
+  // UUIDs: the guest order page's view token (/orders/<uuid>) is its only authorization, so it
+  // must never reach logs or Sentry through a path or URL. Order ids elsewhere are integers.
+  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, REDACTED],
   // Email addresses: keep the first character and the domain only.
   [/\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g, "$1***@$2"],
 ];

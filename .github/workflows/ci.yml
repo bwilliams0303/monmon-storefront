@@ -1,11 +1,57 @@
 name: CI
 
+# One run per pull request. Every change reaches development through a PR, so the PR run is the
+# check; running again on every push (feature branches, the merge commit on development, staging
+# promotions) tripled the runs and used up the Actions minutes in October 2026. "Run workflow"
+# (workflow_dispatch) checks any branch on demand.
+#
+# `check` and `e2e` are required status checks in the branch rulesets, so they must report on every
+# PR. A docs-only PR (docs/, *.md, .claude/) skips them instead of not running at all: GitHub counts
+# a job skipped by its `if` as passed, while a check that never reports blocks the merge for good.
 on:
-  push:
   pull_request:
+  workflow_dispatch:
+
+# A newer push to the same PR (or branch) cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Nothing here writes to the repository.
+permissions:
+  contents: read
 
 jobs:
+  # Decides whether the PR touches anything besides docs. Manual runs always run everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')"
+          code="$(printf '%s\n' "$files" | grep -Ev '^(docs/|\.claude/)|\.md$' || true)"
+          if [ -n "$code" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Docs-only change: lint, tests, build and e2e are skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # Postgres + Neon wsproxy, same shape as docker-compose.yml.
     services:
@@ -23,7 +69,8 @@ jobs:
           --health-timeout 3s
           --health-retries 30
       wsproxy:
-        image: ghcr.io/neondatabase/wsproxy:latest
+        # Pinned to the digest of `latest` on 2026-10-25 (the image was last built 2024-11-04).
+        image: ghcr.io/neondatabase/wsproxy@sha256:7f2e2149aa6a57ba382a140102fba44f5053f3e44389ccc18adcecf896054efb
         env:
           APPEND_PORT: postgres:5432
           ALLOW_ADDR_REGEX: ".*"
@@ -31,14 +78,18 @@ jobs:
         ports:
           - 5433:80
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
 
       - run: npm ci
+      # Known vulnerabilities in what ships to production (dev tooling is not checked).
+      # One accepted advisory is listed, with its reason, in scripts/audit.mjs; every other high or
+      # critical finding still fails.
+      - run: npm run audit:prod
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run db:migrate
@@ -68,7 +119,8 @@ jobs:
           --health-timeout 3s
           --health-retries 30
       wsproxy:
-        image: ghcr.io/neondatabase/wsproxy:latest
+        # Pinned to the digest of `latest` on 2026-10-25 (the image was last built 2024-11-04).
+        image: ghcr.io/neondatabase/wsproxy@sha256:7f2e2149aa6a57ba382a140102fba44f5053f3e44389ccc18adcecf896054efb
         env:
           APPEND_PORT: postgres:5432
           ALLOW_ADDR_REGEX: ".*"
@@ -97,9 +149,9 @@ jobs:
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       E2E_SERVER: start
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -111,7 +163,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-report

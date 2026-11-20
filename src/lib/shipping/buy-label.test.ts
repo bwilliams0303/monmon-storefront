@@ -1,16 +1,16 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq, like } from "drizzle-orm";
-import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
+import { CONCURRENT_TEST_TIMEOUT_MS, createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { orderItems, orders, packagePresets, type Db } from "@/lib/db";
 import { FULFILLMENT_STATUSES, PAYMENT_STATUSES } from "@/lib/orders/status";
-import { buyLabel, resendShippedEmail } from "./buy-label";
-import { ShippoError, type ShippoClient, type ShippoPurchase } from "./shippo";
+import { LABEL_UNCERTAIN_REASON_PREFIX, buyLabel, resendShippedEmail } from "./buy-label";
+import { ShippoError, ShippoUnknownOutcomeError, createShippoClient, type ShippoClient, type ShippoPurchase } from "./shippo";
 import type { ShippoRate } from "./rates";
 
 const RATES: ShippoRate[] = [
-  { id: "rate_priority", provider: "USPS", service: "Priority Mail", amountCents: 900, estimatedDays: 2 },
+  { id: "rate_priority", provider: "USPS", service: "Priority Mail", token: "usps_priority", amountCents: 900, estimatedDays: 2 },
   { id: "rate_ups", provider: "UPS", service: "Ground", amountCents: 600, estimatedDays: 4 },
-  { id: "rate_ga", provider: "USPS", service: "Ground Advantage", amountCents: 550, estimatedDays: 4 },
+  { id: "rate_ga", provider: "USPS", service: "Ground Advantage", token: "usps_ground_advantage", amountCents: 550, estimatedDays: 4 },
 ];
 
 // These tests commit real rows (concurrent claims cannot share a rolled-back
@@ -80,7 +80,9 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
   type FakeOptions = {
     ratesError?: Error;
+    rates?: ShippoRate[];
     purchase?: Partial<ShippoPurchase>;
+    purchaseError?: Error;
     delayMs?: number;
   };
 
@@ -99,11 +101,14 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
       getRates: vi.fn(async (input: Parameters<ShippoClient["getRates"]>[0]) => {
         void input;
         if (options.ratesError) throw options.ratesError;
-        return RATES;
+        return options.rates ?? RATES;
       }),
       getRate: vi.fn(async () => RATES[2]),
-      buyLabel: vi.fn(async () => {
+      buyLabel: vi.fn(async (rateId: string, metadata: string) => {
+        void rateId;
+        void metadata;
         await new Promise((resolve) => setTimeout(resolve, options.delayMs ?? 0));
+        if (options.purchaseError) throw options.purchaseError;
         return success(`tx_${run}_new${++counter}`);
       }),
       getTransaction: vi.fn(async (id: string) => success(id)),
@@ -150,7 +155,7 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
     expect(email.text).toContain("2 x Test Tee (Black / M)");
   });
 
-  it("buys exactly one label when clicked several times at once", async () => {
+  it("buys exactly one label when clicked several times at once", { timeout: CONCURRENT_TEST_TIMEOUT_MS }, async () => {
     const preset = await makePreset();
     const order = await makeOrder();
     const { shippo, sendEmail, deps } = setup({ delayMs: 80 });
@@ -176,6 +181,55 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     expect(result).toMatchObject({ ok: false });
     expect(shippo.getRates).not.toHaveBeenCalled();
+    expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
+  });
+
+  it("buys USPS Priority Mail for an express order, even though Ground Advantage is cheaper", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ shippingService: "express" });
+    const { shippo, deps } = setup();
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result.ok).toBe(true);
+    expect(shippo.buyLabel.mock.calls[0][0]).toBe("rate_priority");
+    expect((await reload(order.id)).labelService).toBe("Priority Mail");
+  });
+
+  it("refuses an express order when Shippo has no Priority Mail rate, and buys nothing", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ shippingService: "express" });
+    const { shippo, deps } = setup({ rates: RATES.filter((rate) => rate.id !== "rate_priority") });
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toContain("no USPS Priority Mail rate");
+    expect(shippo.buyLabel).not.toHaveBeenCalled();
+    expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
+  });
+
+  it("buys USPS Ground Advantage for a standard order", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, deps } = setup();
+
+    expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
+    expect(shippo.buyLabel.mock.calls[0][0]).toBe("rate_ga");
+  });
+
+  it("never buys from a carrier other than USPS or UPS", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { shippo, deps } = setup({
+      rates: [{ id: "rate_fedex", provider: "FedEx", service: "Ground", amountCents: 300, estimatedDays: 3 }],
+    });
+
+    const result = await buyLabel(order.id, preset.id, deps);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toContain("no USPS or UPS rates");
+    expect(shippo.buyLabel).not.toHaveBeenCalled();
     expect((await reload(order.id)).fulfillmentStatus).toBe("unfulfilled");
   });
 
@@ -219,6 +273,141 @@ describe.skipIf(!databaseUrl)("buying shipping labels (integration)", () => {
 
     const working = setup();
     expect((await buyLabel(order.id, preset.id, working.deps)).ok).toBe(true);
+  });
+
+  it("flags the order and never buys again when Shippo does not answer the purchase", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const silent = setup({ purchaseError: new ShippoUnknownOutcomeError("Could not reach Shippo.") });
+
+    const result = await buyLabel(order.id, preset.id, silent.deps);
+
+    expect(result.ok ? "" : result.error).toMatch(/Do not click Buy label again/);
+    expect(await reload(order.id)).toMatchObject({
+      fulfillmentStatus: "unfulfilled",
+      shippoTransactionId: null,
+      needsAttention: true,
+    });
+    expect((await reload(order.id)).attentionReason).toContain(LABEL_UNCERTAIN_REASON_PREFIX);
+
+    // Even long after the claim would have timed out, a retry buys nothing until an admin resolves it.
+    await testDb
+      .update(orders)
+      .set({ labelClaimedAt: new Date(Date.now() - 60 * 60 * 1000) })
+      .where(eq(orders.id, order.id));
+    const retry = setup();
+    const blocked = await buyLabel(order.id, preset.id, retry.deps);
+    expect(blocked.ok ? "" : blocked.error).toMatch(/Check Shippo first/);
+    expect(retry.shippo.getRates).not.toHaveBeenCalled();
+    expect(retry.shippo.buyLabel).not.toHaveBeenCalled();
+
+    // Resolving the flag (what "Mark as resolved" does) lets the admin buy again.
+    await testDb.update(orders).set({ needsAttention: false }).where(eq(orders.id, order.id));
+    expect((await buyLabel(order.id, preset.id, retry.deps)).ok).toBe(true);
+    expect(retry.shippo.buyLabel).toHaveBeenCalledTimes(1);
+  });
+
+  it("flags the order, not 'Nothing was charged', when Shippo's purchase reply cannot be read", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const base = setup();
+    const fetchFn = async (url: string | URL | Request) =>
+      String(url).includes("/transactions/")
+        ? new Response("<html", { status: 200 })
+        : new Response(
+            JSON.stringify({
+              rates: [
+                { object_id: "rate_ga", provider: "USPS", servicelevel: { name: "Ground Advantage", token: "usps_ground_advantage" }, amount: "5.50" },
+              ],
+            }),
+            { status: 200 },
+          );
+    const shippo = createShippoClient("shippo_test_abc", fetchFn as unknown as typeof fetch);
+
+    const result = await buyLabel(order.id, preset.id, { ...base.deps, shippo });
+
+    const error = result.ok ? "" : result.error;
+    expect(error).toMatch(/Do not click Buy label again/);
+    expect(error).not.toContain("Nothing was charged");
+    const saved = await reload(order.id);
+    expect(saved.needsAttention).toBe(true);
+    expect(saved.attentionReason).toContain(LABEL_UNCERTAIN_REASON_PREFIX);
+  });
+
+  it("releases the claim and shows a message when the rates reply cannot be read", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const base = setup();
+    const shippo = createShippoClient(
+      "shippo_test_abc",
+      (async () => new Response("<html", { status: 200 })) as unknown as typeof fetch,
+    );
+
+    const result = await buyLabel(order.id, preset.id, { ...base.deps, shippo });
+
+    expect(result.ok ? "" : result.error).toMatch(/Nothing was saved/);
+    expect(await reload(order.id)).toMatchObject({ labelClaimedAt: null });
+  });
+
+  it("keeps an earlier attention reason when it flags an uncertain purchase", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder({ needsAttention: true, attentionReason: "Price check: mismatch." });
+    const silent = setup({ purchaseError: new ShippoUnknownOutcomeError("Could not reach Shippo.") });
+
+    await buyLabel(order.id, preset.id, silent.deps);
+
+    const reason = (await reload(order.id)).attentionReason ?? "";
+    expect(reason).toMatch(/^Price check: mismatch\. Label purchase uncertain/);
+  });
+
+  it("treats a plain Shippo refusal of the purchase as safe to retry", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const refused = setup({ purchaseError: new ShippoError("Shippo returned an error (400).") });
+
+    const result = await buyLabel(order.id, preset.id, refused.deps);
+
+    expect(result.ok ? "" : result.error).toContain("Nothing was saved");
+    expect(await reload(order.id)).toMatchObject({ needsAttention: false, labelClaimedAt: null });
+  });
+
+  it("saves no tracking link that is off the carrier allow-list, but still ships", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const { deps } = setup({ purchase: { trackingUrl: "https://evil.example/track?n=1" } });
+
+    expect((await buyLabel(order.id, preset.id, deps)).ok).toBe(true);
+
+    expect(await reload(order.id)).toMatchObject({
+      fulfillmentStatus: "shipped",
+      trackingUrl: null,
+      labelUrl: "https://deliver.goshippo.com/label.pdf",
+    });
+  });
+
+  it("fails and does not save a label link that is not on a Shippo host, without buying twice", async () => {
+    const preset = await makePreset();
+    const order = await makeOrder();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const bad = setup({ purchase: { labelUrl: "https://evil.example/label.pdf" } });
+
+    const result = await buyLabel(order.id, preset.id, bad.deps);
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? "" : result.error).toContain("Do not click Buy label again");
+    expect(bad.sendEmail).not.toHaveBeenCalled();
+    const saved = await reload(order.id);
+    expect(saved).toMatchObject({ fulfillmentStatus: "unfulfilled", labelUrl: null, labelClaimedAt: null });
+    expect(saved.shippoTransactionId).toMatch(/^tx_/);
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(logged.mock.calls[0][0]))).toMatchObject({ level: "error" });
+
+    // A retry re-reads the saved transaction and never buys a second label.
+    const retry = setup();
+    expect((await buyLabel(order.id, preset.id, retry.deps)).ok).toBe(true);
+    expect(retry.shippo.buyLabel).not.toHaveBeenCalled();
+    expect((await reload(order.id)).labelUrl).toBe("https://deliver.goshippo.com/label.pdf");
+    logged.mockRestore();
   });
 
   it("keeps the transaction id when the email fails, and never buys again", async () => {

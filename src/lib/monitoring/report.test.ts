@@ -52,6 +52,12 @@ describe("redactText", () => {
     expect(out).toBe("GET /auth/callback?code=[REDACTED]&state=[REDACTED] failed");
   });
 
+  it("removes the discount code Stripe names in an error", () => {
+    const out = redactText("An active promotion code with `code: SUMMER10` already exists.");
+    expect(out).not.toContain("SUMMER10");
+    expect(out).toContain("already exists");
+  });
+
   it("leaves ordinary text and Node error codes alone", () => {
     const text = "connect ECONNREFUSED 127.0.0.1:5432 (code: 'ECONNREFUSED')";
     expect(redactText(text)).toBe(text);
@@ -62,6 +68,18 @@ describe("redactPath", () => {
   it("drops the query string and fragment", () => {
     expect(redactPath("/auth/reset?email=jane@example.com&code=123456#x")).toBe("/auth/reset");
     expect(redactPath("/products/blue-tee")).toBe("/products/blue-tee");
+  });
+
+  it("masks the guest order token (a UUID) in the path", () => {
+    expect(redactPath("/orders/3f2b8c1e-9a4d-4b7e-8c21-5d6f7a8b9c0d")).toBe("/orders/[REDACTED]");
+    expect(redactPath("/products/blue-pajamas")).toBe("/products/blue-pajamas");
+  });
+});
+
+describe("redactText UUIDs", () => {
+  it("masks UUIDs of either case and leaves other text alone", () => {
+    const out = redactText("Order 3F2B8C1E-9A4D-4B7E-8C21-5D6F7A8B9C0D and 3f2b8c1e-9a4d-4b7e-8c21-5d6f7a8b9c0d failed for order 42");
+    expect(out).toBe("Order [REDACTED] and [REDACTED] failed for order 42");
   });
 });
 
@@ -122,6 +140,14 @@ describe("buildErrorReport", () => {
     expect(report.message).toContain("j***@example.com");
   });
 
+  it("puts the label in front of the redacted message", () => {
+    const report = buildErrorReport(new Error("No such customer for jane@example.com"), {
+      label: "Return 12: refund not saved",
+    });
+    expect(report.message).toBe("Return 12: refund not saved: No such customer for j***@example.com");
+    expect(report.level).toBe("error");
+  });
+
   it("handles thrown non-errors", () => {
     expect(buildErrorReport("plain string").message).toBe("plain string");
     expect(buildErrorReport({ digest: "abc" }).digest).toBe("abc");
@@ -142,6 +168,8 @@ describe("reportError", () => {
     expect(spy).toHaveBeenCalledTimes(1);
     const line = String(spy.mock.calls[0]?.[0]);
     expect(line).not.toContain("\n");
+    // The production alert's metric filter (infra/alerts.ts) matches this exact phrase.
+    expect(line).toContain('"level":"error"');
     const parsed = JSON.parse(line);
     expect(parsed).toMatchObject({
       level: "error",
@@ -150,6 +178,15 @@ describe("reportError", () => {
       method: "POST",
       routeType: "action",
     });
+  });
+
+  it("does not log the guest order token from the path", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const token = "3f2b8c1e-9a4d-4b7e-8c21-5d6f7a8b9c0d";
+    reportError(new Error("boom"), { path: `/orders/${token}`, routePath: "/orders/[token]" });
+    const line = String(spy.mock.calls[0]?.[0]);
+    expect(line).not.toContain(token);
+    expect(JSON.parse(line).path).toBe("/orders/[REDACTED]");
   });
 
   it("never throws, even if logging fails", () => {

@@ -1,4 +1,14 @@
 import { z } from "zod";
+import { int4IdFromString } from "../ids.ts";
+import {
+  FLAG_ON,
+  LINE_METADATA,
+  SESSION_METADATA,
+  SHIPPING_RATE_METADATA,
+} from "@/lib/checkout/stripe-metadata";
+import { isOurSession } from "./session-rules";
+import { plainVariantLabel } from "@/lib/cart/free-bandana";
+import { parseShippingService, type ShippingService } from "@/lib/shipping/service";
 import type { ShippingAddress } from "@/lib/db/schema";
 import type { AppStage } from "@/lib/stage";
 
@@ -31,7 +41,13 @@ const sessionSchema = z.object({
     .object({
       amount_subtotal: z.number().int(),
       shipping_rate: z
-        .union([z.string(), z.object({ display_name: z.string().nullish() })])
+        .union([
+          z.string(),
+          z.object({
+            display_name: z.string().nullish(),
+            metadata: z.record(z.string(), z.string()).nullish(),
+          }),
+        ])
         .nullish(),
     })
     .nullish(),
@@ -61,7 +77,13 @@ const lineItemSchema = z.object({
     product: z.object({
       name: z.string(),
       description: z.string().nullish(),
-      metadata: z.object({ variantId: z.string().regex(/^[1-9]\d*$/) }),
+      // onSale is set at checkout when the variant had an original price, freeBandana on the $0 line of
+      // the free bandana (see session-params.ts).
+      metadata: z.object({
+        [LINE_METADATA.variantId]: z.string().regex(/^[1-9]\d*$/),
+        [LINE_METADATA.onSale]: z.string().optional(),
+        [LINE_METADATA.freeBandana]: z.string().optional(),
+      }),
     }),
   }),
 });
@@ -72,6 +94,8 @@ export type OrderDraftLine = {
   unitPriceCents: number;
   productName: string;
   variantLabel: string;
+  /** False for a sale item on an order whose code skipped sale items; see order_items.discount_applies. */
+  discountApplies: boolean;
 };
 
 /** Everything an order needs, taken from what Stripe actually charged. */
@@ -91,6 +115,8 @@ export type OrderDraft = {
   totalCents: number;
   shippingAddress: ShippingAddress | null;
   shippingRateName: string | null;
+  /** From the shipping rate's metadata (set at checkout); standard when missing. */
+  shippingService: ShippingService;
   lines: OrderDraftLine[];
 };
 
@@ -120,6 +146,21 @@ export function sessionPromotionCode(rawSession: unknown): { promotionCodeId: st
   return null;
 }
 
+/**
+ * The discount code of a session that used a one-off coupon instead of a promotion code (a cart with
+ * sale items and a code that skips them; see session-params.ts). Our own code id is in the session
+ * metadata, set by us when the session was created. Null for every other session.
+ */
+export function sessionOneOffCodeId(rawSession: unknown): number | null {
+  try {
+    const session = rawSession as { metadata?: Record<string, unknown> | null; discounts?: unknown };
+    if (!Array.isArray(session.discounts) || session.discounts.length === 0) return null;
+    return parseCustomerId(session.metadata?.[SESSION_METADATA.discountCodeId]); // a positive id, like the customer id
+  } catch {
+    return null;
+  }
+}
+
 export type ParsedSession = { paid: boolean; sessionId: string; ours: boolean };
 
 /**
@@ -133,15 +174,11 @@ export function inspectSession(raw: unknown, stage: AppStage): ParsedSession {
   return {
     sessionId: session.id,
     paid: session.payment_status === "paid",
-    ours: session.metadata?.holdIds !== undefined && session.metadata?.stage === stage,
+    ours: isOurSession(session.metadata, stage),
   };
 }
 
-const customerIdSchema = z
-  .string()
-  .regex(/^[1-9]\d{0,9}$/)
-  .transform(Number)
-  .refine((n) => n <= 2_147_483_647);
+const customerIdSchema = int4IdFromString();
 
 /** A positive integer id, or null (guest checkout, or anything else that is not one). */
 export function parseCustomerId(value: unknown): number | null {
@@ -152,14 +189,21 @@ export function parseCustomerId(value: unknown): number | null {
 /** Throws (ZodError or Error) if the session or its line items are not in the shape we create. */
 export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unknown[]): OrderDraft {
   const session = sessionSchema.parse(rawSession);
+  // A code that skips sale items was applied as a one-off coupon; its sale lines were not discounted.
+  const skippedSaleItems = sessionOneOffCodeId(rawSession) !== null;
   const lines = rawLineItems.map((raw) => {
     const item = lineItemSchema.parse(raw);
     return {
-      variantId: Number(item.price.product.metadata.variantId),
+      variantId: Number(item.price.product.metadata[LINE_METADATA.variantId]),
       quantity: item.quantity,
       unitPriceCents: item.price.unit_amount,
       productName: item.price.product.name,
-      variantLabel: item.price.product.description ?? "",
+      // The free line's description carries a note for Stripe's page; the order keeps the plain label
+      // (the pick list reads the size from it). The $0 price is what marks the line on the order.
+      variantLabel: item.price.product.metadata[LINE_METADATA.freeBandana] === FLAG_ON
+        ? plainVariantLabel(item.price.product.description ?? "")
+        : (item.price.product.description ?? ""),
+      discountApplies: !(skippedSaleItems && item.price.product.metadata[LINE_METADATA.onSale] === FLAG_ON),
     };
   });
   if (lines.length === 0) throw new Error(`Session ${session.id} has no line items`);
@@ -177,7 +221,7 @@ export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unkn
 
   return {
     sessionId: session.id,
-    customerId: parseCustomerId(session.metadata?.customerId),
+    customerId: parseCustomerId(session.metadata?.[SESSION_METADATA.customerId]),
     paymentIntentId:
       typeof session.payment_intent === "string"
         ? session.payment_intent
@@ -206,6 +250,7 @@ export function buildOrderDraft(rawSession: unknown, rawLineItems: readonly unkn
         }
       : null,
     shippingRateName: typeof rate === "object" && rate !== null ? (rate.display_name ?? null) : null,
+    shippingService: parseShippingService(typeof rate === "object" && rate !== null ? rate.metadata?.[SHIPPING_RATE_METADATA.service] : undefined),
     lines,
   };
 }

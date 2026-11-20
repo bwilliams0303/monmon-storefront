@@ -1,5 +1,7 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { reportError } from "@/lib/monitoring";
+import { eq } from "drizzle-orm";
+import { appendAttentionReason } from "./attention";
 import { discountCodes, orders, type Db, type Order } from "@/lib/db";
 import { createOneTimeCode, type OneTimeStripe } from "@/lib/discounts/one-time";
 
@@ -61,7 +63,7 @@ export async function returnStoreCredit(
       return { code: issued.code, amountCents: order.discountCents };
     });
   } catch (error) {
-    console.error(`Could not return the store credit used on order ${orderId}`, error);
+    reportError(error, { label: `Could not return the store credit used on order ${orderId}` });
     await flagForAttention(db, orderId);
     return null;
   }
@@ -74,8 +76,8 @@ async function flagForAttention(db: Db, orderId: number) {
     .update(orders)
     .set({
       needsAttention: true,
-      attentionReason: sql`case when ${orders.attentionReason} is null or ${orders.attentionReason} = '' then ${note} else ${orders.attentionReason} || ' ' || ${note} end`,
+      attentionReason: appendAttentionReason(note),
     })
     .where(eq(orders.id, orderId))
-    .catch((error) => console.error(`Could not flag order ${orderId} for attention`, error));
+    .catch((error) => reportError(error, { label: `Could not flag order ${orderId} for attention` }));
 }

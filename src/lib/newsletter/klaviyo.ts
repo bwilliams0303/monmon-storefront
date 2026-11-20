@@ -1,28 +1,34 @@
-// Subscribes an email address to the Klaviyo list. Subscribe only: no retry queue, nothing stored.
-// Errors never carry the address or Klaviyo's response text, only the HTTP status.
+// Talks to Klaviyo. Also used by the scheduled job (src/jobs/expire-holds.ts), which runs outside
+// Next.js, so this file must not import "server-only" modules or use the "@/" alias.
 
 /** Klaviyo API revision this code was written against (developers.klaviyo.com/en/reference/api_overview). */
 export const KLAVIYO_REVISION = "2026-10-15";
-const API_URL = "https://a.klaviyo.com/api/profile-subscription-bulk-create-jobs";
+const API_BASE = "https://a.klaviyo.com";
 const TIMEOUT_MS = 5000;
 
 /** The consent source stored with the subscription in Klaviyo. */
-export const LAUNCH_PAGE_SOURCE = "Launch page";
+export type NewsletterSource = "Website footer" | "About page" | "Account sign-up" | "Admin removal";
 
-/** `status` is the HTTP status Klaviyo answered with, or 0 when it did not answer in time. */
+/** What the rest of the site uses. Tests pass a fake. Both methods throw KlaviyoError when Klaviyo does not accept the call. */
+export interface NewsletterClient {
+  subscribe(email: string, source: NewsletterSource): Promise<void>;
+  unsubscribe(email: string): Promise<void>;
+}
+
+/** Never carries the address or Klaviyo's response text, only the HTTP status (0 = no answer). */
 export class KlaviyoError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly retryable: boolean,
+  ) {
     super(status === 0 ? "Klaviyo did not answer" : `Klaviyo answered HTTP ${status}`);
     this.name = "KlaviyoError";
   }
 }
 
-/** A deployed stage (staging, production) has no Klaviyo key or list id: a sign-up must not be dropped quietly. */
-export class NewsletterNotConfiguredError extends Error {
-  constructor() {
-    super("KLAVIYO_PRIVATE_KEY or KLAVIYO_LIST_ID is not set");
-    this.name = "NewsletterNotConfiguredError";
-  }
+/** 429 and 5xx (and no answer at all) are worth trying again; any other 4xx will fail the same way every time. */
+export function isRetryableStatus(status: number): boolean {
+  return status === 0 || status === 429 || status >= 500;
 }
 
 export function subscribeBody(listId: string, email: string, source: string) {
@@ -48,46 +54,60 @@ export function subscribeBody(listId: string, email: string, source: string) {
   };
 }
 
-type Options = {
-  env?: Record<string, string | undefined>;
-  fetchImpl?: typeof fetch;
-};
-
-/**
- * Adds `email` to the list with marketing consent. Throws KlaviyoError when Klaviyo does not accept
- * it, NewsletterNotConfiguredError when a deployed stage has no key or list id. Without a key in
- * development (APP_STAGE unset or "development") it logs that nothing was sent and succeeds, so the
- * page can be tried on a laptop without creating anyone in Klaviyo.
- */
-export async function subscribeToList(email: string, options: Options = {}): Promise<void> {
-  const env = options.env ?? process.env;
-  const apiKey = env.KLAVIYO_PRIVATE_KEY?.trim();
-  const listId = env.KLAVIYO_LIST_ID?.trim();
-
-  if (!apiKey || !listId) {
-    if (!env.APP_STAGE || env.APP_STAGE === "development") {
-      console.log("[newsletter] (not sent: no Klaviyo key or list id in development)");
-      return;
-    }
-    throw new NewsletterNotConfiguredError();
-  }
-
-  let status: number;
-  try {
-    const response = await (options.fetchImpl ?? fetch)(API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Klaviyo-API-Key ${apiKey}`,
-        revision: KLAVIYO_REVISION,
-        accept: "application/vnd.api+json",
-        "content-type": "application/vnd.api+json",
+export function unsubscribeBody(listId: string, email: string) {
+  return {
+    data: {
+      type: "profile-subscription-bulk-delete-job",
+      attributes: {
+        profiles: {
+          data: [
+            {
+              type: "profile",
+              attributes: {
+                email,
+                subscriptions: { email: { marketing: { consent: "UNSUBSCRIBED" } } },
+              },
+            },
+          ],
+        },
       },
-      body: JSON.stringify(subscribeBody(listId, email, LAUNCH_PAGE_SOURCE)),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    status = response.status;
-  } catch {
-    throw new KlaviyoError(0);
+      relationships: { list: { data: { type: "list", id: listId } } },
+    },
+  };
+}
+
+export function createKlaviyoClient(options: {
+  apiKey: string;
+  listId: string;
+  fetchImpl?: typeof fetch;
+}): NewsletterClient {
+  const doFetch = options.fetchImpl ?? fetch;
+
+  async function post(path: string, body: unknown): Promise<void> {
+    let status: number;
+    try {
+      const response = await doFetch(`${API_BASE}${path}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Klaviyo-API-Key ${options.apiKey}`,
+          revision: KLAVIYO_REVISION,
+          accept: "application/vnd.api+json",
+          "content-type": "application/vnd.api+json",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      status = response.status;
+    } catch {
+      throw new KlaviyoError(0, true);
+    }
+    if (status !== 202) throw new KlaviyoError(status, isRetryableStatus(status));
   }
-  if (status !== 202) throw new KlaviyoError(status);
+
+  return {
+    subscribe: (email, source) =>
+      post("/api/profile-subscription-bulk-create-jobs", subscribeBody(options.listId, email, source)),
+    unsubscribe: (email) =>
+      post("/api/profile-subscription-bulk-delete-jobs", unsubscribeBody(options.listId, email)),
+  };
 }

@@ -1,26 +1,14 @@
 // Pure helpers and Zod schemas for the admin forms (no server-only imports, so tests can use them).
 import { z } from "zod";
 import { DEFAULT_STRIPE_TAX_CODE } from "@/lib/db/schema";
+import { fail, type ActionState } from "@/lib/forms/action-state";
+import { int4Id } from "@/lib/ids";
 import { slugify } from "./slug";
 
 export { slugify };
 
-/** What every admin server action returns to its form. */
-export type ActionState = {
-  status: "idle" | "success" | "error";
-  message: string;
-  /** Field name -> message, shown next to the field. */
-  fieldErrors?: Record<string, string>;
-};
-
-export const IDLE: ActionState = { status: "idle", message: "" };
-
-export const ok = (message: string): ActionState => ({ status: "success", message });
-
-export const fail = (
-  message: string,
-  fieldErrors?: Record<string, string>,
-): ActionState => ({ status: "error", message, fieldErrors });
+// The shared form result type and helpers live in src/lib/forms; re-exported so admin code keeps one import.
+export { IDLE, fail, formStrings, ok, type ActionState } from "@/lib/forms/action-state";
 
 const MAX_PRICE_CENTS = 10_000_000; // $100,000
 
@@ -70,7 +58,18 @@ const text = (label: string, max: number) =>
     .min(1, `Enter ${label}.`)
     .max(max, `That is too long (${max} characters at most).`);
 
-export const idSchema = z.coerce.number().int().positive();
+export const idSchema = int4Id;
+
+/**
+ * The Print or Cut select on the product form: "" is None, a number is that collection, and
+ * "keep" (also what a missing field means) leaves the product's current memberships alone.
+ */
+export const kindChoiceSchema = z
+  .union([z.literal("keep"), z.literal("").transform(() => null), idSchema], {
+    error: "Choose one from the list.",
+  })
+  .default("keep");
+export type KindChoice = z.output<typeof kindChoiceSchema>;
 
 export const productSchema = z.object({
   name: text("a product name", 200),
@@ -83,16 +82,24 @@ export const productSchema = z.object({
     .trim()
     .regex(/^txcd_\d{8}$/, "A tax code looks like txcd_30011000.")
     .default(DEFAULT_STRIPE_TAX_CODE),
+  /** "Other" groups (ticked boxes). Prints and cuts go through printId and cutId. */
   collectionIds: z.array(idSchema).max(200),
+  printId: kindChoiceSchema,
+  cutId: kindChoiceSchema,
 });
 
 export const collectionSchema = z.object({
   name: text("a collection name", 120),
   slug: z.string().trim().toLowerCase().max(80, "The web address is too long."),
   description: z.string().trim().max(2000, "The description is too long."),
+  /** Cuts are a fixed list in code, so the admin can only make prints and other groups. */
+  kind: z.enum(["print", "other"], { error: "Choose Print or Other group." }).optional(),
 });
 
-export const variantSchema = z.object({
+/** Shown when the original price isn't higher than the price charged. */
+export const COMPARE_AT_MESSAGE = "The original price must be higher than the price.";
+
+const variantObjectSchema = z.object({
   size: text("a size", 40),
   color: text("a color", 40),
   sku: z
@@ -112,6 +119,19 @@ export const variantSchema = z.object({
     }
     return cents;
   }),
+  /** "Original price (optional)": blank means not on sale. */
+  compareAt: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined || value.trim() === "") return null;
+      const cents = parseDollarsToCents(value);
+      if (cents === null) {
+        ctx.addIssue({ code: "custom", message: "Enter a price like 40.00, or leave this blank." });
+        return z.NEVER;
+      }
+      return cents;
+    }),
   stock: z.string().transform((value, ctx) => {
     const units = parseStock(value);
     if (units === null) {
@@ -131,8 +151,20 @@ export const variantSchema = z.object({
     .transform((v) => (v !== undefined && /^\d+$/.test(v.trim()) ? Number(v) : undefined)),
 });
 
+export const variantSchema = variantObjectSchema.refine(
+  (v) => v.compareAt === null || v.compareAt > v.price,
+  { message: COMPARE_AT_MESSAGE, path: ["compareAt"] },
+);
+
+/** A photo's description for people who can't see it. Required, so no photo is left unnamed. */
+export const imageAltSchema = z
+  .string()
+  .trim()
+  .min(1, "Describe the photo for people who can't see it, for example: Sage kids' pajama set, front view.")
+  .max(300, "The description is too long.");
+
 export const imageDetailsSchema = z.object({
-  alt: z.string().trim().max(300, "The description is too long."),
+  alt: imageAltSchema,
   /** "" = all colors. */
   color: z.string().trim().max(40),
 });
@@ -145,13 +177,4 @@ export function zodFailure(error: z.ZodError): ActionState {
     fieldErrors[key] ??= issue.message;
   }
   return fail("Please fix the highlighted fields.", fieldErrors);
-}
-
-/** FormData -> plain object of strings (last value wins; files are ignored). */
-export function formStrings(formData: FormData): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [key, value] of formData.entries()) {
-    if (typeof value === "string") out[key] = value;
-  }
-  return out;
 }

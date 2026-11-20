@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const devSession = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/auth/dev", () => ({ devSession }));
+const devAuthEnabled = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/auth/dev", () => ({ devAuthEnabled }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT ${url}`);
@@ -21,7 +21,7 @@ async function render(search: Search) {
 
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1].replaceAll("&amp;", "&"));
 
-beforeEach(() => devSession.mockReset().mockReturnValue(null));
+beforeEach(() => devAuthEnabled.mockReset().mockReturnValue(false));
 
 describe("startSignInUrl", () => {
   it("keeps a safe returnTo and the provider", () => {
@@ -48,8 +48,17 @@ describe("sign-in entry page", () => {
     expect(hrefs(html)).toEqual([
       "/auth/login/start?returnTo=%2Faccount&provider=google",
       "/auth/login/start?returnTo=%2Faccount",
+      "/policies/terms",
+      "/policies/privacy",
       "/auth/forgot",
     ]);
+  });
+
+  it("says creating an account means agreeing to the Terms and Privacy Policy and getting our emails", async () => {
+    const text = (await render({})).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").replaceAll("&#x27;", "'");
+    expect(text).toContain(
+      "By creating an account you agree to our Terms and Privacy Policy, and you'll get our emails and offers. Unsubscribe any time.",
+    );
   });
 
   it("carries a safe returnTo into both sign-in links", async () => {
@@ -82,8 +91,14 @@ describe("sign-in entry page", () => {
     );
   });
 
-  it("skips the chooser for the local dev override", async () => {
-    devSession.mockReturnValue({ sub: "dev" });
-    await expect(render({ returnTo: "/cart" })).rejects.toThrow("REDIRECT /auth/login/start?returnTo=%2Fcart");
+  it("still shows the chooser under the local dev override (so a local sign-out stays visible), with a note", async () => {
+    devAuthEnabled.mockReturnValue(true);
+    const html = await render({ returnTo: "/cart" });
+    expect(html).toContain("Local development: either button signs you in as the dev user");
+    expect(hrefs(html)).toContain(startSignInUrl("/cart"));
+  });
+
+  it("shows no dev note without the override", async () => {
+    expect(await render({})).not.toContain("Local development");
   });
 });

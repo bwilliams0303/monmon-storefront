@@ -23,6 +23,9 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const FULFILLMENT_STATUSES = ["unfulfilled", "on_hold", "shipped", "canceled"] as const;
 export type FulfillmentStatus = (typeof FULFILLMENT_STATUSES)[number];
 
+/** Fulfillment statuses an order can still change from: not yet shipped or canceled. */
+export const OPEN_FULFILLMENT_STATUSES = ["unfulfilled", "on_hold"] as const;
+
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   paid: "Paid",
   partially_refunded: "Partially refunded",

@@ -49,3 +49,14 @@ next-env.d.ts
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# Impeccable engine binary: its launcher fetches it on first run
+.claude/skills/impeccable/scripts/bin/
+.impeccable/critique/
+.impeccable/live/
+
+# k6 load test output (scripts/load-test.sh)
+/load-test-results/
+
+# Hero video sources (served from the images CDN, never committed)
+/hero-video/

@@ -1,8 +1,10 @@
 import "server-only";
+import { reportError } from "@/lib/monitoring";
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { formatPrice } from "@/lib/catalog/format";
-import { orderItems, orders, variants, type Db, type Order } from "@/lib/db";
-import { deactivateUnusedCodesForOrder, type OneTimeStripe } from "@/lib/discounts/one-time";
+import { restockVariants } from "@/lib/catalog/stock";
+import { orderItems, orders, type Db, type Order } from "@/lib/db";
+import { CODE_OFF_REASON_CANCELED, deactivateUnusedCodesForOrder, type OneTimeStripe } from "@/lib/discounts/one-time";
 import type { SendEmail } from "@/lib/email";
 import { orderCanceledEmail } from "@/lib/email/templates";
 import { STORE_CONFIG } from "@/lib/store-config";
@@ -10,6 +12,7 @@ import { cancelDeadline, cancelWindowPassedText } from "./cancel-window";
 import { OVERSOLD_REASON_PREFIX } from "./create";
 import type { OrdersStripe } from "./finalize";
 import { getReturnedCredit, returnStoreCredit } from "./store-credit-return";
+import { OPEN_FULFILLMENT_STATUSES } from "./status";
 import { getOrderView } from "./view";
 
 // A customer can cancel their own order for a full refund inside the cancel window
@@ -29,11 +32,6 @@ export type CancelResult = { ok: true; message: string } | { ok: false; error: s
 /** A claim older than this belongs to a request that died before it refunded anything. */
 const CLAIM_TIMEOUT_MINUTES = 5;
 
-/** Reason saved on the order's thank-you code when the customer cancels. */
-export const CODE_OFF_REASON_CANCELED = "Order canceled";
-/** Reason saved on the thank-you code when the order is fully refunded any other way. */
-export const CODE_OFF_REASON_REFUNDED = "Order refunded";
-
 const fail = (error: string): CancelResult => ({ ok: false, error });
 
 // ---- SQL pieces (also used by the label purchase and the admin list) ----
@@ -46,22 +44,27 @@ export const insideCancelWindow = () => sql<boolean>`${orders.createdAt} > ${win
 /** SQL: the cancel window is over, by the database clock. */
 export const afterCancelWindow = () => sql<boolean>`${orders.createdAt} <= ${windowStart()}`;
 
-/** Everything that must be true for a customer's cancel to start. One place, used by the claim and the page. */
-function cancelableWhere(orderId: number) {
-  return and(
-    eq(orders.id, orderId),
-    eq(orders.paymentStatus, "paid"),
-    inArray(orders.fulfillmentStatus, ["unfulfilled", "on_hold"]),
-    isNull(orders.shippoTransactionId),
-    isNull(orders.labelClaimedAt),
-    isNull(orders.canceledAt),
-    insideCancelWindow(),
-    sql`not (${orders.needsAttention} and coalesce(${orders.attentionReason}, '') like ${`${OVERSOLD_REASON_PREFIX}%`})`,
-    or(
-      isNull(orders.cancelClaimedAt),
-      lt(orders.cancelClaimedAt, sql`now() - make_interval(mins => ${CLAIM_TIMEOUT_MINUTES})`),
-    ),
-  );
+/** Every condition for a customer's cancel to start except which order it is. */
+const cancelableConditions = () => [
+  eq(orders.paymentStatus, "paid"),
+  inArray(orders.fulfillmentStatus, OPEN_FULFILLMENT_STATUSES),
+  isNull(orders.shippoTransactionId),
+  isNull(orders.labelClaimedAt),
+  isNull(orders.canceledAt),
+  insideCancelWindow(),
+  sql`not (${orders.needsAttention} and coalesce(${orders.attentionReason}, '') like ${`${OVERSOLD_REASON_PREFIX}%`})`,
+  or(
+    isNull(orders.cancelClaimedAt),
+    lt(orders.cancelClaimedAt, sql`now() - make_interval(mins => ${CLAIM_TIMEOUT_MINUTES})`),
+  ),
+];
+
+/** SQL: the order could be canceled by its customer right now (the same rule, for any order). */
+export const cancelableNow = () => and(...cancelableConditions());
+
+/** Everything that must be true for a customer's cancel to start. One place, used by the claim, the page and the admin list. */
+export function cancelableWhere(orderId: number) {
+  return and(eq(orders.id, orderId), ...cancelableConditions());
 }
 
 // ---- Why a cancel is refused ----
@@ -142,7 +145,7 @@ export async function getCancelState(db: Db, order: Pick<Order, "id" | "createdA
   const open =
     facts !== null &&
     facts.paymentStatus === "paid" &&
-    (facts.fulfillmentStatus === "unfulfilled" || facts.fulfillmentStatus === "on_hold") &&
+    (OPEN_FULFILLMENT_STATUSES as readonly string[]).includes(facts.fulfillmentStatus) &&
     !facts.canceledAt;
   return { canCancel: false, note: open ? cancelRefusalReason(facts) : null };
 }
@@ -201,7 +204,7 @@ export async function cancelOrder(orderId: number, deps: CancelDeps): Promise<Ca
     if ((error as { code?: string }).code === "charge_already_refunded") {
       refundId = "already_refunded";
     } else {
-      console.error(`Customer cancel: refund for order ${orderId} failed`, error);
+      reportError(error, { label: `Customer cancel: refund for order ${orderId} failed` });
       await releaseClaim(db, orderId);
       return fail(
         "We couldn't refund this order just now, so it has not been canceled. Please try again in a few minutes.",
@@ -212,7 +215,7 @@ export async function cancelOrder(orderId: number, deps: CancelDeps): Promise<Ca
   try {
     await completeCancel(orderId, deps, refundId);
   } catch (error) {
-    console.error(`Customer cancel: finishing order ${orderId} failed after the refund`, error);
+    reportError(error, { label: `Customer cancel: finishing order ${orderId} failed after the refund` });
   }
 
   return {
@@ -226,7 +229,7 @@ async function releaseClaim(db: Db, orderId: number) {
     .update(orders)
     .set({ cancelClaimedAt: null })
     .where(and(eq(orders.id, orderId), isNull(orders.canceledAt)))
-    .catch((error) => console.error(`Could not release the cancel claim on order ${orderId}`, error));
+    .catch((error) => reportError(error, { label: `Could not release the cancel claim on order ${orderId}` }));
 }
 
 /**
@@ -261,7 +264,7 @@ export async function completeCancel(
           eq(orders.id, orderId),
           isNotNull(orders.cancelClaimedAt),
           isNull(orders.canceledAt),
-          inArray(orders.fulfillmentStatus, ["unfulfilled", "on_hold"]),
+          inArray(orders.fulfillmentStatus, OPEN_FULFILLMENT_STATUSES),
         ),
       )
       .returning({ id: orders.id });
@@ -273,18 +276,7 @@ export async function completeCancel(
       .select({ variantId: orderItems.variantId, quantity: orderItems.quantity })
       .from(orderItems)
       .where(eq(orderItems.orderId, orderId));
-    const restock = new Map<number, number>();
-    for (const line of lines) {
-      if (line.variantId !== null) {
-        restock.set(line.variantId, (restock.get(line.variantId) ?? 0) + line.quantity);
-      }
-    }
-    for (const [variantId, quantity] of [...restock].sort((a, b) => a[0] - b[0])) {
-      await tx
-        .update(variants)
-        .set({ stock: sql`${variants.stock} + ${quantity}` })
-        .where(eq(variants.id, variantId));
-    }
+    await restockVariants(tx, lines);
   });
 
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
@@ -310,7 +302,9 @@ export async function completeCancel(
   }
 
   if (problems.length > 0) {
-    console.error(`Finishing the cancel of order ${orderId}: ${problems.length} step(s) failed`, problems);
+    for (const problem of problems) {
+      reportError(problem, { label: `Finishing the cancel of order ${orderId}: a step failed` });
+    }
     throw new Error(`Cancel of order ${orderId} is saved, but ${problems.length} follow-up step(s) failed`);
   }
 }

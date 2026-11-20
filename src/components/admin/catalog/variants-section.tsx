@@ -10,7 +10,7 @@ import { cardClass, inputClass } from "./styles";
 
 function VariantFields({ variant, nextPosition }: { variant?: AdminVariant; nextPosition?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
       <Field label="Color" name="color">
         <input name="color" required maxLength={40} defaultValue={variant?.color} className={inputClass} />
       </Field>
@@ -27,6 +27,19 @@ function VariantFields({ variant, nextPosition }: { variant?: AdminVariant; next
           inputMode="decimal"
           placeholder="28.00"
           defaultValue={variant ? centsToInput(variant.priceCents) : undefined}
+          className={inputClass}
+        />
+      </Field>
+      <Field
+        label="Original price (optional)"
+        name="compareAt"
+        hint="Fill this in to show a sale. The original price appears crossed out."
+      >
+        <input
+          name="compareAt"
+          inputMode="decimal"
+          placeholder="40.00"
+          defaultValue={variant?.compareAtCents ? centsToInput(variant.compareAtCents) : undefined}
           className={inputClass}
         />
       </Field>
@@ -63,7 +76,7 @@ export function VariantsSection({
   return (
     <div className="space-y-4">
       {variants.length === 0 ? (
-        <p className="text-ink-600">
+        <p className="text-stone">
           No sizes or colors yet. Add one below. A product needs at least one before it can go live.
         </p>
       ) : null}
@@ -71,16 +84,16 @@ export function VariantsSection({
       {variants.map((variant) => (
         <div
           key={variant.id}
-          className={`${cardClass} ${variant.active ? "" : "bg-cream-300 opacity-80"}`}
+          className={`${cardClass} ${variant.active ? "" : "bg-oat opacity-80"}`}
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-medium text-ink-900">
+            <h3 className="font-medium text-moss">
               {variant.color} / {variant.size}
               {variant.active ? null : (
-                <span className="ml-2 rounded-full bg-cream-300 px-2 py-0.5 text-xs">Hidden</span>
+                <span className="ml-2 rounded-full bg-oat px-2 py-0.5 text-xs">Hidden</span>
               )}
             </h3>
-            <p className="text-sm text-ink-600">
+            <p className="text-sm text-stone">
               On hand <strong>{variant.onHand}</strong> · On hold in checkouts{" "}
               <strong>{variant.onHold}</strong> · Available <strong>{variant.available}</strong>
             </p>
@@ -110,7 +123,7 @@ export function VariantsSection({
       ))}
 
       <div className={`${cardClass} border-dashed`}>
-        <h3 className="mb-3 font-medium text-ink-900">Add a size and color</h3>
+        <h3 className="mb-3 font-medium text-moss">Add a size and color</h3>
         <ActionForm action={addVariantAction} resetOnSuccess className="space-y-3">
           <input type="hidden" name="productId" value={productId} />
           <VariantFields nextPosition={nextPosition} />

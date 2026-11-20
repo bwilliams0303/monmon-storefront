@@ -1,46 +1,54 @@
 @import "tailwindcss";
 
 /*
- * Mon Mon brand tokens, from the owner's style guide (docs/brand/README.md).
- * Balance: about 80% Cream and Oat, 15% green, 5% Lemon.
+ * Mon Mon brand tokens, from the owner's style guide v4 (docs/brand/USAGE.md).
+ * Balance: about 80% Warm White and Cream, 15% green, 5% Lemon.
  *
- * Contrast on Cream: Olive 6.1, Moss 7.5, Stone 5.0, Sage 3.7 (24px text and up only).
- * Lemon is never text. On Lemon Soft use Moss text (Stone is 4.47, just under AA).
+ * Contrast on Warm White: Olive 6.4, Moss 7.9, Stone 5.5, Sage 3.8 (24px text, icons and field
+ * borders only). Lemon is never text. Every pair is checked in src/lib/design/contrast.test.ts;
+ * the numbers are in docs/brand/USAGE.md.
  */
 :root {
-  --background: #f7f3ea; /* cream */
-  --foreground: #49513f; /* moss */
   color-scheme: light;
 }
 
+/*
+ * Motion timings (docs/brand/USAGE.md, "Focus and motion"). Motion only answers a person's action;
+ * the home print carousels are the one thing that moves by itself.
+ *   press:  a button or chip squeezing under a finger or click
+ *   quick:  hover and selected colours
+ *   settle: things that appear (the welcome popup and its dimmed page) and the product card's hover zoom
+ *   photo:  the home carousel's crossfade
+ */
+:root {
+  --motion-press: 100ms;
+  --motion-quick: 150ms;
+  --motion-settle: 300ms;
+  --motion-photo: 500ms;
+}
+
 @theme {
-  --color-warm-white: #fbf8f1; /* prelaunch page background (src/components/prelaunch) */
-  --color-cream: #f7f3ea; /* main background */
-  --color-oat: #efeadf; /* quiet panels, product cards */
-  --color-olive: #556037; /* brand ink: logo, headings, buttons */
+  --color-warm-white: #fbf8f1; /* main page background */
+  --color-cream: #f7f3ea; /* soft section background, inputs */
+  --color-linen: #f4eee0; /* warmer panel: header, footer, alternating bands */
+  --color-oat: #efeadf; /* quiet panels, cards */
+  --color-photo: #ece6da; /* empty photo slot, before a real photo drops in */
+  --color-olive: #556037; /* brand ink: logo, headings, buttons, the join band */
+  --color-olive-deep: #3e4730; /* hover on olive */
+  --color-olive-night: #2f3624; /* the sticky banner and navbar, and the hero text panel (Hedgerow look) */
   --color-moss: #49513f; /* darkest text, small print */
   --color-sage: #79816b; /* icons, dividers; text only at 24px and up */
-  --color-stone: #6e6852; /* muted text: captions, prices */
+  --color-stone: #6b6550; /* muted text: captions, prices (4.7:1 or better on every surface) */
   --color-lemon: #eed084; /* one small accent fill per layout. Never text. */
-  --color-lemon-soft: #f4e5c0; /* pale wash for sale tags and notices */
-  /* Hairlines: Sage softened into Cream. `line` so it doesn't clash with Tailwind's `border`. */
-  --color-line: color-mix(in srgb, #79816b 30%, #f7f3ea);
-
-  /*
-   * Older token names from the first brand pass, kept so existing pages (and /admin) pick up the
-   * new palette without edits. Prefer the names above in new code.
-   */
-  --color-cream-100: var(--color-cream);
-  --color-cream-200: var(--color-oat);
-  --color-cream-300: var(--color-oat);
-  --color-ink-900: var(--color-moss);
-  --color-ink-600: var(--color-stone);
-  --color-sage-700: var(--color-olive);
-  --color-sage-500: var(--color-sage);
-  --color-leaf-500: var(--color-sage);
-  --color-lemon-300: var(--color-lemon);
-  --color-wood-400: #c49c6c; /* props */
-  --color-navy-900: #1f2a44; /* ink-line illustration */
+  --color-lemon-soft: #f4e5c0; /* pale wash for "New" / "Limited run" badges and notices */
+  --color-christmas-red: #a5282b; /* text only on light surfaces: sale prices and the temporary Gift Guide link (6.2:1 on Linen). Not a general accent. */
+  /* Hairlines. `line` so it doesn't clash with Tailwind's `border`. */
+  --color-line: #e6dfd0; /* section dividers, header and footer rules */
+  --color-line-strong: #d9d1bf; /* chip and tag outlines */
+  /* Text and hairlines on the Olive join band. */
+  --color-on-olive: #fbf8f1;
+  --color-on-olive-muted: #e6dfd0;
+  --color-on-olive-line: #b4bba3;
 
   /*
    * Type scale, about 1.25 per step. Cormorant runs small, so headings sit a step larger than
@@ -67,16 +75,32 @@
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   /* Set by next/font in src/app/layout.tsx. Two fonts only: Jost and Cormorant Garamond. */
   --font-sans: var(--font-jost), system-ui, sans-serif;
   --font-display: var(--font-cormorant), Georgia, serif;
-  --font-serif: var(--font-cormorant), Georgia, serif; /* older name for font-display */
+}
+
+/* Jumps to an anchor (#join, the skip link, focus moves) stop below the pinned top bars
+   (the rotating banner and the header; src/components/sticky-top-bars.tsx publishes their height). */
+html {
+  /* --top-bars-height is set after hydration, but the browser jumps to a #hash from a fresh page
+     load before that, so until then use the usual height (banner 44px + header: 64px on phones, 84px on tablets, 64px + the links row on desktop). */
+  --top-bars-fallback: 101px;
+  scroll-padding-top: var(--top-bars-height, var(--top-bars-fallback));
+}
+@media (min-width: 640px) {
+  html {
+    --top-bars-fallback: 121px;
+  }
+}
+@media (min-width: 1024px) {
+  html {
+    --top-bars-fallback: 138px;
+  }
 }
 
 body {
-  background: var(--color-cream);
+  background: var(--color-warm-white);
   color: var(--color-moss);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -89,23 +113,101 @@ body {
     outline: 2px solid var(--color-olive);
     outline-offset: 3px;
   }
+
+  /* Controls on the dark olive banner and navbar: the Olive focus ring would vanish there, so use Lemon. */
+  .focus-night:focus-visible {
+    outline-color: var(--color-lemon);
+  }
+
+  /* From the mobile-native checklist: no grey flash on tap (the buttons have their own :active
+     feedback), no double-tap-zoom delay on controls, and no text selection when a button is
+     long-pressed. Content text stays selectable. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  a,
+  button,
+  [role="button"],
+  summary,
+  label,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+  button,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Balanced headings and no one-word last lines in paragraphs. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
 }
 
 /*
  * Shared brand styles. See docs/brand/USAGE.md for examples.
  * Keep this set small; add a class only when two or more places need it.
- * Rule 3: no italics, no script, no shadows, no gradients.
+ * Rule 3: no italics, no script, no shadows, no gradients (the one exception: the soft shadow of a
+ * photo print, see "Photo prints" at the end of this file).
  */
 @layer components {
-  /* Small capital label (NEW, sizes): Jost 12px, letter-spaced. Use sparingly. */
+  /* Page width: 1280px with 16px gutters on phones, 32px from sm up. */
+  .container-page {
+    width: 100%;
+    max-width: 1280px;
+    margin-inline: auto;
+    padding-inline: 16px;
+  }
+  @media (min-width: 640px) {
+    .container-page {
+      padding-inline: 32px;
+    }
+  }
+
+  /* Small capital label (eyebrows, NEW, sizes, footer column titles): Jost 12px, spaced out. */
   .label-caps {
     font-family: var(--font-sans);
     font-size: 12px;
     line-height: 16px;
     font-weight: 400;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-stone);
+  }
+
+  /* Header navigation and quiet text links ("Our story", "Shop this look"): Jost 13px capitals. */
+  .nav-caps {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .link-caps {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-olive);
+    text-decoration: underline;
+    text-underline-offset: 6px;
+    text-decoration-thickness: 1px;
+  }
+  @media (hover: hover) {
+    .link-caps:hover {
+      color: var(--color-olive-deep);
+    }
   }
 
   /* Heading: Cormorant Garamond Medium, sentence case, Olive. Set the size with text-* utilities. */
@@ -113,11 +215,55 @@ body {
     font-family: var(--font-display);
     font-style: normal;
     font-weight: 500;
-    line-height: 1.15;
+    line-height: 1.12;
     color: var(--color-olive);
   }
 
-  /* The MON MON wordmark in type: Cormorant Semibold capitals, widely spaced. */
+  /* Page titles, with .heading-serif: 40px on phones, 52px from sm. The sign-in pages use the smaller
+     .page-title-sm (36px, 44px from sm). */
+  .page-title {
+    font-size: 40px;
+  }
+  .page-title-sm {
+    font-size: 36px;
+  }
+  @media (width >= 40rem) {
+    .page-title {
+      font-size: 52px;
+    }
+    .page-title-sm {
+      font-size: 44px;
+    }
+  }
+
+  /* Underlined Olive link inside running text. -loose sits the underline a little lower (4px). */
+  .link-inline,
+  .link-inline-loose {
+    color: var(--color-olive);
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+  }
+  .link-inline-loose {
+    text-underline-offset: 4px;
+  }
+  @media (hover: hover) {
+    .link-inline:hover,
+    .link-inline-loose:hover {
+      color: var(--color-olive-deep);
+    }
+  }
+
+  /* A form field's error message: a Moss rule on its left. */
+  .field-error {
+    border-left: 2px solid var(--color-moss);
+    padding-left: 12px;
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    color: var(--color-moss);
+  }
+
+  /* The MON MON wordmark in type: Cormorant Semibold capitals, widely spaced. The header's
+     <Logo /> depends on these exact values; don't change them. */
   .wordmark {
     font-family: var(--font-display);
     font-weight: 600;
@@ -127,60 +273,251 @@ body {
     color: var(--color-olive);
   }
 
-  /* Buttons: Jost Regular, sentence case, square corners. Work on <button> and <a>. */
+  /* Buttons: Jost Regular 14px, lightly spaced, 4px corners. Work on <button> and <a>. */
   .btn-primary,
-  .btn-secondary {
+  .btn-secondary,
+  .btn-light {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     min-height: 48px;
-    padding: 12px 32px;
+    padding: 0 28px;
     border: 1px solid var(--color-olive);
-    border-radius: 0;
+    border-radius: 4px;
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 22px;
+    font-size: 14px;
+    line-height: 20px;
     font-weight: 400;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.08em;
     text-decoration: none;
     cursor: pointer;
     transition:
-      background-color 150ms ease,
-      border-color 150ms ease,
-      color 150ms ease;
+      background-color var(--motion-quick) ease,
+      border-color var(--motion-quick) ease,
+      color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
   }
   .btn-primary {
     background: var(--color-olive);
-    color: var(--color-cream);
+    color: var(--color-warm-white);
   }
-  .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--color-moss);
-    border-color: var(--color-moss);
+  @media (hover: hover) {
+    .btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--color-olive-deep);
+      border-color: var(--color-olive-deep);
+    }
   }
   .btn-secondary {
     background: transparent;
     color: var(--color-olive);
   }
-  .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
-    background: var(--color-oat);
+  @media (hover: hover) {
+    .btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--color-linen);
+    }
   }
+  /* On the Olive join band. */
+  .btn-light {
+    background: var(--color-warm-white);
+    border-color: var(--color-warm-white);
+    color: var(--color-olive);
+  }
+  @media (hover: hover) {
+    .btn-light:hover:not(:disabled):not([aria-disabled="true"]) {
+      background: var(--color-linen);
+      border-color: var(--color-linen);
+    }
+  }
+  /* Lemon pill: the one button for Olive Deep surfaces (title bands, the 404 panel). Never on light. */
+  .btn-lemon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 28px;
+    border-radius: 9999px;
+    background: var(--color-lemon);
+    color: var(--color-olive-night);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
+  }
+  .btn-lemon:focus-visible {
+    outline-color: var(--color-lemon);
+  }
+  @media (hover: hover) {
+    .btn-lemon:hover {
+      background: var(--color-lemon-soft);
+    }
+  }
+  .btn-lemon:active {
+    transform: scale(0.98);
+  }
+
+  /* Large button for the home hero: 64px tall, full width on phones, at least 280px from sm up, 19px
+     text. A modifier, so the other buttons keep their size: <a className="btn-light btn-xl">. */
+  .btn-xl {
+    width: 100%;
+    min-height: 64px;
+    padding: 0 44px;
+    font-size: 19px;
+    line-height: 28px;
+  }
+  @media (min-width: 640px) {
+    .btn-xl {
+      width: auto;
+      min-width: 280px;
+    }
+  }
+
+  /* Press feedback: a small squeeze while the button or chip is held down (not when disabled). */
+  .btn-primary:active:not(:disabled):not([aria-disabled="true"]),
+  .btn-secondary:active:not(:disabled):not([aria-disabled="true"]),
+  .btn-light:active:not(:disabled):not([aria-disabled="true"]),
+  .chip:active {
+    transform: scale(0.98);
+  }
+
+  /* Disabled primary: a solid Oat fill with Stone text at full strength (4.9:1), not a faded Olive. */
   .btn-primary:disabled,
-  .btn-primary[aria-disabled="true"],
+  .btn-primary[aria-disabled="true"] {
+    background: var(--color-oat);
+    border-color: var(--color-line-strong);
+    color: var(--color-stone);
+    cursor: not-allowed;
+  }
   .btn-secondary:disabled,
-  .btn-secondary[aria-disabled="true"] {
+  .btn-secondary[aria-disabled="true"],
+  .btn-light:disabled,
+  .btn-light[aria-disabled="true"] {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+
+  /* Pill tag (sizes, "Women", "Also in") and the filter chip. A chip is a <button> or <a> with
+     aria-pressed / aria-current when selected. */
+  .tag,
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    color: var(--color-moss);
+    font-family: var(--font-sans);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .tag {
+    padding: 5px 12px;
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.08em;
+  }
+  .chip {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 13px;
+    line-height: 20px;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    cursor: pointer;
+    background: transparent;
+    transition:
+      background-color var(--motion-quick) ease,
+      border-color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
+  }
+  @media (hover: hover) {
+    .chip:hover {
+      border-color: var(--color-olive);
+    }
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-current="page"],
+  .chip[aria-current="true"] {
+    background: var(--color-olive);
+    border-color: var(--color-olive);
+    color: var(--color-warm-white);
+  }
+
+  /* A chip on an Olive band (the home page's night-to-morning bands): Warm White text, on-olive outline. */
+  .chip-on-olive {
+    border-color: var(--color-on-olive-line);
+    color: var(--color-on-olive);
+  }
+  @media (hover: hover) {
+    .chip-on-olive:hover {
+      border-color: var(--color-on-olive);
+    }
+  }
+
+  /* The chip for the cut the home page carousel is showing, on an Olive band: a Warm White fill with
+     Olive text (6.4:1), so it reads as selected against the band (6.4:1) as well. */
+  .chip-on-olive[aria-current="true"] {
+    background: var(--color-warm-white);
+    border-color: var(--color-warm-white);
+    color: var(--color-olive);
+  }
+
+  /* Home page carousel buttons (previous, pause or play, next): 44px circles, Warm White with an
+     Olive icon, so they read on any photo. */
+  .carousel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    background: var(--color-warm-white);
+    color: var(--color-olive);
+    cursor: pointer;
+    transition:
+      background-color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
+  }
+  @media (hover: hover) {
+    .carousel-btn:hover {
+      background: var(--color-linen);
+    }
+  }
+  .carousel-btn:active {
+    transform: scale(0.96);
+  }
+
+  /* Badge on a photo ("Limited run", "New", "Sold out"): Lemon Soft wash, Moss capitals. */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--color-lemon-soft);
+    color: var(--color-moss);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 14px;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
   }
 
   /* Text input, textarea and select. */
   .input {
     display: block;
     width: 100%;
-    padding: 10px 12px;
+    min-height: 48px;
+    padding: 10px 16px;
     background: var(--color-cream);
-    border: 1px solid var(--color-line);
-    border-radius: 0;
+    /* Sage, not a hairline: a field's edge must show at 3:1 (WCAG 1.4.11). */
+    border: 1px solid var(--color-sage);
+    border-radius: 4px;
     color: var(--color-moss);
     font-family: var(--font-sans);
     font-size: 16px;
@@ -188,7 +525,6 @@ body {
   }
   .input::placeholder {
     color: var(--color-stone);
-    opacity: 0.8;
   }
   .input:focus-visible {
     outline: 2px solid var(--color-olive);
@@ -196,31 +532,61 @@ body {
     border-color: var(--color-olive);
   }
   .input:disabled {
-    background: var(--color-oat);
+    background-color: var(--color-oat);
     cursor: not-allowed;
   }
+  /* Select: our own Moss chevron instead of the browser's arrow; the right padding keeps text off it. */
+  select.input {
+    appearance: none;
+    padding-right: 44px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5l5 5 5-5' stroke='%2349513f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    background-size: 12px 8px;
+  }
 
-  /* Card: an Oat panel, square corners, a hairline and no shadow. */
+  /* Card: a Linen panel with a hairline, square corners and no shadow. */
   .card {
-    background: var(--color-oat);
+    background: var(--color-linen);
     border: 1px solid var(--color-line);
     border-radius: 0;
     padding: 24px;
   }
 
   /*
-   * Photo frame: a calm Oat placeholder that a real photo drops into. Set the shape with
+   * Photo frame: a calm placeholder that a real photo drops into. Set the shape with
    * aspect-* utilities; a child <img> or next/image fills it.
    */
   .photo-frame {
     position: relative;
     overflow: hidden;
-    background: var(--color-oat);
+    background: var(--color-photo);
   }
   .photo-frame > img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+}
+
+/* The welcome popup (src/components/welcome-popup.tsx): the card and the dimmed page behind it
+   fade in together. With reduced motion both simply appear (the global rule below does not reach
+   ::backdrop, so the fade is only declared when motion is allowed). */
+.welcome-modal::backdrop {
+  background: rgb(73 81 63 / 0.45);
+}
+@keyframes welcome-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-pop,
+  .welcome-modal::backdrop {
+    animation: welcome-fade-in var(--motion-settle) ease both;
   }
 }
 
@@ -232,5 +598,155 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ==== Photo prints ====
+ * A photo on a cream mat with a caption and a soft paper shadow (Hedgerow look). Used by the home
+ * stacks, the "Follow us!" strip and the details photo; other pages can reuse .photo-print.
+ * Its shadow is the one approved shadow in the storefront, for photo prints only (DESIGN.md).
+ * Contrast: Moss and Stone on the mat are checked in src/lib/design/contrast.test.ts. */
+@theme {
+  --color-print-mat: #fdfbf6; /* the cream mat of a photo print */
+  --color-print-edge: #e3dccb; /* its thin edge */
+  --shadow-print:
+    0 0 0 1px rgb(62 71 48 / 0.05), 1px 2px 3px rgb(62 71 48 / 0.08), 6px 14px 28px -12px rgb(62 71 48 / 0.28);
+}
+@layer components {
+  .photo-print {
+    position: relative;
+    margin: 0;
+    padding: 14px 14px 0;
+    background: var(--color-print-mat);
+    border: 1px solid var(--color-print-edge);
+    box-shadow: var(--shadow-print);
+  }
+  /* Set --print-ratio on the print for another crop (the social tiles use 1). */
+  .photo-print img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--print-ratio, 4 / 4.55);
+    object-fit: cover;
+    background: var(--color-photo);
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .photo-print figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    padding: 11px 2px 12px;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--color-stone);
+  }
+
+  /* The stack: prints sit on top of each other, posed by script (stack-order.ts); with no script they
+     rest in their poses from the server's inline style. Only transform moves. */
+  .photo-stack {
+    position: relative;
+    width: min(calc(100% - 48px), 400px);
+    aspect-ratio: 4 / 5.15;
+    margin: 10px 24px;
+  }
+  .photo-stack-print {
+    position: absolute;
+    inset: 0;
+    transition: transform 520ms cubic-bezier(0.25, 0.7, 0.3, 1);
+    will-change: transform;
+  }
+
+  /* "Follow us!" strip: two copies of the row side by side, the track slides from -50% to 0 (left to
+     right) and loops. The viewport fades its edges with a transparency mask (not a coloured gradient;
+     approved exception in DESIGN.md). Paused by the pause button, hover or focus inside. */
+  .follow-viewport {
+    /* Where the page's content starts (the left edge of "Follow us!"): the gutter, plus the empty
+       margin on screens wider than the 1280px page. Tiles are invisible outside that line and fade in
+       (left) and out (right) over --follow-fade inside it. */
+    --follow-gutter: 16px;
+    --follow-edge: max(var(--follow-gutter), calc((100% - 1280px) / 2 + var(--follow-gutter)));
+    --follow-fade: clamp(40px, 14vw, 240px);
+    --follow-mask: linear-gradient(
+      to right,
+      transparent var(--follow-edge),
+      #000 calc(var(--follow-edge) + var(--follow-fade)),
+      #000 calc(100% - var(--follow-edge) - var(--follow-fade)),
+      transparent calc(100% - var(--follow-edge))
+    );
+    overflow: hidden;
+    padding-block: 12px 36px;
+    -webkit-mask-image: var(--follow-mask);
+    mask-image: var(--follow-mask);
+  }
+  @media (min-width: 640px) {
+    .follow-viewport {
+      --follow-gutter: 32px;
+    }
+  }
+  .follow-track {
+    display: flex;
+    width: max-content;
+    animation: follow-slide 50s linear infinite;
+    will-change: transform;
+  }
+  .follow-track[data-paused="true"],
+  .follow-viewport:hover .follow-track,
+  .follow-viewport:focus-within .follow-track {
+    animation-play-state: paused;
+  }
+  .follow-list {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .follow-list > li {
+    flex: none;
+    width: 168px;
+    margin-right: 20px;
+    --print-ratio: 1;
+  }
+  @media (min-width: 640px) {
+    .follow-list > li {
+      width: 200px;
+    }
+  }
+  .follow-link {
+    display: block;
+    text-decoration: none;
+  }
+}
+@keyframes follow-slide {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+/* Reduced motion: no movement; the row is a list you scroll sideways, inside its own box. */
+@media (prefers-reduced-motion: reduce) {
+  .follow-viewport {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .follow-track {
+    animation: none;
+    width: auto;
+  }
+  .follow-list > li {
+    scroll-snap-align: start;
+  }
+  .follow-list[aria-hidden="true"],
+  .follow-pause {
+    display: none;
+  }
+  .photo-stack-print {
+    transition: none;
   }
 }

@@ -1,6 +1,8 @@
 import "server-only";
+import { reportError } from "@/lib/monitoring";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
+import { restockVariants } from "@/lib/catalog/stock";
 import { createOneTimeCode, type OneTimeStripe } from "@/lib/discounts/one-time";
 import {
   discountCodes,
@@ -8,15 +10,14 @@ import {
   orders,
   returnItems,
   returns,
-  variants,
   type Db,
   type Order,
   type Return,
 } from "@/lib/db";
 import type { SendEmail } from "@/lib/email";
 import { refundEmail, storeCreditEmail } from "@/lib/email/returns";
-import { orderNumber } from "@/lib/email/templates";
-import { ReturnAmountError, computeReturnAmounts } from "./amounts";
+import { orderNumber } from "@/lib/orders/display";
+import { ReturnAmountError, computeReturnAmounts, returnBlockedReasons } from "./amounts";
 import type { ReturnFormInput } from "./schemas";
 
 /** The slice of Stripe the returns code uses (tests pass a fake). */
@@ -126,10 +127,11 @@ async function claimReturn(
         : { ok: false as const, error: "That request belongs to another order." };
     }
 
-    if (order.fulfillmentStatus !== "shipped") {
+    const blockedReasons = returnBlockedReasons(order);
+    if (blockedReasons.includes("not_shipped")) {
       return { ok: false as const, error: "A return can only be recorded after the order has shipped." };
     }
-    if (order.paymentStatus === "refunded") {
+    if (blockedReasons.includes("refunded_in_full")) {
       return { ok: false as const, error: "This order has already been refunded in full." };
     }
 
@@ -147,6 +149,7 @@ async function claimReturn(
           unitPriceCents: l.unitPriceCents,
           quantity: l.quantity,
           alreadyReturned: returned.get(l.id) ?? 0,
+          discountApplies: l.discountApplies,
         })),
         selection: input.items,
         refundShipping: input.refundShipping,
@@ -184,9 +187,11 @@ async function claimReturn(
         restock: input.restock,
       })
       .returning();
-    for (const item of input.items) {
-      await tx.insert(returnItems).values({ returnId: row.id, orderItemId: item.orderItemId, quantity: item.quantity });
-    }
+    // One statement for all lines. Never empty: the form needs at least one item and the amounts
+    // step above refuses an empty selection.
+    await tx
+      .insert(returnItems)
+      .values(input.items.map((item) => ({ returnId: row.id, orderItemId: item.orderItemId, quantity: item.quantity })));
     return { ok: true as const, row };
   });
 }
@@ -266,7 +271,9 @@ export async function finishReturn(returnId: number, deps: ReturnsDeps): Promise
       try {
         await db.update(returns).set({ discountCodeId: code.id }).where(eq(returns.id, returnId));
       } catch (error) {
-        console.error(`STORE CREDIT CODE MADE BUT NOT SAVED: return ${returnId}, code ${code.code}`, error);
+        reportError(error, {
+          label: `STORE CREDIT CODE MADE BUT NOT SAVED: return ${returnId}, discount code id ${code.id}`,
+        });
         keepClaim = true;
         return fail(
           `The store credit code ${code.code} was made but could not be saved on this return. Do not try again; ask the developer.`,
@@ -292,7 +299,7 @@ export async function finishReturn(returnId: number, deps: ReturnsDeps): Promise
       try {
         await db.update(returns).set({ stripeRefundId: refundId }).where(eq(returns.id, returnId));
       } catch (error) {
-        console.error(`REFUND MADE BUT NOT SAVED: return ${returnId}, refund ${refundId}`, error);
+        reportError(error, { label: `REFUND MADE BUT NOT SAVED: return ${returnId}, refund ${refundId}` });
         keepClaim = true;
         return fail(
           `The refund (${refundId}) was sent but could not be saved on this return. Do not try again; ask the developer.`,
@@ -313,13 +320,7 @@ export async function finishReturn(returnId: number, deps: ReturnsDeps): Promise
         .from(returnItems)
         .innerJoin(orderItems, eq(orderItems.id, returnItems.orderItemId))
         .where(eq(returnItems.returnId, returnId));
-      for (const line of lines) {
-        if (line.variantId === null) continue; // the variant was deleted from the catalog
-        await tx
-          .update(variants)
-          .set({ stock: sql`${variants.stock} + ${line.quantity}` })
-          .where(eq(variants.id, line.variantId));
-      }
+      await restockVariants(tx, lines);
       await tx.update(returns).set({ restocked: true }).where(eq(returns.id, returnId));
     });
   } catch (error) {
@@ -337,7 +338,7 @@ export async function finishReturn(returnId: number, deps: ReturnsDeps): Promise
   try {
     await sendReturnEmailOnce(returnId, deps);
   } catch (error) {
-    console.error(`Email for return ${returnId} failed`, error);
+    reportError(error, { label: `Email for return ${returnId} failed` });
     return {
       ok: true,
       message: 'The return is saved, but the email to the customer could not be sent. Use "Resend email".',
@@ -348,7 +349,7 @@ export async function finishReturn(returnId: number, deps: ReturnsDeps): Promise
 }
 
 function friendly(error: unknown): string {
-  console.error("Finishing a return failed", error);
+  reportError(error, { label: "Finishing a return failed" });
   const type = (error as { type?: unknown } | null)?.type;
   if (typeof type === "string" && type.startsWith("Stripe")) {
     return `Stripe could not complete this. The return is saved as not finished and nothing was given to the customer yet. You can click "Try again" on it below.${stripeMessage(error)}`;
@@ -401,7 +402,7 @@ export async function resendReturnEmail(
     await deps.sendEmail(await loadEmail(row, order, db));
     await db.update(returns).set({ emailSentAt: new Date() }).where(eq(returns.id, returnId));
   } catch (error) {
-    console.error(`Resending the email for return ${returnId} failed`, error);
+    reportError(error, { label: `Resending the email for return ${returnId} failed` });
     return fail("The email could not be sent. Try again in a minute.", returnId);
   }
   return { ok: true, message: `Email sent to ${order.email}.`, returnId };

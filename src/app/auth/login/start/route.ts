@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfig } from "@/lib/auth/config";
 import { writeAuthTx } from "@/lib/auth/cookies";
-import { devSession } from "@/lib/auth/dev";
+import { DEV_SIGNED_OUT_COOKIE, devAuthEnabled } from "@/lib/auth/dev";
 import { buildAuthorizeUrl, newAuthTx } from "@/lib/auth/login";
 import { signInRateLimitResponse } from "@/lib/auth/sign-in-limit";
 import { siteUrl } from "@/lib/site";
@@ -15,8 +15,13 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const tx = newAuthTx({ returnTo: params.get("returnTo"), provider: params.get("provider") });
 
-  // Local development: Cognito is not available, the dev override already signs you in.
-  if (devSession()) return NextResponse.redirect(new URL(tx.returnTo, siteUrl()));
+  // Local development: Cognito is not available. Signing in just lifts a local sign-out, and the dev
+  // override signs you back in.
+  if (devAuthEnabled()) {
+    const response = NextResponse.redirect(new URL(tx.returnTo, siteUrl()));
+    response.cookies.delete(DEV_SIGNED_OUT_COOKIE);
+    return response;
+  }
 
   const limited = await signInRateLimitResponse();
   if (limited) return limited;

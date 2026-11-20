@@ -5,15 +5,13 @@ import { useActionState } from "react";
 import { requestPasswordResetAction } from "@/lib/auth/password-reset/actions";
 import { IDLE } from "@/lib/auth/password-reset/state";
 
-const linkClass = "text-sage-700 underline underline-offset-2 hover:text-ink-900";
-
 export function ForgotForm() {
   const [state, formAction, pending] = useActionState(requestPasswordResetAction, IDLE);
 
   return (
-    <form action={formAction} className="mt-6 space-y-4" noValidate>
+    <form action={formAction} className="mt-8 space-y-5" noValidate>
       <div className="space-y-2">
-        <label htmlFor="email" className="label-caps block">
+        <label htmlFor="email" className="block text-small text-stone">
           Email
         </label>
         <input
@@ -28,7 +26,7 @@ export function ForgotForm() {
           className="input w-full"
         />
         {state.fieldErrors?.email ? (
-          <p id="email-error" className="border-l-2 border-berry-700 pl-3 text-sm text-ink-900">
+          <p id="email-error" role="alert" className="field-error">
             {state.fieldErrors.email}
           </p>
         ) : null}
@@ -39,18 +37,18 @@ export function ForgotForm() {
       </button>
 
       <div aria-live="polite">
-        {state.status === "sent" ? (
-          <p className="border border-line border-l-sage-700 bg-cream-200 p-4 text-sm text-ink-900">
+        {state.status === "success" ? (
+          <p className="border-l-2 border-sage bg-oat p-4 text-small text-moss">
             {state.message}{" "}
-            <Link href="/auth/reset" className={linkClass}>
+            <Link href="/auth/reset" className="link-inline">
               Enter your code
             </Link>
           </p>
         ) : null}
       </div>
 
-      <p className="text-sm text-ink-600">
-        <Link href="/auth/login" className={linkClass}>
+      <p className="text-small text-stone">
+        <Link href="/auth/login" className="link-inline inline-flex min-h-11 items-center">
           Back to sign in
         </Link>
       </p>

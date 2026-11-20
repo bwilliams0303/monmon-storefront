@@ -29,6 +29,10 @@ describe("contentSecurityPolicy", () => {
     expect(directive(contentSecurityPolicy(production), "frame-ancestors")).toEqual(["'none'"]);
   });
 
+  it("allows the hero video from this site and the CDN origin only", () => {
+    expect(directive(contentSecurityPolicy(production), "media-src")).toEqual(["'self'", "https://d1234.cloudfront.net"]);
+  });
+
   it("allows product photos from the CDN origin only", () => {
     expect(directive(contentSecurityPolicy(production), "img-src")).toEqual([
       "'self'",
@@ -61,6 +65,7 @@ describe("contentSecurityPolicy", () => {
   it("drops origins that are missing or not URLs", () => {
     const csp = contentSecurityPolicy({ NODE_ENV: "production", IMAGES_CDN_URL: "not a url" });
     expect(directive(csp, "img-src")).toEqual(["'self'", "blob:", "data:"]);
+    expect(directive(csp, "media-src")).toEqual(["'self'"]);
     expect(directive(csp, "form-action")).toEqual(["'self'", "https://checkout.stripe.com"]);
   });
 });
@@ -69,6 +74,28 @@ describe("securityHeaders", () => {
   it("sends anti-framing and sniffing headers", () => {
     expect(header("X-Frame-Options")).toBe("DENY");
     expect(header("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("turns off browser features the site never uses, including payment", () => {
+    const policy = header("Permissions-Policy")?.split(", ");
+    for (const feature of [
+      "camera",
+      "microphone",
+      "geolocation",
+      "browsing-topics",
+      "payment",
+      "usb",
+      "serial",
+      "hid",
+      "bluetooth",
+      "interest-cohort",
+    ]) {
+      expect(policy, feature).toContain(`${feature}=()`);
+    }
+  });
+
+  it("isolates the browsing context from windows opened by other sites", () => {
+    expect(header("Cross-Origin-Opener-Policy")).toBe("same-origin");
   });
 
   it("sends HSTS for a year, including subdomains, without preload", () => {
@@ -91,5 +118,27 @@ describe("securityHeaderRules", () => {
     expect(pattern.test("/admin/orders")).toBe(true);
     expect(pattern.test("/")).toBe(true);
     expect(pattern.test("/products/classic-tee")).toBe(true);
+  });
+});
+
+describe("contentSecurityPolicy and Turnstile", () => {
+  const origin = "https://challenges.cloudflare.com";
+  const keys = { TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
+
+  it("stays tight when Turnstile is off (nothing from Cloudflare, frames still none)", () => {
+    for (const env of [production, { ...production, TURNSTILE_SITE_KEY: "site" }, { ...production, TURNSTILE_SECRET_KEY: "secret" }]) {
+      const csp = contentSecurityPolicy(env);
+      expect(csp).not.toContain("cloudflare");
+      expect(directive(csp, "script-src")).toEqual(["'self'", "'unsafe-inline'"]);
+      expect(directive(csp, "frame-src")).toEqual(["'none'"]);
+    }
+  });
+
+  it("allows Turnstile's script and frame, and nothing else new, when both keys are set", () => {
+    const csp = contentSecurityPolicy({ ...production, ...keys });
+    expect(directive(csp, "script-src")).toEqual(["'self'", "'unsafe-inline'", origin]);
+    expect(directive(csp, "frame-src")).toEqual([origin]);
+    expect(directive(csp, "connect-src")).toEqual(["'self'"]);
+    expect(directive(csp, "default-src")).toEqual(["'self'"]);
   });
 });

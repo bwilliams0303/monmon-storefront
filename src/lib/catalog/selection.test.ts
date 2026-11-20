@@ -17,7 +17,7 @@ function variant(
   size: string,
   available: number,
 ): CatalogVariant {
-  return { id, sku: `SKU-${id}`, color, size, priceCents: 2800, available };
+  return { id, sku: `SKU-${id}`, color, size, priceCents: 2800, compareAtCents: null, available };
 }
 
 const variants = [

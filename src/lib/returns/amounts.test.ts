@@ -3,6 +3,7 @@ import {
   ReturnAmountError,
   allocate,
   computeReturnAmounts,
+  returnBlockedReasons,
   returnableQuantity,
   type AmountLine,
   type AmountOrder,
@@ -263,5 +264,129 @@ describe("rounding never gives back more than was paid", () => {
       // What is left is the shipping and its tax.
       expect(o.totalCents - paidBack).toBe(shipping + (tax - itemsTax));
     }
+  });
+});
+
+describe("an order whose discount skipped the sale items", () => {
+  // A $91.80 sale set (the code did not touch it) and two $28 tees, 10% off the tees only ($5.60),
+  // $8 shipping and tax on the rest.
+  const mixedOrder: AmountOrder = { discountCents: 560, shippingCents: 800, taxCents: 1202, totalCents: 16222 };
+  const mixedLines: AmountLine[] = [
+    { id: 1, unitPriceCents: 9180, quantity: 1, alreadyReturned: 0, discountApplies: false },
+    { id: 2, unitPriceCents: 2800, quantity: 2, alreadyReturned: 0 },
+  ];
+
+  it("gives back a sale item's full price, with no share of the discount", () => {
+    const result = computeReturnAmounts({
+      order: mixedOrder,
+      lines: mixedLines,
+      selection: [{ orderItemId: 1, quantity: 1 }],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result.itemCents).toBe(9180);
+    expect(result.discountCents).toBe(0);
+  });
+
+  it("takes the whole discount off the full-price lines", () => {
+    const result = computeReturnAmounts({
+      order: mixedOrder,
+      lines: mixedLines,
+      selection: [{ orderItemId: 2, quantity: 2 }],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result.itemCents).toBe(5600);
+    expect(result.discountCents).toBe(560);
+  });
+
+  it("still adds up to exactly what was paid for the items, however they are returned", () => {
+    const one = computeReturnAmounts({
+      order: mixedOrder,
+      lines: mixedLines,
+      selection: [{ orderItemId: 1, quantity: 1 }],
+      alreadyPaidBackCents: 0,
+    });
+    const rest = computeReturnAmounts({
+      order: mixedOrder,
+      lines: [{ ...mixedLines[0], alreadyReturned: 1 }, mixedLines[1]],
+      selection: [{ orderItemId: 2, quantity: 2 }],
+      refundShipping: true,
+      alreadyPaidBackCents: one.totalCents,
+    });
+    expect(one.totalCents + rest.totalCents).toBe(mixedOrder.totalCents);
+    expect(rest.capped).toBe(false);
+  });
+
+  it("treats a line with no flag as covered, as for every older order", () => {
+    const result = computeReturnAmounts({
+      order: { discountCents: 1000, shippingCents: 0, taxCents: 0, totalCents: 6000 },
+      lines: [
+        { id: 1, unitPriceCents: 4000, quantity: 1, alreadyReturned: 0 },
+        { id: 2, unitPriceCents: 3000, quantity: 1, alreadyReturned: 0 },
+      ],
+      selection: [{ orderItemId: 1, quantity: 1 }],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result.discountCents).toBe(571); // 40/70 of $10.00
+  });
+});
+
+describe("an order with a free bandana", () => {
+  // Two $68 sets, one free bandana ($0 line) and two more bandanas at $18, a 10% code, no shipping or tax.
+  const freeOrder: AmountOrder = { discountCents: 1720, shippingCents: 0, taxCents: 0, totalCents: 15480 };
+  const freeLines: AmountLine[] = [
+    { id: 1, unitPriceCents: 6800, quantity: 2, alreadyReturned: 0 },
+    { id: 2, unitPriceCents: 0, quantity: 1, alreadyReturned: 0 },
+    { id: 3, unitPriceCents: 1800, quantity: 2, alreadyReturned: 0 },
+  ];
+
+  it("gives back $0 for the free bandana", () => {
+    const result = computeReturnAmounts({
+      order: freeOrder,
+      lines: freeLines,
+      selection: [{ orderItemId: 2, quantity: 1 }],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result).toMatchObject({ itemCents: 0, discountCents: 0, taxCents: 0, totalCents: 0 });
+  });
+
+  it("takes no discount share for the free line, so the paid lines add up to what was paid", () => {
+    const result = computeReturnAmounts({
+      order: freeOrder,
+      lines: freeLines,
+      selection: [
+        { orderItemId: 1, quantity: 2 },
+        { orderItemId: 2, quantity: 1 },
+        { orderItemId: 3, quantity: 2 },
+      ],
+      alreadyPaidBackCents: 0,
+    });
+    expect(result.totalCents).toBe(freeOrder.totalCents);
+  });
+});
+
+describe("returnBlockedReasons", () => {
+  const payments = ["paid", "partially_refunded", "refunded"];
+  const fulfillments = ["unfulfilled", "on_hold", "shipped", "canceled"];
+  for (const paymentStatus of payments) {
+    for (const fulfillmentStatus of fulfillments) {
+      it(`${paymentStatus} + ${fulfillmentStatus}`, () => {
+        const expected = [
+          ...(fulfillmentStatus !== "shipped" ? ["not_shipped"] : []),
+          ...(paymentStatus === "refunded" ? ["refunded_in_full"] : []),
+        ];
+        expect(returnBlockedReasons({ paymentStatus, fulfillmentStatus })).toEqual(expected);
+      });
+    }
+  }
+
+  it("allows a shipped order that is paid or partly refunded", () => {
+    expect(returnBlockedReasons({ paymentStatus: "paid", fulfillmentStatus: "shipped" })).toEqual([]);
+    expect(returnBlockedReasons({ paymentStatus: "partially_refunded", fulfillmentStatus: "shipped" })).toEqual([]);
+  });
+
+  it("blocks a fully refunded shipped order", () => {
+    expect(returnBlockedReasons({ paymentStatus: "refunded", fulfillmentStatus: "shipped" })).toEqual([
+      "refunded_in_full",
+    ]);
   });
 });
