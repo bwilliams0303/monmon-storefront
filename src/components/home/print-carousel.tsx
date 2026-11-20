@@ -118,7 +118,9 @@ export function PrintCarousel({
 
   return (
     <div className="container-page grid items-center gap-10 py-16 lg:grid-cols-2 lg:gap-20 lg:py-24">
-      <div className={imageFirst ? "lg:order-2" : ""}>
+      {/* Words on the left hug the middle (shrink to their widest line, pushed right), so the gap to the
+          photos matches the bands where the photos come first. */}
+      <div className={imageFirst ? "lg:order-2" : "lg:justify-self-end"}>
         {intro}
         {print.description ? <p className={`mt-4 max-w-[30em] text-body ${textClass}`}>{print.description}</p> : null}
         {print.audiences.length > 0 ? (
