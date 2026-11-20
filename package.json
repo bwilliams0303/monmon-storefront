@@ -18,6 +18,7 @@
     "db:migrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate.ts",
     "photos:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-brand-photos.ts",
     "db:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/seed.ts",
+    "media:upload-hero": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/upload-hero-video.ts",
     "job:run": "tsx --env-file-if-exists=.env.local src/jobs/run-once.ts",
     "clean:worktrees": "bash scripts/clean-worktrees.sh",
     "load:smoke": "bash scripts/load-test.sh smoke",

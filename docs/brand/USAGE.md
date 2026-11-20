@@ -113,12 +113,7 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 Order: hero, one print band per print, "In the details", "Our story", then the shop chrome
 (`src/app/page.tsx`).
 
-- **Hero.** `HolidayHero` (`src/components/home/holiday-hero.tsx`) is on the page until the end of
-  December. It is compact (about 520px at 1440 wide, 480px at 1024, about 580px on a phone; no viewport-height minimum), and the bough, string and lemon are one box that scales together and is cropped by the panel: the lemon hangs from a string under a small evergreen bough, with a few small stars, all
-  flat shapes in Sage, Warm White and Lemon and all `aria-hidden`. No snow, no gradients, no face on
-  the lemon. **To go back to the everyday hero, change one line in `src/app/page.tsx`: import and render
-  `NightHero` instead, then delete `holiday-hero.tsx`.** Both heroes say only the headline and one
-  "Shop Now" button (`.btn-light.btn-xl`, to `/collections/all`); there is no subheading.
+- **Hero.** `VideoHero` (`src/components/home/video-hero.tsx`): a slow family video with a small olive-night text panel (80% opacity) in the bottom-left corner. The server renders the poster (`public/photos/hero-poster.jpg`) as the first paint; `HeroVideoPlayer` adds the `<video>` after load (never with reduced motion; phones get `hero-720.mp4`, wider screens WebM then MP4 1080) and has a 44px pause button. The files live in the images bucket under `site/hero/v1/` (`src/lib/hero-video/urls.ts`); upload locally with `npm run media:upload-hero -- <folder>`. The headline is Christmas through 31 Dec, then "The whole family, in one print." (`src/lib/hero-video/headline.ts`).
 - **Print bands** (`print-bands.tsx`, `print-carousel.tsx`). The prints come in the order of `PRINT_ORDER` in `src/lib/catalog/shop.ts` (Pine & Ornament, Alpine Deer, Blossom; any other print follows by id), which also orders the shop's filter chips. Each print gets a band, lighter than the
   one before. **The price follows the photo:** each cut has its own lowest price (`PrintSlide.from`, products in both the print and the cut; Dog shows the bandana price), shown as "From <price>" in the band's text column; a print-wide From (without Dog) is used for a slide with no cut. It changes with autoplay, previous and next, swipe and chip hover, and is announced only when previous or next is pressed. The line's height is reserved, so nothing jumps. On the Olive band a sale price sits in a Warm White pill, since red and Stone do not read on Olive. The photo is a carousel of the photos of active products in that print, cut by cut in
   header order (max 4 per cut, 16 per print, `getPrintSummaries().slides`). Uploading a photo on a

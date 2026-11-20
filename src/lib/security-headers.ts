@@ -62,6 +62,8 @@ export function contentSecurityPolicy(env: SecurityHeaderEnv): string {
     ["img-src", "'self'", "blob:", "data:", imagesCdn],
     // next/font serves the Google fonts from this site.
     ["font-src", "'self'"],
+    // The home hero's background video comes from the same CDN as the photos.
+    ["media-src", "'self'", imagesCdn],
     ["connect-src", "'self'", isDev && "ws:"],
     ["frame-src", turnstile ? TURNSTILE_ORIGIN : "'none'"],
     ["object-src", "'none'"],

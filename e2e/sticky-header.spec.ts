@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { deleteTestOrder, insertTestOrder } from "./db";
 import { devAuthIsAdmin } from "./env";
+import { stubHeroVideo } from "./hero-video-stub";
 
 // The rotating banner and the navbar are pinned together as one block
 // (src/components/sticky-top-bars.tsx): they follow the visitor down the page, panels open under
@@ -204,6 +205,7 @@ test.describe("admin order list", { tag: "@dev-auth" }, () => {
 test("a malformed #hash in the address does not crash the page", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await stubHeroVideo(page);
   await page.goto("/#%E0%A4%A");
   // The hash is read in an effect after hydration, so give it time to run (and to fail, on old code).
   await page.waitForLoadState("networkidle");
