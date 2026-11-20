@@ -28,12 +28,12 @@ export function VideoHero() {
         className="absolute inset-0 h-full w-full object-cover object-center"
       />
       {urls && <HeroVideoPlayer urls={urls} poster={POSTER} />}
-      <div className="absolute inset-x-4 bottom-4 z-10 bg-olive-night/80 p-6 text-warm-white md:inset-x-auto md:bottom-8 md:left-8 md:max-w-[420px] md:p-7">
-        <h1 className="font-display text-[34px] font-medium leading-[1.05] md:text-[48px]">{heroHeadline()}</h1>
-        <p className="mt-3 text-base">Made to match, baby to adult.</p>
+      <div className="absolute inset-x-4 bottom-4 z-10 bg-olive-night/80 p-5 text-warm-white md:inset-x-auto md:bottom-8 md:left-8 md:max-w-[400px] md:p-7">
+        <h1 className="font-display text-[30px] font-medium leading-[1.08] md:text-[40px]">{heroHeadline()}</h1>
+        <p className="mt-2 text-[15px] md:text-base">Made to match, baby to adult.</p>
         <Link
           href="/collections/all"
-          className="mt-5 inline-flex min-h-12 items-center justify-center rounded-full bg-lemon px-7 text-base font-medium text-olive-night transition-colors hover:bg-lemon-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lemon"
+          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-lemon px-7 text-base font-medium text-olive-night transition-colors hover:bg-lemon-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lemon"
         >
           Shop now
         </Link>
