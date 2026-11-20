@@ -662,10 +662,28 @@ body {
      right) and loops. The viewport fades its edges with a transparency mask (not a coloured gradient;
      approved exception in DESIGN.md). Paused by the pause button, hover or focus inside. */
   .follow-viewport {
+    /* Where the page's content starts (the left edge of "Follow us!"): the gutter, plus the empty
+       margin on screens wider than the 1280px page. Tiles are invisible outside that line and fade in
+       (left) and out (right) over --follow-fade inside it. */
+    --follow-gutter: 16px;
+    --follow-edge: max(var(--follow-gutter), calc((100% - 1280px) / 2 + var(--follow-gutter)));
+    --follow-fade: clamp(40px, 14vw, 240px);
+    --follow-mask: linear-gradient(
+      to right,
+      transparent var(--follow-edge),
+      #000 calc(var(--follow-edge) + var(--follow-fade)),
+      #000 calc(100% - var(--follow-edge) - var(--follow-fade)),
+      transparent calc(100% - var(--follow-edge))
+    );
     overflow: hidden;
     padding-block: 12px 36px;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+    -webkit-mask-image: var(--follow-mask);
+    mask-image: var(--follow-mask);
+  }
+  @media (min-width: 640px) {
+    .follow-viewport {
+      --follow-gutter: 32px;
+    }
   }
   .follow-track {
     display: flex;

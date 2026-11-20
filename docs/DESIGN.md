@@ -84,7 +84,7 @@ Keep the code's version. Don't "correct" these back:
 | /details: same dark-to-light bands | Mostly warm white | `/details` opens on Olive Deep (no lemon), then Olive (fabric), Linen (collars) and Warm White (rompers, close) | Owner request 2026-11-07: "similar conventions as the homepage" |
 | /details: large display type | 64px display at most | Headline up to 120px, section headings and closing line up to 88px | Same request |
 | Photo-print shadow | Flat: no shadows | `.photo-print` (cream mat `#fdfbf6`, edge `#e3dccb`, 14px padding) has one soft paper shadow, `--shadow-print` | Owner approved the Hedgerow photo prints, 2026-11-19. It is the only shadow in the storefront and is for photo prints only |
-| Social strip edge fade | No gradients | The "Follow us!" row's viewport has `mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)` | A transparency mask so tiles fade in and out at the edges, not a coloured gradient. Approved exception |
+| Social strip edge fade | No gradients | The "Follow us!" row's viewport has a `mask-image` linear gradient: transparent outside the page's content edge (the left edge of "Follow us!", mirrored on the right), fading to solid over `clamp(40px, 14vw, 240px)` inside it (`.follow-viewport` in globals.css) | A transparency mask so tiles fade in under the heading and out at the same line on the right, not a coloured gradient. Approved exception (owner, 2026-11-19) |
 | Home page: large display type | 64px display at most, rarely | Hero headline up to 120px, print names and "In the details" up to 112px; the closing "Our story" heading is a normal 44px | Owner approved 2026-11-07 |
 
 ## Colors
