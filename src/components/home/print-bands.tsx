@@ -65,7 +65,9 @@ function PrintBand({ print, index }: { print: PrintSummary; index: number }) {
         intro={
           <h2
             id={`print-${print.slug}`}
-            className={`font-display text-[clamp(3rem,1.2rem+6vw,7rem)] font-medium leading-[0.98] tracking-[-0.01em] ${tone.name}`}
+            // Words on the left: the heading is only as wide as its longest word, so a name that wraps
+            // ("Pine &" / "Ornament") leaves no empty space between it and the photos.
+            className={`font-display text-[clamp(3rem,1.2rem+6vw,7rem)] font-medium leading-[0.98] tracking-[-0.01em] ${tone.name} ${index % 2 === 1 ? "" : "lg:w-min"}`}
           >
             <Link href={href} className={tone.ring}>
               {print.name}
