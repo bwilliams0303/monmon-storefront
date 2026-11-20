@@ -33,7 +33,7 @@ export function VideoHero() {
         <p className="mt-2 text-[15px] md:text-base">Made to match, baby to adult.</p>
         <Link
           href="/collections/all"
-          className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-lemon px-7 text-base font-medium text-olive-night transition-colors hover:bg-lemon-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lemon"
+          className="mt-4 inline-flex min-h-12 items-center justify-center rounded-full bg-lemon px-7 text-base font-medium text-olive-night transition-colors hover:bg-lemon-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lemon"
         >
           Shop now
         </Link>
