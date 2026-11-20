@@ -37,12 +37,7 @@ export const manifest: ManifestEntry[] = [
     sourcePath: "~/Downloads/IMG_1798.jpg",
     alt: "A parent's and a toddler's hands reaching into a lit Christmas tree, in sleeves printed with navy pines and deer",
   },
-  {
-    slot: "detailFabric",
-    index: 1,
-    sourcePath: "~/Downloads/IMG_2057.jpg",
-    alt: "Three folded pajama sets on a white sheet: navy pines, cream deer and sage green ornaments",
-  },
+  // detailFabric 1 (IMG_2057, three folded sets) was taken out of the fabric stacks (owner, 2026-11-20).
   {
     slot: "detailFabric",
     index: 2,

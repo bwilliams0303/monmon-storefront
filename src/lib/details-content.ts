@@ -32,7 +32,7 @@ export const DETAILS_COPY = {
         },
         {
           name: "Cotton",
-          values: ["A familiar classic. Crisper, with a little more texture.", "Breathable."],
+          values: ["Crisper and rougher, with more texture.", "Slightly breathable."],
         },
         {
           name: "Synthetics",
