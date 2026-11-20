@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageTitleBand } from "@/components/page-title-band";
 import { requireCustomer } from "@/lib/auth/dal";
 import { listCustomerOrders } from "@/lib/auth/orders";
 import { formatPrice } from "@/lib/catalog/format";
@@ -19,24 +20,23 @@ export default async function AccountPage() {
   const credit = await listCustomerStoreCredit(getDb(), customer.id);
 
   return (
-    <div className="container-page pb-20 pt-12 sm:pb-28 sm:pt-16">
-      <div className="mx-auto max-w-[840px]">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="heading-serif page-title">Your account</h1>
-            <p className="mt-3 text-body text-stone">
-              Signed in as <span className="text-moss">{session.email}</span>
-            </p>
-          </div>
-          {/* POST (not a link) so prefetching can never sign anyone out. */}
+    <>
+      <PageTitleBand
+        title="Your account"
+        intro={`Signed in as ${session.email}`}
+        breadcrumbs={[{ href: "/", label: "Home" }, { label: "Your account" }]}
+        aside={
+          // POST (not a link) so prefetching can never sign anyone out.
           <form action="/auth/logout" method="post">
-            <button type="submit" className="btn-secondary">
+            <button type="submit" className="btn-lemon">
               Sign out
             </button>
           </form>
-        </div>
-
-        <h2 className="heading-serif mt-14 text-h3">Store credit</h2>
+        }
+      />
+      <div className="container-page pb-20 pt-4 sm:pb-28">
+        <div className="max-w-[840px]">
+        <h2 className="heading-serif mt-14 border-t border-olive pt-6 text-h3 sm:text-h2">Store credit</h2>
         {credit.length === 0 ? (
           <p className="mt-4 text-body text-stone">
             No store credit right now. Store credit from a return appears here, and is also emailed to you.
@@ -63,7 +63,7 @@ export default async function AccountPage() {
           </>
         )}
 
-        <h2 className="heading-serif mt-14 text-h3">Orders</h2>
+        <h2 className="heading-serif mt-14 border-t border-olive pt-6 text-h3 sm:text-h2">Orders</h2>
         {orders.length === 0 ? (
           <p className="mt-4 text-body text-stone">
             No orders yet.{" "}
@@ -73,7 +73,7 @@ export default async function AccountPage() {
             . Orders placed as a guest with this email address appear here once you sign in with that address.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-line border-y border-line">
+          <ul className="mt-4 divide-y divide-line border-y border-b-line border-t-olive">
             {orders.map((order) => (
               <li key={order.id}>
                 <Link
@@ -90,7 +90,7 @@ export default async function AccountPage() {
           </ul>
         )}
 
-        <h2 className="heading-serif mt-14 text-h3">Your information</h2>
+        <h2 className="heading-serif mt-14 border-t border-olive pt-6 text-h3 sm:text-h2">Your information</h2>
         <p className="mt-4 text-body text-stone">
           We keep your email, your name, your order history and any reviews you write. To change your
           name or fix an address, use our{" "}
@@ -110,7 +110,8 @@ export default async function AccountPage() {
             Request to delete your account and data
           </Link>
         </p>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

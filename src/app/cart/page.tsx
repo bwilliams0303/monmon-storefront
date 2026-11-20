@@ -8,6 +8,7 @@ import { CartLineIntent, CartLineItem, CartBandanaFrame, CartFigure, CartLineTot
 import { FreeBandanaMessages, type FreeBandanaView } from "@/components/cart-free-bandana";
 import { CartDiscount, type AppliedDiscount } from "@/components/cart-discount";
 import { HolidayShippingNote } from "@/components/holiday-shipping-note";
+import { PageTitleBand } from "@/components/page-title-band";
 import { Price } from "@/components/price";
 import { ProductImage } from "@/components/product-image";
 import { getSession } from "@/lib/auth/dal";
@@ -128,22 +129,23 @@ export default async function CartPage(props: PageProps<"/cart">) {
     return (
       <>
       <CartStatus itemCount={itemCount} linesKey={linesKey} />
-      <div className="container-page py-10 sm:py-16">
-        <div className="mx-auto max-w-md py-8 text-center sm:py-16">
-          {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
-          <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif page-title focus:outline-none">Your cart is empty</h1>
-          <p className="mt-4 text-stone">Add something you love and it will show up here.</p>
-          <nav aria-label="Shop by who it's for" className="mt-6 flex flex-wrap justify-center gap-2">
-            {AUDIENCES.map((audience) => (
-              <Link key={audience.slug} href={`/collections/${audience.slug}`} className="chip">
-                {audience.label}
-              </Link>
-            ))}
-          </nav>
-          <Link href="/collections/all" className="btn-primary mt-8">
-            Keep shopping
-          </Link>
-        </div>
+      <PageTitleBand
+        title="Your cart is empty"
+        intro="Add something you love and it will show up here."
+        headingId={CART_HEADING_ID}
+      />
+      <div className="container-page pb-20 pt-10 sm:pb-28">
+        {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
+        <nav aria-label="Shop by who it's for" className="flex flex-wrap gap-2">
+          {AUDIENCES.map((audience) => (
+            <Link key={audience.slug} href={`/collections/${audience.slug}`} className="chip">
+              {audience.label}
+            </Link>
+          ))}
+        </nav>
+        <Link href="/collections/all" className="btn-primary mt-8">
+          Keep shopping
+        </Link>
       </div>
       </>
     );
@@ -167,18 +169,22 @@ export default async function CartPage(props: PageProps<"/cart">) {
   return (
     <>
     <CartStatus itemCount={itemCount} linesKey={linesKey} />
-    <div className="container-page py-10 sm:py-16">
-      <h1 id={CART_HEADING_ID} tabIndex={-1} className="heading-serif page-title focus:outline-none">Cart</h1>
+    <PageTitleBand
+      title="Cart"
+      headingId={CART_HEADING_ID}
+      aside={`${itemCount} ${itemCount === 1 ? "item" : "items"}`}
+    />
+    <div className="container-page pb-20 pt-10 sm:pb-28">
       {notice ? <NoticeBanner>{notice}</NoticeBanner> : null}
 
       <CartPendingProvider>
-      <div className="mt-8 grid gap-10 sm:mt-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
+      <div className="grid gap-10 lg:grid-cols-[1fr_24rem] lg:gap-16">
         {/* self-start: don't stretch to the summary's height, or the bottom hairline floats far below the last item. */}
         <div className="self-start">
           <CartBandanaFrame>
             <FreeBandanaMessages view={bandanaView} />
           </CartBandanaFrame>
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="divide-y divide-line border-y border-b-line border-t-olive">
             {detail.lines.map((line) => {
               const warning = lineWarning(line);
               const unavailable = line.status === "unavailable";
@@ -264,7 +270,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
                         >
                           <input type="hidden" name="variantId" value={line.variantId} />
                           <CartLineIntent kind="set" />
-                          <label htmlFor={`qty-${line.variantId}`} className="label-caps">
+                          <label htmlFor={`qty-${line.variantId}`} className="text-small text-stone">
                             Quantity
                             <span className="sr-only"> for {itemName}</span>
                           </label>
@@ -311,8 +317,8 @@ export default async function CartPage(props: PageProps<"/cart">) {
           </ul>
         </div>
 
-        <CartSummaryFrame className="card h-fit lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)]">
-          <h2 id="summary-heading" className="heading-serif text-h4">
+        <CartSummaryFrame className="card h-fit border-t-2 border-t-olive lg:sticky lg:top-[calc(var(--top-bars-height,0px)+1.5rem)]">
+          <h2 id="summary-heading" className="heading-serif text-h3">
             Order summary
           </h2>
           {/* Every charge Stripe will add is listed here: items, shipping (below), then tax at checkout. */}

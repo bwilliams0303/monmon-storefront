@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ContactForm } from "@/components/contact/contact-form";
+import { PageTitleBand } from "@/components/page-title-band";
 import { captchaConfig } from "@/lib/support/captcha";
 import { prefillFromQuery } from "@/lib/support/schema";
 import { issueFormToken } from "@/lib/support/token";
@@ -25,11 +26,14 @@ export default async function ContactPage({
   const captcha = captchaConfig();
 
   return (
-    <div className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
-      <div className="mx-auto max-w-[640px]">
-        <h1 className="heading-serif page-title">Contact us</h1>
-        <p className="mt-4 text-lead text-stone">We usually reply within 3–5 business days.</p>
-        <div className="mt-10">
+    <>
+      <PageTitleBand
+        title="Contact us"
+        intro="We usually reply within 3–5 business days."
+        breadcrumbs={[{ href: "/", label: "Home" }, { label: "Contact us" }]}
+      />
+      <div className="container-page pb-20 pt-12 sm:pb-28 sm:pt-16">
+        <div className="max-w-[640px] border-t border-olive pt-10">
           <ContactForm
             token={issueFormToken()}
             defaults={prefillFromQuery({ order: query.order, topic: query.topic })}
@@ -37,6 +41,6 @@ export default async function ContactPage({
           />
         </div>
       </div>
-    </div>
+    </>
   );
 }

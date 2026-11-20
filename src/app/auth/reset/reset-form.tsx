@@ -18,7 +18,7 @@ function Field(props: {
   const { id, label, error, hint, ...input } = props;
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className="label-caps block">
+      <label htmlFor={id} className="block text-small text-stone">
         {label}
       </label>
       <input

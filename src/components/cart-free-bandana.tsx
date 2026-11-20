@@ -40,7 +40,7 @@ export function FreeBandanaMessages({ view }: { view: FreeBandanaView }) {
       ) : null}
 
       {invite.length > 0 ? (
-        <section aria-labelledby="free-bandana-heading" className="card">
+        <section aria-labelledby="free-bandana-heading" className="card border-t-2 border-t-olive">
           <h2 id="free-bandana-heading" className="heading-serif text-h4">
             {FREE_BANDANA_COPY.earned}
           </h2>

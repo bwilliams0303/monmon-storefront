@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CancelOrder } from "@/components/cancel-order";
 import { OrderDetail } from "@/components/order-detail";
@@ -9,6 +8,7 @@ import { formatPrice } from "@/lib/catalog/format";
 import { getDb } from "@/lib/db";
 import { getCancelState } from "@/lib/orders/cancel";
 import { formatMoment } from "@/lib/orders/cancel-window";
+import { orderNumber } from "@/lib/orders/display";
 import { getThankYouView } from "@/lib/orders/thank-you";
 import { attachItemImages } from "@/lib/orders/view";
 import { getReviewTargets } from "@/lib/reviews/service";
@@ -40,11 +40,10 @@ export default async function OrderDetailPage(props: PageProps<"/account/orders/
       items={items}
       reviewTargets={reviewTargets}
       thankYou={thankYou}
-      back={
-        <Link href="/account" className="link-caps mb-4 inline-flex min-h-11 items-center">
-          All orders
-        </Link>
-      }
+      breadcrumbs={[
+        { href: "/account", label: "All orders" },
+        { label: orderNumber(order) },
+      ]}
     >
       {/* The only place an order can be canceled: email, then account, then this order. */}
       {cancel.canCancel ? (
