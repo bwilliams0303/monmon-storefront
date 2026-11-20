@@ -19,36 +19,34 @@ function row(name: string, ...pairs: [string, string][]) {
   return { name, cells: pairs.map(([inches, cm]) => ({ in: inches, cm })) };
 }
 
-const GARMENT_NOTE = "Chest and hip are measured all the way around. Waist is relaxed, with stretch.";
-
 export const SIZE_CHARTS: Record<SizeChartKey, SizeChart> = {
   women: {
     key: "women",
     label: "Women",
-    sizes: ["XS", "S", "M", "L", "XL", "XXL"],
+    sizes: ["XS", "S", "M", "L", "XL"],
     rows: [
-      row("Chest", ["37¾″", "96 cm"], ["39¼″", "100 cm"], ["41″", "104 cm"], ["43¼″", "110 cm"], ["45¾″", "116 cm"], ["48″", "122 cm"]),
-      row("Top length", ["26″", "66 cm"], ["26½″", "67 cm"], ["26¾″", "68 cm"], ["27¼″", "69 cm"], ["28″", "71 cm"], ["28¼″", "72 cm"]),
-      row("Sleeve length", ["24½″", "62 cm"], ["24¾″", "63 cm"], ["25¼″", "64 cm"], ["25¾″", "65.5 cm"], ["26½″", "67 cm"], ["26¾″", "68 cm"]),
-      row("Waist (relaxed)", ["24¾″", "63 cm"], ["26¾″", "68 cm"], ["28¾″", "73 cm"], ["30¾″", "78 cm"], ["32¾″", "83 cm"], ["34¾″", "88 cm"]),
-      row("Hip", ["41″", "104 cm"], ["42½″", "108 cm"], ["44″", "112 cm"], ["46½″", "118 cm"], ["48¾″", "124 cm"], ["51¼″", "130 cm"]),
-      row("Pant length", ["39″", "99 cm"], ["39¼″", "100 cm"], ["39¾″", "101 cm"], ["40½″", "103 cm"], ["41″", "104 cm"], ["41¾″", "106 cm"]),
+      row("Bust", ["37¾″", "96 cm"], ["39¼″", "100 cm"], ["41″", "104 cm"], ["43¼″", "110 cm"], ["45¾″", "116 cm"]),
+      row("Top length", ["26″", "66 cm"], ["26½″", "67 cm"], ["26¾″", "68 cm"], ["27¼″", "69 cm"], ["28″", "71 cm"]),
+      row("Sleeve length", ["24½″", "62 cm"], ["24¾″", "63 cm"], ["25¼″", "64 cm"], ["25¾″", "65.5 cm"], ["26½″", "67 cm"]),
+      row("Waist (relaxed)", ["24¾″", "63 cm"], ["26¾″", "68 cm"], ["28¾″", "73 cm"], ["30¾″", "78 cm"], ["32¾″", "83 cm"]),
+      row("Hip", ["41″", "104 cm"], ["42½″", "108 cm"], ["44″", "112 cm"], ["46½″", "118 cm"], ["48¾″", "124 cm"]),
+      row("Pant length", ["39″", "99 cm"], ["39¼″", "100 cm"], ["39¾″", "101 cm"], ["40½″", "103 cm"], ["41″", "104 cm"]),
     ],
-    note: "Chest and hip are measured all the way around. Waist is relaxed, with stretch. Between sizes? Size up for a relaxed fit.",
+    note: "These are measurements of the pajamas themselves, not body measurements. Bust and hip are measured all the way around; the waist is elastic and measured relaxed. Runs a little big. Between sizes? Size down.",
   },
   men: {
     key: "men",
     label: "Men",
-    sizes: ["S", "M", "L", "XL", "XXL"],
+    sizes: ["S", "M", "L", "XL"],
     rows: [
-      row("Chest", ["41″", "104 cm"], ["45″", "114 cm"], ["48¾″", "124 cm"], ["52¾″", "134 cm"], ["56¾″", "144 cm"]),
-      row("Top length", ["28″", "71 cm"], ["28¼″", "72 cm"], ["29″", "73.5 cm"], ["29½″", "75 cm"], ["30¼″", "77 cm"]),
-      row("Sleeve length", ["24½″", "62 cm"], ["25¼″", "64 cm"], ["25½″", "65 cm"], ["26″", "66 cm"], ["26½″", "67 cm"]),
-      row("Waist (relaxed)", ["29¼″", "74 cm"], ["30¾″", "78 cm"], ["32¼″", "82 cm"], ["33¾″", "86 cm"], ["35½″", "90 cm"]),
-      row("Hip", ["43¼″", "110 cm"], ["45¾″", "116 cm"], ["48¾″", "124 cm"], ["51¼″", "130 cm"], ["53½″", "136 cm"]),
-      row("Pant length", ["41¼″", "105 cm"], ["41¾″", "106 cm"], ["42½″", "108 cm"], ["43″", "109 cm"], ["43¼″", "110 cm"]),
+      row("Chest", ["41″", "104 cm"], ["45″", "114 cm"], ["48¾″", "124 cm"], ["52¾″", "134 cm"]),
+      row("Top length", ["28″", "71 cm"], ["28¼″", "72 cm"], ["29″", "73.5 cm"], ["29½″", "75 cm"]),
+      row("Sleeve length", ["24½″", "62 cm"], ["25¼″", "64 cm"], ["25½″", "65 cm"], ["26″", "66 cm"]),
+      row("Waist (relaxed)", ["29¼″", "74 cm"], ["30¾″", "78 cm"], ["32¼″", "82 cm"], ["33¾″", "86 cm"]),
+      row("Hip", ["43¼″", "110 cm"], ["45¾″", "116 cm"], ["48¾″", "124 cm"], ["51¼″", "130 cm"]),
+      row("Pant length", ["41¼″", "105 cm"], ["41¾″", "106 cm"], ["42½″", "108 cm"], ["43″", "109 cm"]),
     ],
-    note: GARMENT_NOTE,
+    note: "These are measurements of the pajamas themselves, not body measurements. Chest and hip are measured all the way around; the waist is elastic and measured relaxed. Runs a little big. Between sizes? Size down.",
   },
   kids: {
     key: "kids",
@@ -56,7 +54,7 @@ export const SIZE_CHARTS: Record<SizeChartKey, SizeChart> = {
     sizes: ["2T", "3T", "4T", "5T"],
     rows: [
       row("Height", ["35–36½ in", "88–93 cm"], ["36½–39 in", "93–98 cm"], ["39–41½ in", "99–105 cm"], ["41½–44 in", "105–112 cm"]),
-      row("Weight", ["29–31 lb", "13–14 kg"], ["31–33 lb", "14–15 kg"], ["34–37½ lb", "15.5–17 kg"], ["37½–42 lb", "17–19 kg"]),
+      row("Weight", ["29–31 lb", "13–14 kg"], ["31–33 lb", "14–15 kg"], ["33–37½ lb", "15–17 kg"], ["37½–42 lb", "17–19 kg"]),
       row("Chest", ["26″", "66 cm"], ["26¾″", "68 cm"], ["27½″", "70 cm"], ["29¼″", "74 cm"]),
       row("Top length", ["15″", "38 cm"], ["15½″", "39.5 cm"], ["16½″", "42 cm"], ["17¾″", "45 cm"]),
       row("Sleeve length", ["13¼″", "33.5 cm"], ["14″", "35.5 cm"], ["14¾″", "37.5 cm"], ["16″", "40.5 cm"]),
@@ -64,35 +62,17 @@ export const SIZE_CHARTS: Record<SizeChartKey, SizeChart> = {
       row("Hip", ["26″", "66 cm"], ["29¼″", "74 cm"], ["31½″", "80 cm"], ["33″", "84 cm"]),
       row("Pant length", ["21¼″", "54 cm"], ["22¾″", "58 cm"], ["24½″", "62 cm"], ["26″", "66 cm"]),
     ],
-    note: "Height and weight are a guide.",
+    note: "Height and weight are a guide. The other measurements are of the pajamas themselves: chest and hip are measured all the way around, and the waist is elastic and measured relaxed. Our kids' sets are flame resistant and run a little big. Between sizes? Size down.",
   },
   baby: {
     key: "baby",
     label: "Baby",
-    sizes: ["Newborn", "3M", "6M", "9M", "12M", "18M", "24M"],
+    sizes: ["0–3M", "3–6M", "6–12M", "12–18M", "18–24M"],
     rows: [
-      row(
-        "Height",
-        ["18–21½ in", "46–55 cm"],
-        ["21½–24 in", "55–61 cm"],
-        ["24–27 in", "61–69 cm"],
-        ["27–28½ in", "69–72 cm"],
-        ["28½–30 in", "72–76 cm"],
-        ["30–32 in", "76–81 cm"],
-        ["32–34 in", "81–86 cm"],
-      ),
-      row(
-        "Weight",
-        ["6–9 lb", "2.7–4 kg"],
-        ["9–12½ lb", "4–5.7 kg"],
-        ["12½–17 lb", "5.7–7.5 kg"],
-        ["17–21 lb", "7.5–9.3 kg"],
-        ["21–25 lb", "9.3–11.1 kg"],
-        ["25–28 lb", "11.1–12.5 kg"],
-        ["28–30 lb", "12.5–13.6 kg"],
-      ),
+      row("Height", ["18–24 in", "46–61 cm"], ["24–27 in", "61–69 cm"], ["27–30 in", "69–76 cm"], ["30–32 in", "76–81 cm"], ["32–34 in", "81–86 cm"]),
+      row("Weight", ["6–12½ lb", "2.7–5.7 kg"], ["12½–17 lb", "5.7–7.5 kg"], ["17–25 lb", "7.5–11.1 kg"], ["25–28 lb", "11.1–12.5 kg"], ["28–30 lb", "12.5–13.6 kg"]),
     ],
-    note: "Choose by your baby's height and weight. Baby rompers fit snugly for safety. Please choose your baby's true size and don't size up.",
+    note: "Choose by your baby's height and weight. Rompers fit snugly for safety: choose your baby's true size and don't size up.",
   },
   dog: {
     key: "dog",

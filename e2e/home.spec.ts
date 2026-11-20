@@ -11,8 +11,8 @@ test("hero: headline, one short line and a Shop now pill in the bottom-left pane
   await page.goto("/");
   const hero = page.getByRole("main").locator("section").first();
 
-  // Until 31 Dec the Christmas headline; from 1 Jan "The whole family, in one print." (unit-tested).
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Christmas morning, all in one print\.|The whole family, in one print\.)$/);
+  // Until 31 Dec the Christmas headline; from 1 Jan "Soft nights and slow mornings." (unit-tested).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Christmas morning, all in one print\.|Soft nights and slow mornings\.)$/);
   await expect(hero.getByText("Made to match, baby to adult.")).toBeVisible();
   const button = hero.getByRole("link", { name: "Shop now", exact: true });
   await expect(button).toHaveAttribute("href", "/collections/all");
@@ -287,7 +287,7 @@ test("Softer, the whole way through: the comparison table, the fabric photo prin
   const table = section.getByRole("table", { name: "Next to cotton and synthetics" });
   await expect(table.getByRole("columnheader")).toHaveText(["Viscose from bamboo", "Cotton", "Synthetics"]);
   await expect(table.getByRole("rowheader")).toHaveText(["Against the skin", "Breathability"]);
-  await expect(table).toContainText("Silky-soft and smooth, with a fluid drape.");
+  await expect(table).toContainText("Smooth and soft, with a fluid drape.");
   await expect(section.locator(".photo-stack figure.photo-print").first()).toBeVisible();
   await expect(section.getByRole("link", { name: "In the details", exact: true })).toHaveAttribute("href", "/details");
 });

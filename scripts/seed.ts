@@ -43,7 +43,7 @@ if (!LOCAL_HOSTS.has(host) && process.env.SEED_ALLOW_REMOTE !== "1") {
 
 const SIZES = ["S", "M", "L", "XL"];
 const KIDS_SIZES = ["2T", "3T", "4T", "5T"];
-const BABY_SIZES = ["Newborn", "3M", "6M", "9M", "12M", "18M", "24M"];
+const BABY_SIZES = ["0–3M", "3–6M", "6–12M", "12–18M", "18–24M"];
 
 type SeedProduct = {
   slug: string;
@@ -78,19 +78,19 @@ const seedCollections: SeedCollection[] = [
     kind: "cut",
     name: "Women",
     description:
-      "Smooth viscose from bamboo, finished with our signature scalloped collar. Silky-soft against the skin, and polished enough to linger in all morning.",
+      "Smooth viscose from bamboo, finished with our signature seashell collar. Smooth and soft against the skin, and polished enough to linger in all morning.",
   },
   {
     slug: "men",
     kind: "cut",
     name: "Men",
-    description: "Silky-soft sets with a classic notch collar. Made to match the whole family.",
+    description: "Smooth, soft sets with a classic notch collar. Made to match.",
   },
   {
     slug: "kids",
     kind: "cut",
     name: "Kids",
-    description: "A little collar, just like mom and dad. Soft sets made to match the whole family.",
+    description: "A little collar, just like mom and dad. Soft sets made to match.",
   },
   {
     slug: "baby",
@@ -106,8 +106,8 @@ const seedCollections: SeedCollection[] = [
     description: "A little something for the dog in your family.",
   },
   // Prints.
-  { slug: "blossom", kind: "print", name: "Blossom", description: "Soft florals for the whole family." },
-  { slug: "alpine-deer", kind: "print", name: "Alpine Deer", description: "Quiet deer and pines for the whole family." },
+  { slug: "blossom", kind: "print", name: "Blossom", description: "Soft florals for soft nights and slow mornings." },
+  { slug: "alpine-deer", kind: "print", name: "Alpine Deer", description: "Quiet deer and pines for soft nights and slow mornings." },
   { slug: "pine-and-ornament", kind: "print", name: "Pine & Ornament", description: "Evergreen sprigs and small ornaments." },
 ];
 
@@ -126,7 +126,7 @@ const seedProducts: SeedProduct[] = [
   {
     slug: "pocket-tee",
     name: "Pocket Tee",
-    description: "A silky-soft sleep tee in viscose from bamboo, with a chest pocket.",
+    description: "A smooth, soft sleep tee in viscose from bamboo, with a chest pocket.",
     status: "active",
     skuPrefix: "PT",
     priceCents: 3200,

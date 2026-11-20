@@ -11,7 +11,7 @@
 export const DETAILS_COPY = {
   title: "In the details",
   description:
-    "How our viscose from bamboo feels next to cotton and synthetics, plus the scalloped and notch collars and the zip rompers.",
+    "How our viscose from bamboo feels next to cotton and synthetics, plus the seashell and notch collars and the zip rompers.",
   hero: {
     eyebrow: "In the details",
     headline: "Softer, the whole way through.",
@@ -19,7 +19,7 @@ export const DETAILS_COPY = {
   fabric: {
     heading: "Viscose from bamboo",
     intro: "Viscose from bamboo is a type of rayon, spun from bamboo cellulose into a soft, smooth fabric.",
-    feels: ["Silky-soft against the skin.", "Smooth, with a fluid drape.", "Breathable through the night."],
+    feels: ["Smooth and soft against the skin.", "Smooth, with a fluid drape.", "Breathable through the night."],
     careLink: "Fabric & care",
     compare: {
       heading: "Next to cotton and synthetics",
@@ -28,7 +28,7 @@ export const DETAILS_COPY = {
       columns: [
         {
           name: "Viscose from bamboo",
-          values: ["Silky-soft and smooth, with a fluid drape.", "Breathable through the night."],
+          values: ["Smooth and soft, with a fluid drape.", "Breathable through the night."],
         },
         {
           name: "Cotton",
@@ -44,7 +44,7 @@ export const DETAILS_COPY = {
   collar: {
     heading: "Collars, made to match",
     items: [
-      { label: "For her and the girls", text: "A scalloped collar, softly curved." },
+      { label: "For her and the girls", text: "A seashell collar, softly curved." },
       { label: "For him", text: "A classic notch collar." },
     ],
   },
@@ -56,7 +56,7 @@ export const DETAILS_COPY = {
     kids: "Kids' sets are flame resistant and have a relaxed fit.",
   },
   close: {
-    heading: "The whole family, in one print.",
+    heading: "Soft nights and slow mornings.",
     button: "Shop Now",
   },
 } as const;

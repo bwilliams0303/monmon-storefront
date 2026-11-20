@@ -1,7 +1,7 @@
 import { SHOP_TIME_ZONE } from "@/lib/store-config";
 
 export const CHRISTMAS_HEADLINE = "Christmas morning, all in one print.";
-export const EVERYDAY_HEADLINE = "The whole family, in one print.";
+export const EVERYDAY_HEADLINE = "Soft nights and slow mornings.";
 
 /** The Christmas headline runs from this Utah date (month-day) through 31 December. */
 const CHRISTMAS_SEASON_START = "11-01";

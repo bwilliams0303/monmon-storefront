@@ -11,7 +11,10 @@ export type PickListRow = {
   orders: string[];
 };
 
-const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL", "5XL"];
+const SIZE_ORDER = [
+  "XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "4XL", "5XL",
+  "2T", "3T", "4T", "5T", "0–3M", "3–6M", "6–12M", "12–18M", "18–24M",
+];
 
 /** Splits "Heather Gray / M" into color and size (the size is after the LAST " / "). */
 export function splitVariantLabel(label: string): { color: string; size: string } {
