@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 
 /**
  * A quiet, hairline-separated disclosure: a real button (aria-expanded, aria-controls) that
- * shows or hides its panel. Stack several inside a `border-t border-line` wrapper.
+ * shows or hides its panel. Stack several inside a `border-t border-olive` wrapper.
  */
 export function Accordion({
   title,
@@ -27,7 +27,7 @@ export function Accordion({
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left"
       >
-        <span className="nav-caps text-olive">{title}</span>
+        <span className="font-display text-[26px] font-medium leading-tight text-olive">{title}</span>
         <svg
           width="16"
           height="16"
