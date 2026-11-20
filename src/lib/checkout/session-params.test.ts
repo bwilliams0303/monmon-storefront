@@ -207,12 +207,12 @@ describe("buildSessionParams", () => {
       expect(withPromo.metadata).not.toHaveProperty("discountCodeId");
     });
 
-    it("counts free shipping on the sale-aware total", () => {
-      // Items: $91.80 sale + $84 full price = $175.80. A 30% code takes $25.20 (30% of the $84 only):
-      // $150.60 is free shipping. Taken off the whole cart ($52.74) it would be $123.06 and not free.
-      expect(shippingAmount(build({ ...promo, percentOff: 30, couponId: "co" }).shipping_options!)).toEqual([0, EXPRESS]);
-      // 50% takes $42, leaving $133.80, under the threshold.
-      expect(shippingAmount(build({ ...promo, percentOff: 50, couponId: "co" }).shipping_options!)).toEqual([
+    it("counts free shipping on the whole-cart total after the code", () => {
+      // Items: $91.80 sale + $84 full price = $175.80. A 10% code takes $17.58 off the whole cart:
+      // $158.22 is free shipping.
+      expect(shippingAmount(build({ ...promo, percentOff: 10 }).shipping_options!)).toEqual([0, EXPRESS]);
+      // 30% takes $52.74 (sale item included), leaving $123.06, under the threshold.
+      expect(shippingAmount(build({ ...promo, percentOff: 30 }).shipping_options!)).toEqual([
         STORE_CONFIG.shippingFlatRateCents,
         EXPRESS,
       ]);

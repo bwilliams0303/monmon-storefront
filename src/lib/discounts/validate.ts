@@ -13,10 +13,9 @@ import { codeReachesNothing, DISCOUNT_SALE_MESSAGE, type DiscountLine } from "./
 // can be redeemed once in total. A `welcome` code is single-use too, but only the signed-in account
 // it was issued to may use it.
 //
-// Codes skip items already on sale (store-credit codes excepted; see ./sale.ts). A cart with ONLY
-// sale items is refused here, with its own specific message: a deliberate exception to the "one
-// generic message" rule, and only shown for a code that was otherwise fine, so it reveals nothing
-// about codes that don't exist.
+// Codes reach sale items too (owner, 2026-11-20). The old rule (codes skip sale items, an all-sale
+// cart is refused with its own message) is switched off by CODES_SKIP_SALE_ITEMS in ./sale.ts; while
+// it is off, the sale refusal below never happens.
 
 /** What checkout needs from a code that passed. */
 export type ValidDiscount = {
