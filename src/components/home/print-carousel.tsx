@@ -77,6 +77,7 @@ export function PrintCarousel({
         alt: slide.image.alt,
         left: cutCaption(slide),
         right: print.name,
+        href: slide.href || undefined,
       })),
     [slides, print.name],
   );

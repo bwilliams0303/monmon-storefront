@@ -18,6 +18,7 @@ export function StoryTeaser() {
     height: photo.height,
     alt: photo.alt,
     focus: photo.focus,
+    href: "/about",
   }));
 
   return (

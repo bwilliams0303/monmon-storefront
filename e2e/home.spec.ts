@@ -265,11 +265,18 @@ test("each print caption names the cut and the print", async ({ page }) => {
   await expect(top).toContainText("Blossom");
 });
 
-test("the details photo print is one plain print with no controls", async ({ page }) => {
+test("every homepage photo card links to what it shows", async ({ page }) => {
   await page.goto("/");
-  // The story stack has three photos; the details photo print is a single, plain print.
-  const details = page.locator('section[aria-labelledby="details-heading"]');
-  await expect(details.getByRole("button")).toHaveCount(0);
+  const main = page.getByRole("main");
+  const topLink = (section: string) => main.locator(`section[aria-labelledby="${section}"] .photo-stack a`);
+  // Print photos open the product in the photo; the fabric stack opens /details; the story opens /about.
+  await expect(topLink("print-blossom")).toHaveAttribute("href", /^\/products\/[a-z0-9-]+$/);
+  await expect(topLink("details-heading")).toHaveAttribute("href", "/details#fabric");
+  await expect(topLink("story-heading")).toHaveAttribute("href", "/about");
+  // Only the print on top is a link, so each stack is one tab stop for its photo.
+  for (const section of ["print-blossom", "details-heading", "story-heading"]) {
+    await expect(topLink(section)).toHaveCount(1);
+  }
 });
 
 test("Softer, the whole way through: the comparison table, the fabric photo print and a link to /details", async ({ page }) => {
@@ -281,7 +288,7 @@ test("Softer, the whole way through: the comparison table, the fabric photo prin
   await expect(table.getByRole("columnheader")).toHaveText(["Viscose from bamboo", "Cotton", "Synthetics"]);
   await expect(table.getByRole("rowheader")).toHaveText(["Against the skin", "Breathability"]);
   await expect(table).toContainText("Silky-soft and smooth, with a fluid drape.");
-  await expect(section.locator("figure.photo-print")).toBeVisible();
+  await expect(section.locator(".photo-stack figure.photo-print").first()).toBeVisible();
   await expect(section.getByRole("link", { name: "In the details", exact: true })).toHaveAttribute("href", "/details");
 });
 

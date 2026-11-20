@@ -94,11 +94,25 @@ test("the keyboard drives the stack: right arrow is next, left arrow is previous
   await expect(page.locator(BAND).getByRole("status")).toHaveText(/Photo 1 of \d/);
 });
 
-test("clicking the stack is next", async ({ page }) => {
+test("clicking the top print opens the product in the photo", async ({ page }) => {
   await openBand(page);
-  const first = await topSrc(page);
-  await page.locator(STAGE).click({ position: { x: 100, y: 100 } });
-  await expect.poll(() => topSrc(page)).not.toBe(first);
+  // Hovering holds the autoplay, so the print on top cannot change between reading and clicking.
+  await page.locator(STAGE).hover();
+  const link = page.locator(`${STAGE} figure:not([aria-hidden]) a`);
+  const href = (await link.getAttribute("href"))!;
+  expect(href).toMatch(/^\/products\//);
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+});
+
+test("clicking a stack whose prints have no link is next (the /details stacks)", async ({ page }) => {
+  await page.goto("/details");
+  const stage = page.locator("section#collar .photo-stack");
+  await stage.scrollIntoViewIfNeeded();
+  const src = () => stage.locator("figure:not([aria-hidden]) img").getAttribute("src");
+  const first = await src();
+  await stage.click({ position: { x: 100, y: 100 } });
+  await expect.poll(src).not.toBe(first);
 });
 
 test("a swipe left is next and a swipe right is previous", async ({ page }) => {

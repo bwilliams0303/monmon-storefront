@@ -1,6 +1,17 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type PointerEvent, type Ref } from "react";
+import Link from "next/link";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { flushSync } from "react-dom";
 import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "@/components/icons";
 import { useReducedMotion, useTabVisible } from "@/lib/hooks/motion";
@@ -28,6 +39,8 @@ export type StackItem = {
   focus?: string;
   left?: string;
   right?: string;
+  /** Where the print goes when it is clicked or tapped on top (the product, the story, ...). */
+  href?: string;
 };
 
 export type StackHandle = {
@@ -52,8 +65,9 @@ const noSubscription = () => () => {};
 
 /**
  * A stack of photo prints (cream mat, caption, soft paper shadow) that shuffles through its photos.
- * Next (arrow, autoplay, swipe left, click on the stack): the front print slides out and tucks in at
- * the back while the others move up a pose. Previous: the back print is pulled out and lands on
+ * Next (arrow, autoplay, swipe left, or a click on a print without a link): the front print slides
+ * out and tucks in at the back while the others move up a pose. A print with an `href` is a link
+ * while it is on top: a click or tap opens it, and a swipe still only shuffles. Previous: the back print is pulled out and lands on
  * top. At most five prints are drawn however many photos there are (see stack-order.ts).
  *
  * It plays by itself only while it is on screen, the tab is showing and nobody is hovering,
@@ -295,11 +309,13 @@ export function PhotoStack({
             step(-1, true);
           }
         }}
-        onClick={() => {
+        onClick={(e) => {
           if (swiped.current) {
             swiped.current = false;
             return;
           }
+          // A click on the top print's link opens it (Link handles that); anywhere else shuffles.
+          if ((e.target as HTMLElement).closest("a")) return;
           step(1, true);
         }}
         onPointerDown={swipeStart}
@@ -319,23 +335,32 @@ export function PhotoStack({
               className="photo-print photo-stack-print"
               style={{ zIndex: k - at, transform: pose(at) }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- files are already resized WebP; next/image would re-optimize them */}
-              <img
-                src={item.src}
-                srcSet={item.srcSet}
-                sizes="(min-width: 1024px) 400px, 80vw"
-                width={item.width}
-                height={item.height}
-                alt={at === 0 ? item.alt : ""}
-                loading="lazy"
-                decoding="async"
-                draggable={false}
-                style={item.focus ? { objectPosition: item.focus } : undefined}
-              />
-              <figcaption>
-                <span className="text-moss">{item.left}</span>
-                <span>{item.right}</span>
-              </figcaption>
+              <PrintFace
+                href={at === 0 ? item.href : undefined}
+                ringClass={ringClass}
+                // A swipe that ends on the link must not open it.
+                onClick={(e) => {
+                  if (swiped.current) e.preventDefault();
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- files are already resized WebP; next/image would re-optimize them */}
+                <img
+                  src={item.src}
+                  srcSet={item.srcSet}
+                  sizes="(min-width: 1024px) 400px, 80vw"
+                  width={item.width}
+                  height={item.height}
+                  alt={at === 0 ? item.alt : ""}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                  style={item.focus ? { objectPosition: item.focus } : undefined}
+                />
+                <figcaption>
+                  <span className="text-moss">{item.left}</span>
+                  <span>{item.right}</span>
+                </figcaption>
+              </PrintFace>
             </figure>
           );
         })}
@@ -370,5 +395,28 @@ export function PhotoStack({
         {announcement}
       </p>
     </div>
+  );
+}
+
+/**
+ * The inside of one print: a link when the print is on top and has somewhere to go (its name is
+ * the photo's alt text plus the caption), otherwise just the photo and caption.
+ */
+function PrintFace({
+  href,
+  ringClass,
+  onClick,
+  children,
+}: {
+  href?: string;
+  ringClass: string;
+  onClick: (e: MouseEvent<HTMLAnchorElement>) => void;
+  children: ReactNode;
+}) {
+  if (!href) return <>{children}</>;
+  return (
+    <Link href={href} draggable={false} onClick={onClick} className={`block ${ringClass}`}>
+      {children}
+    </Link>
   );
 }

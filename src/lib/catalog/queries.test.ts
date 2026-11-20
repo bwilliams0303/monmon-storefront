@@ -727,6 +727,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 3500,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -747,6 +748,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 3500,
                   },
+                  "href": "/products/test-T-soldout",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -767,6 +769,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 3500,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -787,6 +790,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 3500,
                   },
+                  "href": "/products/test-T-soldout",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -807,6 +811,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -827,6 +832,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -847,6 +853,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -867,6 +874,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -887,6 +895,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 1500,
                   },
+                  "href": "/products/test-T-bandana",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -942,6 +951,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -962,6 +972,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -982,6 +993,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1002,6 +1014,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1022,6 +1035,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1042,6 +1056,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1062,6 +1077,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1082,6 +1098,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": 6000,
                     "priceCents": 4000,
                   },
+                  "href": "/products/test-T-shared",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1102,6 +1119,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 3000,
                   },
+                  "href": "/products/test-T-kids",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1122,6 +1140,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 3000,
                   },
+                  "href": "/products/test-T-kids",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1142,6 +1161,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 3000,
                   },
+                  "href": "/products/test-T-kids",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1205,6 +1225,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-women",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1225,6 +1246,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-women",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1245,6 +1267,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-women",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1265,6 +1288,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-women",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1285,6 +1309,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-men",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1305,6 +1330,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-men",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1325,6 +1351,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-men",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1345,6 +1372,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-men",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1365,6 +1393,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-kids",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1385,6 +1414,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-kids",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1405,6 +1435,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-kids",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1425,6 +1456,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-kids",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1445,6 +1477,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-baby",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1465,6 +1498,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-baby",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1485,6 +1519,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-baby",
                   "image": {
                     "alt": "alt",
                     "height": 2000,
@@ -1505,6 +1540,7 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
                     "compareAtCents": null,
                     "priceCents": 4800,
                   },
+                  "href": "/products/test-T-c-baby",
                   "image": {
                     "alt": "alt",
                     "height": 2000,

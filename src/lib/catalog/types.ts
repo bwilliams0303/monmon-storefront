@@ -82,6 +82,8 @@ export type PrintSlide = {
    * included, so the Dog slide shows the bandana price). A slide with no cut uses the print's `from`.
    */
   from: PricePoint | null;
+  /** The product page of the product in the photo, e.g. "/products/pine-ornament-baby-set". */
+  href: string;
 };
 
 /** Print and audience membership of active products, keyed by collection slug. */

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BrandPhoto } from "@/components/brand-photo";
+import { BrandPhotoStack } from "@/components/brand-photo-stack";
 import { DETAILS_COPY } from "@/lib/details-content";
 
 const { hero, fabric } = DETAILS_COPY;
@@ -8,7 +8,8 @@ const { compare } = fabric;
 /**
  * After the print bands, on Warm White: "Softer, the whole way through." with the /details page's
  * comparison of viscose from bamboo, cotton and synthetics (words from details-content.ts, whose
- * tests lock them), beside a tilted photo print of the fabric, and a link to the whole page. The
+ * tests lock them), beside a stack of fabric photo prints (the top one links to the fabric part of
+ * /details), and a link to the whole page. The
  * viscose column is the highlighted one. On phones each row's label sits above its three cells.
  */
 export function Details() {
@@ -77,16 +78,14 @@ export function Details() {
           </Link>
         </div>
 
-        <figure className="photo-print mx-auto w-full max-w-[26rem] rotate-2 lg:max-w-none">
-          <BrandPhoto
-            name="detailFabric"
-            sizes="(min-width: 1024px) 40vw, 90vw"
-            className="aspect-[4/4.55] w-full"
-          />
-          <figcaption>
-            <span className="text-moss">{fabric.heading}</span>
-          </figcaption>
-        </figure>
+        <BrandPhotoStack
+          slot="detailFabric"
+          label="Fabric photos"
+          caption={fabric.heading}
+          href="/details#fabric"
+          stagger={750}
+          className="w-full"
+        />
       </div>
     </section>
   );

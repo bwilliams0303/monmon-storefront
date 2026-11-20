@@ -12,12 +12,18 @@ export function BrandPhotoStack({
   stagger,
   ringClass,
   className = "",
+  href,
+  caption,
 }: {
   slot: BrandPhotoName;
   label: string;
   stagger?: number;
   ringClass?: string;
   className?: string;
+  /** Makes the top print a link (e.g. the home page's fabric stack goes to /details#fabric). */
+  href?: string;
+  /** The left half of every print's caption. */
+  caption?: string;
 }) {
   const items: StackItem[] = brandPhotos(slot).map((photo) => ({
     key: `${slot}-${photo.index}`,
@@ -27,6 +33,8 @@ export function BrandPhotoStack({
     height: photo.height,
     alt: photo.alt,
     focus: photo.focus,
+    left: caption,
+    href,
   }));
 
   if (items.length === 0) {
