@@ -15,7 +15,7 @@ export function Details() {
   return (
     <section
       aria-labelledby="details-heading"
-      className="overflow-x-clip border-t border-line bg-warm-white py-16 sm:py-24 lg:py-28"
+      className="overflow-x-clip border-t border-line bg-linen py-16 sm:py-24 lg:py-28"
     >
       <div className="container-page grid items-center gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-20">
         <div>
@@ -37,7 +37,7 @@ export function Details() {
                     key={column.name}
                     scope="col"
                     className={`border-t-2 px-3 pb-2 pt-4 align-bottom font-display text-h4 font-medium text-olive ${
-                      i === 0 ? "border-olive bg-linen" : "border-line-strong"
+                      i === 0 ? "border-olive bg-warm-white" : "border-line-strong"
                     }`}
                   >
                     {column.name}
@@ -58,7 +58,7 @@ export function Details() {
                     <td
                       key={column.name}
                       className={`border-t border-line px-3 py-4 align-top text-small text-moss max-md:border-t-0 max-md:pt-0 ${
-                        i === 0 ? "bg-linen" : ""
+                        i === 0 ? "bg-warm-white" : ""
                       }`}
                     >
                       {column.values[r]}

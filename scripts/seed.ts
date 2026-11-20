@@ -119,7 +119,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "CT",
     priceCents: 2800,
-    colors: { Black: "black", White: "white" },
+    colors: { Black: "hand", White: "set-blue" },
     collections: ["essentials"],
     stock: { "Black/XL": 0, "White/S": 1 }, // sold out; last one
   },
@@ -130,7 +130,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "PT",
     priceCents: 3200,
-    colors: { Navy: "navy", Sage: "sage" },
+    colors: { Navy: "set-pink", Sage: "flatlay" },
     collections: ["essentials", "new-arrivals", "women", "blossom"],
   },
   {
@@ -171,7 +171,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "ZR",
     priceCents: 3400,
-    colors: { White: "white", Sage: "sage" },
+    colors: { White: "baby", Sage: "baby-pink" },
     sizes: BABY_SIZES,
     collections: ["baby"],
   },
@@ -182,7 +182,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "NC",
     priceCents: 6800,
-    colors: { Navy: "navy", "Heather Gray": "heather" },
+    colors: { Navy: "set-blue", "Heather Gray": "ornament" },
     collections: ["men"],
   },
   // Pine & Ornament is entirely on sale: every product in it has an original price. Each cut uses a
@@ -319,7 +319,7 @@ const seedProducts: SeedProduct[] = [
     status: "draft",
     skuPrefix: "LJ",
     priceCents: 9800,
-    colors: { Black: "black" },
+    colors: { Black: "star" },
     collections: [],
   },
 ];

@@ -21,7 +21,7 @@ export function StoryTeaser() {
   }));
 
   return (
-    <section aria-labelledby="story-heading" className="overflow-x-clip border-t border-line bg-linen">
+    <section aria-labelledby="story-heading" className="overflow-x-clip border-t border-line bg-warm-white">
       <div className="container-page flex flex-col items-center gap-8 pb-20 pt-16 sm:flex-row sm:gap-14 sm:pb-32 sm:pt-28">
         {items.length > 0 ? (
           <PhotoStack items={items} label="Our story photos" className="w-full shrink-0 sm:w-[26rem]" stagger={1500} />

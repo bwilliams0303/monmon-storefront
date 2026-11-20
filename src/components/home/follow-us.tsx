@@ -29,7 +29,7 @@ export async function FollowUs() {
         : [];
 
   return (
-    <section aria-labelledby="follow-heading" className="overflow-x-clip border-t border-line bg-warm-white py-16 sm:py-24">
+    <section aria-labelledby="follow-heading" className="overflow-x-clip border-t border-line bg-linen py-16 sm:py-24">
       <div className="container-page flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
         <div>
           <h2
