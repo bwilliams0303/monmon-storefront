@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageTitleBand } from "@/components/page-title-band";
 import { SizeGuideTabs } from "@/components/size-guide-tabs";
 
 export const metadata: Metadata = {
@@ -10,32 +11,31 @@ export const metadata: Metadata = {
 
 export default function SizeGuidePage() {
   return (
-    <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
-      <section className="flex max-w-3xl flex-col gap-4">
-        <p className="label-caps">Size guide</p>
-        <h1 className="heading-serif page-title">Find the right fit for everyone.</h1>
-        <p className="text-body text-stone">
-          These are garment measurements, taken from the pajamas themselves. For the best fit, lay a pair of pajamas you
-          love flat and compare.
-        </p>
-      </section>
+    <>
+      <PageTitleBand
+        title="Find the right fit for everyone."
+        intro="These are garment measurements, taken from the pajamas themselves. For the best fit, lay a pair of pajamas you love flat and compare."
+        breadcrumbs={[{ href: "/", label: "Home" }, { label: "Size guide" }]}
+      />
 
-      <section className="mt-10 sm:mt-12">
-        <SizeGuideTabs />
-      </section>
+      <article className="container-page pb-20 pt-10 sm:pb-28 sm:pt-12">
+        <section>
+          <SizeGuideTabs />
+        </section>
 
-      <section className="mt-12 flex flex-col items-start gap-5 sm:mt-16">
-        <p className="text-body text-stone">
-          Wrong size? We offer{" "}
-          <Link href="/policies/returns" className="link-inline-loose">
-            easy exchanges for store credit
+        <section className="mt-12 flex flex-col items-start gap-5 border-t border-line pt-10 sm:mt-16">
+          <p className="text-body text-stone">
+            Wrong size? We offer{" "}
+            <Link href="/policies/returns" className="link-inline-loose">
+              easy exchanges for store credit
+            </Link>
+            .
+          </p>
+          <Link href="/collections/all" className="btn-primary">
+            Shop all
           </Link>
-          .
-        </p>
-        <Link href="/collections/all" className="btn-secondary">
-          Shop all
-        </Link>
-      </section>
-    </article>
+        </section>
+      </article>
+    </>
   );
 }

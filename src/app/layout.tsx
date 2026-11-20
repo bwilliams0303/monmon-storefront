@@ -6,9 +6,9 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StickyTopBars } from "@/components/sticky-top-bars";
 import { WelcomeOffer } from "@/components/welcome-offer";
-import { formatPriceShort } from "@/lib/catalog/format";
+import { announcementMessages } from "@/lib/announcements";
+import { hasSessionCookie } from "@/lib/auth/dal";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
-import { STORE_CONFIG } from "@/lib/store-config";
 import { isIndexable, isStoreClosed } from "@/lib/stage";
 import "./globals.css";
 import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
@@ -51,7 +51,8 @@ export function generateMetadata(): Metadata {
   };
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const signedIn = await hasSessionCookie();
   return (
     <html
       lang="en"
@@ -66,14 +67,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <StickyTopBars>
           <AnnouncementBar
-            storeClosed={isStoreClosed()}
-            message={`Free standard shipping from ${formatPriceShort(STORE_CONFIG.freeShippingThresholdCents)}`}
+            messages={announcementMessages({ now: new Date(), signedIn, storeClosed: isStoreClosed() })}
           />
-          {/* Signed-out visitors only: the account offer popup, then a slim banner here once it is closed. */}
-          <WelcomeOffer />
-          {/* Pinned with the bars above, so the navbar follows the visitor down the page. */}
+          {/* Pinned with the banner above, so the navbar follows the visitor down the page. */}
           <SiteHeader />
         </StickyTopBars>
+        {/* Signed-out visitors only: the account offer popup (a modal; the banner carries the same offer afterwards). */}
+        <WelcomeOffer />
         {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
         <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
           {children}

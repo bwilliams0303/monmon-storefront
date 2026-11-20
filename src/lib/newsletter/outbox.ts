@@ -1,5 +1,5 @@
 // The retry queue for newsletter requests Klaviyo did not accept. Used by the site and by the
-// per-minute job (src/jobs/expire-holds.ts), so no "server-only" or "@/" imports here.
+// scheduled job (src/jobs/expire-holds.ts), so no "server-only" or "@/" imports here.
 import { and, asc, count, eq, lt, lte } from "drizzle-orm";
 import type { Db } from "../db"; // type only: erased, so "server-only" is never loaded
 import { klaviyoOutbox } from "../db/schema";
@@ -11,7 +11,11 @@ const BATCH_SIZE = 50;
 
 export type OutboxItem = { email: string; action: "subscribe" | "unsubscribe"; source: NewsletterSource };
 
-/** Minutes to wait after the Nth failed try: 1, 2, 4, 8, 16, 32, then an hour. */
+/**
+ * Minutes to wait after the Nth failed try: 1, 2, 4, 8, 16, 32, then an hour. This is the earliest
+ * next try. The job only looks every 15 minutes (src/jobs/schedule.ts), so a try happens at the first
+ * run after this wait: the short waits all become one interval, and a 60-minute wait becomes 75.
+ */
 export function backoffMinutes(attempts: number): number {
   return Math.min(2 ** (attempts - 1), 60);
 }

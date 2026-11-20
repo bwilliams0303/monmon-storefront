@@ -40,6 +40,10 @@ if (isProduction) {
 // The only object prefix the app writes to (src/lib/images/storage.ts, imageKey()).
 export const imagesWritePath = $interpolate`${imagesBucket.arn}/products/*`;
 
+// Instagram copies (src/lib/social/storage.ts): written by the daily InstagramSync function and by the
+// admin's "Refresh now" on the web server. Each gets exactly this prefix for that work.
+export const socialWritePath = $interpolate`${imagesBucket.arn}/social/*`;
+
 const imagesCdn = new sst.aws.Router("ImagesCdn", {
   routes: {
     "/*": { bucket: imagesBucket },

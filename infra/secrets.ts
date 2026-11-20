@@ -1,4 +1,6 @@
 // Values are never kept in code. Set them per stage with `sst secret set <Name> <value>`.
+// The ones a server needs at run time are written to SSM Parameter Store by the deploy and read at
+// cold start (infra/parameters.ts), never passed as Lambda environment variables.
 
 export const databaseUrl = new sst.Secret("DatabaseUrl");
 export const stripeSecretKey = new sst.Secret("StripeSecretKey");
@@ -22,3 +24,9 @@ export const klaviyoPrivateKey = new sst.Secret("KlaviyoPrivateKey");
 // deployed again. A DSN is not a password (it ships to browsers), but one secret feeds the server,
 // the cron job and the browser bundle.
 export const sentryDsn = new sst.Secret("SentryDsn", "");
+// Instagram long-lived access token for @wearmonmon (docs/INSTAGRAM.md). Optional: Parameter Store cannot
+// hold an empty value, so the placeholder is "not-set" (INSTAGRAM_TOKEN_PLACEHOLDER in
+// src/lib/social/instagram-sync.ts), which the code treats as "not connected". Set the real one with
+// `npx sst secret set InstagramAccessToken <token> --stage <stage>`; the first sync after a deploy
+// adopts it and then renews it by itself.
+export const instagramAccessToken = new sst.Secret("InstagramAccessToken", "not-set");

@@ -48,6 +48,13 @@ export const cloudfrontWindowMinutes = 5;
 export const sesBounceRateThreshold = 0.04;
 export const sesComplaintRateThreshold = 0.0008;
 
+// cron-not-running. The job runs every 15 minutes (src/jobs/schedule.ts, checked by
+// alarm-specs.test.ts). One 15-minute period holds exactly one run. Two empty periods in a row
+// (30 silent minutes) alarm, so one skipped run does not. 900 seconds is standard resolution, so
+// this stays one standard alarm.
+export const cronNotRunningPeriodSeconds = 900;
+export const cronNotRunningDatapoints = 2;
+
 // --- The 10 alarms --------------------------------------------------------------------------
 
 export const alarmSpecs = {
@@ -79,7 +86,7 @@ export const alarmSpecs = {
   cronNotRunning: spec(
     "CronNotRunningAlarm",
     "cron-not-running",
-    "The hold-expiry cron function has not run at all for the last 5 minutes. It normally runs every minute, so expired checkout holds and discount codes are not being processed. Check that the ExpireHolds EventBridge schedule rule is enabled (EventBridge console > Rules) and look at the function's Invocations graph in the Lambda console.",
+    `The hold-expiry cron function has not run at all for the last ${cronNotRunningDatapoints * (cronNotRunningPeriodSeconds / 60)} minutes. It normally runs every ${cronNotRunningPeriodSeconds / 60} minutes, so expired checkout holds and discount codes are not being processed. Check that the ExpireHolds EventBridge schedule rule is enabled (EventBridge console > Rules) and look at the function's Invocations graph in the Lambda console.`,
   ),
   webSlow: spec(
     "WebSlowAlarm",

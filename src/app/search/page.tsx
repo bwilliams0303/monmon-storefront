@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Breadcrumbs } from "@/components/breadcrumbs";
 import { buildMatches, toListingProducts } from "@/components/catalog/listing";
+import { PageTitleBand } from "@/components/page-title-band";
 import { ProductGrid } from "@/components/product-grid";
 import { getListingDetails, getShopTaxonomy, searchProducts } from "@/lib/catalog/queries";
 import { parseSearchQuery } from "@/lib/catalog/schemas";
@@ -24,14 +24,11 @@ export default async function SearchPage(props: PageProps<"/search">) {
   const matches = taxonomy ? buildMatches(products, taxonomy) : undefined;
 
   return (
-    <div className="container-page pb-24 sm:pb-28">
-      <div className="pt-6">
-        <Breadcrumbs items={[{ href: "/", label: "Home" }, { label: "Search" }]} />
-      </div>
-      <h1 className="heading-serif page-title pt-8 leading-[1.05]">Search</h1>
-
-      <form action="/search" method="get" role="search" className="mt-6 max-w-xl">
-        <label htmlFor="search-q" className="label-caps">
+    <div className="pb-24 sm:pb-28">
+      <PageTitleBand title="Search" breadcrumbs={[{ href: "/", label: "Home" }, { label: "Search" }]} />
+      <div className="container-page">
+      <form action="/search" method="get" role="search" className="mt-10 max-w-xl">
+        <label htmlFor="search-q" className="text-small text-stone">
           Search the shop
         </label>
         <div className="mt-2 flex flex-wrap gap-3">
@@ -50,7 +47,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
         </div>
       </form>
 
-      <div className="mt-10 border-t border-line pt-8">
+      <div className="mt-10 border-t border-olive pt-8">
         {searched ? (
           products.length > 0 ? (
             <>
@@ -80,6 +77,7 @@ export default async function SearchPage(props: PageProps<"/search">) {
             </Link>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

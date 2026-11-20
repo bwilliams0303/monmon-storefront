@@ -92,10 +92,24 @@ describe("env()", () => {
       expect(env().APP_STAGE).toBe("production");
     });
 
+    it("accepts a restricted live Stripe key in production and refuses a restricted test one", () => {
+      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "rk_live_abc123" });
+      expect(env().APP_STAGE).toBe("production");
+      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "rk_test_abc123" });
+      expect(() => env()).toThrow(/STRIPE_SECRET_KEY: must start with sk_live_ or rk_live_/);
+    });
+
+    it("accepts a restricted test Stripe key in staging and refuses a restricted live one", () => {
+      setEnv({ APP_STAGE: "staging", ...test, STRIPE_SECRET_KEY: "rk_test_abc123" });
+      expect(env().APP_STAGE).toBe("staging");
+      setEnv({ APP_STAGE: "staging", ...test, STRIPE_SECRET_KEY: "rk_live_abc123" });
+      expect(() => env()).toThrow(/STRIPE_SECRET_KEY: must start with sk_test_ or rk_test_/);
+    });
+
     it("rejects a test Stripe key in production", () => {
       setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "sk_test_abc123" });
       expect(() => env()).toThrow(
-        /STRIPE_SECRET_KEY: must start with sk_live_ when APP_STAGE is production/,
+        /STRIPE_SECRET_KEY: must start with sk_live_ or rk_live_ when APP_STAGE is production/,
       );
     });
 
@@ -116,7 +130,7 @@ describe("env()", () => {
     it("rejects a live Stripe key in staging", () => {
       setEnv({ APP_STAGE: "staging", STRIPE_SECRET_KEY: "sk_live_abc123" });
       expect(() => env()).toThrow(
-        /STRIPE_SECRET_KEY: must start with sk_test_ when APP_STAGE is staging/,
+        /STRIPE_SECRET_KEY: must start with sk_test_ or rk_test_ when APP_STAGE is staging/,
       );
     });
 
@@ -129,7 +143,7 @@ describe("env()", () => {
 
     it("treats an unset stage like development: live keys are rejected", () => {
       setEnv({ STRIPE_SECRET_KEY: "sk_live_abc123" });
-      expect(() => env()).toThrow(/sk_test_ when APP_STAGE is development/);
+      expect(() => env()).toThrow(/sk_test_ or rk_test_ when APP_STAGE is development/);
       setEnv({ SHIPPO_API_TOKEN: "shippo_live_abc123" });
       expect(() => env()).toThrow(/SHIPPO_API_TOKEN/);
     });
@@ -198,7 +212,7 @@ describe("env()", () => {
       it("refuses live keys in production when it is true, naming the variable and mode", () => {
         setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", ...test, STRIPE_SECRET_KEY: "sk_live_abc123" });
         expect(() => env()).toThrow(
-          /STRIPE_SECRET_KEY: must start with sk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true/,
+          /STRIPE_SECRET_KEY: must start with sk_test_ or rk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true/,
         );
         setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", ...test, SHIPPO_API_TOKEN: "shippo_live_abc123" });
         expect(() => env()).toThrow(
@@ -209,7 +223,7 @@ describe("env()", () => {
       it("still requires live keys in production when it is unset or false", () => {
         for (const flag of [undefined, "false"]) {
           setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: flag, ...test });
-          expect(() => env()).toThrow(/sk_live_ when APP_STAGE is production/);
+          expect(() => env()).toThrow(/sk_live_ or rk_live_ when APP_STAGE is production/);
           setEnv({ APP_STAGE: "production", PAYMENTS_TEST_MODE: flag, ...live });
           expect(env().PAYMENTS_TEST_MODE).toBe(false);
         }
@@ -220,7 +234,7 @@ describe("env()", () => {
           setEnv({ APP_STAGE: stage, PAYMENTS_TEST_MODE: "true", ...test });
           expect(env().APP_STAGE).toBe(stage);
           setEnv({ APP_STAGE: stage, PAYMENTS_TEST_MODE: "true", ...live });
-          expect(() => env()).toThrow(new RegExp(`sk_test_ when APP_STAGE is ${stage}`));
+          expect(() => env()).toThrow(new RegExp(`sk_test_ or rk_test_ when APP_STAGE is ${stage}`));
         }
       });
 
@@ -231,7 +245,8 @@ describe("env()", () => {
     });
 
     it("rejects an unrecognized key prefix", () => {
-      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "rk_live_abc123" });
+      // A publishable key pasted by mistake: live mode, but not a secret key.
+      setEnv({ APP_STAGE: "production", ...live, STRIPE_SECRET_KEY: "pk_live_abc123" });
       expect(() => env()).toThrow(/STRIPE_SECRET_KEY/);
     });
   });

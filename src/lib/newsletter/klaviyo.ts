@@ -1,4 +1,4 @@
-// Talks to Klaviyo. Also used by the per-minute job (src/jobs/expire-holds.ts), which runs outside
+// Talks to Klaviyo. Also used by the scheduled job (src/jobs/expire-holds.ts), which runs outside
 // Next.js, so this file must not import "server-only" modules or use the "@/" alias.
 
 /** Klaviyo API revision this code was written against (developers.klaviyo.com/en/reference/api_overview). */

@@ -3,60 +3,73 @@
  * "Made to match", category and About pages). Product photos are separate: they come from the
  * admin.
  *
- * Until a photo exists, `src` is null and <BrandPhoto> shows a calm empty panel. In development
- * and staging the panel also shows `note`, the shot description from the style guide's shot
- * list, so it's clear what goes there.
+ * Each slot holds a list of photos (a slot with several is a photo stack). The files are resized
+ * WebP in public/photos, written by `npm run photos:import` from scripts/brand-photos.manifest.ts,
+ * which also records each photo's sizes and alt text in brand-photo-files.json. Do not edit that
+ * JSON by hand.
  *
- * To add a photo: put the file in public/photos/ (about 2400px on the long side, JPEG or WebP),
- * set `src` to "/photos/<file>", and describe the picture in `alt`.
+ * A slot with no photos shows a calm empty panel in <BrandPhoto>; outside production the panel also
+ * shows its note, the shot description from the style guide's shot list.
  */
-export type BrandPhotoSlot = {
-  src: string | null;
+import files from "./brand-photo-files.json";
+import { buildSrcSet, photoPath } from "./photo-files";
+
+export type BrandPhotoFile = {
+  slot: string;
+  index: number;
+  /** Public path without the width suffix, e.g. "/photos/story-1". */
+  base: string;
+  /** Rendition widths, largest first. */
+  widths: number[];
+  /** Pixel size of the largest rendition. */
+  width: number;
+  height: number;
   alt: string;
-  note: string;
+  /** CSS object-position, for photos that need a different crop focus. */
+  focus?: string;
 };
 
-export const BRAND_PHOTOS = {
-  homeHero: {
-    src: null,
-    alt: "A family in matching pajamas on a cream bed in morning light",
-    note: "Family in matching sets on a cream bed, morning light, faces turned away",
-  },
-  detailCollar: {
-    src: null,
-    alt: "Close-up of a scalloped collar",
-    note: "Close-up: scalloped collar",
-  },
-  detailFabric: {
-    src: null,
-    alt: "Close-up of the fabric",
-    note: "Close-up: fabric texture",
-  },
-  detailRomper: {
-    src: null,
-    alt: "Close-up of a baby zip romper",
-    note: "Close-up: baby zip romper",
-  },
-  madeToMatch: {
-    src: null,
-    alt: "A parent holding their child, both in the same print",
-    note: "Parent holding their child, both in the same print",
-  },
-  about: {
-    src: null,
-    alt: "A family in matching pajamas",
-    note: "A family in matching sets, faces turned away",
-  },
-  fitWomen: { src: null, alt: "Scalloped collar and fabric drape", note: "Close-up: scalloped collar and fabric drape" },
-  fitMen: { src: null, alt: "Notch collar and piping", note: "Close-up: notch collar and piping" },
-  fitKids: { src: null, alt: "Kids' collar and relaxed fit", note: "Close-up: kids' collar and relaxed fit" },
-  fitBaby: { src: null, alt: "Romper zip and soft fabric", note: "Close-up: zip and soft fabric" },
-  fitDog: { src: null, alt: "A tie bandana on a dog", note: "Close-up: bandana tied on a dog" },
-  familyWomen: { src: null, alt: "Women's scalloped collar set", note: "Women's scalloped collar set" },
-  familyMen: { src: null, alt: "Men's notch collar set", note: "Men's notch collar set" },
-  familyKids: { src: null, alt: "A child in a matching kids' set", note: "Child in a matching kids' set" },
-  familyBaby: { src: null, alt: "A baby zip romper", note: "Baby zip romper" },
-  familyDog: { src: null, alt: "A dog wearing a tie bandana", note: "Dog in a matching bandana" },
-} as const satisfies Record<string, BrandPhotoSlot>;
+const SLOT_NOTES = {
+  homeHero: "Family in matching sets on a cream bed, morning light, faces turned away",
+  detailCollar: "Close-up: scalloped collar",
+  detailFabric: "Close-up: fabric texture",
+  detailRomper: "Close-up: baby zip romper",
+  madeToMatch: "Parent holding their child, both in the same print",
+  story: "A family in matching sets by the tree",
+  fitWomen: "Close-up: scalloped collar and fabric drape",
+  fitMen: "Close-up: notch collar and piping",
+  fitKids: "Close-up: kids' collar and relaxed fit",
+  fitBaby: "Close-up: zip and soft fabric",
+  fitDog: "Close-up: bandana tied on a dog",
+  familyWomen: "Women's scalloped collar set",
+  familyMen: "Men's notch collar set",
+  familyKids: "Child in a matching kids' set",
+  familyBaby: "Baby zip romper",
+  familyDog: "Dog in a matching bandana",
+} as const;
 
-export type BrandPhotoName = keyof typeof BRAND_PHOTOS;
+export type BrandPhotoName = keyof typeof SLOT_NOTES;
+
+/** The shot description shown on an empty slot outside production. */
+export const brandPhotoNote = (slot: BrandPhotoName): string => SLOT_NOTES[slot];
+
+const ALL = files as BrandPhotoFile[];
+
+/** Every photo in a slot, in order. Empty when the slot has no photos yet. */
+export function brandPhotos(slot: BrandPhotoName, all: readonly BrandPhotoFile[] = ALL): BrandPhotoFile[] {
+  return all.filter((p) => p.slot === slot).sort((a, b) => a.index - b.index);
+}
+
+/** The first photo in a slot, or null when it has none. */
+export function brandPhoto(slot: BrandPhotoName, all: readonly BrandPhotoFile[] = ALL): BrandPhotoFile | null {
+  return brandPhotos(slot, all)[0] ?? null;
+}
+
+/** The `srcset` for a photo. */
+export const brandPhotoSrcSet = (photo: BrandPhotoFile): string => buildSrcSet(photo.base, photo.widths);
+
+/** The `src` fallback: the largest rendition up to 1200 wide (the smallest if all are bigger). */
+export function brandPhotoSrc(photo: BrandPhotoFile): string {
+  const width = photo.widths.find((w) => w <= 1200) ?? photo.widths[photo.widths.length - 1];
+  return photoPath(photo.slot, photo.index, width);
+}

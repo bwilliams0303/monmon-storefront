@@ -170,7 +170,7 @@ function ContactFormBody({
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="email" className="label-caps block">
+        <label htmlFor="email" className="block text-small text-stone">
           Email (required)
         </label>
         <input
@@ -192,7 +192,7 @@ function ContactFormBody({
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="name" className="label-caps block">
+        <label htmlFor="name" className="block text-small text-stone">
           Name (optional)
         </label>
         <input
@@ -210,7 +210,7 @@ function ContactFormBody({
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="topic" className="label-caps block">
+        <label htmlFor="topic" className="block text-small text-stone">
           What is this about? (required)
         </label>
         <select
@@ -235,7 +235,7 @@ function ContactFormBody({
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="order" className="label-caps block">
+        <label htmlFor="order" className="block text-small text-stone">
           Order number (optional)
         </label>
         <input
@@ -258,7 +258,7 @@ function ContactFormBody({
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="subject" className="label-caps block">
+        <label htmlFor="subject" className="block text-small text-stone">
           Subject (required)
         </label>
         <input
@@ -276,7 +276,7 @@ function ContactFormBody({
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="message" className="label-caps block">
+        <label htmlFor="message" className="block text-small text-stone">
           Message (required)
         </label>
         <textarea
@@ -294,7 +294,7 @@ function ContactFormBody({
       </div>
 
       <div className="space-y-2">
-        <label htmlFor="photos" className="label-caps block">
+        <label htmlFor="photos" className="block text-small text-stone">
           Photos (optional)
         </label>
         {/* The native file input is hard to read as something to press, so it is visually hidden and the

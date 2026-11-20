@@ -24,7 +24,7 @@ export function FreeBandanaMessages({ view }: { view: FreeBandanaView }) {
   return (
     <div className="mb-8 space-y-4">
       {lost ? (
-        <div role="status" className="bg-lemon-soft p-4 text-small text-moss">
+        <div role="status" className="bg-lemon-soft p-4 text-small text-moss group-aria-busy/bandana:text-stone">
           <p>
             Your cart no longer has two sets, so your bandana is no longer free. It is now{" "}
             {formatPrice(lost.priceCents)}
@@ -40,7 +40,7 @@ export function FreeBandanaMessages({ view }: { view: FreeBandanaView }) {
       ) : null}
 
       {invite.length > 0 ? (
-        <section aria-labelledby="free-bandana-heading" className="card">
+        <section aria-labelledby="free-bandana-heading" className="card border-t-2 border-t-olive">
           <h2 id="free-bandana-heading" className="heading-serif text-h4">
             {FREE_BANDANA_COPY.earned}
           </h2>
@@ -68,7 +68,7 @@ export function FreeBandanaMessages({ view }: { view: FreeBandanaView }) {
         </section>
       ) : null}
 
-      {oneMoreSet ? <p className="text-small text-moss">{FREE_BANDANA_COPY.oneMoreSet}</p> : null}
+      {oneMoreSet ? <p className="text-small text-moss group-aria-busy/bandana:text-stone">{FREE_BANDANA_COPY.oneMoreSet}</p> : null}
     </div>
   );
 }

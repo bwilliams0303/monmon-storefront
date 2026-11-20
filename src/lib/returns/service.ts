@@ -187,9 +187,11 @@ async function claimReturn(
         restock: input.restock,
       })
       .returning();
-    for (const item of input.items) {
-      await tx.insert(returnItems).values({ returnId: row.id, orderItemId: item.orderItemId, quantity: item.quantity });
-    }
+    // One statement for all lines. Never empty: the form needs at least one item and the amounts
+    // step above refuses an empty selection.
+    await tx
+      .insert(returnItems)
+      .values(input.items.map((item) => ({ returnId: row.id, orderItemId: item.orderItemId, quantity: item.quantity })));
     return { ok: true as const, row };
   });
 }

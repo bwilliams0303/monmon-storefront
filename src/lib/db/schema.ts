@@ -714,3 +714,37 @@ export const welcomeOfferClaims = pgTable("welcome_offer_claims", {
     onDelete: "set null",
   }),
 }).enableRLS();
+
+/**
+ * Mon Mon's newest Instagram posts, copied into our own storage once a day
+ * (src/lib/social/instagram-sync.ts). The homepage shows the non-hidden ones. `hidden` is the admin's
+ * switch and survives every sync; a row is deleted when its post leaves the newest 12.
+ */
+export const socialPosts = pgTable("social_posts", {
+  id: serial("id").primaryKey(),
+  igMediaId: text("ig_media_id").notNull().unique(),
+  permalink: text("permalink").notNull(),
+  mediaType: text("media_type").notNull(),
+  url400: text("url_400").notNull(),
+  url800: text("url_800").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  postedAt: timestamp("posted_at", { withTimezone: true }).notNull(),
+  hidden: boolean("hidden").notNull().default(false),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/**
+ * The one row (id 1) that holds the current long-lived Instagram token, encrypted with AES-256-GCM
+ * (src/lib/social/crypto.ts; stored as base64 of iv + tag + ciphertext). `seedHash` is the SHA-256 of
+ * the INSTAGRAM_ACCESS_TOKEN secret last adopted, so a newly set secret replaces the stored token and
+ * an unchanged one does not undo a refresh. `lastError` is short text and never contains the token.
+ */
+export const instagramAuth = pgTable("instagram_auth", {
+  id: integer("id").primaryKey().default(1),
+  tokenEncrypted: text("token_encrypted").notNull(),
+  refreshedAt: timestamp("refreshed_at", { withTimezone: true }).notNull(),
+  seedHash: text("seed_hash"),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastError: text("last_error"),
+}).enableRLS();

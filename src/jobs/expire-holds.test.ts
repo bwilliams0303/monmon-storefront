@@ -10,7 +10,17 @@ import {
   type TestTx,
 } from "@/lib/catalog/test-db";
 import type { Db } from "@/lib/db";
-import { expireLapsedHolds, jobEnv, type ExpireStripe } from "./expire-holds";
+import { loadSecrets } from "../lib/secrets/load.ts";
+import { expireLapsedHolds, handler, jobEnv, type ExpireStripe } from "./expire-holds";
+
+vi.mock("../lib/secrets/load.ts", () => ({ loadSecrets: vi.fn(async () => {}) }));
+
+describe("handler (secrets)", () => {
+  it("loads secrets before reading its environment", async () => {
+    vi.mocked(loadSecrets).mockRejectedValueOnce(new Error("Could not load secrets from Parameter Store: missing X"));
+    await expect(handler()).rejects.toThrow("Could not load secrets");
+  });
+});
 
 describe("jobEnv (Stripe key per stage)", () => {
   const parse = (extra: Record<string, string>) =>
@@ -18,6 +28,16 @@ describe("jobEnv (Stripe key per stage)", () => {
 
   it("accepts a live key in production", () => {
     expect(parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "sk_live_abc" }).success).toBe(true);
+  });
+
+  it("accepts a restricted key only in the matching mode", () => {
+    expect(parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "rk_live_abc" }).success).toBe(true);
+    expect(parse({ APP_STAGE: "production", STRIPE_SECRET_KEY: "rk_test_abc" }).success).toBe(false);
+    expect(parse({ APP_STAGE: "staging", STRIPE_SECRET_KEY: "rk_test_abc" }).success).toBe(true);
+    expect(parse({ APP_STAGE: "staging", STRIPE_SECRET_KEY: "rk_live_abc" }).success).toBe(false);
+    expect(
+      parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", STRIPE_SECRET_KEY: "rk_live_abc" }).success,
+    ).toBe(false);
   });
 
   it("rejects a test key in production", () => {
@@ -46,7 +66,7 @@ describe("jobEnv (Stripe key per stage)", () => {
       const result = parse({ APP_STAGE: "production", PAYMENTS_TEST_MODE: "true", STRIPE_SECRET_KEY: "sk_live_abc" });
       expect(result.success).toBe(false);
       expect(JSON.stringify(result.error?.issues)).toContain(
-        "sk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true",
+        "sk_test_ or rk_test_ when APP_STAGE is production and PAYMENTS_TEST_MODE is true",
       );
     });
 

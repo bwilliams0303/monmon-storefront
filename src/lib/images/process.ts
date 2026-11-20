@@ -1,4 +1,5 @@
-import "server-only";
+// No "server-only" here: the Instagram sync Lambda (src/jobs/instagram-sync.ts) runs this outside Next.js.
+// It touches no secrets and no environment, so the guard added nothing.
 import type { Metadata } from "sharp";
 
 /** Widths of the three stored variants (url_400, url_800, url_1600). */
@@ -46,6 +47,34 @@ export type ProcessedImage = {
  * and EXIF orientation applied.
  */
 export async function processImage(input: Buffer): Promise<ProcessedImage> {
+  const { original, variants } = await renderVariants(input, VARIANT_WIDTHS);
+  const find = (target: number) =>
+    variants.find((v) => v.width === Math.min(target, original.width))!;
+  return {
+    original,
+    variants,
+    bySize: { 400: find(400), 800: find(800), 1600: find(1600) },
+  };
+}
+
+/** Widths of the Instagram thumbnails (social_posts.url_400 and url_800). */
+export const SOCIAL_WIDTHS = [400, 800] as const;
+
+/** Same validation and WebP output as `processImage`, but only the 400 and 800 wide variants. */
+export async function processSocialImage(
+  input: Buffer,
+): Promise<{ width: number; height: number; url400: ProcessedVariant; url800: ProcessedVariant; variants: ProcessedVariant[] }> {
+  const { original, variants } = await renderVariants(input, SOCIAL_WIDTHS);
+  const find = (target: number) =>
+    variants.find((v) => v.width === Math.min(target, original.width))!;
+  const url800 = find(800);
+  return { width: url800.width, height: url800.height, url400: find(400), url800, variants };
+}
+
+async function renderVariants(
+  input: Buffer,
+  targetWidths: readonly number[],
+): Promise<{ original: { width: number; height: number }; variants: ProcessedVariant[] }> {
   if (input.length === 0) throw new ImageValidationError("Image is empty");
   if (input.length > MAX_IMAGE_BYTES) {
     throw new ImageValidationError(
@@ -91,7 +120,7 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
 
   // Cap at the source width (no upscaling) and render each distinct width once.
   const widths = [
-    ...new Set(VARIANT_WIDTHS.map((w) => Math.min(w, originalWidth))),
+    ...new Set(targetWidths.map((w) => Math.min(w, originalWidth))),
   ];
   let variants: ProcessedVariant[];
   try {
@@ -110,11 +139,5 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
     throw new ImageValidationError("Image could not be processed");
   }
 
-  const find = (target: number) =>
-    variants.find((v) => v.width === Math.min(target, originalWidth))!;
-  return {
-    original: { width: originalWidth, height: originalHeight },
-    variants,
-    bySize: { 400: find(400), 800: find(800), 1600: find(1600) },
-  };
+  return { original: { width: originalWidth, height: originalHeight }, variants };
 }

@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { reportError } from "@/lib/monitoring/report";
+import { loadSecrets } from "@/lib/secrets/load";
 import { getClient } from "@sentry/core";
 import { onRequestError, register } from "./instrumentation";
+
+vi.mock("@/lib/secrets/load", () => ({ loadSecrets: vi.fn(async () => {}) }));
+vi.mock("@/lib/monitoring/report", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/monitoring/report")>();
+  return { ...actual, reportError: vi.fn(actual.reportError) };
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -18,6 +26,33 @@ describe("register", () => {
   it("does nothing outside the Node.js runtime", async () => {
     vi.stubEnv("NEXT_RUNTIME", "edge");
     await expect(register()).resolves.toBeUndefined();
+  });
+
+  it("loads secrets before starting Sentry", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("SENTRY_DSN", "");
+    vi.mocked(loadSecrets).mockClear();
+    await register();
+    expect(loadSecrets).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps starting when secrets cannot load", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("SENTRY_DSN", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(reportError).mockClear();
+    const failure = new Error("Could not load secrets from Parameter Store: ThrottlingException");
+    vi.mocked(loadSecrets).mockRejectedValueOnce(failure);
+    await expect(register()).resolves.toBeUndefined();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledWith(failure, { label: "Secrets failed to load at startup" });
+  });
+
+  it("does not load secrets outside the Node.js runtime", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "edge");
+    vi.mocked(loadSecrets).mockClear();
+    await register();
+    expect(loadSecrets).not.toHaveBeenCalled();
   });
 });
 

@@ -87,7 +87,9 @@ jobs:
 
       - run: npm ci
       # Known vulnerabilities in what ships to production (dev tooling is not checked).
-      - run: npm audit --omit=dev --audit-level=high
+      # One accepted advisory is listed, with its reason, in scripts/audit.mjs; every other high or
+      # critical finding still fails.
+      - run: npm run audit:prod
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run db:migrate

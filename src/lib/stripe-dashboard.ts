@@ -1,9 +1,9 @@
 import "server-only";
 import { env } from "@/lib/env";
 
-/** True when the configured Stripe key is a test-mode key (`sk_test_`). */
+/** True when the configured Stripe key is a test-mode key (`sk_test_`, or a restricted `rk_test_`). */
 export function isStripeTestMode(secretKey: string = env().STRIPE_SECRET_KEY): boolean {
-  return secretKey.startsWith("sk_test_");
+  return secretKey.startsWith("sk_test_") || secretKey.startsWith("rk_test_");
 }
 
 /**

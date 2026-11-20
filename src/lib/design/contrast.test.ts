@@ -52,6 +52,10 @@ const textPairs: Pair[] = [
   { fg: "on-olive-muted", bg: "olive", min: 4.5, note: "join band small print; /details comparison labels and note" },
   { fg: "on-olive", bg: "olive-deep", min: 4.5, note: "/details comparison: the viscose from bamboo column" },
   { fg: "on-olive-muted", bg: "olive-deep", min: 4.5, note: "/details hero eyebrow; comparison labels in the highlighted column" },
+  // The sticky banner and navbar (Hedgerow look) and the hero text panel.
+  { fg: "warm-white", bg: "olive-night", min: 4.5, note: "banner and navbar text" },
+  { fg: "on-olive-muted", bg: "olive-night", min: 4.5, note: "banner and navbar secondary text" },
+  { fg: "lemon", bg: "olive-night", min: 4.5, note: "Gift Guide link on the dark navbar" },
   { fg: "olive", bg: "warm-white", min: 4.5, note: "btn-secondary, btn-light, the home carousel's selected chip on an Olive band and its buttons" },
   { fg: "olive", bg: "linen", min: 4.5, note: "home carousel buttons on hover" },
   { fg: "olive", bg: "linen", min: 4.5, note: "btn-secondary and btn-light hover" },
@@ -69,6 +73,9 @@ const textPairs: Pair[] = [
   ]),
   { fg: "christmas-red", bg: "warm-white", min: 4.5, note: "sale price in the Warm White pill on the home Olive band" },
   { fg: "stone", bg: "warm-white", min: 4.5, note: "'From' and the original price in that pill" },
+  // Photo prints (.photo-print, globals.css): the caption sits on the cream mat.
+  { fg: "moss", bg: "print-mat", min: 4.5, note: "photo print caption, left half" },
+  { fg: "stone", bg: "print-mat", min: 4.5, note: "photo print caption, right half" },
   // Badges and notices.
   { fg: "moss", bg: "lemon-soft", min: 4.5, note: "badge, notices" },
   // Form fields.

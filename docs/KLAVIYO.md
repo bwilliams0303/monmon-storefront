@@ -41,9 +41,9 @@ The Playwright server blanks the key on purpose so tests never create real subsc
 ## The retry queue
 
 If Klaviyo times out, answers 429 or any 5xx, the request is saved in the `klaviyo_outbox` table
-(id, email, action, source, attempts, last_error, next_attempt_at, created_at). The per-minute job
+(id, email, action, source, attempts, last_error, next_attempt_at, created_at). The scheduled job (every 15 minutes)
 (`src/jobs/expire-holds.ts`, `runMinuteJob`) retries due rows, waiting 1, 2, 4, 8, 16, 32 minutes, then 1 hour
-between tries. A row is **deleted when Klaviyo accepts it**. After 10 failed tries the row is kept and
+between tries (a try happens at the first run after the wait, so in practice at least 15 minutes apart). A row is **deleted when Klaviyo accepts it**. After 10 failed tries the row is kept and
 reported once (`reportError`, status only, no address) and left alone. Any other 4xx (a permanent
 refusal) is reported once and not retried. `/admin/subscribers` shows "N signups waiting to be sent to
 Klaviyo" while the table is not empty. To look at stuck rows:
@@ -66,7 +66,7 @@ with the code still running. It can be dropped in a later release, after exporti
   join with `qa+something@wearmonmon.com`, then look at the testing list in Klaviyo (profiles can take a minute to show).
   Remove the address with `/admin/subscribers`.
 - To see the queue work, set a wrong key (Klaviyo answers 401, a permanent refusal) or block the network, and watch `klaviyo_outbox`.
-  Run `npm run job:run` to run the per-minute job once.
+  Run `npm run job:run` to run the scheduled job once.
 
 ## Before the first campaign
 

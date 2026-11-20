@@ -717,7 +717,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         await abandonCheckoutSession(first.sessionId, { db, stripe: fakeStripe().stripe });
         expect((await start(v.id, code.code)).ok).toBe(true);
 
-        // Lapsed (the per-minute job has not swept it yet): the next start takes it over.
+        // Lapsed (the scheduled job has not swept it yet): the next start takes it over.
         await testDb
           .update(stockHolds)
           .set({ expiresAt: new Date(Date.now() - 1000) })

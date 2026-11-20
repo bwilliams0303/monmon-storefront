@@ -5,7 +5,9 @@
 // Cognito MFA (Google handles it). Two Lambda triggers merge accounts that
 // share a verified email (see src/auth-triggers/link-accounts.ts).
 import { sesIdentityArn, sesSender, siteUrl } from "./domain";
-import { adminEmails, googleClientId, googleClientSecret } from "./secrets";
+import { googleClientId, googleClientSecret } from "./secrets";
+import { AUTH_TRIGGER_SECRETS } from "./secret-names";
+import { secretAccess } from "./parameters";
 
 // Cognito sends sign-up and MFA emails through SES (required for email MFA), from the
 // wearmonmon.com domain identity (see infra/domain.ts).
@@ -25,11 +27,14 @@ if (!isProduction) {
 // Each trigger gets its own role limited to this pool. The policy is a separate
 // resource so it can reference the pool's ARN (the pool references the function).
 function authTrigger(name: string, handler: string) {
+  const secrets = secretAccess(AUTH_TRIGGER_SECRETS);
   return new sst.aws.Function(name, {
     handler,
     timeout: "10 seconds",
-    // Admin emails are never merged (see link-accounts.ts).
-    environment: { ADMIN_EMAILS: adminEmails.value },
+    // Admin emails are never merged (see link-accounts.ts). They are read from Parameter Store at
+    // cold start, not kept in the environment (infra/parameters.ts).
+    environment: secrets.environment,
+    permissions: [secrets.permission],
   });
 }
 export const preSignUp = authTrigger(

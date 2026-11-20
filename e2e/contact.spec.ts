@@ -92,6 +92,15 @@ test.describe("contact form", () => {
     await expect(page.getByLabel("What is this about? (required)")).toHaveValue("order");
   });
 
+  test("the Help menu's Work with us link opens the form with that topic chosen", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Help" }).click();
+    await page.locator("#help-menu").getByRole("link", { name: "Work with us" }).click();
+    await expect(page).toHaveURL(/\/contact\?topic=work-with-us$/);
+    await expect(page.getByLabel("What is this about? (required)")).toHaveValue("work-with-us");
+  });
+
   test("ignores invalid query values", async ({ page }) => {
     await page.goto("/contact?order=%3Cscript%3E&topic=nope");
     await expect(page.getByLabel("Order number (optional)")).toHaveValue("");

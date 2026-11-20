@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { deleteTestOrder, insertTestOrder, variantBySku } from "./db";
 import { devAuthIsAdmin } from "./env";
+import { stubHeroVideo } from "./hero-video-stub";
 
 // Keyboard-only and layout checks that axe can't make: skip link, mobile menu, menus, focus
 // indicators, 320px reflow, unique page titles, reduced motion.
@@ -71,7 +72,8 @@ test("mobile menu works with the keyboard alone", async ({ page }) => {
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(await page.evaluate(() => document.querySelectorAll("[inert]").length)).toBe(0);
+  // (The banner's messages that are not showing are inert on purpose; they carry data-active.)
+  expect(await page.evaluate(() => document.querySelectorAll("[inert]:not([data-active])").length)).toBe(0);
 });
 
 test("product page accordions and option pickers can be used with the keyboard", async ({ page }) => {
@@ -201,6 +203,7 @@ for (const [name, path] of [
 // Zoom to 400% on a desktop screen is a 320px-wide layout: nothing may scroll sideways.
 for (const path of ["/", "/collections/all", "/products/classic-tee", "/cart", "/search?q=tee", "/policies/privacy", "/about", "/details"]) {
   test(`no sideways scrolling at 320px wide: ${path}`, async ({ page }) => {
+    await stubHeroVideo(page);
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(path);
     await page.waitForLoadState("networkidle");
