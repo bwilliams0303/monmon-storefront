@@ -50,6 +50,18 @@ export const manifest: ManifestEntry[] = [
     alt: "A hand reaching into a pine tree, in a sage green pajama sleeve with a red ornament print and red piping",
   },
   {
+    slot: "detailFabric",
+    index: 3,
+    sourcePath: "~/Downloads/IMG_5572_warm_filter.jpg",
+    alt: "A cream pajama sleeve printed with navy blossoms and butterflies, edged with navy scalloped trim",
+  },
+  {
+    slot: "detailFabric",
+    index: 4,
+    sourcePath: "~/Downloads/IMG_5583_warm_filter.jpg",
+    alt: "A folded cream pajama top with a navy deer and pine print and scalloped trim, resting on a navy deer print set",
+  },
+  {
     slot: "detailCollar",
     index: 1,
     sourcePath: "~/Downloads/IMG_1923.jpg",

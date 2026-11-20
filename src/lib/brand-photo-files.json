@@ -65,6 +65,32 @@
     "alt": "A hand reaching into a pine tree, in a sage green pajama sleeve with a red ornament print and red piping"
   },
   {
+    "slot": "detailFabric",
+    "index": 3,
+    "base": "/photos/detailFabric-3",
+    "widths": [
+      1536,
+      1200,
+      800
+    ],
+    "width": 1536,
+    "height": 2048,
+    "alt": "A cream pajama sleeve printed with navy blossoms and butterflies, edged with navy scalloped trim"
+  },
+  {
+    "slot": "detailFabric",
+    "index": 4,
+    "base": "/photos/detailFabric-4",
+    "widths": [
+      1536,
+      1200,
+      800
+    ],
+    "width": 1536,
+    "height": 2048,
+    "alt": "A folded cream pajama top with a navy deer and pine print and scalloped trim, resting on a navy deer print set"
+  },
+  {
     "slot": "detailRomper",
     "index": 1,
     "base": "/photos/detailRomper-1",
