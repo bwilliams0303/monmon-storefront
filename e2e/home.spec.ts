@@ -324,18 +324,18 @@ test("the hero is a fixed-height box, so the first print band peeks above the fo
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const hero = (await page.getByRole("main").locator("section").first().boundingBox())!;
-  // clamp(440px, 62vh, 600px) at 900px tall is 558px.
-  expect(hero.height).toBeGreaterThanOrEqual(440);
-  expect(hero.height).toBeLessThanOrEqual(600);
-  expect(hero.y + hero.height).toBeLessThan(900 - 100);
+  // clamp(520px, 74vh, 760px) at 900px tall is 666px.
+  expect(hero.height).toBeGreaterThanOrEqual(520);
+  expect(hero.height).toBeLessThanOrEqual(760);
+  expect(hero.y + hero.height).toBeLessThan(900 - 60);
 });
 
-test("the phone hero is about 70% of the screen, with the button above the fold", async ({ page }) => {
+test("the phone hero is about 78% of the screen, with the button above the fold", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const hero = (await page.getByRole("main").locator("section").first().boundingBox())!;
-  expect(hero.height).toBeGreaterThanOrEqual(480);
-  expect(hero.height).toBeLessThanOrEqual(844 * 0.7 + 1);
+  expect(hero.height).toBeGreaterThanOrEqual(520);
+  expect(hero.height).toBeLessThanOrEqual(844 * 0.78 + 1);
   const button = (await page.getByRole("link", { name: "Shop now", exact: true }).boundingBox())!;
   expect(button.y + button.height).toBeLessThan(844);
 });

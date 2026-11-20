@@ -18,7 +18,7 @@ export function VideoHero() {
   const urls = heroVideoUrls(process.env.IMAGES_CDN_URL);
 
   return (
-    <section className="relative h-[max(480px,70svh)] overflow-hidden bg-olive-night md:h-[clamp(440px,62vh,600px)]">
+    <section className="relative h-[max(520px,78svh)] overflow-hidden bg-olive-night md:h-[clamp(520px,74vh,760px)]">
       {/* eslint-disable-next-line @next/next/no-img-element -- the first paint: a plain img with high priority and no resizing */}
       <img
         src={POSTER}
