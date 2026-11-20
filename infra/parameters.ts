@@ -2,6 +2,7 @@ import { originVerifySecret } from "./edge";
 import {
   adminEmails,
   databaseUrl,
+  instagramAccessToken,
   klaviyoPrivateKey,
   passwordResetSecret,
   shippoApiToken,
@@ -25,6 +26,7 @@ const sources: Record<SecretName, $util.Input<string>> = {
   // Requests must carry this in x-monmon-origin-verify, which only CloudFront adds (src/proxy.ts).
   ORIGIN_VERIFY_SECRET: originVerifySecret,
   ADMIN_EMAILS: adminEmails.value,
+  INSTAGRAM_ACCESS_TOKEN: instagramAccessToken.value,
 };
 
 const path = `/monmonweb/${$app.stage}`;

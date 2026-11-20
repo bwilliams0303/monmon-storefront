@@ -1,7 +1,8 @@
 import { paymentsEnvironment } from "./payments";
 import { klaviyoListId } from "./newsletter";
 import { sentryDsn } from "./secrets";
-import { JOB_SECRETS } from "./secret-names";
+import { INSTAGRAM_SECRETS, JOB_SECRETS } from "./secret-names";
+import { imagesBucket, imagesCdnUrl, socialWritePath } from "./storage";
 import { secretAccess } from "./parameters";
 
 const secrets = secretAccess(JOB_SECRETS);
@@ -34,6 +35,36 @@ export const expireHolds = new sst.aws.CronV2("ExpireHolds", {
       ...secrets.environment,
       KLAVIYO_LIST_ID: klaviyoListId,
       // Sentry (src/jobs/sentry.ts). Empty means off.
+      SENTRY_DSN: sentryDsn.value,
+      SENTRY_RELEASE: process.env.GITHUB_SHA ?? "",
+    },
+  },
+});
+
+const instagramSecrets = secretAccess(INSTAGRAM_SECRETS);
+
+// Copies @wearmonmon's newest 12 Instagram posts into our own storage once a day (src/jobs/instagram-sync.ts,
+// docs/INSTAGRAM.md). 14:00 UTC is early morning in Utah. A separate function: it needs sharp (a native module,
+// installed for the function's architecture like the web server's) and 1 GB of memory, which the 15-minute
+// job does not. Secrets come from Parameter Store at cold start, only its own three. Its S3 permission is
+// limited to the social/ prefix. A sync problem is a result, not a failure (the admin page shows it), so this
+// function does not raise an alarm of its own.
+export const instagramSync = new sst.aws.CronV2("InstagramSync", {
+  schedule: "cron(0 14 * * ? *)",
+  function: {
+    handler: "src/jobs/instagram-sync.handler",
+    timeout: "60 seconds",
+    memory: "1024 MB",
+    nodejs: { install: ["sharp"] },
+    permissions: [
+      instagramSecrets.permission,
+      { actions: ["s3:PutObject", "s3:DeleteObject"], resources: [socialWritePath] },
+    ],
+    environment: {
+      APP_STAGE: $app.stage,
+      ...instagramSecrets.environment,
+      IMAGES_BUCKET: imagesBucket.name,
+      IMAGES_CDN_URL: imagesCdnUrl,
       SENTRY_DSN: sentryDsn.value,
       SENTRY_RELEASE: process.env.GITHUB_SHA ?? "",
     },
