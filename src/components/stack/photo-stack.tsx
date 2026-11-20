@@ -58,6 +58,35 @@ const EASE_OUT = "cubic-bezier(.35,.6,.35,1)";
 const EASE_IN = "cubic-bezier(.25,.7,.3,1)";
 /** Presses that arrive while a print is moving wait their turn, up to this many. */
 const MAX_QUEUED = 4;
+/** The `sizes` of a print's photo (also used to preload the right file from its srcset). */
+const PHOTO_SIZES = "(min-width: 1024px) 400px, 80vw";
+/** Longest wait for a new photo to download before its print lands anyway (a slow connection). */
+const PRELOAD_TIMEOUT_MS = 2500;
+
+/**
+ * Downloads and decodes a photo before a print shows it, once per file for the whole page. With more
+ * than five photos a print is handed a photo it has never shown as it tucks in at the back; without
+ * this its frame showed empty (a pale flash) until the file arrived (owner, 2026-11-20).
+ */
+const preloaded = new Map<string, Promise<void>>();
+function preloadPhoto(item: StackItem): Promise<void> {
+  const key = item.srcSet ?? item.src;
+  let ready = preloaded.get(key);
+  if (!ready) {
+    const img = new Image();
+    img.sizes = PHOTO_SIZES;
+    if (item.srcSet) img.srcset = item.srcSet;
+    img.src = item.src;
+    ready = img.decode().catch(() => {});
+    preloaded.set(key, ready);
+  }
+  return ready;
+}
+
+/** The photos `next` shows that `current` does not (the ones a move hands to a print). */
+function incomingPhotos(current: StackView, next: StackView): number[] {
+  return next.photos.filter((photo, slot) => current.photos[slot] !== photo);
+}
 
 type Move = { step: 1 | -1 } | { jump: number };
 
@@ -155,6 +184,27 @@ export function PhotoStack({
     flushSync(() => setView(next));
   }
 
+  /** Resolves once every photo `next` hands to a print is downloaded (or after a time limit). */
+  function photosReady(current: StackView, next: StackView): Promise<void> {
+    const loads = incomingPhotos(current, next).map((photo) => preloadPhoto(items[photo]));
+    if (loads.length === 0) return Promise.resolve();
+    return Promise.race([
+      Promise.all(loads).then(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, PRELOAD_TIMEOUT_MS)),
+    ]);
+  }
+
+  /** Swaps to `next` without animation once its new photos are ready, then runs the next move. */
+  function commitWhenReady(current: StackView, next: StackView) {
+    busy.current = true;
+    void photosReady(current, next).then(() => {
+      if (!alive.current) return;
+      commit(next);
+      busy.current = false;
+      run();
+    });
+  }
+
   /** Runs the next waiting move, one at a time. */
   function run() {
     if (busy.current || !alive.current) return;
@@ -164,17 +214,20 @@ export function PhotoStack({
     const kind = "jump" in move ? moveKind(v, move.jump, count) : move.step === 1 ? "next" : "prev";
     if (kind === "none") return run();
     if (kind === "jump") {
-      commit(jumpTo(v, (move as { jump: number }).jump, count));
-      return run();
+      commitWhenReady(v, jumpTo(v, (move as { jump: number }).jump, count));
+      return;
     }
     const forward = kind === "next";
     const slot = forward ? v.order[0] : v.order[v.order.length - 1];
     const card = cards.current[slot];
+    const next = forward ? rotateNext(v, count) : rotatePrev(v, count);
     if (reducedRef.current || !card || !card.animate) {
-      commit(forward ? rotateNext(v, count) : rotatePrev(v, count));
-      return run();
+      commitWhenReady(v, next);
+      return;
     }
     busy.current = true;
+    // Start downloading the photo this print is handed now, while it slides out.
+    const ready = photosReady(v, next);
     const last = v.order.length - 1;
     const out = forward ? OUT_NEXT : OUT_PREV;
     const from = pose(forward ? 0 : last);
@@ -187,20 +240,24 @@ export function PhotoStack({
       fill: "forwards",
     });
     leave.onfinish = () => {
-      if (!alive.current) return;
-      commit(forward ? rotateNext(viewRef.current, count) : rotatePrev(viewRef.current, count));
-      const land = card.animate([{ transform: out }, { transform: to }], {
-        duration: 440,
-        easing: EASE_IN,
-        fill: "forwards",
+      // The print waits outside the stack (the leave animation holds it there) until its new photo
+      // is ready, so it never lands with an empty frame.
+      void ready.then(() => {
+        if (!alive.current) return;
+        commit(next);
+        const land = card.animate([{ transform: out }, { transform: to }], {
+          duration: 440,
+          easing: EASE_IN,
+          fill: "forwards",
+        });
+        leave.cancel();
+        land.onfinish = () => {
+          land.cancel();
+          card.style.transition = "";
+          busy.current = false;
+          run();
+        };
       });
-      leave.cancel();
-      land.onfinish = () => {
-        land.cancel();
-        card.style.transition = "";
-        busy.current = false;
-        run();
-      };
     };
   }
 
@@ -232,6 +289,14 @@ export function PhotoStack({
       request({ jump: photo });
     },
   }));
+
+  // Fetch the photos the next move either way will need, ahead of time, while the stack is on screen.
+  useEffect(() => {
+    if (!onScreen || count <= printCount(count)) return;
+    for (const next of [rotateNext(view, count), rotatePrev(view, count)]) {
+      for (const photo of incomingPhotos(view, next)) void preloadPhoto(items[photo]);
+    }
+  }, [view, onScreen, count, items]);
 
   useEffect(() => {
     if (!running) return;
@@ -347,12 +412,11 @@ export function PhotoStack({
                 <img
                   src={item.src}
                   srcSet={item.srcSet}
-                  sizes="(min-width: 1024px) 400px, 80vw"
+                  sizes={PHOTO_SIZES}
                   width={item.width}
                   height={item.height}
                   alt={at === 0 ? item.alt : ""}
                   loading="lazy"
-                  decoding="async"
                   draggable={false}
                   style={item.focus ? { objectPosition: item.focus } : undefined}
                 />
