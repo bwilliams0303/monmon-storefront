@@ -9,7 +9,9 @@
 //             IMAGES_BUCKET=... IMAGES_CDN_URL=... node scripts/import-fw26.ts --apply --photos
 // Deployed:   AWS_PROFILE=monmon npx sst shell --stage production -- \
 //             env IMAGES_BUCKET=... IMAGES_CDN_URL=... node scripts/import-fw26.ts --apply --photos
-//             (sst shell provides the stage's DatabaseUrl secret; it is never printed.)
+//             (sst shell provides the stage's DatabaseUrl secret, never printed, and its own temporary AWS
+//             credentials: don't unset AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY, or S3 refuses the upload.
+//             Do unset a DATABASE_URL or S3_ENDPOINT from your shell. Ran on production 2026-11-20.)
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
