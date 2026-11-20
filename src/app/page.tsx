@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Details } from "@/components/home/details";
+import { FollowUs } from "@/components/home/follow-us";
 import { PrintBands } from "@/components/home/print-bands";
 import { StoryTeaser } from "@/components/home/story-teaser";
 import { VideoHero } from "@/components/home/video-hero";
@@ -27,6 +28,7 @@ export default async function HomePage() {
       <PrintBands prints={prints} favorites={favorites} />
       <Details />
       <StoryTeaser />
+      <FollowUs />
     </>
   );
 }

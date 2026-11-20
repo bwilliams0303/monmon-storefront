@@ -122,13 +122,13 @@ test("autoplay moves the price along with the photo without announcing it", asyn
   await expect(band.getByRole("status")).toHaveText("");
 });
 
-test("a chip links to the shop for that print and cut, and the first photo is in the page", async ({ page }) => {
+test("a chip links to the shop for that print and cut, and the Shop link goes to the print", async ({ page }) => {
   await page.goto("/");
   const band = blossom(page);
   await expect(band.getByRole("link", { name: "Kids" })).toHaveAttribute("href", "/collections/kids?print=blossom");
-  await expect(band.getByRole("link", { name: "Shop Blossom for Women" })).toHaveAttribute(
+  await expect(band.getByRole("link", { name: "Shop Blossom", exact: true })).toHaveAttribute(
     "href",
-    "/collections/women?print=blossom",
+    "/collections/all?print=blossom",
   );
   await expect(activeChip(band)).toHaveText("Women");
 });
@@ -146,10 +146,6 @@ test("next and previous flip through the photos and move the chip from cut to cu
   await expect(activeChip(band)).toHaveText("Men");
   await next.click();
   await expect(activeChip(band)).toHaveText("Kids");
-  await expect(band.getByRole("link", { name: "Shop Blossom for Kids" })).toHaveAttribute(
-    "href",
-    "/collections/kids?print=blossom",
-  );
   await expect(band.getByRole("status")).toHaveText(/Photo 4 of \d, Kids/);
 
   await band.getByRole("button", { name: "Previous photo" }).click();
@@ -231,7 +227,7 @@ test("hovering the photo holds the autoplay", async ({ page }) => {
   await page.goto("/");
   const band = blossom(page);
   await band.scrollIntoViewIfNeeded();
-  await band.getByRole("link", { name: /^Shop Blossom for/ }).hover();
+  await band.locator(".photo-stack").hover();
   await advance(page, 3);
   await expect(activeChip(band)).toHaveText("Women");
 });
@@ -253,28 +249,43 @@ test("with reduced motion nothing plays by itself, there is no pause button, and
   await expect(activeChip(band)).toHaveText("Men");
 });
 
-test("only the photo on show and its neighbours are in the page", async ({ page }) => {
+test("a stack draws at most five prints and only the one on top is read out", async ({ page }) => {
   await page.goto("/");
-  // Pine & Ornament has five photos; at most the current and the next are there before any change.
   const pine = page.locator('section[aria-labelledby="print-pine-and-ornament"]');
-  await expect(pine.locator("img")).toHaveCount(2);
+  await expect(pine.locator(".photo-stack figure")).toHaveCount(5);
+  await expect(pine.locator(".photo-stack figure:not([aria-hidden])")).toHaveCount(1);
+  // Blossom has seven photos but still only five prints.
+  await expect(blossom(page).locator(".photo-stack figure")).toHaveCount(5);
 });
 
-test("In the details: three cards, each linking to its part of /details", async ({ page }) => {
+test("each print caption names the cut and the print", async ({ page }) => {
+  await page.goto("/");
+  const top = blossom(page).locator(".photo-stack figure:not([aria-hidden]) figcaption");
+  await expect(top).toContainText("Women set");
+  await expect(top).toContainText("Blossom");
+});
+
+test("the details photo print is one plain print with no controls", async ({ page }) => {
+  await page.goto("/");
+  // The story stack has three photos; the details photo print is a single, plain print.
+  const details = page.locator('section[aria-labelledby="details-heading"]');
+  await expect(details.getByRole("button")).toHaveCount(0);
+});
+
+test("Softer, the whole way through: the comparison table, the fabric photo print and a link to /details", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 2, name: "In the details" })).toBeVisible();
   const section = main.locator('section[aria-labelledby="details-heading"]');
-  await expect(section.getByRole("link")).toHaveCount(3);
-  await expect(section.getByRole("link", { name: /scalloped collar/ })).toHaveAttribute("href", "/details#collar");
-  await expect(section.getByRole("link", { name: /Viscose from bamboo, smooth with a fluid drape\./ })).toHaveAttribute(
-    "href",
-    "/details#fabric",
-  );
-  await expect(section.getByRole("link", { name: /Zip rompers/ })).toHaveAttribute("href", "/details#romper");
+  await expect(section.getByRole("heading", { level: 2, name: "Softer, the whole way through." })).toBeVisible();
+  const table = section.getByRole("table", { name: "Next to cotton and synthetics" });
+  await expect(table.getByRole("columnheader")).toHaveText(["Viscose from bamboo", "Cotton", "Synthetics"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["Against the skin", "Breathability"]);
+  await expect(table).toContainText("Silky-soft and smooth, with a fluid drape.");
+  await expect(section.locator("figure.photo-print")).toBeVisible();
+  await expect(section.getByRole("link", { name: "In the details", exact: true })).toHaveAttribute("href", "/details");
 });
 
-test("the home page closes on our story: a small picture, the owner's words and a Learn more link", async ({ page }) => {
+test("the story section has a photo-print stack, the owner's words and a Learn more link", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
   await expect(main.getByText("Good morning", { exact: false })).toHaveCount(0);
@@ -288,9 +299,11 @@ test("the home page closes on our story: a small picture, the owner's words and 
   const detailsBox = (await main.locator('section[aria-labelledby="details-heading"]').boundingBox())!;
   const storyBox = (await story.boundingBox())!;
   expect(storyBox.y).toBeGreaterThan(detailsBox.y);
-  const photo = (await story.locator("div.photo-frame, div.bg-photo").first().boundingBox())!;
+  // The picture is a stack of three photo prints, not full width.
+  await expect(story.locator(".photo-stack figure")).toHaveCount(3);
+  const photo = (await story.locator(".photo-stack").boundingBox())!;
   expect(photo.width).toBeGreaterThanOrEqual(280);
-  expect(photo.width).toBeLessThanOrEqual(340);
+  expect(photo.width).toBeLessThanOrEqual(420);
 
   const link = story.getByRole("link", { name: "Learn more", exact: true });
   expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -298,11 +311,11 @@ test("the home page closes on our story: a small picture, the owner's words and 
   await expect(page).toHaveURL(/\/about$/);
 });
 
-test("the story picture stacks above the words on a phone", async ({ page }) => {
+test("the story stack sits above the words on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const story = page.getByRole("main").locator('section[aria-labelledby="story-heading"]');
-  const photo = (await story.locator("div.bg-photo").first().boundingBox())!;
+  const photo = (await story.locator(".photo-stack").boundingBox())!;
   const heading = (await story.getByRole("heading").boundingBox())!;
   expect(photo.y + photo.height).toBeLessThanOrEqual(heading.y);
 });

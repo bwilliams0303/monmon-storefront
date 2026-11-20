@@ -30,22 +30,11 @@ test("the closing button goes to the shop", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Shop Now", exact: true })).toHaveAttribute("href", "/collections/all");
 });
 
-test("each home card lands on its section, below the sticky bars", async ({ page }) => {
-  for (const [name, id] of [
-    [/scalloped collar/, "collar"],
-    [/Viscose from bamboo, smooth/, "fabric"],
-    [/Zip rompers/, "romper"],
-  ] as const) {
-    await page.goto("/");
-    await page.locator('section[aria-labelledby="details-heading"]').getByRole("link", { name }).click();
-    await expect(page).toHaveURL(new RegExp(`/details#${id}$`));
-    const target = page.locator(`section#${id}`);
-    await expect(target).toBeInViewport();
-    await expect.poll(async () => (await target.boundingBox())!.y).toBeGreaterThanOrEqual(0);
-    // The sticky bars don't cover the top of the section.
-    const bars = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
-    expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(bars - 2);
-  }
+test("the home page's In the details link goes to /details", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('section[aria-labelledby="details-heading"]').getByRole("link", { name: "In the details", exact: true }).click();
+  await expect(page).toHaveURL(/\/details$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("linked from the footer and from Fabric & care", async ({ page }) => {

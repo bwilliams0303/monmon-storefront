@@ -16,6 +16,8 @@ colors:
   christmas-red: "#a5282b"
   line: "#e6dfd0"
   line-strong: "#d9d1bf"
+  print-mat: "#fdfbf6"
+  print-edge: "#e3dccb"
   on-olive: "#fbf8f1"
   on-olive-muted: "#e6dfd0"
   on-olive-line: "#b4bba3"
@@ -81,6 +83,8 @@ Keep the code's version. Don't "correct" these back:
 | Home page: big lemon | One small lemon accent | A very large lemon in the hero, cropped by the panel edge | Owner approved 2026-11-07 |
 | /details: same dark-to-light bands | Mostly warm white | `/details` opens on Olive Deep (no lemon), then Olive (fabric), Linen (collars) and Warm White (rompers, close) | Owner request 2026-11-07: "similar conventions as the homepage" |
 | /details: large display type | 64px display at most | Headline up to 120px, section headings and closing line up to 88px | Same request |
+| Photo-print shadow | Flat: no shadows | `.photo-print` (cream mat `#fdfbf6`, edge `#e3dccb`, 14px padding) has one soft paper shadow, `--shadow-print` | Owner approved the Hedgerow photo prints, 2026-11-19. It is the only shadow in the storefront and is for photo prints only |
+| Social strip edge fade | No gradients | The "Follow us!" row's viewport has `mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)` | A transparency mask so tiles fade in and out at the edges, not a coloured gradient. Approved exception |
 | Home page: large display type | 64px display at most, rarely | Hero headline up to 120px, print names and "In the details" up to 112px; the closing "Our story" heading is a normal 44px | Owner approved 2026-11-07 |
 
 ## Colors
@@ -104,7 +108,7 @@ One green, one lemon. The rough balance is 80% warm white and cream, 15% green a
 
 ## Elevation
 
-Flat. Depth comes from tonal layers and hairlines. **The No-Shadow Rule:** no drop shadows and no gradients.
+Flat. Depth comes from tonal layers and hairlines. **The No-Shadow Rule:** no drop shadows and no gradients. **One exception:** a photo print (`.photo-print`: a photo on a cream mat with a caption) has a soft paper shadow, `--shadow-print`. Nothing else gets a shadow. The "Follow us!" row also fades its edges with a transparency mask (see the table above).
 
 The welcome popup and the banner have no shadows (owner confirmed 2026-11-07); the popup reads against the dimmed page by its border and the backdrop. The admin orders screens keep their shadows; that is tolerated because /admin is not the storefront.
 
@@ -114,14 +118,14 @@ Use the classes listed in `docs/brand/USAGE.md`: `.btn-primary`, `.btn-secondary
 
 Motion answers a person's action, such as a hover colour or opening a menu. Respect `prefers-reduced-motion`.
 
-The one exception is the home print carousels, which change photo by themselves (about every 4.5 seconds, soft crossfade). They only run while on screen, pause on hover and focus, have a 44px pause button and previous and next buttons, and do not move at all with reduced motion.
+The exceptions are the home photo-print stacks (the three print bands and the story section), which shuffle by themselves about every 4.5 seconds: next slides the front print out to the right and tucks it in at the back, previous pulls the back print out to the left and lands it on top (Web Animations API, transform only; at most five prints drawn). They only run while on screen, pause on hover and focus, have a 44px pause button plus previous and next buttons, answer the arrow keys, swipes and clicks, and do not move at all with reduced motion (the prints reorder at once). And the "Follow us!" row, which drifts left to right (about 50 seconds a loop), pauses on hover, focus and its 44px button, and with reduced motion becomes a row you scroll sideways.
 
 ## Layout
 
 - **The Empty Space Rule:** if a layout feels full, take something out.
 - The page width is 1280px, with 16px gutters on phones and 32px from `sm` up.
 - Sections sit about 96 to 120px apart on desktop and about 64px on phones.
-- The homepage order is: rotating banner and navbar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", "Our story" (a small picture beside a short piece of the About story and a "Learn more" link), email sign-up, footer. The print bands come in the order of `PRINT_ORDER` (`src/lib/catalog/shop.ts`) and the price in each band follows the photo on show.
+- The homepage order is: rotating banner and navbar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, photo on alternating sides; each has the print name, its one-line description, cut chips, the "From" price and a "Shop <print>" link beside a stack of photo prints that shuffles through the print's photos cut by cut), "Softer, the whole way through." (Warm White: the viscose from bamboo / cotton / synthetics comparison beside a tilted photo print, and an "In the details" link), "Our story" (Linen: a stack of the three story photos beside a short piece of the About story and a "Learn more" link), "Follow us!" (Warm White: the Instagram link and a drifting row of the latest posts, shown from four posts up), email sign-up, footer. The print bands come in the order of `PRINT_ORDER` (`src/lib/catalog/shop.ts`) and the price in each band follows the photo on show.
 - `/details` ("In the details", linked from the home cards and the footer): Olive Deep opening with the headline, then Olive (viscose from bamboo, with a quiet cotton / synthetics comparison), Linen (collars), Warm White (zip rompers) and the close. Its copy is in `src/lib/details-content.ts`.
 - The hero is `HolidayHero` (a lemon hanging from a bough, until the end of December). It is compact on purpose (about 520px tall at 1440, no viewport-height minimum); the owner found the first version too big and empty (2026-11-07). Swap it back to `NightHero` with one line in `src/app/page.tsx`.
 - **The header is pinned, as one block.** A slim rotating banner and the navbar stay at the top while the page scrolls (`src/components/sticky-top-bars.tsx`), both in dark Olive Night with Warm White text, a faint on-olive hairline under the navbar and no shadow. The banner (`announcement-bar.tsx`, `announcement-rotator.tsx`, messages from `src/lib/announcements.ts`) shows one linked message at a time (Jost 13-14px, sentence case, underline on hover and focus), fades to the next every 5 seconds, pauses on hover, keyboard focus, the pause button or a hidden tab, and has previous, pause and next buttons (44px targets; phones drop previous). With reduced motion it never advances by itself. Its height is that of the tallest message, so nothing jumps. Messages: the Pine & Ornament offer (through 31 Dec 2026, Utah time), free standard shipping, and for signed-out visitors the 10% account offer. The Gift Guide link is Lemon on the dark navbar. Menus that open from the navbar (Help, the phone menu) stay on light panels. On large screens the navbar's logo row is 64px (plus the links row); the banner is 44px.
