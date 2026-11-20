@@ -40,19 +40,6 @@
   },
   {
     "slot": "detailFabric",
-    "index": 1,
-    "base": "/photos/detailFabric-1",
-    "widths": [
-      2251,
-      1200,
-      800
-    ],
-    "width": 2251,
-    "height": 3000,
-    "alt": "Three folded pajama sets on a white sheet: navy pines, cream deer and sage green ornaments"
-  },
-  {
-    "slot": "detailFabric",
     "index": 2,
     "base": "/photos/detailFabric-2",
     "widths": [
