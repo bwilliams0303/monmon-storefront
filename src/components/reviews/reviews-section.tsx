@@ -42,11 +42,11 @@ export function ReviewsSection({ productId, slug, summary, reviews, page, hasMor
     <section
       id="reviews"
       aria-labelledby="reviews-heading"
-      className="mt-16 scroll-mt-6 border-t border-line pt-12 sm:mt-24 sm:pt-16"
+      className="mt-16 scroll-mt-6 border-t border-olive pt-12 sm:mt-24 sm:pt-16"
     >
       <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:gap-16">
         <div>
-          <h2 id="reviews-heading" className="heading-serif text-h3 sm:text-h2">
+          <h2 id="reviews-heading" className="heading-serif text-[36px] leading-none sm:text-[52px]">
             Reviews
           </h2>
           {summary.count > 0 ? (

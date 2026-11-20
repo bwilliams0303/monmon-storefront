@@ -100,7 +100,12 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 - `<BrandPhoto name="homeHero" sizes="100vw" className="aspect-…" />`: a fixed lifestyle photo
   spot. The slots and their shot notes are in `src/lib/brand-photos.ts`. Until a photo is added it
   shows an empty panel (with the shot note outside production).
-- `<Breadcrumbs items={[{ href: "/", label: "Home" }, { label: "Women" }]} />`
+- `<PageTitleBand title="Women" intro="One line." breadcrumbs={[...]} aside={<p>12 items</p>}>children</PageTitleBand>`
+  (`src/components/page-title-band.tsx`): the Hedgerow page frame. A full-width Olive Deep band under the sticky header holding the page's
+  one `h1` (Cormorant 500, Warm White, 44px on phones up to 84px), an optional intro (On-Olive Muted), optional breadcrumbs, an optional right-hand slot and optional
+  `children` under the intro. Everything under the band sits on light surfaces. Anything you put in the band must be readable on Olive Deep: the shared notes
+  (`HolidayShippingNote`, `FreeBandanaNote`) and `Breadcrumbs` take `tone="dark"`. Used by the shop listings (`CatalogListing`) and search; content pages should reuse it.
+- `<Breadcrumbs items={[{ href: "/", label: "Home" }, { label: "Women" }]} />` (`tone="dark"` on an Olive band)
 - Icons: `src/components/icons.tsx` (1.5px line icons, 24px grid).
 - Chrome, in the root layout: `AnnouncementBar` (the rotating banner, dark Olive Night), `SiteHeader` (dark Olive Night navbar), `JoinList` (the Olive band, on
   shopping pages only), `SiteFooter`. Pages render only their own content inside `<main>`.

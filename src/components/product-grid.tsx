@@ -40,7 +40,7 @@ function ProductCard({
           ) : null}
         </div>
         <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3">
-          <Heading className="font-display text-[22px] font-medium leading-tight text-olive group-hover:underline sm:text-[26px]">
+          <Heading className="font-display text-[24px] font-medium leading-tight text-olive group-hover:underline sm:text-[30px]">
             {product.name}
           </Heading>
           {product.lowest ? (

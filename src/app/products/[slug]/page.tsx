@@ -180,7 +180,7 @@ export default async function ProductPage(props: PageProps<"/products/[slug]">) 
           {offersFreeBandana ? <FreeBandanaLine /> : null}
           <Assurances />
           <FamilySet products={others} />
-          <div className="mt-8 border-t border-line">
+          <div className="mt-8 border-t border-olive">
             {product.description ? (
               <Accordion title="Description" defaultOpen>
                 <p className="whitespace-pre-line">{product.description}</p>

@@ -13,9 +13,9 @@ export function FreeBandanaLine() {
 }
 
 /** The note at the top of the Dog page: the offer, and how it works. */
-export function FreeBandanaNote() {
+export function FreeBandanaNote({ tone = "light" }: { tone?: "light" | "dark" }) {
   return (
-    <p className="mt-3 max-w-xl text-small text-moss">
+    <p className={`mt-3 max-w-xl text-small ${tone === "dark" ? "text-on-olive" : "text-moss"}`}>
       {FREE_BANDANA_COPY.line} {FREE_BANDANA_COPY.how}
     </p>
   );
