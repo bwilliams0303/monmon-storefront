@@ -14,11 +14,9 @@ test("the fabric section compares viscose from bamboo with cotton and synthetics
   await page.goto("/details");
   const fabric = page.locator("section#fabric");
   await expect(fabric.getByRole("heading", { level: 3, name: "Next to cotton and synthetics" })).toBeVisible();
-  const columns = fabric.locator("li", { has: page.locator("dl") });
-  await expect(columns).toHaveCount(3);
-  await expect(columns.nth(1)).toContainText("Cotton");
-  await expect(columns.nth(2)).toContainText("Synthetics");
-  await expect(columns.nth(0).locator("dt")).toHaveText(["Against the skin", "Breathability"]);
+  const table = fabric.getByRole("table", { name: "Next to cotton and synthetics" });
+  await expect(table.getByRole("columnheader")).toHaveText(["Viscose from bamboo", "Cotton", "Synthetics"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["Against the skin", "Breathability"]);
   // The fabric section makes no flame-resistance claim; only the kids' line further down does.
   await expect(fabric).not.toContainText(/flame/i);
   await expect(page.getByText("Kids' sets are flame resistant and have a relaxed fit.")).toBeVisible();
