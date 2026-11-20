@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 // Alpine Deer) and the Pine & Ornament Women's Set ($91.80, on sale); Men = Everyday Hoodie,
 // Notch Collar Set, the Blossom Men's Set and the Pine & Ornament Men's Set; adult sizes S, M, L, XL.
 // Kids = Little Lounge Set and the Alpine Deer and Pine & Ornament Kids Sets in 2T–5T; Baby = Zip
-// Romper and the Blossom, Alpine Deer and Pine & Ornament Baby Rompers in Newborn–24M. Dog = a
+// Romper and the Blossom, Alpine Deer and Pine & Ornament Baby Rompers in 0–24M. Dog = a
 // bandana in each print (one size). 18 active products in all.
 
 test("a print chip filters the audience page", async ({ page }) => {
@@ -97,7 +97,7 @@ test("an audience page has Fit & fabric and links to the other audiences", async
   await expect(page).toHaveURL(/\/collections\/kids$/);
   await expect(page.getByText("Relaxed through the body. Sizes 2T–5T.")).toBeVisible();
   await expect(page.getByText("Viscose from bamboo").first()).toBeVisible();
-  await expect(page.getByText(/Silky-soft and breathable/)).toBeVisible();
+  await expect(page.getByText(/Smooth, soft and breathable/)).toBeVisible();
   await expect(
     page.getByText("Flame resistant. Made to meet US children's sleepwear safety requirements."),
   ).toBeVisible();

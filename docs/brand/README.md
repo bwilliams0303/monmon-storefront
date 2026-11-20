@@ -25,7 +25,7 @@ Short, gentle, and warm. Write like a friend tucking a note into a gift.
 | --- | --- |
 | "Made for slow mornings and soft nights." | "The BEST pajamas EVER!!!" |
 | "Thank you for being part of Mon Mon." | "Thanks for your purchase." |
-| "Matching sets for the whole family." | "Shop now before they're gone!" |
+| "Matching sets for soft nights and slow mornings." | "Shop now before they're gone!" |
 
 - Use sentence case. Save capitals for small labels (SCAN TO SHOP).
 - No emoji on printed pieces.
