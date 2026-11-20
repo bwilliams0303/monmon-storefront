@@ -7,4 +7,6 @@ export const HELP_LINKS = [
   { href: "/policies/shipping", label: "Shipping" },
   { href: "/policies/returns", label: "Exchanges" },
   { href: CONTACT_PATH, label: "Contact" },
+  // Opens the contact form with "Work with us" already chosen (prefillFromQuery).
+  { href: `${CONTACT_PATH}?topic=work-with-us`, label: "Work with us" },
 ] as const;
