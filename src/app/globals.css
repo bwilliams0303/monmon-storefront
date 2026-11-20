@@ -35,6 +35,7 @@
   --color-photo: #ece6da; /* empty photo slot, before a real photo drops in */
   --color-olive: #556037; /* brand ink: logo, headings, buttons, the join band */
   --color-olive-deep: #3e4730; /* hover on olive */
+  --color-olive-night: #2f3624; /* the sticky banner and navbar, and the hero text panel (Hedgerow look) */
   --color-moss: #49513f; /* darkest text, small print */
   --color-sage: #79816b; /* icons, dividers; text only at 24px and up */
   --color-stone: #6b6550; /* muted text: captions, prices (4.7:1 or better on every surface) */
