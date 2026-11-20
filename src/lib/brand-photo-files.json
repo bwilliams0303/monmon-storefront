@@ -1,0 +1,146 @@
+[
+  {
+    "slot": "detailCollar",
+    "index": 1,
+    "base": "/photos/detailCollar-1",
+    "widths": [
+      2250,
+      1200,
+      800
+    ],
+    "width": 2250,
+    "height": 3000,
+    "alt": "A folded cream pajama top with a black scalloped collar, pocket and buttons, printed with deer and pines"
+  },
+  {
+    "slot": "detailCollar",
+    "index": 2,
+    "base": "/photos/detailCollar-2",
+    "widths": [
+      2400,
+      1200,
+      800
+    ],
+    "width": 2400,
+    "height": 3200,
+    "alt": "A sage green pajama top with red piping, red buttons and a chest pocket, on a dress form"
+  },
+  {
+    "slot": "detailCollar",
+    "index": 3,
+    "base": "/photos/detailCollar-3",
+    "widths": [
+      2400,
+      1200,
+      800
+    ],
+    "width": 2400,
+    "height": 3200,
+    "alt": "A cream pajama top with a black scalloped collar and a deer and pine print, on a dress form"
+  },
+  {
+    "slot": "detailFabric",
+    "index": 1,
+    "base": "/photos/detailFabric-1",
+    "widths": [
+      2251,
+      1200,
+      800
+    ],
+    "width": 2251,
+    "height": 3000,
+    "alt": "Three folded pajama sets on a white sheet: navy pines, cream deer and sage green ornaments"
+  },
+  {
+    "slot": "detailFabric",
+    "index": 2,
+    "base": "/photos/detailFabric-2",
+    "widths": [
+      2250,
+      1200,
+      800
+    ],
+    "width": 2250,
+    "height": 3000,
+    "alt": "A hand reaching into a pine tree, in a sage green pajama sleeve with a red ornament print and red piping"
+  },
+  {
+    "slot": "detailRomper",
+    "index": 1,
+    "base": "/photos/detailRomper-1",
+    "widths": [
+      2250,
+      1200,
+      800
+    ],
+    "width": 2250,
+    "height": 3000,
+    "alt": "A toddler sitting on a cream sheet in a sage green pajama set with red scalloped trim and an ornament print"
+  },
+  {
+    "slot": "detailRomper",
+    "index": 2,
+    "base": "/photos/detailRomper-2",
+    "widths": [
+      2250,
+      1200,
+      800
+    ],
+    "width": 2250,
+    "height": 3000,
+    "alt": "A smiling toddler on a cream sheet in a cream pajama set with black scalloped trim and a deer and pine print"
+  },
+  {
+    "slot": "detailRomper",
+    "index": 3,
+    "base": "/photos/detailRomper-3",
+    "widths": [
+      2250,
+      1200,
+      800
+    ],
+    "width": 2250,
+    "height": 3000,
+    "alt": "A toddler seen from the side in a cream zip romper printed with navy deer and pines"
+  },
+  {
+    "slot": "story",
+    "index": 1,
+    "base": "/photos/story-1",
+    "widths": [
+      2249,
+      1200,
+      800
+    ],
+    "width": 2249,
+    "height": 3000,
+    "alt": "A mother holding her toddler, both in matching sage green pajamas with a red ornament print, in front of a lit Christmas tree",
+    "focus": "50% 42%"
+  },
+  {
+    "slot": "story",
+    "index": 2,
+    "base": "/photos/story-2",
+    "widths": [
+      2250,
+      1200,
+      800
+    ],
+    "width": 2250,
+    "height": 3000,
+    "alt": "A parent and a toddler in matching cream pajamas with a navy pine and deer print, seen from above beside a lit Christmas tree"
+  },
+  {
+    "slot": "story",
+    "index": 3,
+    "base": "/photos/story-3",
+    "widths": [
+      2250,
+      1200,
+      800
+    ],
+    "width": 2250,
+    "height": 3000,
+    "alt": "A parent's and a toddler's hands reaching into a lit Christmas tree, in sleeves printed with navy pines and deer"
+  }
+]

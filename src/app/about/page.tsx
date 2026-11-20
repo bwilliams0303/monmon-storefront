@@ -36,7 +36,7 @@ export default function AboutPage() {
     <article className="container-page pb-20 pt-12 sm:pb-28 sm:pt-18">
       <section className="flex flex-wrap items-center gap-8 lg:gap-12">
         <BrandPhoto
-          name="about"
+          name="story"
           sizes="(min-width: 1024px) 50vw, 100vw"
           className="min-h-[360px] flex-[1_1_460px] sm:min-h-[520px]"
         />
