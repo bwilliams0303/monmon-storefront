@@ -1,36 +1,22 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { AnnouncementRotator } from "@/components/announcement-rotator";
+import type { Announcement } from "@/lib/announcements";
 
 /**
- * The thin Olive bar above the header. While the store is closed (isStoreClosed in
- * src/lib/stage.ts) it says the shop is opening soon and points at the join-the-list band;
- * otherwise it carries one quiet line from the layout. Hidden on the admin pages, which share
+ * The slim dark-olive banner at the top of the sticky block, above the navbar. It cycles through
+ * the messages from announcementMessages (src/lib/announcements.ts), each one a link; while the
+ * store is closed that is the single "opening soon" notice. Hidden on the admin pages, which share
  * the root layout.
  */
-export function AnnouncementBar({ storeClosed, message }: { storeClosed: boolean; message: string }) {
+export function AnnouncementBar({ messages }: { messages: Announcement[] }) {
   const pathname = usePathname();
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
 
   return (
-    <div
-      role="region"
-      aria-label="Store notice"
-      className="bg-olive px-4 py-2.5 text-center text-[12px] uppercase leading-4 tracking-[0.14em] text-warm-white"
-    >
-      {storeClosed ? (
-        <>
-          <span>We&apos;re opening soon. Orders aren&apos;t open yet.</span>{" "}
-          <a
-            href="#join"
-            className="ml-1 underline underline-offset-[3px] hover:text-on-olive-muted"
-          >
-            Join the list to hear when we open
-          </a>
-        </>
-      ) : (
-        message
-      )}
+    <div role="region" aria-label="Store notice" className="bg-olive-night text-warm-white">
+      <AnnouncementRotator messages={messages} />
     </div>
   );
 }

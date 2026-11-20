@@ -8,6 +8,7 @@ import { ProductImage } from "@/components/product-image";
 import { formatPriceShort } from "@/lib/catalog/format";
 import { isOnSale, type PricePoint } from "@/lib/catalog/price";
 import type { PrintSummary } from "@/lib/catalog/types";
+import { useReducedMotion, useTabVisible } from "@/lib/hooks/motion";
 import { goTo, initialPos, mounted, settle } from "./carousel-layers";
 
 /** How long each photo stays, and how far a finger has to travel sideways to count as a swipe. */
@@ -22,19 +23,6 @@ function priceWords(point: PricePoint): string {
   const now = `From ${formatPriceShort(point.priceCents)}`;
   return isOnSale(point) ? `${now}, was ${formatPriceShort(point.compareAtCents!)}` : now;
 }
-
-function subscribeReducedMotion(onChange: () => void) {
-  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-function subscribeVisibility(onChange: () => void) {
-  document.addEventListener("visibilitychange", onChange);
-  return () => document.removeEventListener("visibilitychange", onChange);
-}
-const tabIsVisible = () => document.visibilityState !== "hidden";
 
 const noSubscription = () => () => {};
 
@@ -89,8 +77,8 @@ export function PrintCarousel({
   const [onScreen, setOnScreen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
-  const reducedMotion = useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
-  const tabVisible = useSyncExternalStore(subscribeVisibility, tabIsVisible, () => true);
+  const reducedMotion = useReducedMotion();
+  const tabVisible = useTabVisible();
   // The buttons only do something once the page has loaded, so they are not in the server's HTML.
   const interactive = useSyncExternalStore(noSubscription, () => true, () => false);
 

@@ -88,11 +88,11 @@ Keep the code's version. Don't "correct" these back:
 One green, one lemon. The rough balance is 80% warm white and cream, 15% green and 5% lemon.
 
 - **Warm White** is the page. It's never stark white and never heavy cream.
-- **Linen** separates the header, the footer and the odd band. **Cream** and **Oat** are for quiet panels.
-- **Olive** is the brand ink: headings, links, buttons, the announcement bar and the join band.
+- **Linen** separates the footer and the odd band. **Cream** and **Oat** are for quiet panels.
+- **Olive** is the brand ink: headings, links, buttons and the join band. **Olive Night** (`#2f3624`) is the one sticky block: the rotating banner and the navbar, with the hero text panel.
 - **Moss** is body text. **Stone** is muted text. **Sage** is for icons, field borders and dividers, and for text only at 24px and up.
 - **The One Lemon Rule:** lemon appears once per layout, as a small accent fill. It's never text.
-- **Christmas Red** (`#a5282b`) is for the temporary "Gift Guide - 15% Off" nav link and for sale prices (the price charged, with the crossed-out original in Stone on its right). It is text on a light surface (Linen 6.2:1, Warm White 6.7:1), never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill, because red does not read on Olive. The token stays after the holidays; only the Gift Guide link goes away.
+- **Christmas Red** (`#a5282b`) is for the temporary "Gift Guide - 15% Off" nav link and for sale prices (the price charged, with the crossed-out original in Stone on its right). It is text on a light surface (Linen 6.2:1, Warm White 6.7:1), never an accent, fill or button colour. On the dark navbar the Gift Guide link is Lemon text instead (it stays Christmas Red inside the light phone menu panel). On the Olive home band the sale price sits in a Warm White pill, because red does not read on Olive. The token stays after the holidays; only the Gift Guide link goes away.
 
 ## Typography
 
@@ -106,7 +106,7 @@ One green, one lemon. The rough balance is 80% warm white and cream, 15% green a
 
 Flat. Depth comes from tonal layers and hairlines. **The No-Shadow Rule:** no drop shadows and no gradients.
 
-The welcome popup and its banner have no shadows (owner confirmed 2026-11-07); the popup reads against the dimmed page by its border and the backdrop. The admin orders screens keep their shadows; that is tolerated because /admin is not the storefront.
+The welcome popup and the banner have no shadows (owner confirmed 2026-11-07); the popup reads against the dimmed page by its border and the backdrop. The admin orders screens keep their shadows; that is tolerated because /admin is not the storefront.
 
 ## Components
 
@@ -121,10 +121,10 @@ The one exception is the home print carousels, which change photo by themselves 
 - **The Empty Space Rule:** if a layout feels full, take something out.
 - The page width is 1280px, with 16px gutters on phones and 32px from `sm` up.
 - Sections sit about 96 to 120px apart on desktop and about 64px on phones.
-- The homepage order is: announcement bar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", "Our story" (a small picture beside a short piece of the About story and a "Learn more" link), email sign-up, footer. The print bands come in the order of `PRINT_ORDER` (`src/lib/catalog/shop.ts`) and the price in each band follows the photo on show.
+- The homepage order is: rotating banner and navbar, hero (a dark Olive Deep panel with a huge headline and the lemon), one full-width band per print (Olive, then Linen, then Warm White, each with a photo carousel that flips through the print's photos cut by cut), "In the details", "Our story" (a small picture beside a short piece of the About story and a "Learn more" link), email sign-up, footer. The print bands come in the order of `PRINT_ORDER` (`src/lib/catalog/shop.ts`) and the price in each band follows the photo on show.
 - `/details` ("In the details", linked from the home cards and the footer): Olive Deep opening with the headline, then Olive (viscose from bamboo, with a quiet cotton / synthetics comparison), Linen (collars), Warm White (zip rompers) and the close. Its copy is in `src/lib/details-content.ts`.
 - The hero is `HolidayHero` (a lemon hanging from a bough, until the end of December). It is compact on purpose (about 520px tall at 1440, no viewport-height minimum); the owner found the first version too big and empty (2026-11-07). Swap it back to `NightHero` with one line in `src/app/page.tsx`.
-- **The header is pinned.** The announcement bar, the account-offer banner and the navbar stay at the top while the page scrolls (`src/components/sticky-top-bars.tsx`). The navbar is opaque Linen with its hairline and no shadow. On large screens its logo row is 64px (plus the links row), about 136px in all with the announcement bar; phones are 36px + 64px.
+- **The header is pinned, as one block.** A slim rotating banner and the navbar stay at the top while the page scrolls (`src/components/sticky-top-bars.tsx`), both in dark Olive Night with Warm White text, a faint on-olive hairline under the navbar and no shadow. The banner (`announcement-bar.tsx`, `announcement-rotator.tsx`, messages from `src/lib/announcements.ts`) shows one linked message at a time (Jost 13-14px, sentence case, underline on hover and focus), fades to the next every 5 seconds, pauses on hover, keyboard focus, the pause button or a hidden tab, and has previous, pause and next buttons (44px targets; phones drop previous). With reduced motion it never advances by itself. Its height is that of the tallest message, so nothing jumps. Messages: the Pine & Ornament offer (through 31 Dec 2026, Utah time), free standard shipping, and for signed-out visitors the 10% account offer. The Gift Guide link is Lemon on the dark navbar. Menus that open from the navbar (Help, the phone menu) stay on light panels. On large screens the navbar's logo row is 64px (plus the links row); the banner is 44px.
 - Image-heavy and text-light: no empty sections, repeated taglines or fake press logos.
 
 ## Do's and Don'ts

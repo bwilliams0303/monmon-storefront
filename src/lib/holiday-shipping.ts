@@ -27,7 +27,7 @@ export const CHRISTMAS_SHIPPING = {
 } as const;
 
 /** Today's date in Utah as YYYY-MM-DD (the ISO-like "sv-SE" format sorts as text). */
-function utahDate(now: Date): string {
+export function utahDate(now: Date): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: SHOP_TIME_ZONE }).format(now);
 }
 

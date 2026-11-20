@@ -101,14 +101,14 @@ test("on the home Olive band the sale price sits in a Warm White pill, so red an
 });
 
 test.describe("the Gift Guide link", () => {
-  test("is first in the header, in red, and opens the shop on the Pine & Ornament print", async ({ page }) => {
+  test("is first in the header, in lemon on the dark navbar, and opens the shop on the Pine & Ornament print", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/about");
     const nav = page.getByRole("navigation", { name: "Shop" });
     const link = nav.getByRole("link", { name: "Gift Guide - 15% Off" });
     await expect(nav.getByRole("link").first()).toHaveText("Gift Guide - 15% Off");
     await expect(link).toHaveAttribute("href", "/collections/all?print=pine-and-ornament");
-    expect(await link.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(165, 40, 43)");
+    expect(await link.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(238, 208, 132)");
     // The footer does not carry it.
     await expect(page.getByRole("contentinfo").getByText("Gift Guide")).toHaveCount(0);
 

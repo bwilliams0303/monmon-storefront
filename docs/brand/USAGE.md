@@ -20,14 +20,15 @@ uses the same dark-to-light bands (Olive Deep opening, no lemon; headline up to 
 
 Also:
 
-- Warm White is the page. Linen separates the chrome (header, footer) and the odd band; Cream and
-  Oat are for quiet panels. Olive fills only the announcement bar, the join band and buttons.
+- Warm White is the page. Linen separates the footer and the odd band; Cream and
+  Oat are for quiet panels. Olive fills only the join band and buttons. The sticky banner and navbar are Olive Night
+  (`olive-night`) with Warm White text.
 - Never write "luxury", "luxe" or "premium". Prices are plain: "From $68".
 - Lead with how it feels, not the season: no season label on the hero.
 - Say "baby to adult" (the v4 tagline), not "baby to grown-ups".
 - No city or home location in customer-facing copy.
 - No fabric claims beyond how it feels (soft, silky, breathable). No "cooling", "hypoallergenic".
-- The header wordmark is `<Logo />` (typeset MON MON with a short Sage seam). **Don't change it or
+- The header wordmark is `<Logo />` (typeset MON MON in Warm White on the dark navbar, with a short on-olive-line seam). **Don't change it or
   swap it for the image logo.** The full image logo is for the footer and big spaces only.
 
 ## Colour tokens
@@ -38,17 +39,17 @@ Use as `bg-*`, `text-*`, `border-*`.
 |---|---|---|
 | `warm-white` | #fbf8f1 | Page background, text on Olive |
 | `cream` | #f7f3ea | Soft sections, inputs |
-| `linen` | #f4eee0 | Header, footer, alternating bands |
+| `linen` | #f4eee0 | Footer, alternating bands, the light menu panels |
 | `oat` | #efeadf | Quiet panels, cards |
 | `photo` | #ece6da | Empty photo slots |
-| `olive` | #556037 | Headings, buttons, links, announcement bar, join band |
+| `olive` | #556037 | Headings, buttons, links, join band |
 | `olive-deep` | #3e4730 | Hover on Olive |
 | `moss` | #49513f | Body text |
 | `sage` | #79816b | Icons, form-field borders, dividers; text only at 24px and up |
 | `stone` | #6b6550 | Muted text: captions, prices, eyebrows, placeholders |
 | `lemon` | #eed084 | One small accent fill per layout, never text |
 | `lemon-soft` | #f4e5c0 | Badges ("Limited run", "New"), notices; Moss text |
-| `christmas-red` | #a5282b | **Only** the temporary "Gift Guide - 15% Off" nav link (header and phone menu) and the price charged on a sale (`<Price>`, the cart's free-bandana line), as text on a light surface (Warm White, Cream, Linen, Oat, Photo). Never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill. The token stays after the holidays; only the Gift Guide link is temporary (remove it, with `GIFT_GUIDE_LINK` in `src/lib/nav.ts`) |
+| `christmas-red` | #a5282b | **Only** the temporary "Gift Guide - 15% Off" nav link (Christmas Red in the light phone menu panel; Lemon text on the dark navbar) and the price charged on a sale (`<Price>`, the cart's free-bandana line), as text on a light surface (Warm White, Cream, Linen, Oat, Photo). Never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill. The token stays after the holidays; only the Gift Guide link is temporary (remove it, with `GIFT_GUIDE_LINK` in `src/lib/nav.ts`) |
 | `line` | #e6dfd0 | Hairlines (decoration only) |
 | `line-strong` | #d9d1bf | Tag and chip outlines (decoration only; never the only edge of a field) |
 | `on-olive`, `on-olive-muted`, `on-olive-line` | #fbf8f1, #e6dfd0, #b4bba3 | Text, muted text and field borders on Olive |
@@ -101,7 +102,7 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
   shows an empty panel (with the shot note outside production).
 - `<Breadcrumbs items={[{ href: "/", label: "Home" }, { label: "Women" }]} />`
 - Icons: `src/components/icons.tsx` (1.5px line icons, 24px grid).
-- Chrome, in the root layout: `AnnouncementBar`, `SiteHeader`, `JoinList` (the Olive band, on
+- Chrome, in the root layout: `AnnouncementBar` (the rotating banner, dark Olive Night), `SiteHeader` (dark Olive Night navbar), `JoinList` (the Olive band, on
   shopping pages only), `SiteFooter`. Pages render only their own content inside `<main>`.
 - Shop structure: `src/lib/catalog/shop.ts` lists the audience collections (Women, Men, Kids,
   Baby) and this season's print collections. `getShopTaxonomy()` and `getPrintSummaries()` in
@@ -166,8 +167,9 @@ The target is WCAG 2.1 level AA. Three automated checks guard it, so a change th
 | Stone on Lemon Soft | 4.7 | Badges (Moss is 6.6) |
 | Christmas Red on Linen / Warm White | 6.2 / 6.7 | Gift Guide nav link in the header and the phone menu; sale prices (also on Cream, Oat and Photo, all above 4.5) |
 | Stone on Warm White (the home Olive band's price pill) | 5.5 | "From" and the crossed-out original price inside the pill |
-| Warm White on Olive / Olive Deep | 6.4 / 9.2 | Primary button, announcement bar, active chip |
+| Warm White on Olive / Olive Deep | 6.4 / 9.2 | Primary button, active chip |
 | On-olive-muted on Olive | 5.1 | Join band small print |
+| Warm White / On-olive-muted / Lemon on Olive Night | 11.8 / 9.5 / 8.4 | Sticky banner and navbar text and icons; Lemon is the Gift Guide link and the cart badge fill |
 | Sage on Warm White / Cream / Linen / Oat | 3.8 / 3.7 / 3.5 / 3.4 | Icons, field borders, 24px+ text only (never small text) |
 | On-olive-line on Olive | 3.4 | Field border on the join band |
 

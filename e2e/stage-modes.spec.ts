@@ -39,6 +39,9 @@ test.describe("closed store (STORE_CLOSED=true or PAYMENTS_TEST_MODE=true)", () 
     await page.goto("/products/everyday-hoodie?color=Black&size=M");
     const banner = page.getByRole("region", { name: "Store notice" });
     await expect(banner).toContainText("opening soon");
+    // One message, no rotation controls, and the link as before.
+    await expect(banner.getByRole("link", { name: "Join the list to hear when we open" })).toHaveAttribute("href", "#join");
+    await expect(banner.getByRole("button")).toHaveCount(0);
 
     await addHoodieAndOpenCart(page);
     await expect(banner).toBeVisible();

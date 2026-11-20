@@ -71,7 +71,8 @@ test("mobile menu works with the keyboard alone", async ({ page }) => {
   await expect(menu).toBeHidden();
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(await page.evaluate(() => document.querySelectorAll("[inert]").length)).toBe(0);
+  // (The banner's messages that are not showing are inert on purpose; they carry data-active.)
+  expect(await page.evaluate(() => document.querySelectorAll("[inert]:not([data-active])").length)).toBe(0);
 });
 
 test("product page accordions and option pickers can be used with the keyboard", async ({ page }) => {
