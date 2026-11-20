@@ -1,7 +1,7 @@
-// How discount codes treat sale items (owner's rule): "No codes on sale items." A cart with both
-// kinds of item can still use a code, but the code only reaches the items that are NOT on sale.
-// Store-credit codes are the exception: that is money already owed to a customer from a return,
-// so it keeps working on the whole cart.
+// How discount codes treat sale items. Every code reaches every item, sale items included (owner,
+// 2026-11-20: the earlier "no codes on sale items" rule was "a bad anti-consumer rule"). That rule
+// is kept behind CODES_SKIP_SALE_ITEMS, switched off, because orders placed while it was on (a
+// one-off coupon that left sale lines out) still need the same sums for returns.
 //
 // Pure (no database, no server-only), so the cart page, checkout and tests share one set of sums.
 import { itemsTotalAfterDiscount, type DiscountAmount } from "@/lib/checkout/free-shipping";
@@ -15,9 +15,16 @@ export type DiscountLine = { totalCents: number; onSale: boolean };
 /** What a code is worth and which kind it is (a store-credit code reaches sale items too). */
 export type DiscountTerms = DiscountAmount & { kind: string };
 
-/** True when this kind of code leaves sale items out. */
+/**
+ * The old rule: codes (other than store credit) leave sale items out. Off since 2026-11-20 (owner).
+ * With it off, a code reaches every line, no cart is refused for being all sale, and checkout uses the
+ * plain Stripe promotion code (no one-off coupon), exactly as before 2026-11-07.
+ */
+export const CODES_SKIP_SALE_ITEMS = false;
+
+/** True when this kind of code leaves sale items out (never, while CODES_SKIP_SALE_ITEMS is off). */
 export function skipsSaleItems(kind: string): boolean {
-  return kind !== "store_credit";
+  return CODES_SKIP_SALE_ITEMS && kind !== "store_credit";
 }
 
 /** The lines a code reaches: every line for store credit, otherwise only the ones not on sale. */

@@ -44,8 +44,10 @@ test("terms explains the dog bandana and discount codes on sale items, with no p
   await expect(bandana).toContainText("one bandana per order");
   await expect(bandana).toContainText("no cash or store credit value");
   const codes = page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Discount codes and sale items" }) });
+  await expect(codes).toContainText("Discount codes work on sale items too");
   await expect(codes).toContainText("crossed-out original price");
-  await expect(codes).toContainText("Store credit is different");
+  await expect(codes).not.toContainText("don't apply");
+  await expect(codes).toContainText("Store credit works like a payment");
   for (const path of ["/policies/terms", "/policies/privacy"]) {
     await page.goto(path);
     await expect(page.getByText("Mon Mon LLC").first()).toBeVisible();
