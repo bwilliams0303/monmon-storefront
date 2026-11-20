@@ -101,8 +101,9 @@ export function AnnouncementRotator({ messages }: { messages: Announcement[] }) 
             <p
               key={m.id}
               // Reduced motion: the swap is instant.
-              className={`col-start-1 row-start-1 transition-opacity duration-500 motion-reduce:transition-none ${
-                active ? "opacity-100" : "opacity-0"
+              // The old message fades out first, then the new one fades in, so the two never overlap.
+              className={`col-start-1 row-start-1 transition-opacity motion-reduce:transition-none ${
+                active ? "opacity-100 duration-300 delay-[260ms]" : "opacity-0 duration-[250ms] delay-0"
               }`}
               aria-hidden={active ? undefined : true}
               inert={!active}
