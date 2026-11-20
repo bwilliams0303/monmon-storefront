@@ -58,7 +58,7 @@ function lineWarning(line: CartLineDetail): string | null {
 /**
  * The code in the cookie, checked again for whoever is looking at the cart right now, and against
  * the cart as it is now (an all-sale cart no longer qualifies). `terms` is set only for a code that
- * works; `offCents` is what it takes off (sale items left out, except for store credit).
+ * works; `offCents` is what it takes off (every item, sale items included; see discounts/sale.ts).
  */
 async function appliedDiscount(
   lines: readonly DiscountLine[],
