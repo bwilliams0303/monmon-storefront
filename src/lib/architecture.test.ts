@@ -474,9 +474,9 @@ describe("R10: each outside service has one adapter", () => {
   const ADAPTERS: { what: string; needle: string; mode: "import" | "text"; files: string[] }[] = [
     { what: "the Stripe client", needle: "new Stripe(", mode: "text", files: ["src/lib/stripe.ts", "src/jobs/expire-holds.ts"] },
     { what: "the SES SDK", needle: "@aws-sdk/client-sesv2", mode: "import", files: ["src/lib/email/index.ts"] },
-    // The Instagram Lambda's storage and the hero upload script are plain Node and cannot import
-    // storage.ts (server-only, `@/` aliases), so each holds its own S3 client.
-    { what: "the S3 SDK", needle: "@aws-sdk/client-s3", mode: "import", files: ["src/lib/images/storage.ts", "src/lib/social/storage.ts", "scripts/upload-hero-video.ts"] },
+    // The Instagram Lambda's storage, the hero upload script and the FW26 product import are plain
+    // Node and cannot import storage.ts (server-only, `@/` aliases), so each holds its own S3 client.
+    { what: "the S3 SDK", needle: "@aws-sdk/client-s3", mode: "import", files: ["src/lib/images/storage.ts", "src/lib/social/storage.ts", "scripts/upload-hero-video.ts", "scripts/import-fw26.ts"] },
     { what: "the Shippo API", needle: "api.goshippo.com", mode: "text", files: ["src/lib/shipping/shippo.ts"] },
     { what: "the Klaviyo API", needle: "a.klaviyo.com", mode: "text", files: ["src/lib/newsletter/klaviyo.ts"] },
   ];
