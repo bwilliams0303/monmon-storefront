@@ -16,7 +16,7 @@ test("heading and the Instagram link, which opens in a new tab and says so", asy
   await page.goto("/");
   const follow = section(page);
   await expect(follow.getByRole("heading", { level: 2, name: "Follow us!" })).toBeVisible();
-  const link = follow.getByRole("link", { name: /@wearmonmon on Instagram/ });
+  const link = follow.getByRole("link", { name: /^Instagram/ });
   await expect(link).toHaveAttribute("href", IG);
   await expect(link).toHaveAttribute("target", "_blank");
   await expect(link).toHaveAttribute("rel", /noopener/);
@@ -36,7 +36,7 @@ test("with one to three posts only the heading and the link show", async ({ page
   await insertTestSocialPosts(3);
   try {
     await page.goto("/");
-    await expect(section(page).getByRole("link", { name: /@wearmonmon on Instagram/ })).toBeVisible();
+    await expect(section(page).getByRole("link", { name: /^Instagram/ })).toBeVisible();
     await expect(section(page).locator("ul.follow-list")).toHaveCount(0);
     await expect(section(page).getByText("Instagram photo")).toHaveCount(0);
   } finally {

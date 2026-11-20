@@ -1,3 +1,4 @@
+import { InstagramIcon } from "@/components/icons";
 import { NewTabNote } from "@/components/new-tab-note";
 import { followUsMode, PLACEHOLDER_COUNT } from "@/lib/social/follow-us-rules";
 import { getVisibleSocialPosts } from "@/lib/social/queries";
@@ -8,7 +9,7 @@ const INSTAGRAM_URL = "https://www.instagram.com/wearmonmon/";
 const POSTS_SHOWN = 12;
 
 /**
- * "Follow us!" on Warm White, before the email sign-up: a link to the Instagram account and, from
+ * "Follow us!" on Linen, before the email sign-up: an Instagram button (a link to the account) and, from
  * four posts up, a slow row of the latest posts as upright photo prints (FollowUsStrip). With fewer
  * posts only the heading and the link show; outside production with no posts at all, eight labelled
  * placeholder tiles stand in so the layout can be reviewed (rules in follow-us-rules.ts).
@@ -38,13 +39,11 @@ export async function FollowUs() {
           >
             Follow us!
           </h2>
-          <a
-            href={INSTAGRAM_URL}
-            target="_blank"
-            rel="noopener"
-            className="mt-2 inline-flex min-h-11 items-center text-lead text-olive underline decoration-1 underline-offset-[6px] hover:decoration-2"
-          >
-            @wearmonmon on Instagram
+          {/* A button-styled link. On a phone with the Instagram app, iOS and Android hand this address
+              to the app (universal / app links) and it opens on our profile; otherwise it opens in a new tab. */}
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener" className="btn-primary mt-5 gap-2.5">
+            <InstagramIcon size={18} />
+            Instagram
             <NewTabNote />
           </a>
         </div>
