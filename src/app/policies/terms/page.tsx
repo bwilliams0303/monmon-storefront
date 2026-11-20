@@ -25,8 +25,8 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 //   Women, Men, Kids or Baby product priced above $0; one per order; the customer adds it from the
 //   cart; it falls back to its regular price if the cart drops below two sets; the cart shows a notice).
 //   Returns page: it adds nothing to store credit.
-// - Discount codes skip sale items (items with a crossed-out original price) and only reduce the
-//   full-price lines; store credit is the exception and reaches every item (src/lib/discounts/sale.ts).
+// - Discount codes work on sale items too (items with a crossed-out original price) and reduce every
+//   line; the old "no codes on sale items" rule is off (owner, 2026-11-20; src/lib/discounts/sale.ts).
 // - A customer can cancel within STORE_CONFIG.cancelWindowMinutes; the oversold case is refunded
 //   automatically and in full (src/lib/orders/create.ts, cancel.ts).
 
@@ -164,17 +164,12 @@ export default function TermsPage() {
       <PolicySection title="Discount codes and sale items">
         <PolicyList>
           <li>
-            Discount codes don&apos;t apply to items that are already on sale or discounted. These are the
-            items that show a crossed-out original price.
+            Discount codes work on sale items too. These are the items that show a crossed-out original
+            price. A code takes money off every item in your order, sale items included.
           </li>
           <li>
-            If your order has both sale items and full-price items, you can still use a code. It only takes
-            money off the full-price items.
-          </li>
-          <li>If every item in your order is on sale, a discount code can&apos;t be used on that order.</li>
-          <li>
-            Store credit is different. It works like a payment, not a discount, so it can be used on any
-            item, including sale items.
+            Store credit works like a payment, not a discount, so it can be used on any item, including
+            sale items.
           </li>
         </PolicyList>
       </PolicySection>

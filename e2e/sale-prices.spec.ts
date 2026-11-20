@@ -220,17 +220,20 @@ test.describe("discount codes and sale items", () => {
     await summary(page).getByRole("button", { name: "Apply" }).click();
   }
 
-  test("an all-sale cart refuses a promo code, with a clear specific message", async ({ page }) => {
+  test("an all-sale cart takes a promo code, with no sale warning", async ({ page }) => {
     const code = await seedCode("A", "promo", { percentOff: 10 });
     await addToCart(page, SALE_SET);
     await page.goto("/cart");
     await apply(page, code);
-    await expect(summary(page).getByRole("alert").filter({ hasText: "Discount codes don't apply to items already on sale." })).toBeVisible();
-    await expect(summary(page).getByRole("button", { name: /^Remove discount code/ })).toHaveCount(0);
-    await expect(summary(page).getByText("Discount", { exact: true })).toHaveCount(0);
+    await expect(summary(page).getByText(`${code}: 10% off`)).toBeVisible();
+    await expect(summary(page).getByText("Discount codes don't apply to items already on sale.")).toHaveCount(0);
+    await expect(summary(page).getByRole("button", { name: /^Remove discount code/ })).toBeVisible();
+    // 10% of the $91.80 sale set.
+    const discountRow = summary(page).locator("div", { has: page.getByText("Discount", { exact: true }) }).last();
+    await expect(discountRow).toContainText("-$9.18");
   });
 
-  test("a mixed cart takes the code off the full-price item only", async ({ page }) => {
+  test("a mixed cart takes the code off every item, sale items included", async ({ page }) => {
     const code = await seedCode("M", "promo", { percentOff: 15 });
     await addToCart(page, SALE_SET);
     await addToCart(page, TEE);
@@ -241,13 +244,13 @@ test.describe("discount codes and sale items", () => {
 
     await apply(page, code);
     await expect(summary(page).getByText(`${code}: 15% off`)).toBeVisible();
-    await expect(summary(page).getByText("It doesn't apply to the items already on sale.")).toBeVisible();
-    // 15% of the two $32.00 tees only: $9.60 (not 15% of $155.80, which would be $23.37).
+    await expect(summary(page).getByText("It doesn't apply to the items already on sale.")).toHaveCount(0);
+    // 15% of the whole $155.80 cart: $23.37.
     const discountRow = summary(page).locator("div", { has: page.getByText("Discount", { exact: true }) }).last();
-    await expect(discountRow).toContainText("-$9.60");
-    // $155.80 - $9.60 = $146.20: under the $150 line, so standard shipping is charged and the message says so.
+    await expect(discountRow).toContainText("-$23.37");
+    // $155.80 - $23.37 = $132.43: under the $150 line, so standard shipping is charged and the message says so.
     await expect(summary(page).getByText(/Standard shipping is \$8\.00/)).toBeVisible();
-    await expect(summary(page).getByText(/You're \$3\.80 away/)).toBeVisible();
+    await expect(summary(page).getByText(/You're \$17\.57 away/)).toBeVisible();
   });
 
   test("a store credit code still covers the whole cart, sale items included", async ({ page }) => {
@@ -260,7 +263,7 @@ test.describe("discount codes and sale items", () => {
     await expect(discountRow).toContainText("-$10.00");
   });
 
-  test("a code stops applying when the cart becomes all sale, and checkout says so instead of charging differently", async ({ page }) => {
+  test("a code stays applied when the cart becomes all sale", async ({ page }) => {
     const code = await seedCode("X", "promo", { percentOff: 10 });
     await addToCart(page, SALE_SET);
     await addToCart(page, TEE);
@@ -268,14 +271,10 @@ test.describe("discount codes and sale items", () => {
     await apply(page, code);
     await expect(summary(page).getByText(`${code}: 10% off`)).toBeVisible();
 
-    // Take the full-price tee out: only the sale item is left.
+    // Take the full-price tee out: only the sale item is left, and the code still covers it.
     await page.getByRole("button", { name: /^Remove Pocket Tee/ }).click();
-    const problem = summary(page).getByRole("alert").filter({ hasText: "Discount codes don't apply to items already on sale." });
-    await expect(problem).toBeVisible();
-    await expect(summary(page).getByText("Discount", { exact: true })).toHaveCount(0);
-
-    await summary(page).getByRole("button", { name: "Checkout" }).click();
-    await expect(page.getByText(/Discount codes don't apply to items already on sale\. We took it off your cart and nothing was charged/)).toBeVisible();
-    await expect(page).toHaveURL(/\/cart/);
+    await expect(summary(page).getByText("Discount codes don't apply to items already on sale.")).toHaveCount(0);
+    const discountRow = summary(page).locator("div", { has: page.getByText("Discount", { exact: true }) }).last();
+    await expect(discountRow).toContainText("-$9.18");
   });
 });
