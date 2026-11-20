@@ -56,7 +56,7 @@ type SeedProduct = {
   priceCents: number;
   /** The crossed-out "original price"; set means the product is on sale at priceCents. */
   compareAtCents?: number;
-  /** color name -> placeholder image basename in public/seed */
+  /** color name -> image basename in public/seed (one photo per color) */
   colors: Record<string, string>;
   collections: string[];
   /** "Color/Size" -> stock override; everything else gets DEFAULT_STOCK. */
@@ -140,7 +140,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "EH",
     priceCents: 6400,
-    colors: { "Heather Gray": "heather", Black: "black" },
+    colors: { "Heather Gray": "ornament", Black: "star" },
     collections: ["essentials", "men", "alpine-deer"],
   },
   {
@@ -150,7 +150,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "CS",
     priceCents: 5400,
-    colors: { Sage: "sage", Navy: "navy" },
+    colors: { Sage: "bed-plant", Navy: "baby-feet" },
     collections: ["new-arrivals", "women", "alpine-deer"],
   },
   {
@@ -160,7 +160,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "LL",
     priceCents: 3800,
-    colors: { White: "white", Sage: "sage" },
+    colors: { White: "set-blue", Sage: "flatlay" },
     sizes: KIDS_SIZES,
     collections: ["kids", "blossom"],
   },
@@ -195,7 +195,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "POW",
     priceCents: 9180,
     compareAtCents: 10800,
-    colors: { "Pine & Ornament": "sage" },
+    colors: { "Pine & Ornament": "hand" },
     collections: ["women", "pine-and-ornament"],
   },
   {
@@ -206,7 +206,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "POM",
     priceCents: 9180,
     compareAtCents: 10800,
-    colors: { "Pine & Ornament": "navy" },
+    colors: { "Pine & Ornament": "star" },
     collections: ["men", "pine-and-ornament"],
   },
   {
@@ -218,7 +218,7 @@ const seedProducts: SeedProduct[] = [
     priceCents: 5440,
     compareAtCents: 6400,
     sizes: KIDS_SIZES,
-    colors: { "Pine & Ornament": "white" },
+    colors: { "Pine & Ornament": "fire" },
     collections: ["kids", "pine-and-ornament"],
   },
   {
@@ -230,7 +230,7 @@ const seedProducts: SeedProduct[] = [
     priceCents: 4080,
     compareAtCents: 4800,
     sizes: BABY_SIZES,
-    colors: { "Pine & Ornament": "heather" },
+    colors: { "Pine & Ornament": "feet" },
     collections: ["baby", "pine-and-ornament"],
   },
   // Dog bandanas: one size, triangle tie. Same prints and fabric (viscose from bamboo) as the pajamas.
@@ -242,7 +242,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "ADDB",
     priceCents: 1800,
     sizes: ["One size"],
-    colors: { "Alpine Deer": "white" },
+    colors: { "Alpine Deer": "dog" },
     collections: ["dog", "alpine-deer"],
   },
   {
@@ -254,7 +254,7 @@ const seedProducts: SeedProduct[] = [
     priceCents: 1530,
     compareAtCents: 1800,
     sizes: ["One size"],
-    colors: { "Pine & Ornament": "black" },
+    colors: { "Pine & Ornament": "dog" },
     collections: ["dog", "pine-and-ornament"],
   },
   // Fill in the cuts so every print comes in all five, at full price.
@@ -265,7 +265,7 @@ const seedProducts: SeedProduct[] = [
     status: "active",
     skuPrefix: "BLM",
     priceCents: 10800,
-    colors: { Blossom: "navy" },
+    colors: { Blossom: "set-pink" },
     collections: ["men", "blossom"],
   },
   {
@@ -276,7 +276,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "BLB",
     priceCents: 4800,
     sizes: BABY_SIZES,
-    colors: { Blossom: "white" },
+    colors: { Blossom: "baby-pink" },
     collections: ["baby", "blossom"],
   },
   {
@@ -287,7 +287,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "BLDB",
     priceCents: 1800,
     sizes: ["One size"],
-    colors: { Blossom: "sage" },
+    colors: { Blossom: "dog" },
     collections: ["dog", "blossom"],
   },
   {
@@ -298,7 +298,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "ADK",
     priceCents: 6400,
     sizes: KIDS_SIZES,
-    colors: { "Alpine Deer": "sage" },
+    colors: { "Alpine Deer": "kid-book" },
     collections: ["kids", "alpine-deer"],
   },
   {
@@ -309,7 +309,7 @@ const seedProducts: SeedProduct[] = [
     skuPrefix: "ADB",
     priceCents: 4800,
     sizes: BABY_SIZES,
-    colors: { "Alpine Deer": "heather" },
+    colors: { "Alpine Deer": "baby" },
     collections: ["baby", "alpine-deer"],
   },
   {
