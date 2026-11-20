@@ -401,7 +401,8 @@ export function PhotoStack({
               style={{ zIndex: k - at, transform: pose(at) }}
             >
               <PrintFace
-                href={at === 0 ? item.href : undefined}
+                href={item.href}
+                onTop={at === 0}
                 ringClass={ringClass}
                 // A swipe that ends on the link must not open it.
                 onClick={(e) => {
@@ -463,23 +464,35 @@ export function PhotoStack({
 }
 
 /**
- * The inside of one print: a link when the print is on top and has somewhere to go (its name is
- * the photo's alt text plus the caption), otherwise just the photo and caption.
+ * The inside of one print: a link when it has somewhere to go (its name is the photo's alt text
+ * plus the caption), otherwise just the photo and caption. The link stays in place when the print
+ * leaves the top, only switched off (out of the tab order, and clicks fall through to the stack so
+ * they shuffle): swapping the link wrapper in and out made React rebuild the <img>, and on a real
+ * connection the rebuilt photo flashed an empty frame at the end of every move (owner, 2026-11-20).
  */
 function PrintFace({
   href,
+  onTop,
   ringClass,
   onClick,
   children,
 }: {
   href?: string;
+  onTop: boolean;
   ringClass: string;
   onClick: (e: MouseEvent<HTMLAnchorElement>) => void;
   children: ReactNode;
 }) {
   if (!href) return <>{children}</>;
   return (
-    <Link href={href} draggable={false} onClick={onClick} className={`block ${ringClass}`}>
+    <Link
+      href={href}
+      draggable={false}
+      onClick={onClick}
+      tabIndex={onTop ? undefined : -1}
+      prefetch={onTop ? undefined : false}
+      className={`block ${onTop ? "" : "pointer-events-none"} ${ringClass}`}
+    >
       {children}
     </Link>
   );
