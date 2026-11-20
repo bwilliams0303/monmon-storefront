@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BrandPhoto } from "@/components/brand-photo";
+import { BrandPhotoStack } from "@/components/brand-photo-stack";
 import type { BrandPhotoName } from "@/lib/brand-photos";
 import { DETAILS_COPY as copy } from "@/lib/details-content";
 import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
@@ -44,32 +44,41 @@ const LINEN: Tone = {
 };
 const WARM_WHITE: Tone = { ...LINEN, band: "bg-warm-white" };
 
-/** A full-width band: words on one side, a photo on the other (the same grid as the home print bands). */
+/** A full-width band: words on one side, a stack of the owner's photo prints on the other. */
 function Band({
   id,
   tone,
   photo,
+  photoLabel,
   imageFirst,
+  stagger,
   children,
   after,
 }: {
   id: string;
   tone: Tone;
   photo: BrandPhotoName;
+  photoLabel: string;
   imageFirst: boolean;
+  stagger: number;
   children: ReactNode;
   /** Full-width content under the photo row. */
   after?: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className={tone.band}>
-      <div className="container-page grid items-center gap-10 py-16 lg:grid-cols-2 lg:gap-20 lg:py-24">
+    // overflow-x-clip: a print sliding out of its stack may reach past the page edge on a phone.
+    <section id={id} aria-labelledby={`${id}-heading`} className={`${tone.band} overflow-x-clip`}>
+      <div className="container-page grid items-center gap-12 py-16 lg:grid-cols-2 lg:gap-20 lg:py-24">
         <div className={imageFirst ? "lg:order-2" : ""}>{children}</div>
-        <BrandPhoto
-          name={photo}
-          sizes="(min-width: 1280px) 600px, (min-width: 1024px) 45vw, 100vw"
-          className={`aspect-[4/5] lg:aspect-square ${imageFirst ? "lg:order-1" : ""}`}
-        />
+        <div className={imageFirst ? "lg:order-1" : ""}>
+          <BrandPhotoStack
+            slot={photo}
+            label={photoLabel}
+            stagger={stagger}
+            ringClass={tone.ring}
+            className="mx-auto w-full max-w-[26rem] lg:max-w-[28rem]"
+          />
+        </div>
       </div>
       {after}
     </section>
@@ -78,6 +87,7 @@ function Band({
 
 export default function DetailsPage() {
   const { hero, fabric, collar, romper, close } = copy;
+  const { compare } = fabric;
 
   return (
     <>
@@ -98,34 +108,58 @@ export default function DetailsPage() {
         id="fabric"
         tone={OLIVE}
         photo="detailFabric"
+        photoLabel="Fabric photos"
         imageFirst={false}
+        stagger={0}
         after={
           <div className="container-page pb-16 lg:pb-24">
             <div className="border-t border-olive-deep pt-12 lg:pt-16">
               <h3 className="font-display text-[clamp(1.75rem,1rem+2.4vw,3rem)] font-medium leading-[1.05] text-on-olive">
-                {fabric.compare.heading}
+                {compare.heading}
               </h3>
-              <p className="mt-3 text-lead text-on-olive-muted">{fabric.compare.intro}</p>
-              <ul className="mt-8 grid gap-4 md:grid-cols-3 md:gap-6">
-                {fabric.compare.columns.map((column, i) => (
-                  <li
-                    key={column.name}
-                    className={`p-6 sm:p-8 ${i === 0 ? "bg-olive-deep" : "border border-on-olive-line"}`}
-                  >
-                    <h4 className="font-display text-[1.75rem] font-medium leading-[1.1] text-on-olive">
-                      {column.name}
-                    </h4>
-                    <dl className="mt-6 space-y-5">
-                      {fabric.compare.rows.map((row, r) => (
-                        <div key={row}>
-                          <dt className="label-caps text-on-olive-muted">{row}</dt>
-                          <dd className="mt-1.5 text-body text-on-olive">{column.values[r]}</dd>
-                        </div>
+              <p className="mt-3 text-lead text-on-olive-muted">{compare.intro}</p>
+
+              <table className="mt-8 w-full border-collapse text-left">
+                <caption className="sr-only">{compare.heading}</caption>
+                <thead className="max-md:block">
+                  <tr className="max-md:grid max-md:grid-cols-3">
+                    <td className="max-md:hidden" />
+                    {compare.columns.map((column, i) => (
+                      <th
+                        key={column.name}
+                        scope="col"
+                        className={`border-t-2 px-3 pb-3 pt-5 align-bottom font-display text-[1.25rem] font-medium leading-[1.15] text-on-olive sm:px-5 sm:text-[1.75rem] ${
+                          i === 0 ? "border-lemon bg-olive-deep" : "border-olive-deep"
+                        }`}
+                      >
+                        {column.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="max-md:block">
+                  {compare.rows.map((row, r) => (
+                    <tr key={row} className="max-md:grid max-md:grid-cols-3">
+                      <th
+                        scope="row"
+                        className="w-[18%] border-t border-olive-deep py-5 pr-4 align-top text-small font-medium text-on-olive-muted max-md:col-span-full max-md:pb-2"
+                      >
+                        {row}
+                      </th>
+                      {compare.columns.map((column, i) => (
+                        <td
+                          key={column.name}
+                          className={`border-t border-olive-deep px-3 py-5 align-top text-body text-on-olive max-md:border-t-0 max-md:pt-0 sm:px-5 ${
+                            i === 0 ? "bg-olive-deep" : ""
+                          }`}
+                        >
+                          {column.values[r]}
+                        </td>
                       ))}
-                    </dl>
-                  </li>
-                ))}
-              </ul>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         }
@@ -152,14 +186,14 @@ export default function DetailsPage() {
         </Link>
       </Band>
 
-      <Band id="collar" tone={LINEN} photo="detailCollar" imageFirst>
+      <Band id="collar" tone={LINEN} photo="detailCollar" photoLabel="Collar photos" imageFirst stagger={1500}>
         <h2 id="collar-heading" className={`${HEADING} ${LINEN.heading}`}>
           {collar.heading}
         </h2>
         <ul className="mt-8 max-w-[30em]">
           {collar.items.map((item) => (
             <li key={item.label} className="border-t border-line-strong py-5 last:border-b">
-              <p className="label-caps">{item.label}</p>
+              <p className="text-small font-medium text-stone">{item.label}</p>
               <p className="mt-2 font-display text-[1.625rem] font-medium leading-[1.2] text-olive sm:text-[1.875rem]">
                 {item.text}
               </p>
@@ -168,7 +202,14 @@ export default function DetailsPage() {
         </ul>
       </Band>
 
-      <Band id="romper" tone={WARM_WHITE} photo="detailRomper" imageFirst={false}>
+      <Band
+        id="romper"
+        tone={WARM_WHITE}
+        photo="detailRomper"
+        photoLabel="Romper photos"
+        imageFirst={false}
+        stagger={3000}
+      >
         <h2 id="romper-heading" className={`${HEADING} ${WARM_WHITE.heading}`}>
           {romper.heading}
         </h2>
@@ -182,16 +223,16 @@ export default function DetailsPage() {
         <p className={`mt-2 max-w-[30em] text-body ${WARM_WHITE.muted}`}>{romper.kids}</p>
       </Band>
 
-      {/* Morning: the last line and one button. */}
-      <section aria-labelledby="details-close-heading" className="border-t border-line bg-warm-white py-16 sm:py-28">
-        <div className="container-page flex flex-col items-start gap-8 sm:items-center sm:text-center">
+      {/* The last line and one button, back on Olive Deep like the opening. */}
+      <section aria-labelledby="details-close-heading" className="bg-olive-deep text-on-olive">
+        <div className="container-page flex flex-col items-start gap-8 py-16 sm:items-center sm:py-28 sm:text-center">
           <h2
             id="details-close-heading"
-            className="heading-serif text-[clamp(2.5rem,1rem+5.6vw,5.5rem)] leading-[1.02] sm:max-w-[14em]"
+            className="font-display text-[clamp(2.5rem,1rem+5.6vw,5.5rem)] font-medium leading-[1.02] tracking-[-0.01em] sm:max-w-[14em]"
           >
             {close.heading}
           </h2>
-          <Link href="/collections/all" className="btn-primary btn-xl">
+          <Link href="/collections/all" className="btn-lemon">
             {close.button}
           </Link>
         </div>
