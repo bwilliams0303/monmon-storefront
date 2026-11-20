@@ -14,12 +14,15 @@ export function PageTitleBand({
   intro,
   breadcrumbs,
   aside,
+  headingId,
   children,
 }: {
   title: string;
   intro?: string | null;
   breadcrumbs?: { href?: string; label: string }[];
   aside?: React.ReactNode;
+  /** Gives the h1 an id and lets script focus it (the cart moves focus here after a change). */
+  headingId?: string;
   children?: React.ReactNode;
 }) {
   return (
@@ -28,7 +31,11 @@ export function PageTitleBand({
         {breadcrumbs ? <Breadcrumbs items={breadcrumbs} tone="dark" /> : null}
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pt-8 sm:pt-10">
           <div className="min-w-0 flex-1 basis-80">
-            <h1 className="break-words font-display text-[clamp(2.75rem,1.7rem+4.6vw,5.25rem)] font-medium leading-[1] tracking-[-0.01em] text-on-olive">
+            <h1
+              id={headingId}
+              tabIndex={headingId ? -1 : undefined}
+              className={`break-words font-display text-[clamp(2.75rem,1.7rem+4.6vw,5.25rem)] font-medium leading-[1] tracking-[-0.01em] text-on-olive${headingId ? " focus:outline-none" : ""}`}
+            >
               {title}
             </h1>
             {intro ? <p className="mt-4 max-w-xl text-lead text-on-olive-muted">{intro}</p> : null}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageTitleBand } from "@/components/page-title-band";
 import { devAuthEnabled } from "@/lib/auth/dev";
 import { startSignInUrl } from "./links";
 
@@ -20,9 +21,10 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
   if (first(search.provider) === "google") redirect(startSignInUrl(returnTo, "google"));
 
   return (
-    <div className="container-page py-16 sm:py-24">
-      <div className="mx-auto max-w-[440px]">
-        <h1 className="heading-serif page-title-sm">Sign in</h1>
+    <>
+      <PageTitleBand title="Sign in" intro="Welcome back. Sign in to see your orders and store credit." />
+      <div className="container-page pb-20 pt-4 sm:pb-28">
+      <div className="max-w-[440px]">
 
         {devAuthEnabled() ? (
           <p role="note" className="mt-6 border-l-2 border-sage bg-oat p-4 text-small text-moss">
@@ -65,6 +67,7 @@ export default async function SignInPage(props: PageProps<"/auth/login">) {
           </Link>
         </p>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

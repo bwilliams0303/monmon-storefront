@@ -329,6 +329,38 @@ body {
       border-color: var(--color-linen);
     }
   }
+  /* Lemon pill: the one button for Olive Deep surfaces (title bands, the 404 panel). Never on light. */
+  .btn-lemon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 28px;
+    border-radius: 9999px;
+    background: var(--color-lemon);
+    color: var(--color-olive-night);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
+  }
+  .btn-lemon:focus-visible {
+    outline-color: var(--color-lemon);
+  }
+  @media (hover: hover) {
+    .btn-lemon:hover {
+      background: var(--color-lemon-soft);
+    }
+  }
+  .btn-lemon:active {
+    transform: scale(0.98);
+  }
+
   /* Large button for the home hero: 64px tall, full width on phones, at least 280px from sm up, 19px
      text. A modifier, so the other buttons keep their size: <a className="btn-light btn-xl">. */
   .btn-xl {
