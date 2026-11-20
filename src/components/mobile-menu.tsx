@@ -101,7 +101,7 @@ export function MobileMenu({
         aria-expanded={open}
         aria-controls="mobile-menu"
         onClick={() => setOpen(!open)}
-        className="-ml-2.5 flex h-11 w-11 items-center justify-center text-moss"
+        className="focus-night -ml-2.5 flex h-11 w-11 items-center justify-center text-warm-white hover:text-on-olive-muted"
       >
         {open ? <CloseIcon /> : <MenuIcon />}
         <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>

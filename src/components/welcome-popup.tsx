@@ -11,7 +11,7 @@ const HIDDEN_ON = ["/admin", "/auth", "/checkout", "/account", "/cart", "/contac
 const SHOW_AFTER_MS = 4000;
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** Where both the popup and the banner send people. A plain link: /auth/login must not be prefetched. */
+/** Where the popup sends people (the rotating banner links there too). A plain link: /auth/login must not be prefetched. */
 const SIGN_UP_HREF = "/auth/login";
 
 function isHidden(pathname: string) {
@@ -37,28 +37,27 @@ function snooze() {
 }
 
 /**
- * The account offer, for signed-out visitors only (see welcome-offer.tsx), rendered at the top of
- * the page just under the announcement bar.
+ * The account offer popup, for signed-out visitors only (see welcome-offer.tsx).
  *
  * - About 4 seconds after load it opens as a modal in the centre of the screen over a dimmed page
  *   (a native <dialog> with showModal(), so focus moves into it, the page behind is inert, and
  *   Escape closes it).
- * - Closing it (the X, "Maybe later", Escape or a click on the dimmed page) snoozes the popup for
- *   14 days and leaves a slim banner at the top of every page instead, linking to sign-up.
+ * - Closing it (the X, "Maybe later", Escape or a click on the dimmed page) snoozes it for 14 days.
+ *   The same offer is always one of the rotating messages in the top banner (announcement-bar.tsx).
  * - The animations respect prefers-reduced-motion (globals.css).
  */
 export function WelcomePopup({ percentOff }: { percentOff: number }) {
   const pathname = usePathname();
-  const [state, setState] = useState<"waiting" | "popup" | "banner">("waiting");
+  const [state, setState] = useState<"waiting" | "popup" | "closed">("waiting");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const hidden = isHidden(pathname);
   const offer = `Create an account to get ${percentOff}% off your next order.`;
 
   // Storage is only readable in the browser, so the server and the first render show nothing; a
-  // snoozed visitor gets the banner right after, everyone else the popup after the delay.
+  // snoozed visitor never gets the popup, everyone else gets it after the delay.
   useEffect(() => {
-    const isSnoozed = snoozed();
-    const timer = window.setTimeout(() => setState(isSnoozed ? "banner" : "popup"), isSnoozed ? 0 : SHOW_AFTER_MS);
+    if (snoozed()) return;
+    const timer = window.setTimeout(() => setState("popup"), SHOW_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -67,7 +66,7 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
     // Close the dialog before React removes it: a native close puts keyboard focus back where it was
     // when the popup opened; removing an open dialog would drop focus to the top of the page.
     dialogRef.current?.close();
-    setState("banner");
+    setState("closed");
   }, []);
 
   const popupOpen = state === "popup" && !hidden;
@@ -79,22 +78,7 @@ export function WelcomePopup({ percentOff }: { percentOff: number }) {
     if (!popupOpen && dialog.open) dialog.close();
   }, [popupOpen]);
 
-  if (hidden || state === "waiting") return null;
-
-  if (state === "banner") {
-    // A labelled region, like the announcement bar above it, so every bit of the page sits in a landmark.
-    return (
-      <div role="region" aria-label="Account offer">
-        <a
-          href={SIGN_UP_HREF}
-          data-testid="welcome-banner"
-          className="block bg-lemon-soft px-4 py-2.5 text-center text-[13px] font-medium leading-5 text-moss underline-offset-[3px] hover:underline"
-        >
-          {offer}
-        </a>
-      </div>
-    );
-  }
+  if (hidden || state !== "popup") return null;
 
   return (
     <dialog

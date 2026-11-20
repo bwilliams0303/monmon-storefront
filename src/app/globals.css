@@ -81,10 +81,10 @@
 }
 
 /* Jumps to an anchor (#join, the skip link, focus moves) stop below the pinned top bars
-   (announcement, offer banner and header; src/components/sticky-top-bars.tsx publishes their height). */
+   (the rotating banner and the header; src/components/sticky-top-bars.tsx publishes their height). */
 html {
   /* --top-bars-height is set after hydration, but the browser jumps to a #hash from a fresh page
-     load before that, so until then use the usual height (announcement + header, no offer banner). */
+     load before that, so until then use the usual height (banner 44px + header: 64px on phones, 84px on tablets, 64px + the links row on desktop). */
   --top-bars-fallback: 101px;
   scroll-padding-top: var(--top-bars-height, var(--top-bars-fallback));
 }
@@ -112,6 +112,11 @@ body {
   :focus-visible {
     outline: 2px solid var(--color-olive);
     outline-offset: 3px;
+  }
+
+  /* Controls on the dark olive banner and navbar: the Olive focus ring would vanish there, so use Lemon. */
+  .focus-night:focus-visible {
+    outline-color: var(--color-lemon);
   }
 
   /* From the mobile-native checklist: no grey flash on tap (the buttons have their own :active

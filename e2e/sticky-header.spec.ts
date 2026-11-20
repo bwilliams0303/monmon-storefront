@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { deleteTestOrder, insertTestOrder } from "./db";
 import { devAuthIsAdmin } from "./env";
 
-// The announcement bar, the account-offer banner and the navbar are pinned together
+// The rotating banner and the navbar are pinned together as one block
 // (src/components/sticky-top-bars.tsx): they follow the visitor down the page, panels open under
 // them, dialogs cover them, and anchors, focus and other sticky panels stop below them.
 
@@ -18,9 +18,12 @@ async function scrollFarDown(page: Page) {
 /** The bottom edge of the pinned stack (the header is its last child). */
 const barsBottom = (page: Page) => page.evaluate(() => document.querySelector("header")!.getBoundingClientRect().bottom);
 
-/** Height of the signed-out visitors' account-offer banner in the stack, or 0 when it isn't shown. */
-const offerBannerHeight = (page: Page) =>
-  page.evaluate(() => document.querySelector('[role="region"][aria-label="Account offer"]')?.getBoundingClientRect().height ?? 0);
+/** The pinned rotating banner: its box, whichever message is showing. */
+const bannerBox = (page: Page) =>
+  page.evaluate(() => {
+    const r = document.querySelector('[role="region"][aria-label="Store notice"]')!.getBoundingClientRect();
+    return { top: r.top, height: r.height };
+  });
 
 async function expectNoHorizontalScroll(page: Page) {
   const { scroll, client } = await page.evaluate(() => ({
@@ -43,19 +46,39 @@ for (const [name, viewport] of [
     await expect(header.getByRole("link", { name: /^Cart/ })).toBeInViewport({ ratio: 1 });
     if (name === "desktop") {
       await expect(header.getByRole("navigation", { name: "Shop" }).getByRole("link", { name: "Shop all" })).toBeInViewport({ ratio: 1 });
-      // About 136px of announcement + navbar on a laptop, never more than 150 (plus the offer banner
-      // that signed-out visitors see).
-      expect((await barsBottom(page)) - (await offerBannerHeight(page))).toBeLessThanOrEqual(150);
+      // The 44px banner plus the navbar (two rows) stay slim on a laptop: never more than 150.
+      expect(await barsBottom(page)).toBeLessThanOrEqual(150);
     } else {
       await expect(header.getByRole("button", { name: "Open menu" })).toBeInViewport({ ratio: 1 });
-      expect((await barsBottom(page)) - (await offerBannerHeight(page))).toBeLessThanOrEqual(110);
+      expect(await barsBottom(page)).toBeLessThanOrEqual(110);
     }
-    // The header is opaque and the announcement bar is above it, both pinned to the top.
-    expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(/);
+    // The header is opaque dark olive (olive-night) and the banner is above it, both pinned to the top.
+    expect(await header.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(47, 54, 36)");
     await expect(page.getByRole("region", { name: "Store notice" })).toBeInViewport({ ratio: 1 });
+    expect((await bannerBox(page)).top).toBe(0);
     await expectNoHorizontalScroll(page);
   });
 }
+
+test("the banner keeps its height whichever message shows, so the pinned block never jumps", async ({ page }) => {
+  for (const viewport of [DESKTOP, PHONE]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const bar = page.getByRole("region", { name: "Store notice" });
+    const next = bar.getByRole("button", { name: "Next announcement" });
+    await expect(next).toBeVisible();
+    const bannerHeights = new Set([(await bannerBox(page)).height]);
+    const blockBottoms = new Set([await barsBottom(page)]);
+    for (let i = 0; i < 3; i++) {
+      await next.click();
+      bannerHeights.add((await bannerBox(page)).height);
+      blockBottoms.add(await barsBottom(page));
+    }
+    // One banner height and one block bottom for every message.
+    expect(bannerHeights.size).toBe(1);
+    expect(blockBottoms.size).toBe(1);
+  }
+});
 
 test("the published bar height matches the pinned stack, so scroll-padding-top clears it", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
