@@ -52,7 +52,7 @@ export default async function CollectionPage(props: PageProps<"/collections/[slu
       products={products}
       taxonomy={taxonomy}
       params={params}
-      note={showOffer ? <FreeBandanaNote /> : undefined}
+      note={showOffer ? <FreeBandanaNote tone="dark" /> : undefined}
     >
       {audience ? (
         <>

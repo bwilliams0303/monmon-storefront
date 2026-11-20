@@ -127,8 +127,8 @@ export function ProductPurchase({
 
       {/* Not sticky: with the family set under the button the column is taller than the screen, and a pinned column would hide its accordions behind an inner scroll. */}
       <div>
-        {eyebrow ? <p className="label-caps">{eyebrow}</p> : null}
-        <h1 className="heading-serif mt-2 text-[40px] sm:text-[44px]">{name}</h1>
+        {eyebrow ? <p className="text-small text-stone">{eyebrow}</p> : null}
+        <h1 className="heading-serif mt-2 text-[44px] leading-[1.02] sm:text-[60px]">{name}</h1>
         <p className="mt-3 text-lead text-stone">
           {variant ? (
             <Price point={variant} />

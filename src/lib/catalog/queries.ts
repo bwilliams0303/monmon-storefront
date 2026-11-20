@@ -260,7 +260,7 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
   // Taxonomy only holds active products. Sold-out state is not part of a print summary, so
   // availability is not read.
   const allProductIds = [...new Set(printGroups.flatMap((g) => g.productIds))];
-  const [variantRows, photoRows] = await Promise.all([
+  const [variantRows, photoRows, slugRows] = await Promise.all([
     db
       .select({
         productId: variants.productId,
@@ -274,7 +274,10 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
       .from(images)
       .where(inArray(images.productId, allProductIds))
       .orderBy(asc(images.position), asc(images.productId), asc(images.id)),
+    db.select({ id: products.id, slug: products.slug }).from(products).where(inArray(products.id, allProductIds)),
   ]);
+  // Each photo links to the product page of the product it shows.
+  const productHref = new Map(slugRows.map((r) => [r.id, `/products/${r.slug}`]));
   const lowestByProduct = new Map<number, ReturnType<typeof lowestPoint>>();
   for (const id of allProductIds) {
     lowestByProduct.set(id, lowestPoint(variantRows.filter((v) => v.productId === id)));
@@ -285,7 +288,12 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
   const cards = (ids: number[]) =>
     ids.map((id) => {
       const photo = firstPhoto.get(id);
-      return { id, image: photo ? toImage(photo) : null, lowest: lowestByProduct.get(id) ?? null };
+      return {
+        id,
+        image: photo ? toImage(photo) : null,
+        lowest: lowestByProduct.get(id) ?? null,
+        href: productHref.get(id) ?? "",
+      };
     });
 
   const summaries: PrintSummary[] = [];
@@ -313,11 +321,14 @@ export async function getPrintSummaries(db: Queryable = getDb()): Promise<PrintS
         if (urls.size >= PRINT_SLIDES_PER_AUDIENCE) break;
         if (!taxonomy.productAudiences.get(row.productId)?.includes(audience.slug) || urls.has(row.url800)) continue;
         urls.add(row.url800);
-        slides.push({ audience, image: toImage(row), from: cutFrom });
+        slides.push({ audience, image: toImage(row), from: cutFrom, href: productHref.get(row.productId) ?? "" });
       }
     }
-    const image = printCards.find((c) => c.image)?.image ?? null;
-    if (slides.length === 0 && image) slides.push({ audience: null, image, from });
+    const firstWithPhoto = printCards.find((c) => c.image);
+    const image = firstWithPhoto?.image ?? null;
+    if (slides.length === 0 && firstWithPhoto?.image) {
+      slides.push({ audience: null, image: firstWithPhoto.image, from, href: firstWithPhoto.href });
+    }
 
     summaries.push({
       slug,

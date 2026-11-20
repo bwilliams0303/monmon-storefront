@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageTitleBand } from "@/components/page-title-band";
 import { ResetForm } from "./reset-form";
 
 export const metadata: Metadata = {
@@ -8,15 +9,16 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="container-page py-16 sm:py-24">
-      <div className="mx-auto max-w-[440px]">
-        <h1 className="heading-serif page-title-sm">Reset your password</h1>
-        <p className="mt-4 text-body text-stone">
-          Enter your email, the 8-digit code we sent you, and a new password. The code works once and expires
-          after 15 minutes.
-        </p>
-        <ResetForm />
+    <>
+      <PageTitleBand
+        title="Reset your password"
+        intro="Enter your email, the 8-digit code we sent you, and a new password. The code works once and expires after 15 minutes."
+      />
+      <div className="container-page pb-20 pt-10 sm:pb-28">
+        <div className="max-w-[440px]">
+          <ResetForm />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

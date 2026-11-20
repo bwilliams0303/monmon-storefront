@@ -36,7 +36,7 @@ export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
   if (applied) {
     return (
       <div>
-        <p className="label-caps">Discount code</p>
+        <p className="text-small text-stone">Discount code</p>
         <div className="mt-2 flex items-center justify-between gap-3">
           <p className="text-moss">
             <span className="font-medium">{applied.code}</span>
@@ -76,7 +76,7 @@ export function CartDiscount({ applied }: { applied: AppliedDiscount | null }) {
   const errorId = "discount-error";
   return (
     <form action={action} noValidate>
-      <label htmlFor="discount-code" className="label-caps">
+      <label htmlFor="discount-code" className="text-small text-stone">
         Discount code
       </label>
       <div className="mt-2 flex gap-2">

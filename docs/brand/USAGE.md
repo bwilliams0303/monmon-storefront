@@ -20,14 +20,15 @@ uses the same dark-to-light bands (Olive Deep opening, no lemon; headline up to 
 
 Also:
 
-- Warm White is the page. Linen separates the chrome (header, footer) and the odd band; Cream and
-  Oat are for quiet panels. Olive fills only the announcement bar, the join band and buttons.
+- Warm White is the page. Linen separates the footer and the odd band; Cream and
+  Oat are for quiet panels. Olive fills only the join band and buttons. The sticky banner and navbar are Olive Night
+  (`olive-night`) with Warm White text.
 - Never write "luxury", "luxe" or "premium". Prices are plain: "From $68".
 - Lead with how it feels, not the season: no season label on the hero.
 - Say "baby to adult" (the v4 tagline), not "baby to grown-ups".
 - No city or home location in customer-facing copy.
 - No fabric claims beyond how it feels (soft, silky, breathable). No "cooling", "hypoallergenic".
-- The header wordmark is `<Logo />` (typeset MON MON with a short Sage seam). **Don't change it or
+- The header wordmark is `<Logo />` (typeset MON MON in Warm White on the dark navbar, with a short on-olive-line seam). **Don't change it or
   swap it for the image logo.** The full image logo is for the footer and big spaces only.
 
 ## Colour tokens
@@ -38,17 +39,17 @@ Use as `bg-*`, `text-*`, `border-*`.
 |---|---|---|
 | `warm-white` | #fbf8f1 | Page background, text on Olive |
 | `cream` | #f7f3ea | Soft sections, inputs |
-| `linen` | #f4eee0 | Header, footer, alternating bands |
+| `linen` | #f4eee0 | Footer, alternating bands, the light menu panels |
 | `oat` | #efeadf | Quiet panels, cards |
 | `photo` | #ece6da | Empty photo slots |
-| `olive` | #556037 | Headings, buttons, links, announcement bar, join band |
+| `olive` | #556037 | Headings, buttons, links, join band |
 | `olive-deep` | #3e4730 | Hover on Olive |
 | `moss` | #49513f | Body text |
 | `sage` | #79816b | Icons, form-field borders, dividers; text only at 24px and up |
 | `stone` | #6b6550 | Muted text: captions, prices, eyebrows, placeholders |
 | `lemon` | #eed084 | One small accent fill per layout, never text |
 | `lemon-soft` | #f4e5c0 | Badges ("Limited run", "New"), notices; Moss text |
-| `christmas-red` | #a5282b | **Only** the temporary "Gift Guide - 15% Off" nav link (header and phone menu) and the price charged on a sale (`<Price>`, the cart's free-bandana line), as text on a light surface (Warm White, Cream, Linen, Oat, Photo). Never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill. The token stays after the holidays; only the Gift Guide link is temporary (remove it, with `GIFT_GUIDE_LINK` in `src/lib/nav.ts`) |
+| `christmas-red` | #a5282b | **Only** the temporary "Gift Guide - 15% Off" nav link (Christmas Red in the light phone menu panel; Lemon text on the dark navbar) and the price charged on a sale (`<Price>`, the cart's free-bandana line), as text on a light surface (Warm White, Cream, Linen, Oat, Photo). Never an accent, fill or button colour. On the Olive home band the sale price sits in a Warm White pill. The token stays after the holidays; only the Gift Guide link is temporary (remove it, with `GIFT_GUIDE_LINK` in `src/lib/nav.ts`) |
 | `line` | #e6dfd0 | Hairlines (decoration only) |
 | `line-strong` | #d9d1bf | Tag and chip outlines (decoration only; never the only edge of a field) |
 | `on-olive`, `on-olive-muted`, `on-olive-line` | #fbf8f1, #e6dfd0, #b4bba3 | Text, muted text and field borders on Olive |
@@ -83,7 +84,8 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 | `.btn-primary` | Olive fill, Warm White text, 4px corners, 48px tall |
 | `.btn-secondary` | Olive outline and text |
 | `.btn-light` | Warm White fill on the Olive band. Add `.btn-xl` for the hero button (64px tall, 280px wide from `sm`, full width on phones, 19px text) |
-| `.carousel-btn` | 44px round button (Warm White, Olive icon) on a home carousel photo: previous, pause or play, next |
+| `.carousel-btn` | 44px round button (Warm White, Olive icon) under a home photo stack or the "Follow us!" row: previous, pause or play, next |
+| `.photo-print` | A photo on a cream mat (`print-mat`, `print-edge`) with a caption under it and the soft `--shadow-print` (the one approved shadow). Used by the home stacks, the "Follow us!" row and the details photo; reuse it on other pages |
 | `.tag` | Pill outline (sizes, "Women", "Also in" items) |
 | `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current`. With `.chip-on-olive` (home Olive band) the selected chip is a Warm White fill with Olive text |
 | `.badge` | Lemon Soft pill in small capitals, on a photo's top-left corner |
@@ -99,9 +101,14 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 - `<BrandPhoto name="homeHero" sizes="100vw" className="aspect-…" />`: a fixed lifestyle photo
   spot. The slots and their shot notes are in `src/lib/brand-photos.ts`. Until a photo is added it
   shows an empty panel (with the shot note outside production).
-- `<Breadcrumbs items={[{ href: "/", label: "Home" }, { label: "Women" }]} />`
+- `<PageTitleBand title="Women" intro="One line." breadcrumbs={[...]} aside={<p>12 items</p>}>children</PageTitleBand>`
+  (`src/components/page-title-band.tsx`): the Hedgerow page frame. A full-width Olive Deep band under the sticky header holding the page's
+  one `h1` (Cormorant 500, Warm White, 44px on phones up to 84px), an optional intro (On-Olive Muted), optional breadcrumbs, an optional right-hand slot and optional
+  `children` under the intro. Everything under the band sits on light surfaces. Anything you put in the band must be readable on Olive Deep: the shared notes
+  (`HolidayShippingNote`, `FreeBandanaNote`) and `Breadcrumbs` take `tone="dark"`. Used by the shop listings (`CatalogListing`) and search; content pages should reuse it.
+- `<Breadcrumbs items={[{ href: "/", label: "Home" }, { label: "Women" }]} />` (`tone="dark"` on an Olive band)
 - Icons: `src/components/icons.tsx` (1.5px line icons, 24px grid).
-- Chrome, in the root layout: `AnnouncementBar`, `SiteHeader`, `JoinList` (the Olive band, on
+- Chrome, in the root layout: `AnnouncementBar` (the rotating banner, dark Olive Night), `SiteHeader` (dark Olive Night navbar), `JoinList` (the Olive band, on
   shopping pages only), `SiteFooter`. Pages render only their own content inside `<main>`.
 - Shop structure: `src/lib/catalog/shop.ts` lists the audience collections (Women, Men, Kids,
   Baby) and this season's print collections. `getShopTaxonomy()` and `getPrintSummaries()` in
@@ -112,12 +119,7 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 Order: hero, one print band per print, "In the details", "Our story", then the shop chrome
 (`src/app/page.tsx`).
 
-- **Hero.** `HolidayHero` (`src/components/home/holiday-hero.tsx`) is on the page until the end of
-  December. It is compact (about 520px at 1440 wide, 480px at 1024, about 580px on a phone; no viewport-height minimum), and the bough, string and lemon are one box that scales together and is cropped by the panel: the lemon hangs from a string under a small evergreen bough, with a few small stars, all
-  flat shapes in Sage, Warm White and Lemon and all `aria-hidden`. No snow, no gradients, no face on
-  the lemon. **To go back to the everyday hero, change one line in `src/app/page.tsx`: import and render
-  `NightHero` instead, then delete `holiday-hero.tsx`.** Both heroes say only the headline and one
-  "Shop Now" button (`.btn-light.btn-xl`, to `/collections/all`); there is no subheading.
+- **Hero.** `VideoHero` (`src/components/home/video-hero.tsx`): a slow family video with a small olive-night text panel (80% opacity) in the bottom-left corner. The server renders the poster (`public/photos/hero-poster.jpg`) as the first paint; `HeroVideoPlayer` adds the `<video>` after load (never with reduced motion; phones get `hero-720.mp4`, wider screens WebM then MP4 1080) and has a 44px pause button. The files live in the images bucket under `site/hero/v1/` (`src/lib/hero-video/urls.ts`); upload locally with `npm run media:upload-hero -- <folder>`. The headline is Christmas through 31 Dec, then "The whole family, in one print." (`src/lib/hero-video/headline.ts`).
 - **Print bands** (`print-bands.tsx`, `print-carousel.tsx`). The prints come in the order of `PRINT_ORDER` in `src/lib/catalog/shop.ts` (Pine & Ornament, Alpine Deer, Blossom; any other print follows by id), which also orders the shop's filter chips. Each print gets a band, lighter than the
   one before. **The price follows the photo:** each cut has its own lowest price (`PrintSlide.from`, products in both the print and the cut; Dog shows the bandana price), shown as "From <price>" in the band's text column; a print-wide From (without Dog) is used for a slide with no cut. It changes with autoplay, previous and next, swipe and chip hover, and is announced only when previous or next is pressed. The line's height is reserved, so nothing jumps. On the Olive band a sale price sits in a Warm White pill, since red and Stone do not read on Olive. The photo is a carousel of the photos of active products in that print, cut by cut in
   header order (max 4 per cut, 16 per print, `getPrintSummaries().slides`). Uploading a photo on a
@@ -166,8 +168,9 @@ The target is WCAG 2.1 level AA. Three automated checks guard it, so a change th
 | Stone on Lemon Soft | 4.7 | Badges (Moss is 6.6) |
 | Christmas Red on Linen / Warm White | 6.2 / 6.7 | Gift Guide nav link in the header and the phone menu; sale prices (also on Cream, Oat and Photo, all above 4.5) |
 | Stone on Warm White (the home Olive band's price pill) | 5.5 | "From" and the crossed-out original price inside the pill |
-| Warm White on Olive / Olive Deep | 6.4 / 9.2 | Primary button, announcement bar, active chip |
+| Warm White on Olive / Olive Deep | 6.4 / 9.2 | Primary button, active chip |
 | On-olive-muted on Olive | 5.1 | Join band small print |
+| Warm White / On-olive-muted / Lemon on Olive Night | 11.8 / 9.5 / 8.4 | Sticky banner and navbar text and icons; Lemon is the Gift Guide link and the cart badge fill |
 | Sage on Warm White / Cream / Linen / Oat | 3.8 / 3.7 / 3.5 / 3.4 | Icons, field borders, 24px+ text only (never small text) |
 | On-olive-line on Olive | 3.4 | Field border on the join band |
 

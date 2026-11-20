@@ -7,6 +7,7 @@ import type { ReviewTarget } from "@/lib/reviews/service";
 import type { Order } from "@/lib/db/schema";
 import type { ThankYouView } from "@/lib/orders/thank-you";
 import type { OrderViewItem } from "@/lib/orders/view";
+import { PageTitleBand } from "@/components/page-title-band";
 import { NewTabNote } from "@/components/new-tab-note";
 
 const reviewLinkLabel = {
@@ -22,8 +23,8 @@ type Props = {
   reviewTargets?: ReadonlyMap<number, ReviewTarget>;
   /** The order's thank-you code, when it has one that is still good. */
   thankYou?: ThankYouView | null;
-  /** A back link, shown above the heading. */
-  back?: React.ReactNode;
+  /** The trail shown in the title band above the heading (its parent page links back). */
+  breadcrumbs?: { href?: string; label: string }[];
   /** Rendered under the order number (the cancel button, a sign-in note). */
   children?: React.ReactNode;
 };
@@ -32,7 +33,7 @@ type Props = {
  * The order, as a customer sees it. Shared by the private link page (/orders/[token]) and
  * the signed-in page (/account/orders/[id]) so they never drift apart.
  */
-export function OrderDetail({ order, items, reviewTargets, thankYou, back, children }: Props) {
+export function OrderDetail({ order, items, reviewTargets, thankYou, breadcrumbs, children }: Props) {
   const progress = orderProgress(order);
   const address = addressLines(order);
   const trackingUrl = safeHttpUrl(order.trackingUrl);
@@ -41,12 +42,15 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
   const grandTotal = totals[totals.length - 1];
 
   return (
-    <div className="container-page pb-20 pt-12 sm:pb-28 sm:pt-16">
-      <div className="mx-auto max-w-[840px]">
-        {back}
-        <h1 className="heading-serif page-title">Order {orderNumber(order)}</h1>
-        <p className="mt-3 text-body text-stone">Placed {formatOrderDate(order.createdAt)}</p>
-        <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-moss">
+    <>
+      <PageTitleBand
+        title={`Order ${orderNumber(order)}`}
+        intro={`Placed ${formatOrderDate(order.createdAt)}`}
+        breadcrumbs={breadcrumbs}
+      />
+      <div className="container-page pb-20 pt-10 sm:pb-28 sm:pt-12">
+      <div className="max-w-[840px]">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-moss">
           <span className="badge">{progress.headline}</span>
           {progress.refund ? <span className="tag">{progress.refund}</span> : null}
           <span className="text-small text-stone">{progress.detail}</span>
@@ -61,8 +65,8 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
 
         {children}
 
-        <section aria-labelledby="tracking" className="mt-12">
-          <h2 id="tracking" className="heading-serif text-h3">
+        <section aria-labelledby="tracking" className="mt-12 border-t border-olive pt-6">
+          <h2 id="tracking" className="heading-serif text-h3 sm:text-h2">
             Tracking
           </h2>
           {hasTracking ? (
@@ -89,8 +93,8 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
           )}
         </section>
 
-        <h2 className="heading-serif mt-12 text-h3">Items</h2>
-        <ul className="mt-4 divide-y divide-line border-y border-line">
+        <h2 className="heading-serif mt-12 text-h3 sm:text-h2">Items</h2>
+        <ul className="mt-4 divide-y divide-line border-y border-b-line border-t-olive">
           {items.map((item, index) => {
             // A variant can be on two lines (a free bandana and the same one at full price): one review link is enough.
             const firstOfVariant = items.findIndex((other) => other.variantId === item.variantId) === index;
@@ -153,8 +157,8 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
           </section>
         ) : null}
 
-        <section aria-labelledby="ship-to" className="mt-12">
-          <h2 id="ship-to" className="heading-serif text-h3">
+        <section aria-labelledby="ship-to" className="mt-12 border-t border-olive pt-6">
+          <h2 id="ship-to" className="heading-serif text-h3 sm:text-h2">
             Shipping address
           </h2>
           {address.length > 0 ? (
@@ -181,6 +185,7 @@ export function OrderDetail({ order, items, reviewTargets, thankYou, back, child
           .
         </p>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

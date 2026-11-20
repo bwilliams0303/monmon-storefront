@@ -9,6 +9,7 @@ export const CONTACT_TOPICS = [
   { value: "sizing", label: "Sizing and product questions" },
   { value: "order", label: "Change or cancel an order" },
   { value: "account", label: "Account and privacy" },
+  { value: "work-with-us", label: "Work with us" },
   { value: "other", label: "Something else" },
 ] as const;
 

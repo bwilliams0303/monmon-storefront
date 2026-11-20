@@ -1,7 +1,7 @@
 import { sentryDsn } from "./secrets";
 import { WEB_SECRETS } from "./secret-names";
 import { secretAccess } from "./parameters";
-import { imagesBucket, imagesCdnUrl, imagesWritePath } from "./storage";
+import { imagesBucket, imagesCdnUrl, imagesWritePath, socialWritePath } from "./storage";
 import { hostedUiDomain, userPool, webClient } from "./auth";
 import {
   sesConfigurationSetsArn,
@@ -41,10 +41,10 @@ export const site = new sst.aws.Nextjs("Web", {
     timeout: "45 seconds",
   },
   permissions: [
-    // Product photo uploads and deletes (src/lib/images/storage.ts). Deliberately not
+    // Product photo uploads and deletes (src/lib/images/storage.ts), and the Instagram copies (social/*). Deliberately not
     // `link: [imagesBucket]`, which would grant s3:* on the bucket, including changing its policy.
     // DeleteObjects (batch) is authorized per key by s3:DeleteObject.
-    { actions: ["s3:PutObject", "s3:DeleteObject"], resources: [imagesWritePath] },
+    { actions: ["s3:PutObject", "s3:DeleteObject"], resources: [imagesWritePath, socialWritePath] },
     // Order confirmation and apology emails are sent from the server function. This allows every
     // identity in this account and region, a leftover from the SES sandbox (which also checked the
     // recipient's identity); production access was granted 2026-10-13, so it could be narrowed to
@@ -71,7 +71,7 @@ export const site = new sst.aws.Nextjs("Web", {
     ...paymentsEnvironment,
     // STORE_CLOSED=true while production checkout is closed to the public (infra/store.ts).
     ...storeEnvironment,
-    // The eight secrets (database, Stripe, Shippo, Klaviyo, password reset, origin lock, admin emails)
+    // The nine secrets (database, Stripe, Shippo, Klaviyo, password reset, origin lock, admin emails, Instagram)
     // are not variables: this names where the server finds them (infra/parameters.ts).
     ...secrets.environment,
     // Klaviyo keeps the newsletter list (src/lib/newsletter). The list differs per stage (infra/newsletter.ts).

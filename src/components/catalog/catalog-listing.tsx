@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Breadcrumbs } from "@/components/breadcrumbs";
 import { HolidayShippingNote } from "@/components/holiday-shipping-note";
+import { PageTitleBand } from "@/components/page-title-band";
 import { ProductGrid } from "@/components/product-grid";
 import { SORT_OPTIONS, type ListingSearchParams } from "@/lib/catalog/schemas";
 import type { ShopTaxonomy } from "@/lib/catalog/types";
@@ -14,8 +14,8 @@ import {
 } from "./listing";
 
 /**
- * The shared product listing page: breadcrumb, title row, filter row (print chips, optional
- * audience chips, Size and Sort menus) and the grid. Filtering and sorting happen on the server
+ * The shared product listing page: the Olive Deep title band (breadcrumb, title, intro, count),
+ * then on Warm White a filter row (print chips, optional audience chips, Size and Sort menus) and the grid. Filtering and sorting happen on the server
  * from the URL, so every control is a plain link. `children` render below the grid.
  */
 export function CatalogListing({
@@ -51,22 +51,18 @@ export function CatalogListing({
 
   return (
     <div className="pb-24 sm:pb-28">
-      <div className="container-page">
-        <div className="pt-6">
-          <Breadcrumbs items={[{ href: "/", label: "Home" }, { label: title }]} />
-        </div>
+      <PageTitleBand
+        title={title}
+        intro={intro}
+        breadcrumbs={[{ href: "/", label: "Home" }, { label: title }]}
+        aside={itemsLabel(view.items.length)}
+      >
+        {note}
+        <HolidayShippingNote tone="dark" />
+      </PageTitleBand>
 
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pt-8">
-          <div className="min-w-0 flex-1 basis-80">
-            <h1 className="heading-serif page-title leading-[1.05]">{title}</h1>
-            {intro ? <p className="mt-3 max-w-xl text-stone">{intro}</p> : null}
-            {note}
-            <HolidayShippingNote />
-          </div>
-          <p className="text-[13px] text-stone">{itemsLabel(view.items.length)}</p>
-        </div>
-
-        <div className="mt-7 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-line py-3.5">
+      <div className="container-page pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-b-line border-t-olive py-3.5">
           <div role="group" aria-label="Filter products" className="flex flex-wrap gap-2">
             {showPrints ? (
               <>
@@ -139,7 +135,7 @@ export function CatalogListing({
           </div>
         </div>
 
-        <div className="pt-10">
+        <div className="pt-12">
           {view.items.length > 0 ? (
             <ProductGrid products={view.items} matches={matches} />
           ) : (

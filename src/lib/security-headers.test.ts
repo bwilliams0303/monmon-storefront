@@ -29,6 +29,10 @@ describe("contentSecurityPolicy", () => {
     expect(directive(contentSecurityPolicy(production), "frame-ancestors")).toEqual(["'none'"]);
   });
 
+  it("allows the hero video from this site and the CDN origin only", () => {
+    expect(directive(contentSecurityPolicy(production), "media-src")).toEqual(["'self'", "https://d1234.cloudfront.net"]);
+  });
+
   it("allows product photos from the CDN origin only", () => {
     expect(directive(contentSecurityPolicy(production), "img-src")).toEqual([
       "'self'",
@@ -61,6 +65,7 @@ describe("contentSecurityPolicy", () => {
   it("drops origins that are missing or not URLs", () => {
     const csp = contentSecurityPolicy({ NODE_ENV: "production", IMAGES_CDN_URL: "not a url" });
     expect(directive(csp, "img-src")).toEqual(["'self'", "blob:", "data:"]);
+    expect(directive(csp, "media-src")).toEqual(["'self'"]);
     expect(directive(csp, "form-action")).toEqual(["'self'", "https://checkout.stripe.com"]);
   });
 });

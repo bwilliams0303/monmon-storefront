@@ -10,8 +10,11 @@ export const WEB_SECRETS = [
   "PASSWORD_RESET_SECRET",
   "ORIGIN_VERIFY_SECRET",
   "ADMIN_EMAILS",
+  // The admin's "Refresh now" runs the Instagram sync on the web server.
+  "INSTAGRAM_ACCESS_TOKEN",
 ] as const;
 export const JOB_SECRETS = ["DATABASE_URL", "STRIPE_SECRET_KEY", "KLAVIYO_PRIVATE_KEY"] as const;
+export const INSTAGRAM_SECRETS = ["DATABASE_URL", "PASSWORD_RESET_SECRET", "INSTAGRAM_ACCESS_TOKEN"] as const;
 export const AUTH_TRIGGER_SECRETS = ["ADMIN_EMAILS"] as const;
 
 export type SecretName = (typeof WEB_SECRETS)[number];

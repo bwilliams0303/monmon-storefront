@@ -11,7 +11,7 @@ export function ForgotForm() {
   return (
     <form action={formAction} className="mt-8 space-y-5" noValidate>
       <div className="space-y-2">
-        <label htmlFor="email" className="label-caps block">
+        <label htmlFor="email" className="block text-small text-stone">
           Email
         </label>
         <input

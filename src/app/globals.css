@@ -35,6 +35,7 @@
   --color-photo: #ece6da; /* empty photo slot, before a real photo drops in */
   --color-olive: #556037; /* brand ink: logo, headings, buttons, the join band */
   --color-olive-deep: #3e4730; /* hover on olive */
+  --color-olive-night: #2f3624; /* the sticky banner and navbar, and the hero text panel (Hedgerow look) */
   --color-moss: #49513f; /* darkest text, small print */
   --color-sage: #79816b; /* icons, dividers; text only at 24px and up */
   --color-stone: #6b6550; /* muted text: captions, prices (4.7:1 or better on every surface) */
@@ -80,10 +81,10 @@
 }
 
 /* Jumps to an anchor (#join, the skip link, focus moves) stop below the pinned top bars
-   (announcement, offer banner and header; src/components/sticky-top-bars.tsx publishes their height). */
+   (the rotating banner and the header; src/components/sticky-top-bars.tsx publishes their height). */
 html {
   /* --top-bars-height is set after hydration, but the browser jumps to a #hash from a fresh page
-     load before that, so until then use the usual height (announcement + header, no offer banner). */
+     load before that, so until then use the usual height (banner 44px + header: 64px on phones, 84px on tablets, 64px + the links row on desktop). */
   --top-bars-fallback: 101px;
   scroll-padding-top: var(--top-bars-height, var(--top-bars-fallback));
 }
@@ -111,6 +112,11 @@ body {
   :focus-visible {
     outline: 2px solid var(--color-olive);
     outline-offset: 3px;
+  }
+
+  /* Controls on the dark olive banner and navbar: the Olive focus ring would vanish there, so use Lemon. */
+  .focus-night:focus-visible {
+    outline-color: var(--color-lemon);
   }
 
   /* From the mobile-native checklist: no grey flash on tap (the buttons have their own :active
@@ -149,7 +155,8 @@ body {
 /*
  * Shared brand styles. See docs/brand/USAGE.md for examples.
  * Keep this set small; add a class only when two or more places need it.
- * Rule 3: no italics, no script, no shadows, no gradients.
+ * Rule 3: no italics, no script, no shadows, no gradients (the one exception: the soft shadow of a
+ * photo print, see "Photo prints" at the end of this file).
  */
 @layer components {
   /* Page width: 1280px with 16px gutters on phones, 32px from sm up. */
@@ -322,6 +329,38 @@ body {
       border-color: var(--color-linen);
     }
   }
+  /* Lemon pill: the one button for Olive Deep surfaces (title bands, the 404 panel). Never on light. */
+  .btn-lemon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 28px;
+    border-radius: 9999px;
+    background: var(--color-lemon);
+    color: var(--color-olive-night);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-quick) ease,
+      transform var(--motion-press) ease-out;
+  }
+  .btn-lemon:focus-visible {
+    outline-color: var(--color-lemon);
+  }
+  @media (hover: hover) {
+    .btn-lemon:hover {
+      background: var(--color-lemon-soft);
+    }
+  }
+  .btn-lemon:active {
+    transform: scale(0.98);
+  }
+
   /* Large button for the home hero: 64px tall, full width on phones, at least 280px from sm up, 19px
      text. A modifier, so the other buttons keep their size: <a className="btn-light btn-xl">. */
   .btn-xl {
@@ -559,5 +598,155 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ==== Photo prints ====
+ * A photo on a cream mat with a caption and a soft paper shadow (Hedgerow look). Used by the home
+ * stacks, the "Follow us!" strip and the details photo; other pages can reuse .photo-print.
+ * Its shadow is the one approved shadow in the storefront, for photo prints only (DESIGN.md).
+ * Contrast: Moss and Stone on the mat are checked in src/lib/design/contrast.test.ts. */
+@theme {
+  --color-print-mat: #fdfbf6; /* the cream mat of a photo print */
+  --color-print-edge: #e3dccb; /* its thin edge */
+  --shadow-print:
+    0 0 0 1px rgb(62 71 48 / 0.05), 1px 2px 3px rgb(62 71 48 / 0.08), 6px 14px 28px -12px rgb(62 71 48 / 0.28);
+}
+@layer components {
+  .photo-print {
+    position: relative;
+    margin: 0;
+    padding: 14px 14px 0;
+    background: var(--color-print-mat);
+    border: 1px solid var(--color-print-edge);
+    box-shadow: var(--shadow-print);
+  }
+  /* Set --print-ratio on the print for another crop (the social tiles use 1). */
+  .photo-print img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--print-ratio, 4 / 4.55);
+    object-fit: cover;
+    background: var(--color-photo);
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .photo-print figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    padding: 11px 2px 12px;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--color-stone);
+  }
+
+  /* The stack: prints sit on top of each other, posed by script (stack-order.ts); with no script they
+     rest in their poses from the server's inline style. Only transform moves. */
+  .photo-stack {
+    position: relative;
+    width: min(calc(100% - 48px), 400px);
+    aspect-ratio: 4 / 5.15;
+    margin: 10px 24px;
+  }
+  .photo-stack-print {
+    position: absolute;
+    inset: 0;
+    transition: transform 520ms cubic-bezier(0.25, 0.7, 0.3, 1);
+    will-change: transform;
+  }
+
+  /* "Follow us!" strip: two copies of the row side by side, the track slides from -50% to 0 (left to
+     right) and loops. The viewport fades its edges with a transparency mask (not a coloured gradient;
+     approved exception in DESIGN.md). Paused by the pause button, hover or focus inside. */
+  .follow-viewport {
+    /* Where the page's content starts (the left edge of "Follow us!"): the gutter, plus the empty
+       margin on screens wider than the 1280px page. Tiles are invisible outside that line and fade in
+       (left) and out (right) over --follow-fade inside it. */
+    --follow-gutter: 16px;
+    --follow-edge: max(var(--follow-gutter), calc((100% - 1280px) / 2 + var(--follow-gutter)));
+    --follow-fade: clamp(40px, 14vw, 240px);
+    --follow-mask: linear-gradient(
+      to right,
+      transparent var(--follow-edge),
+      #000 calc(var(--follow-edge) + var(--follow-fade)),
+      #000 calc(100% - var(--follow-edge) - var(--follow-fade)),
+      transparent calc(100% - var(--follow-edge))
+    );
+    overflow: hidden;
+    padding-block: 12px 36px;
+    -webkit-mask-image: var(--follow-mask);
+    mask-image: var(--follow-mask);
+  }
+  @media (min-width: 640px) {
+    .follow-viewport {
+      --follow-gutter: 32px;
+    }
+  }
+  .follow-track {
+    display: flex;
+    width: max-content;
+    animation: follow-slide 50s linear infinite;
+    will-change: transform;
+  }
+  .follow-track[data-paused="true"],
+  .follow-viewport:hover .follow-track,
+  .follow-viewport:focus-within .follow-track {
+    animation-play-state: paused;
+  }
+  .follow-list {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .follow-list > li {
+    flex: none;
+    width: 168px;
+    margin-right: 20px;
+    --print-ratio: 1;
+  }
+  @media (min-width: 640px) {
+    .follow-list > li {
+      width: 200px;
+    }
+  }
+  .follow-link {
+    display: block;
+    text-decoration: none;
+  }
+}
+@keyframes follow-slide {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+/* Reduced motion: no movement; the row is a list you scroll sideways, inside its own box. */
+@media (prefers-reduced-motion: reduce) {
+  .follow-viewport {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .follow-track {
+    animation: none;
+    width: auto;
+  }
+  .follow-list > li {
+    scroll-snap-align: start;
+  }
+  .follow-list[aria-hidden="true"],
+  .follow-pause {
+    display: none;
+  }
+  .photo-stack-print {
+    transition: none;
   }
 }

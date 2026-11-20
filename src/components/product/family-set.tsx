@@ -15,10 +15,10 @@ export function FamilySet({ products }: { products: ProductCardData[] }) {
   if (products.length === 0) return null;
   return (
     <section aria-labelledby="set-heading" className="mt-10">
-      <h2 id="set-heading" className="heading-serif text-[24px]">
+      <h2 id="set-heading" className="heading-serif text-[32px] leading-none">
         Complete the family set
       </h2>
-      <ul className="mt-4 divide-y divide-line border-y border-line">
+      <ul className="mt-4 divide-y divide-line border-b border-t border-b-line border-t-olive">
         {products.slice(0, MAX_ROWS).map((product) => {
           return (
             <li key={product.id}>
@@ -36,7 +36,7 @@ export function FamilySet({ products }: { products: ProductCardData[] }) {
                     />
                   ) : null}
                 </div>
-                <span className="min-w-0 flex-1 font-display text-[22px] font-medium leading-tight text-olive group-hover:underline">
+                <span className="min-w-0 flex-1 font-display text-[24px] font-medium leading-tight text-olive group-hover:underline">
                   {product.name}
                 </span>
                 {product.lowest ? (

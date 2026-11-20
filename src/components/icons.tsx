@@ -24,6 +24,17 @@ function Svg({ children, className, size = 20 }: IconProps & { children: React.R
   );
 }
 
+/** The camera glyph people know as Instagram's, in the same line style. */
+export function InstagramIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.25" cy="6.75" r="0.75" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
 export function SearchIcon(props: IconProps) {
   return (
     <Svg {...props}>
