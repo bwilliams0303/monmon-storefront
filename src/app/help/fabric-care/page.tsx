@@ -32,8 +32,8 @@ export default function FabricCarePage() {
             Viscose from bamboo
           </h2>
           <p className="mt-3 text-body text-stone">
-            All our clothing is made from viscose from bamboo. It&apos;s soft, smooth on the skin and
-            breathable, so the whole family can sleep comfortably.
+            All our clothing is 95% viscose from bamboo, 5% spandex. It&apos;s soft, smooth on the skin and
+            breathable, so everyone can sleep comfortably.
           </p>
           <p className="mt-4">
             <Link href="/details#fabric" className="link-caps inline-flex min-h-11 items-center">
@@ -52,13 +52,13 @@ export default function FabricCarePage() {
                 Kids&apos; sets (2T–5T)
               </h3>
               <p className="mt-2 text-body text-stone">
-                Our kids&apos; sets are flame resistant and made to meet US children&apos;s sleepwear safety
-                requirements. They have a relaxed fit.
+                Our kids&apos; sets are 95% viscose from bamboo, 5% spandex and flame resistant. They are made to meet
+                US children&apos;s sleepwear safety requirements, and the certificate is on file. They have a relaxed fit.
               </p>
             </div>
             <div>
               <h3 className="font-display text-[1.5rem] font-medium leading-[1.15] text-olive">
-                Baby rompers (Newborn–24M)
+                Baby rompers (0–24M)
               </h3>
               <p className="mt-2 text-body text-stone">
                 Our baby rompers are made to fit snugly. For your baby&apos;s safety, please choose their true size and

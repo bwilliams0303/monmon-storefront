@@ -12,8 +12,7 @@ import { AUDIENCES, type AudienceSlug } from "./shop";
  * 2026-11-07). Baby rompers fit snugly and are not flame resistant (the required snug-fit disclosure).
  * Adults and dog bandanas make no flame claim.
  *
- * TODO (owner): provide the exact fiber content (e.g. the % viscose from bamboo and spandex) from
- * the garment label. Replace the fabric text below with it.
+ * Fiber content is 95% viscose from bamboo, 5% spandex, from the garment label.
  */
 export type AudienceContent = {
   fitPhoto: BrandPhotoName;
@@ -21,9 +20,8 @@ export type AudienceContent = {
   /** How the item fits, before the size range. */
   fitStyle: "Relaxed through the body" | "Snug fit" | "Triangle tie bandana" | null;
   /**
-   * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Unknown for now. Copy it from the
-   * garment's fiber-content label. Say "viscose (or rayon) made from bamboo", never just "bamboo
-   * fabric" (FTC rule), and add no eco, antibacterial or "natural" claims.
+   * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Say "viscose from bamboo", never just
+   * "bamboo fabric" (FTC rule), and add no eco, antibacterial or "natural" claims.
    */
   fabricContent: string | null;
   /** The line under the fabric content describing how it feels; null when it doesn't apply. */
@@ -36,7 +34,7 @@ export type AudienceContent = {
   noFabricRow?: true;
 };
 
-export const FABRIC_FEEL = "Silky-soft and breathable: you'll feel the difference the moment you slip it on.";
+export const FABRIC_FEEL = "Smooth, soft and breathable: you'll feel the difference the moment you slip it on.";
 const CARE = "Machine wash cold, inside out, on a gentle cycle. Hang or lay flat to dry, or tumble dry on low.";
 
 export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
@@ -44,7 +42,7 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     fitPhoto: "fitWomen",
     familyPhoto: "familyWomen",
     fitStyle: "Relaxed through the body",
-    fabricContent: "Viscose from bamboo",
+    fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
     safety: null,
@@ -53,7 +51,7 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     fitPhoto: "fitMen",
     familyPhoto: "familyMen",
     fitStyle: "Relaxed through the body",
-    fabricContent: "Viscose from bamboo",
+    fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
     safety: null,
@@ -62,7 +60,7 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     fitPhoto: "fitKids",
     familyPhoto: "familyKids",
     fitStyle: "Relaxed through the body",
-    fabricContent: "Viscose from bamboo",
+    fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
     safety: "Flame resistant. Made to meet US children's sleepwear safety requirements.",
@@ -71,7 +69,7 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     fitPhoto: "fitBaby",
     familyPhoto: "familyBaby",
     fitStyle: "Snug fit",
-    fabricContent: "Viscose from bamboo",
+    fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
     safety:
@@ -82,7 +80,7 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
     fitPhoto: "fitDog",
     familyPhoto: "familyDog",
     fitStyle: "Triangle tie bandana",
-    fabricContent: "Viscose from bamboo",
+    fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
     safety: null,
@@ -100,7 +98,11 @@ export function isAudienceSlug(slug: string): slug is AudienceSlug {
 export function sizeRangeLabel(sizes: readonly string[]): string | null {
   if (sizes.length === 0) return null;
   if (sizes.length === 1) return /size/i.test(sizes[0]) ? sizes[0] : `Size ${sizes[0]}`;
-  return `Sizes ${sizes[0]}–${sizes[sizes.length - 1]}`;
+  const first = sizes[0];
+  const last = sizes[sizes.length - 1];
+  // Baby ranges ("0–3M" … "18–24M") read as "Sizes 0–24M", not "Sizes 0–3M–18–24M".
+  if (first.includes("–") && last.includes("–")) return `Sizes ${first.split("–")[0]}–${last.split("–").pop()}`;
+  return `Sizes ${first}–${last}`;
 }
 
 export type FitRow = { label: string; value: string; note?: string };

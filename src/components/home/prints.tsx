@@ -9,7 +9,7 @@ const NUMBER_WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six"];
 
 function headingFor(count: number) {
   const word = NUMBER_WORDS[count] ?? String(count);
-  return `${word} ${count === 1 ? "print" : "prints"}, the whole family`;
+  return `${word} ${count === 1 ? "print" : "prints"}, made to match`;
 }
 
 function PrintCard({ print }: { print: PrintSummary }) {

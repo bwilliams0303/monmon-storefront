@@ -27,10 +27,13 @@ const BANNED: [string, RegExp][] = [
   ["eco", /\beco\b|eco-|sustainab|\bgreen\b|biodegrad|renewable/i],
   ["natural", /\bnatural|organic/i],
   ["bamboo fabric", /bamboo fab|made of bamboo|bamboo (sheets|pajamas|pyjamas)/i],
+  // The fiber content is the one number we were given (owner, 2026-11-20); any other digit is invented.
   ["a number we weren't given", /\d/],
   ["exclamation", /!/],
   ["location", /\b(utah|orem)\b/i],
 ];
+
+const FIBER_CONTENT = "95% viscose from bamboo, 5% spandex";
 
 const copy: [string, string[]][] = [
   ["the /details page", strings(DETAILS_COPY)],
@@ -42,7 +45,7 @@ describe("customer-facing fabric copy follows the style guide", () => {
   for (const [where, lines] of copy) {
     for (const [name, pattern] of BANNED) {
       it(`${where} has no "${name}" wording`, () => {
-        expect(lines.filter((line) => pattern.test(line))).toEqual([]);
+        expect(lines.filter((line) => pattern.test(line.replace(FIBER_CONTENT, "")))).toEqual([]);
       });
     }
   }

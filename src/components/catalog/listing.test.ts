@@ -111,12 +111,13 @@ describe("Fit & fabric rows", () => {
     expect(sizeRangeLabel(["XS", "S", "M", "XL"])).toBe("Sizes XS–XL");
     expect(sizeRangeLabel(["OS"])).toBe("Size OS");
     expect(sizeRangeLabel([])).toBeNull();
+    expect(sizeRangeLabel(["0–3M", "3–6M", "6–12M", "12–18M", "18–24M"])).toBe("Sizes 0–24M");
   });
 
   it("shows the kids' rows: viscose from bamboo, a relaxed fit, and flame resistant safety wording", () => {
     const rows = fitAndFabricRows("kids", ["2T", "5T"]);
     expect(rows.map((r) => r.label)).toEqual(["Fabric", "Fit", "Care", "Safety", "Exchanges"]);
-    expect(rows[0]).toEqual({ label: "Fabric", value: "Viscose from bamboo", note: FABRIC_FEEL });
+    expect(rows[0]).toEqual({ label: "Fabric", value: "95% viscose from bamboo, 5% spandex", note: FABRIC_FEEL });
     expect(rows[1].value).toBe("Relaxed through the body. Sizes 2T–5T.");
     expect(rows[2].value).toBe(
       "Machine wash cold, inside out, on a gentle cycle. Hang or lay flat to dry, or tumble dry on low.",
@@ -128,9 +129,9 @@ describe("Fit & fabric rows", () => {
   });
 
   it("shows the viscose feel note and snug-fit safety wording for baby", () => {
-    const rows = fitAndFabricRows("baby", ["NB", "24M"]);
-    expect(rows[0]).toEqual({ label: "Fabric", value: "Viscose from bamboo", note: FABRIC_FEEL });
-    expect(rows[1].value).toBe("Snug fit. Sizes NB–24M.");
+    const rows = fitAndFabricRows("baby", ["0–3M", "3–6M", "6–12M", "12–18M", "18–24M"]);
+    expect(rows[0]).toEqual({ label: "Fabric", value: "95% viscose from bamboo, 5% spandex", note: FABRIC_FEEL });
+    expect(rows[1].value).toBe("Snug fit. Sizes 0–24M.");
     expect(rows.find((r) => r.label === "Safety")?.value).toContain("Not flame resistant.");
   });
 
@@ -149,7 +150,7 @@ describe("Fit & fabric rows", () => {
   it("gives Dog the same fabric and care as the pajamas, a fit row and no flame claim", () => {
     const rows = fitAndFabricRows("dog", ["One size"]);
     expect(rows.map((r) => r.label)).toEqual(["Fabric", "Fit", "Care", "Exchanges"]);
-    expect(rows[0]).toEqual({ label: "Fabric", value: "Viscose from bamboo", note: FABRIC_FEEL });
+    expect(rows[0]).toEqual({ label: "Fabric", value: "95% viscose from bamboo, 5% spandex", note: FABRIC_FEEL });
     expect(rows[1].value).toBe("Triangle tie bandana. One size.");
     expect(JSON.stringify(rows)).not.toMatch(/flame/i);
   });
