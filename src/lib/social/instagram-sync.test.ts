@@ -4,10 +4,12 @@ import { createTestDb, databaseUrl, type TestTx } from "@/lib/catalog/test-db";
 import { instagramAuth, socialPosts, type Db } from "@/lib/db";
 import { decryptToken } from "./crypto";
 import {
+  INSTAGRAM_ACCOUNT_ID,
   INSTAGRAM_TOKEN_PLACEHOLDER,
   REFRESH_AFTER_MS,
   isAllowedImageUrl,
   syncInstagram,
+  tokenKind,
   type InstagramSyncDeps,
 } from "./instagram-sync";
 
@@ -41,7 +43,8 @@ function fakeWorld() {
     const url = String(input);
     calls.push(url);
     if (state.throwOnFetch) throw new Error(state.throwOnFetch.replace("URL", url));
-    if (url.startsWith("https://graph.instagram.com/me/media")) {
+    const facebookMedia = new RegExp(`^https://graph\\.facebook\\.com/v\\d+\\.\\d+/${INSTAGRAM_ACCOUNT_ID}/media\\?`);
+    if (url.startsWith("https://graph.instagram.com/me/media") || facebookMedia.test(url)) {
       if (state.mediaStatus !== 200) {
         return Response.json(state.mediaBody ?? { error: { message: "Bad request", code: 1 } }, {
           status: state.mediaStatus,
@@ -188,6 +191,25 @@ describe.skipIf(!databaseUrl)("syncInstagram (integration)", () => {
     });
   });
 
+  it("uses a system-user token (Unified login) on graph.facebook.com with our account id, and never renews it", async () => {
+    await scenario(async ({ world, clock, sync, posts }) => {
+      const systemUser = "EAAQsystemuser0123456789";
+      world.state.media = [item("111"), item("222")];
+      expect(await sync(systemUser)).toEqual({ status: "ok", added: 2, removed: 0, refreshed: false });
+      const media = world.calls.filter((u) => u.includes("/media?"));
+      expect(media).toHaveLength(1);
+      expect(media[0]).toMatch(new RegExp(`^https://graph\\.facebook\\.com/v\\d+\\.\\d+/${INSTAGRAM_ACCOUNT_ID}/media\\?`));
+      expect(media[0]).toContain(`access_token=${systemUser}`);
+      expect((await posts()).map((p) => p.igMediaId)).toEqual(["111", "222"]);
+
+      // Weeks later: still no renewal call, because these tokens never expire.
+      clock.now = new Date(T0.getTime() + 5 * REFRESH_AFTER_MS);
+      expect((await sync(systemUser)).refreshed).toBe(false);
+      expect(world.calls.some((u) => u.includes("refresh_access_token"))).toBe(false);
+      expect(world.calls.some((u) => u.startsWith("https://graph.instagram.com"))).toBe(false);
+    });
+  });
+
   it("renews the token only once it is more than 7 days old", async () => {
     await scenario(async ({ world, clock, sync, auth }) => {
       world.state.media = [item("111")];
@@ -309,5 +331,13 @@ describe("isAllowedImageUrl", () => {
     expect(isAllowedImageUrl("https://scontent.cdninstagram.com.evil.com/a.jpg")).toBe(false);
     expect(isAllowedImageUrl("https://user:pass@scontent.cdninstagram.com/a.jpg")).toBe(false);
     expect(isAllowedImageUrl("not a url")).toBe(false);
+  });
+});
+
+describe("tokenKind", () => {
+  it("tells Instagram Login tokens from Facebook and system-user tokens by their first letters", () => {
+    expect(tokenKind("IGAAabc")).toBe("instagram");
+    expect(tokenKind("IGQWabc")).toBe("instagram");
+    expect(tokenKind("EAAQabc")).toBe("facebook");
   });
 });

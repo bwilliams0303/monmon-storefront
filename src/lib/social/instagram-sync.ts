@@ -2,15 +2,18 @@
 // Lambda; also from the admin's "Refresh now"). Runs outside Next.js too, so: no "server-only", no
 // "@/" imports, and everything it touches comes in through `deps` (like src/lib/welcome/offer.ts).
 //
-// API: "Instagram API with Instagram Login" on graph.instagram.com.
-// - Media list: GET /me/media?fields=...&limit=12&access_token=<token>
-//   https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/get-started
-//   Meta's examples pass the token as the `access_token` query parameter, so that is what is used. The
-//   token therefore sits in a URL: no error text from here ever includes a URL, and every message is
-//   scrubbed of the token before it is stored or logged.
-// - Renewing a long-lived token: GET /refresh_access_token?grant_type=ig_refresh_token&access_token=<token>
-//   works only on a token that is at least 24 hours old and not yet expired (60-day life, renewed for
-//   another 60). https://developers.facebook.com/docs/instagram-platform/reference/refresh_access_token
+// Two kinds of token work, told apart by their first letters (tokenKind):
+// - "facebook" (EAA...): the system-user token Meta's "API setup with Unified login" gives newer apps
+//   (2026-11). It never expires, so it is never renewed. It is used on graph.facebook.com with our
+//   Instagram account's id: GET /<version>/<INSTAGRAM_ACCOUNT_ID>/media?fields=...
+//   https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+// - "instagram" (IG...): the older "Instagram API with Instagram Login" token, used on graph.instagram.com
+//   as GET /me/media, and renewed weekly with GET /refresh_access_token?grant_type=ig_refresh_token
+//   (60-day life; renewal needs a token at least 24 hours old and not yet expired).
+//   https://developers.facebook.com/docs/instagram-platform/reference/refresh_access_token
+// Meta's examples pass the token as the `access_token` query parameter, so that is what is used. The
+// token therefore sits in a URL: no error text from here ever includes a URL, and every message is
+// scrubbed of the token before it is stored or logged.
 import { eq, inArray, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db";
@@ -24,7 +27,16 @@ export const REFRESH_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 20_000;
 const API_TIMEOUT_MS = 15_000;
-const API = "https://graph.instagram.com";
+const INSTAGRAM_API = "https://graph.instagram.com";
+/** A pinned Graph API version: Meta supports each one for about two years. */
+const FACEBOOK_API = "https://graph.facebook.com/v23.0";
+/** @wearmonmon's Instagram account id (not a secret; shown in the Meta app's Instagram setup). */
+export const INSTAGRAM_ACCOUNT_ID = "17841431219826890";
+
+/** Instagram Login tokens start with "IG"; Facebook and system-user tokens (EAA...) are the other kind. */
+export function tokenKind(token: string): "instagram" | "facebook" {
+  return token.startsWith("IG") ? "instagram" : "facebook";
+}
 
 /** Pictures may only come from Instagram's own CDN hosts, over https. */
 export function isAllowedImageUrl(raw: string): boolean {
@@ -202,16 +214,17 @@ export async function syncInstagram(deps: InstagramSyncDeps): Promise<InstagramS
       return { ...result, status: "not-connected" };
     }
 
-    // Renew weekly, well inside the 60-day life. A failed renewal is remembered but does not stop the sync.
+    // Instagram Login tokens: renew weekly, well inside the 60-day life. A failed renewal is remembered
+    // but does not stop the sync. System-user tokens never expire, so they are never renewed.
     let refreshProblem: string | undefined;
-    if (now.getTime() - refreshedAt.getTime() > REFRESH_AFTER_MS) {
+    if (tokenKind(token) === "instagram" && now.getTime() - refreshedAt.getTime() > REFRESH_AFTER_MS) {
       try {
         const body = z
           .object({ access_token: z.string().min(1) })
           .parse(
             await callApi(
               deps,
-              `${API}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token)}`,
+              `${INSTAGRAM_API}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token)}`,
               tokens,
             ),
           );
@@ -228,9 +241,10 @@ export async function syncInstagram(deps: InstagramSyncDeps): Promise<InstagramS
     }
 
     const fields = "id,media_type,media_url,thumbnail_url,permalink,timestamp";
+    const mediaPath = tokenKind(token) === "instagram" ? `${INSTAGRAM_API}/me/media` : `${FACEBOOK_API}/${INSTAGRAM_ACCOUNT_ID}/media`;
     const body = await callApi(
       deps,
-      `${API}/me/media?fields=${fields}&limit=${POSTS_TO_KEEP}&access_token=${encodeURIComponent(token)}`,
+      `${mediaPath}?fields=${fields}&limit=${POSTS_TO_KEEP}&access_token=${encodeURIComponent(token)}`,
       tokens,
     );
     const rawItems = z.object({ data: z.array(z.unknown()) }).parse(body).data;

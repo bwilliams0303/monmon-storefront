@@ -36,7 +36,8 @@ export default async function AdminInstagramPage() {
           <div className="mt-2 space-y-1 text-sm text-moss">
             <p className="font-medium text-green-800">Connected</p>
             <p className="text-stone">
-              Token renewed on {dateFormat.format(status.refreshedAt)}. It renews itself every week.
+              {/* System-user tokens never expire; older Instagram Login tokens renew themselves weekly. */}
+              Token saved on {dateFormat.format(status.refreshedAt)}. Nobody needs to renew it by hand.
             </p>
             <p className="text-stone">
               {status.lastSyncAt ? `Last sync: ${dateTimeFormat.format(status.lastSyncAt)}.` : "No sync has run yet."}
