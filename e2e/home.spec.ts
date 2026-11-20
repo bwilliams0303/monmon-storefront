@@ -268,15 +268,35 @@ test("each print caption names the cut and the print", async ({ page }) => {
 test("every homepage photo card links to what it shows", async ({ page }) => {
   await page.goto("/");
   const main = page.getByRole("main");
-  const topLink = (section: string) => main.locator(`section[aria-labelledby="${section}"] .photo-stack a`);
+  const topLink = (section: string) =>
+    main.locator(`section[aria-labelledby="${section}"] .photo-stack figure:not([aria-hidden]) a`);
   // Print photos open the product in the photo; the fabric stack opens /details; the story opens /about.
   await expect(topLink("print-blossom")).toHaveAttribute("href", /^\/products\/[a-z0-9-]+$/);
   await expect(topLink("details-heading")).toHaveAttribute("href", "/details#fabric");
   await expect(topLink("story-heading")).toHaveAttribute("href", "/about");
-  // Only the print on top is a link, so each stack is one tab stop for its photo.
+  // Only the print on top is a working link, so each stack is one tab stop for its photo. The prints
+  // behind keep their link switched off (rebuilding it on every move flashed an empty frame).
   for (const section of ["print-blossom", "details-heading", "story-heading"]) {
+    const stack = main.locator(`section[aria-labelledby="${section}"] .photo-stack`);
     await expect(topLink(section)).toHaveCount(1);
+    await expect(stack.locator('a:not([tabindex="-1"])')).toHaveCount(1);
+    await expect(stack.getByRole("link")).toHaveCount(1);
   }
+});
+
+test("a stack move keeps every photo element, so no print flashes empty while its photo redraws", async ({ page }) => {
+  await page.goto("/");
+  const stage = page.getByRole("main").locator('section[aria-labelledby="story-heading"] .photo-stack');
+  await stage.scrollIntoViewIfNeeded();
+  // Mark the photo elements, move the stack twice, then check the same elements are still there.
+  await stage.locator("img").evaluateAll((imgs) => imgs.forEach((img) => img.setAttribute("data-kept", "")));
+  const topSrc = await stage.locator("figure:not([aria-hidden]) img").getAttribute("src");
+  await stage.press("ArrowRight");
+  await expect(stage.locator("figure:not([aria-hidden]) img")).not.toHaveAttribute("src", topSrc!);
+  await stage.press("ArrowRight");
+  await page.waitForTimeout(1500);
+  await expect(stage.locator("img:not([data-kept])")).toHaveCount(0);
+  await expect(stage.locator("img[data-kept]")).toHaveCount(3);
 });
 
 test("Softer, the whole way through: the comparison table, the fabric photo print and a link to /details", async ({ page }) => {
