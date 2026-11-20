@@ -8,9 +8,10 @@
 // This is separate from `productionUsesTestKeys` (infra/payments.ts), which only chooses test or
 // live Stripe/Shippo keys. Production on test keys is always closed regardless of this constant.
 //
-// FLIP THIS TO true to open the store to the public, then redeploy production
+// Opened for launch on 2026-11-20 (owner). Set it back to false to close checkout to the public,
+// then redeploy production
 // (docs/DEPLOYMENT.md, "Going live on production").
-export const productionCheckoutOpen = false;
+export const productionCheckoutOpen = true;
 
 /** Environment variables for the web function: only a closed production store sets one. */
 export const storeEnvironment: Record<string, string> =
