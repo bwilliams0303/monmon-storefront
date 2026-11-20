@@ -6,27 +6,35 @@ import { expect, test, type Page } from "@playwright/test";
 const blossom = (page: Page) => page.locator('section[aria-labelledby="print-blossom"]');
 const activeChip = (band: ReturnType<typeof blossom>) => band.locator('ul a[aria-current="true"]');
 
-test("hero: holiday headline, one Shop Now button, no subheading", async ({ page }) => {
+test("hero: headline, one short line and a Shop now pill in the bottom-left panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
   const hero = page.getByRole("main").locator("section").first();
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Christmas morning, all in one print.");
-  const button = hero.getByRole("link", { name: "Shop Now", exact: true });
+  // Until 31 Dec the Christmas headline; from 1 Jan "The whole family, in one print." (unit-tested).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Christmas morning, all in one print\.|The whole family, in one print\.)$/);
+  await expect(hero.getByText("Made to match, baby to adult.")).toBeVisible();
+  const button = hero.getByRole("link", { name: "Shop now", exact: true });
   await expect(button).toHaveAttribute("href", "/collections/all");
   const box = (await button.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(60);
-  expect(box.width).toBeGreaterThanOrEqual(270);
-  // The headline and the button are all the hero says.
-  await expect(hero.locator("p")).toHaveCount(0);
-  await expect(page.getByText("Made to match, baby to adult")).toHaveCount(0);
+  expect(box.height).toBeGreaterThanOrEqual(48);
+
+  // The panel sits 32px from the bottom-left corner and is at most 420px wide.
+  const heroBox = (await hero.boundingBox())!;
+  const panel = (await page.getByRole("heading", { level: 1 }).locator("xpath=..").boundingBox())!;
+  expect(panel.x - heroBox.x).toBeCloseTo(32, 0);
+  expect(heroBox.y + heroBox.height - (panel.y + panel.height)).toBeCloseTo(32, 0);
+  expect(panel.width).toBeLessThanOrEqual(420);
 });
 
-test("hero button fills the width on a phone", async ({ page }) => {
+test("hero panel spans the phone width minus 16px gutters", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const box = (await page.getByRole("link", { name: "Shop Now", exact: true }).boundingBox())!;
-  expect(box.width).toBeGreaterThan(340);
-  expect(box.height).toBeGreaterThanOrEqual(60);
+  const panel = (await page.getByRole("heading", { level: 1 }).locator("xpath=..").boundingBox())!;
+  expect(panel.x).toBeCloseTo(16, 0);
+  expect(panel.width).toBeCloseTo(390 - 32, 0);
+  const button = (await page.getByRole("link", { name: "Shop now", exact: true }).boundingBox())!;
+  expect(button.height).toBeGreaterThanOrEqual(48);
 });
 
 const pineBand = (page: Page) => page.locator('section[aria-labelledby="print-pine-and-ornament"]');
@@ -299,24 +307,24 @@ test("the story picture stacks above the words on a phone", async ({ page }) => 
   expect(photo.y + photo.height).toBeLessThanOrEqual(heading.y);
 });
 
-test("the hero is compact: no empty field, and the first print band peeks above the fold", async ({ page }) => {
+test("the hero is a fixed-height box, so the first print band peeks above the fold", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const hero = (await page.getByRole("main").locator("section").first().boundingBox())!;
-  expect(hero.height).toBeGreaterThanOrEqual(480);
-  expect(hero.height).toBeLessThanOrEqual(540);
-  // The header takes 138px; the hero then ends well above the bottom of the 900px window.
+  // clamp(440px, 62vh, 600px) at 900px tall is 558px.
+  expect(hero.height).toBeGreaterThanOrEqual(440);
+  expect(hero.height).toBeLessThanOrEqual(600);
   expect(hero.y + hero.height).toBeLessThan(900 - 100);
 });
 
-test("the phone hero stays short, with the button above the fold", async ({ page }) => {
+test("the phone hero is about 70% of the screen, with the button above the fold", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const hero = (await page.getByRole("main").locator("section").first().boundingBox())!;
-  expect(hero.height).toBeGreaterThanOrEqual(520);
-  expect(hero.height).toBeLessThanOrEqual(600);
-  const button = (await page.getByRole("link", { name: "Shop Now", exact: true }).boundingBox())!;
-  expect(button.y + button.height).toBeLessThan(500);
+  expect(hero.height).toBeGreaterThanOrEqual(480);
+  expect(hero.height).toBeLessThanOrEqual(844 * 0.7 + 1);
+  const button = (await page.getByRole("link", { name: "Shop now", exact: true }).boundingBox())!;
+  expect(button.y + button.height).toBeLessThan(844);
 });
 
 test("home page has no horizontal scroll on a phone", async ({ page }) => {

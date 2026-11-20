@@ -49,7 +49,7 @@ test.describe("welcome popup, signed out", () => {
   for (const how of ["Escape", "Close", "Maybe later"] as const) {
     test(`closing it with ${how} puts keyboard focus back where it was`, async ({ page }) => {
       await page.goto("/");
-      const shopNow = page.getByRole("link", { name: "Shop Now", exact: true });
+      const shopNow = page.getByRole("link", { name: "Shop now", exact: true });
       await shopNow.focus();
       await expect(popup(page)).toBeVisible({ timeout: SHOWS_WITHIN });
       if (how === "Escape") await page.keyboard.press("Escape");
