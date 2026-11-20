@@ -66,8 +66,8 @@ export const BUSINESS_FACTS = {
   returnWindowDays: 30,
   /** Who pays to send a return back. "shop": once we approve a return we email a prepaid label at no cost to the customer. */
   returnShippingPaidBy: "shop" as "customer" | "shop",
-  /** Extra items that cannot be returned, or "" if there are none. Worn, washed or untagged items are never returnable (Returns page). */
-  finalSaleItems: "[Decide which items, if any, are final sale (for example custom or made-to-order items).]",
+  /** Extra items that cannot be returned, or "" if there are none. Worn, washed or untagged items are never returnable (Returns page). None (owner, 2026-11-20): sale items return like any other. */
+  finalSaleItems: "",
   /** How long after purchase an order ships. Counted from the time of purchase. */
   processingTime: describeDays(PROCESSING_DAYS),
   /** Carrier time after shipping, standard (USPS Ground Advantage). */
@@ -86,7 +86,7 @@ export const BUSINESS_FACTS = {
   /** How quickly we answer a request to see, fix or delete personal information (Privacy policy). */
   privacyRequestTime: "1 to 2 business days",
   /** Date the policies take effect. Update it whenever the text changes. */
-  effectiveDate: "November 10, 2026",
+  effectiveDate: "November 20, 2026",
   /** State whose law governs the Terms. */
   governingState: "Utah",
   /** Where the business is based. Named only in the "who we are" lines of the Terms and Privacy; never in the footer, emails or marketing copy. */

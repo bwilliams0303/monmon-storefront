@@ -26,6 +26,12 @@ describe("welcomeOfferEmail", () => {
     expect(message.text).toContain("no expiry");
   });
 
+  it("tells the customer they are on the email list and can unsubscribe", () => {
+    expect(message.text).toContain("You're on our email list");
+    expect(message.html).toContain("on our email list");
+    expect(message.text).toContain("Every email has an unsubscribe link.");
+  });
+
   it("does not publish a support address", () => {
     expect(message.html + message.text).not.toMatch(/support@|hello@/);
   });
