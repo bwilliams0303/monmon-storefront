@@ -131,7 +131,7 @@ The one exception is the home print carousels, which change photo by themselves 
 
 - **Do** keep 44px touch targets and the 2px Olive focus ring.
 - **Do** use real photos with faces cropped out or turned away.
-- **Faces are allowed in the story and About photos only** (the owner approved the family photos there). Every other photo crops faces out or turns them away.
+- **Faces are allowed in the owner's own family photos** (the story and About photos and the /details photos of their daughter; owner, 2026-11-19). Stock, product and every other photo crops faces out or turns them away.
 - **Brand photos live in `public/photos` as resized WebP** (2400/1200/800 wide, never enlarged, sRGB, no metadata), written by `npm run photos:import` from `scripts/brand-photos.manifest.ts`. A slot in `src/lib/brand-photos.ts` can hold a list of photos (a stack); `<BrandPhoto>` takes an `index`. Product photos are separate: admin uploads.
 - **Don't** use italics, script fonts, shadows, gradients or a third font.
 - **Don't** put the logo on a busy photo, recolor the lemon or outline it.
