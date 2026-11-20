@@ -1,49 +1,93 @@
 import Link from "next/link";
 import { BrandPhoto } from "@/components/brand-photo";
-import type { BrandPhotoName } from "@/lib/brand-photos";
-import { ScrollRegion } from "./scroll-region";
+import { DETAILS_COPY } from "@/lib/details-content";
 
-// Each card goes to its own part of the /details page.
-const DETAILS: { name: BrandPhotoName; href: string; caption: string }[] = [
-  { name: "detailCollar", href: "/details#collar", caption: "A scalloped collar for her and the girls." },
-  { name: "detailFabric", href: "/details#fabric", caption: "Viscose from bamboo, smooth with a fluid drape." },
-  { name: "detailRomper", href: "/details#romper", caption: "Zip rompers for the littlest ones." },
-];
+const { hero, fabric } = DETAILS_COPY;
+const { compare } = fabric;
 
-/** After the print bands: three close-ups, in the same large display type as the print names. */
+/**
+ * After the print bands, on Warm White: "Softer, the whole way through." with the /details page's
+ * comparison of viscose from bamboo, cotton and synthetics (words from details-content.ts, whose
+ * tests lock them), beside a tilted photo print of the fabric, and a link to the whole page. The
+ * viscose column is the highlighted one. On phones each row's label sits above its three cells.
+ */
 export function Details() {
   return (
-    <section aria-labelledby="details-heading" className="container-page border-t border-line pb-16 pt-16 sm:pb-28 sm:pt-28">
-      <h2
-        id="details-heading"
-        className="heading-serif text-[clamp(3rem,1.2rem+6vw,7rem)] leading-[0.98] tracking-[-0.01em]"
-      >
-        In the details
-      </h2>
-      {/* Phones: one swipeable row with the next photo peeking. From sm up: three across. */}
-      <ScrollRegion
-        label="Details, scroll sideways"
-        className="-mx-4 mt-10 max-sm:snap-x max-sm:snap-mandatory max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:scroll-px-4 max-sm:px-4 sm:mx-0 sm:mt-16"
-      >
-        <ul className="flex gap-4 sm:grid sm:grid-cols-3 sm:gap-8">
-          {DETAILS.map(({ name, href, caption }) => (
-            <li key={name} className="w-[78%] shrink-0 snap-start sm:w-auto sm:shrink">
-              <Link href={href} className="group block">
-                <figure>
-                  <BrandPhoto
-                    name={name}
-                    sizes="(min-width: 1280px) 400px, (min-width: 640px) 33vw, 78vw"
-                    className="aspect-square"
-                  />
-                  <figcaption className="mt-4 text-body text-stone group-hover:text-olive sm:text-lead">
-                    {caption}
-                  </figcaption>
-                </figure>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </ScrollRegion>
+    <section
+      aria-labelledby="details-heading"
+      className="overflow-x-clip border-t border-line bg-warm-white py-16 sm:py-24 lg:py-28"
+    >
+      <div className="container-page grid items-center gap-12 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-20">
+        <div>
+          <h2
+            id="details-heading"
+            className="heading-serif text-[clamp(2.5rem,1.2rem+4.6vw,5.5rem)] leading-[0.98] tracking-[-0.01em]"
+          >
+            {hero.headline}
+          </h2>
+          <p className="mt-5 max-w-[34em] text-lead text-stone">{fabric.intro}</p>
+
+          <table className="mt-8 w-full border-collapse text-left">
+            <caption className="sr-only">{compare.heading}</caption>
+            <thead className="max-md:block">
+              <tr className="max-md:grid max-md:grid-cols-3">
+                <td className="max-md:hidden" />
+                {compare.columns.map((column, i) => (
+                  <th
+                    key={column.name}
+                    scope="col"
+                    className={`border-t-2 px-3 pb-2 pt-4 align-bottom font-display text-h4 font-medium text-olive ${
+                      i === 0 ? "border-olive bg-linen" : "border-line-strong"
+                    }`}
+                  >
+                    {column.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="max-md:block">
+              {compare.rows.map((row, r) => (
+                <tr key={row} className="max-md:grid max-md:grid-cols-3">
+                  <th
+                    scope="row"
+                    className="w-[20%] border-t border-line py-4 pr-3 align-top text-small font-medium text-stone max-md:col-span-full max-md:pb-2"
+                  >
+                    {row}
+                  </th>
+                  {compare.columns.map((column, i) => (
+                    <td
+                      key={column.name}
+                      className={`border-t border-line px-3 py-4 align-top text-small text-moss max-md:border-t-0 max-md:pt-0 ${
+                        i === 0 ? "bg-linen" : ""
+                      }`}
+                    >
+                      {column.values[r]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <Link
+            href="/details"
+            className="mt-6 inline-flex min-h-11 items-center text-lead text-olive underline decoration-1 underline-offset-[6px] hover:decoration-2"
+          >
+            In the details
+          </Link>
+        </div>
+
+        <figure className="photo-print mx-auto w-full max-w-[26rem] rotate-2 lg:max-w-none">
+          <BrandPhoto
+            name="detailFabric"
+            sizes="(min-width: 1024px) 40vw, 90vw"
+            className="aspect-[4/4.55] w-full"
+          />
+          <figcaption>
+            <span className="text-moss">{fabric.heading}</span>
+          </figcaption>
+        </figure>
+      </div>
     </section>
   );
 }

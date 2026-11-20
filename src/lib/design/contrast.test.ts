@@ -73,6 +73,9 @@ const textPairs: Pair[] = [
   ]),
   { fg: "christmas-red", bg: "warm-white", min: 4.5, note: "sale price in the Warm White pill on the home Olive band" },
   { fg: "stone", bg: "warm-white", min: 4.5, note: "'From' and the original price in that pill" },
+  // Photo prints (.photo-print, globals.css): the caption sits on the cream mat.
+  { fg: "moss", bg: "print-mat", min: 4.5, note: "photo print caption, left half" },
+  { fg: "stone", bg: "print-mat", min: 4.5, note: "photo print caption, right half" },
   // Badges and notices.
   { fg: "moss", bg: "lemon-soft", min: 4.5, note: "badge, notices" },
   // Form fields.

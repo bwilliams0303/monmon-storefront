@@ -84,7 +84,8 @@ Tailwind utilities override them, so `className="btn-primary w-full"` works.
 | `.btn-primary` | Olive fill, Warm White text, 4px corners, 48px tall |
 | `.btn-secondary` | Olive outline and text |
 | `.btn-light` | Warm White fill on the Olive band. Add `.btn-xl` for the hero button (64px tall, 280px wide from `sm`, full width on phones, 19px text) |
-| `.carousel-btn` | 44px round button (Warm White, Olive icon) on a home carousel photo: previous, pause or play, next |
+| `.carousel-btn` | 44px round button (Warm White, Olive icon) under a home photo stack or the "Follow us!" row: previous, pause or play, next |
+| `.photo-print` | A photo on a cream mat (`print-mat`, `print-edge`) with a caption under it and the soft `--shadow-print` (the one approved shadow). Used by the home stacks, the "Follow us!" row and the details photo; reuse it on other pages |
 | `.tag` | Pill outline (sizes, "Women", "Also in" items) |
 | `.chip` | Filter pill, 44px tall; Olive fill when `aria-pressed="true"` or `aria-current`. With `.chip-on-olive` (home Olive band) the selected chip is a Warm White fill with Olive text |
 | `.badge` | Lemon Soft pill in small capitals, on a photo's top-left corner |

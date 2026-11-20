@@ -155,7 +155,8 @@ body {
 /*
  * Shared brand styles. See docs/brand/USAGE.md for examples.
  * Keep this set small; add a class only when two or more places need it.
- * Rule 3: no italics, no script, no shadows, no gradients.
+ * Rule 3: no italics, no script, no shadows, no gradients (the one exception: the soft shadow of a
+ * photo print, see "Photo prints" at the end of this file).
  */
 @layer components {
   /* Page width: 1280px with 16px gutters on phones, 32px from sm up. */
@@ -565,5 +566,137 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ==== Photo prints ====
+ * A photo on a cream mat with a caption and a soft paper shadow (Hedgerow look). Used by the home
+ * stacks, the "Follow us!" strip and the details photo; other pages can reuse .photo-print.
+ * Its shadow is the one approved shadow in the storefront, for photo prints only (DESIGN.md).
+ * Contrast: Moss and Stone on the mat are checked in src/lib/design/contrast.test.ts. */
+@theme {
+  --color-print-mat: #fdfbf6; /* the cream mat of a photo print */
+  --color-print-edge: #e3dccb; /* its thin edge */
+  --shadow-print:
+    0 0 0 1px rgb(62 71 48 / 0.05), 1px 2px 3px rgb(62 71 48 / 0.08), 6px 14px 28px -12px rgb(62 71 48 / 0.28);
+}
+@layer components {
+  .photo-print {
+    position: relative;
+    margin: 0;
+    padding: 14px 14px 0;
+    background: var(--color-print-mat);
+    border: 1px solid var(--color-print-edge);
+    box-shadow: var(--shadow-print);
+  }
+  /* Set --print-ratio on the print for another crop (the social tiles use 1). */
+  .photo-print img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--print-ratio, 4 / 4.55);
+    object-fit: cover;
+    background: var(--color-photo);
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .photo-print figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    padding: 11px 2px 12px;
+    font-size: 14px;
+    line-height: 21px;
+    color: var(--color-stone);
+  }
+
+  /* The stack: prints sit on top of each other, posed by script (stack-order.ts); with no script they
+     rest in their poses from the server's inline style. Only transform moves. */
+  .photo-stack {
+    position: relative;
+    width: min(calc(100% - 48px), 400px);
+    aspect-ratio: 4 / 5.15;
+    margin: 10px 24px;
+  }
+  .photo-stack-print {
+    position: absolute;
+    inset: 0;
+    transition: transform 520ms cubic-bezier(0.25, 0.7, 0.3, 1);
+    will-change: transform;
+  }
+
+  /* "Follow us!" strip: two copies of the row side by side, the track slides from -50% to 0 (left to
+     right) and loops. The viewport fades its edges with a transparency mask (not a coloured gradient;
+     approved exception in DESIGN.md). Paused by the pause button, hover or focus inside. */
+  .follow-viewport {
+    overflow: hidden;
+    padding-block: 12px 36px;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  }
+  .follow-track {
+    display: flex;
+    width: max-content;
+    animation: follow-slide 50s linear infinite;
+    will-change: transform;
+  }
+  .follow-track[data-paused="true"],
+  .follow-viewport:hover .follow-track,
+  .follow-viewport:focus-within .follow-track {
+    animation-play-state: paused;
+  }
+  .follow-list {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .follow-list > li {
+    flex: none;
+    width: 168px;
+    margin-right: 20px;
+    --print-ratio: 1;
+  }
+  @media (min-width: 640px) {
+    .follow-list > li {
+      width: 200px;
+    }
+  }
+  .follow-link {
+    display: block;
+    text-decoration: none;
+  }
+}
+@keyframes follow-slide {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+/* Reduced motion: no movement; the row is a list you scroll sideways, inside its own box. */
+@media (prefers-reduced-motion: reduce) {
+  .follow-viewport {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .follow-track {
+    animation: none;
+    width: auto;
+  }
+  .follow-list > li {
+    scroll-snap-align: start;
+  }
+  .follow-list[aria-hidden="true"],
+  .follow-pause {
+    display: none;
+  }
+  .photo-stack-print {
+    transition: none;
   }
 }

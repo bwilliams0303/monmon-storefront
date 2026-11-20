@@ -182,3 +182,20 @@ export async function deleteTestDiscountCode(codeId: number): Promise<void> {
 export async function setOrderDiscountCode(orderId: number, codeId: number): Promise<void> {
   await query("update orders set discount_code_id = $2 where id = $1", [orderId, codeId]);
 }
+
+/** Adds `n` visible Instagram posts (ig_media_id "e2e-home-N"; the photo is a file already in /public/photos). */
+export async function insertTestSocialPosts(n: number): Promise<void> {
+  for (let i = 1; i <= n; i++) {
+    await query(
+      `insert into social_posts (ig_media_id, permalink, media_type, url_400, url_800, width, height, posted_at)
+       values ($1, $2, 'IMAGE', '/photos/story-1-800.webp', '/photos/story-1-800.webp', 800, 800, now() - ($3 || ' hours')::interval)
+       on conflict (ig_media_id) do nothing`,
+      [`e2e-home-${i}`, `https://www.instagram.com/p/e2e${i}/`, String(i)],
+    );
+  }
+}
+
+/** Removes the posts made by `insertTestSocialPosts`. */
+export async function deleteTestSocialPosts(): Promise<void> {
+  await query("delete from social_posts where ig_media_id like 'e2e-home-%'");
+}
