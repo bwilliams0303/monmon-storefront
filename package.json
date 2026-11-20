@@ -16,6 +16,7 @@
     "db:up": "docker compose up -d --wait",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/migrate.ts",
+    "photos:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-brand-photos.ts",
     "db:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local scripts/seed.ts",
     "job:run": "tsx --env-file-if-exists=.env.local src/jobs/run-once.ts",
     "clean:worktrees": "bash scripts/clean-worktrees.sh",

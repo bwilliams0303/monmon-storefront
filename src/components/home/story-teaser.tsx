@@ -14,7 +14,7 @@ export function StoryTeaser() {
       className="container-page flex flex-col gap-8 border-t border-line pb-20 pt-16 sm:flex-row sm:items-center sm:gap-14 sm:pb-32 sm:pt-28"
     >
       <BrandPhoto
-        name="about"
+        name="story"
         sizes="(min-width: 640px) 320px, 100vw"
         className="aspect-[4/3] w-full shrink-0 sm:aspect-[4/5] sm:w-80"
       />
