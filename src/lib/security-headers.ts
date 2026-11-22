@@ -70,6 +70,14 @@ const GOOGLE_TAG = {
   frame: ["https://www.googletagmanager.com", "https://td.doubleclick.net"],
 };
 
+/** What the Meta Pixel needs (the Tag Manager container loads it). Production only, like Google's. */
+const META_PIXEL = {
+  script: ["https://connect.facebook.net"],
+  img: ["https://www.facebook.com"],
+  connect: ["https://www.facebook.com", "https://connect.facebook.net"],
+  frame: ["https://www.facebook.com"],
+};
+
 /** Cloudflare Turnstile loads its script from here and renders the challenge in a frame from here. */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
@@ -109,20 +117,21 @@ export function contentSecurityPolicy(env: SecurityHeaderEnv): string {
   // Same rule as captchaConfig() in src/lib/support/captcha.ts: both keys, otherwise nothing is allowed.
   const turnstile = Boolean(env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim());
 
-  const google = env.APP_STAGE === "production";
-  const frames = [turnstile && TURNSTILE_ORIGIN, ...(google ? GOOGLE_TAG.frame : [])].filter(Boolean);
+  const trackers = env.APP_STAGE === "production";
+  const tracker = (kind: keyof typeof GOOGLE_TAG) => (trackers ? [...GOOGLE_TAG[kind], ...META_PIXEL[kind]] : []);
+  const frames = [turnstile && TURNSTILE_ORIGIN, ...tracker("frame")].filter(Boolean);
 
   const directives: [string, ...(string | undefined | false)[]][] = [
     ["default-src", "'self'"],
-    ["script-src", "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'", turnstile && TURNSTILE_ORIGIN, ...(google ? GOOGLE_TAG.script : [])],
+    ["script-src", "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'", turnstile && TURNSTILE_ORIGIN, ...tracker("script")],
     ["style-src", "'self'", "'unsafe-inline'"],
     // blob: and data: cover photo previews in the admin and inline SVGs.
-    ["img-src", "'self'", "blob:", "data:", imagesCdn, ...(google ? GOOGLE_TAG.img : [])],
+    ["img-src", "'self'", "blob:", "data:", imagesCdn, ...tracker("img")],
     // next/font serves the Google fonts from this site.
     ["font-src", "'self'"],
     // The home hero's background video comes from the same CDN as the photos.
     ["media-src", "'self'", imagesCdn],
-    ["connect-src", "'self'", s3UploadOrigin(env), isDev && "ws:", ...(google ? GOOGLE_TAG.connect : [])],
+    ["connect-src", "'self'", s3UploadOrigin(env), isDev && "ws:", ...tracker("connect")],
     ["frame-src", ...(frames.length ? frames : ["'none'"])],
     ["object-src", "'none'"],
     ["base-uri", "'self'"],
