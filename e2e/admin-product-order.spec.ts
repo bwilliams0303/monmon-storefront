@@ -20,7 +20,7 @@ test.describe("admin product order", { tag: "@dev-auth" }, () => {
       const live = (
         await pool.query("select name, slug from products where status = 'active' order by position, id limit 4")
       ).rows as { name: string; slug: string }[];
-      const [first, , , target] = live;
+      const target = live[3];
 
       await page.goto("/admin/products");
       await expect(page.getByText(/This is the order shoppers see in Shop All/)).toBeVisible();
@@ -33,18 +33,18 @@ test.describe("admin product order", { tag: "@dev-auth" }, () => {
 
       await page.goto("/admin/products");
       await page.getByRole("button", { name: `Move later: ${target.name}` }).click();
-      await expect(page.getByText(/^2 of \d+$/)).toBeVisible();
       await page.goto("/collections/all");
-      // The product that was first before the move is first again, and the moved one is second.
-      await expect(page.getByRole("main").locator('a[href^="/products/"]').first()).toHaveAttribute(
-        "href",
-        `/products/${first.slug}`,
-      );
-      await expect(page.getByRole("main").locator(`a[href="/products/${target.slug}"]`).first()).toBeVisible();
-      const hrefs = await page.getByRole("main").locator('a[href^="/products/"]').evaluateAll((links) =>
-        [...new Set(links.map((l) => l.getAttribute("href")))],
-      );
-      expect(hrefs.slice(0, 2)).toEqual([`/products/${first.slug}`, `/products/${target.slug}`]);
+      // Not first any more, but second. (Other specs may add products at the same time, so the
+      // first product is not assumed to be any particular one.)
+      await expect
+        .poll(async () => {
+          await page.reload();
+          const hrefs = await page.getByRole("main").locator('a[href^="/products/"]').evaluateAll((links) =>
+            [...new Set(links.map((l) => l.getAttribute("href")))],
+          );
+          return hrefs.indexOf(`/products/${target.slug}`);
+        })
+        .toBe(1);
     } finally {
       for (const row of original) {
         await pool.query("update products set position = $1 where id = $2", [row.position, row.id]);
