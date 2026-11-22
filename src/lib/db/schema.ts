@@ -75,6 +75,8 @@ export const products = pgTable("products", {
   description: text("description").notNull().default(""),
   status: productStatus("status").notNull().default("draft"),
   stripeTaxCode: text("stripe_tax_code").notNull().default(DEFAULT_STRIPE_TAX_CODE),
+  /** The owner's hand order for Shop All "Featured" and the home page (smallest first; new products go first). */
+  position: integer("position").notNull().default(0),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }).enableRLS();

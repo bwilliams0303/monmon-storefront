@@ -155,6 +155,13 @@
       "when": 1795371092502,
       "tag": "0021_product_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795375524646,
+      "tag": "0022_product_position",
+      "breakpoints": true
     }
   ]
 }

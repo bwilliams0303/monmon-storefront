@@ -89,7 +89,7 @@ export async function getCollectionBySlug(
   return row ?? null;
 }
 
-/** Active products, newest first. `limit` is for the home page. */
+/** Active products in the owner's hand order (set in the admin). `limit` is for the home page. */
 export async function getActiveProducts(
   options: { limit?: number } = {},
   db: Queryable = getDb(),
@@ -98,7 +98,7 @@ export async function getActiveProducts(
     .select({ id: products.id, slug: products.slug, name: products.name })
     .from(products)
     .where(eq(products.status, "active"))
-    .orderBy(desc(products.createdAt), desc(products.id));
+    .orderBy(asc(products.position), asc(products.id));
   const rows = await (options.limit ? query.limit(options.limit) : query);
   return toCards(rows, db);
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, getTableColumns, gt, ilike, inArray, ne, sql, sum } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gt, ilike, inArray, ne, sql, sum } from "drizzle-orm";
 import type { z } from "zod";
 import { availableUnits } from "@/lib/catalog/availability";
 import { slugSchema } from "@/lib/catalog/schemas";
@@ -18,7 +18,7 @@ import { escapeLike } from "@/lib/db/like";
 import { deleteProductImage } from "@/lib/images";
 import { isUniqueViolation, type Executor } from "./db-utils";
 import { addToCollectionEnd } from "./collections";
-import { fail, ok, slugify, type ActionState, type KindChoice, type productSchema } from "./parse";
+import { fail, moveItem, ok, slugify, type ActionState, type KindChoice, type productSchema } from "./parse";
 
 export type ProductInput = z.output<typeof productSchema>;
 
@@ -27,6 +27,7 @@ export type ProductListRow = {
   name: string;
   slug: string;
   status: "draft" | "active" | "archived";
+  position: number;
   variantCount: number;
   available: number;
   thumbnail: { url: string; alt: string } | null;
@@ -37,7 +38,7 @@ function likePattern(q: string): string {
   return `%${escapeLike(q)}%`;
 }
 
-/** Products for the list page, newest edit first. `q` searches names. */
+/** Products for the list page in the owner's hand order (the order of Shop All). `q` searches names. */
 export async function listProducts(
   db: Db,
   options: { q?: string; status?: ProductListRow["status"] } = {},
@@ -49,6 +50,7 @@ export async function listProducts(
       name: products.name,
       slug: products.slug,
       status: products.status,
+      position: products.position,
     })
     .from(products)
     .where(
@@ -57,7 +59,7 @@ export async function listProducts(
         options.status ? eq(products.status, options.status) : undefined,
       ),
     )
-    .orderBy(desc(products.updatedAt), desc(products.id))
+    .orderBy(asc(products.position), asc(products.id))
     .limit(500);
   if (rows.length === 0) return [];
 
@@ -360,6 +362,8 @@ export async function createProduct(
           description: input.description,
           status: "draft",
           stripeTaxCode: input.stripeTaxCode,
+          // New products go first, like they did when the shop was newest first.
+          position: sql`(select coalesce(min(${products.position}), 0) - 1 from ${products})`,
         })
         .returning({ id: products.id });
       await setProductCollections(tx, row.id, input.collectionIds);
@@ -371,6 +375,41 @@ export async function createProduct(
     if (isUniqueViolation(error)) return { ok: false, state: slugTakenState };
     throw error;
   }
+}
+
+export type ProductMove = "top" | "up" | "down" | "bottom";
+
+/** The new order of `ids` after moving the one at `index`. Pure, so it is easy to test. */
+export function reorderProducts(ids: readonly number[], index: number, move: ProductMove): number[] {
+  if (index < 0 || index >= ids.length) return [...ids];
+  if (move === "up") return moveItem(ids, index, -1);
+  if (move === "down") return moveItem(ids, index, 1);
+  const rest = ids.filter((_, i) => i !== index);
+  return move === "top" ? [ids[index], ...rest] : [...rest, ids[index]];
+}
+
+// Held while the order is rewritten, so two admins moving products at once queue up.
+const PRODUCT_ORDER_LOCK = 7_302_201;
+
+/**
+ * Moves a product in the hand order. Every product (any status) is renumbered 0..n-1 inside one
+ * transaction, so gaps and duplicate positions never matter.
+ */
+export async function moveProduct(db: Db, productId: number, move: ProductMove): Promise<ActionState> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${PRODUCT_ORDER_LOCK})`);
+    const rows = await tx
+      .select({ id: products.id, position: products.position })
+      .from(products)
+      .orderBy(asc(products.position), asc(products.id));
+    const ids = rows.map((r) => r.id);
+    const reordered = reorderProducts(ids, ids.indexOf(productId), move);
+    for (const [position, id] of reordered.entries()) {
+      if (rows.find((r) => r.id === id)?.position === position) continue;
+      await tx.update(products).set({ position }).where(eq(products.id, id));
+    }
+  });
+  return ok("Moved.");
 }
 
 export type UpdateProductResult =
