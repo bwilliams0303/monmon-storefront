@@ -146,6 +146,9 @@ function ProductRow({
         <Link href={`/admin/products/${row.id}`} className={linkClass}>
           {row.name}
         </Link>
+        {/* Phones and tablets: the table scrolls sideways, so the buttons sit under the name where
+            they are always in view. Wide screens show them in the last column instead. */}
+        {movable ? <MoveButtons row={row} place={place} total={total} className="mt-2 flex-col items-start lg:hidden" /> : null}
       </td>
       <td className="py-2 pr-3">
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusStyles[row.status]}`}>
@@ -155,22 +158,34 @@ function ProductRow({
       <td className="py-2 pr-3 text-right tabular-nums">{row.variantCount}</td>
       <td className="py-2 pr-3 text-right tabular-nums">{row.available}</td>
       <td className="py-2">
-        {movable ? (
-          <div className="flex flex-wrap gap-2">
-            {MOVES.filter(([move]) =>
-              move === "down" ? place < total : place > 1,
-            ).map(([move, label]) => (
-              <ActionForm key={move} action={moveProductAction} quiet>
-                <input type="hidden" name="productId" value={row.id} />
-                <input type="hidden" name="move" value={move} />
-                <SubmitButton variant="secondary" pendingLabel="..." ariaLabel={`${label}: ${row.name}`}>
-                  {label}
-                </SubmitButton>
-              </ActionForm>
-            ))}
-          </div>
-        ) : null}
+        {movable ? <MoveButtons row={row} place={place} total={total} className="hidden lg:flex" /> : null}
       </td>
     </tr>
+  );
+}
+
+function MoveButtons({
+  row,
+  place,
+  total,
+  className,
+}: {
+  row: ProductListRow;
+  place: number;
+  total: number;
+  className: string;
+}) {
+  return (
+    <div className={`flex flex-wrap gap-2 ${className}`}>
+      {MOVES.filter(([move]) => (move === "down" ? place < total : place > 1)).map(([move, label]) => (
+        <ActionForm key={move} action={moveProductAction} quiet>
+          <input type="hidden" name="productId" value={row.id} />
+          <input type="hidden" name="move" value={move} />
+          <SubmitButton variant="secondary" pendingLabel="..." ariaLabel={`${label}: ${row.name}`}>
+            {label}
+          </SubmitButton>
+        </ActionForm>
+      ))}
+    </div>
   );
 }
