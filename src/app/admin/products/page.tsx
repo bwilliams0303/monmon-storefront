@@ -3,6 +3,8 @@ import Link from "next/link";
 import { listProducts, type ProductListRow } from "@/lib/admin/catalog/products";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
+import { ActionForm, SubmitButton } from "@/components/admin/catalog/action-form";
+import { moveProductAction } from "@/lib/admin/catalog/product-actions";
 import {
   inputClass,
   linkClass,
@@ -25,6 +27,8 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
   const q = one(params.q).slice(0, 100);
   const status = STATUSES.find((s) => s === one(params.status));
   const rows = await listProducts(getDb(), { q, status });
+  // Moving only makes sense in the full list: "earlier" would mean earlier than hidden products.
+  const filtered = Boolean(q || status);
 
   return (
     <div>
@@ -69,27 +73,36 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
         ) : null}
       </form>
 
+      <p className="mt-4 text-sm text-stone">
+        This is the order shoppers see in Shop All. Use the buttons to move a product earlier or later.
+        {filtered ? " Clear the search to change the order." : null}
+      </p>
+
       {rows.length === 0 ? (
         <p className="mt-8 text-stone">
           {q || status ? "No products match that search." : "No products yet. Add your first one."}
         </p>
       ) : (
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full min-w-[56rem] text-left text-sm">
             <thead>
               <tr className="border-b border-line text-stone">
                 <th scope="col" className="py-2 pr-3 font-medium">
                   <span className="sr-only">Photo</span>
                 </th>
+                <th scope="col" className="py-2 pr-3 font-medium">Place</th>
                 <th scope="col" className="py-2 pr-3 font-medium">Name</th>
                 <th scope="col" className="py-2 pr-3 font-medium">Status</th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">Sizes/colors</th>
-                <th scope="col" className="py-2 text-right font-medium">Available to buy</th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">Available to buy</th>
+                <th scope="col" className="py-2 font-medium">
+                  <span className="sr-only">Change the order</span>
+                </th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <ProductRow key={row.id} row={row} />
+              {rows.map((row, index) => (
+                <ProductRow key={row.id} row={row} place={index + 1} total={rows.length} movable={!filtered} />
               ))}
             </tbody>
           </table>
@@ -99,7 +112,23 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
   );
 }
 
-function ProductRow({ row }: { row: ProductListRow }) {
+const MOVES = [
+  ["top", "Move to top"],
+  ["up", "Move earlier"],
+  ["down", "Move later"],
+] as const;
+
+function ProductRow({
+  row,
+  place,
+  total,
+  movable,
+}: {
+  row: ProductListRow;
+  place: number;
+  total: number;
+  movable: boolean;
+}) {
   return (
     <tr className="border-b border-line">
       <td className="py-2 pr-3">
@@ -109,6 +138,9 @@ function ProductRow({ row }: { row: ProductListRow }) {
         ) : (
           <div className="h-12 w-12 rounded bg-oat" aria-hidden />
         )}
+      </td>
+      <td className="py-2 pr-3 tabular-nums text-stone">
+        {movable ? `${place} of ${total}` : null}
       </td>
       <td className="py-2 pr-3">
         <Link href={`/admin/products/${row.id}`} className={linkClass}>
@@ -121,7 +153,24 @@ function ProductRow({ row }: { row: ProductListRow }) {
         </span>
       </td>
       <td className="py-2 pr-3 text-right tabular-nums">{row.variantCount}</td>
-      <td className="py-2 text-right tabular-nums">{row.available}</td>
+      <td className="py-2 pr-3 text-right tabular-nums">{row.available}</td>
+      <td className="py-2">
+        {movable ? (
+          <div className="flex flex-wrap gap-2">
+            {MOVES.filter(([move]) =>
+              move === "down" ? place < total : place > 1,
+            ).map(([move, label]) => (
+              <ActionForm key={move} action={moveProductAction} quiet>
+                <input type="hidden" name="productId" value={row.id} />
+                <input type="hidden" name="move" value={move} />
+                <SubmitButton variant="secondary" pendingLabel="..." ariaLabel={`${label}: ${row.name}`}>
+                  {label}
+                </SubmitButton>
+              </ActionForm>
+            ))}
+          </div>
+        ) : null}
+      </td>
     </tr>
   );
 }
