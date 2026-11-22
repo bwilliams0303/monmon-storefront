@@ -127,11 +127,50 @@ export const images = pgTable(
     width: integer("width").notNull(),
     height: integer("height").notNull(),
     position: integer("position").notNull().default(0),
+    /**
+     * Set when this gallery item is a video: the web-ready, silent MP4 on the images CDN. The
+     * url_400/800/1600 columns then hold the video's cover picture, so everything that shows a
+     * product photo (cards, cart, emails) shows the cover without knowing about videos.
+     */
+    videoUrl: text("video_url"),
   },
   (t) => [
     index("images_product_id_idx").on(t.productId),
     index("images_variant_id_idx").on(t.variantId),
   ],
+).enableRLS();
+
+/** Where an uploaded product video is on its way to becoming an `images` row (src/lib/videos). */
+export const VIDEO_UPLOAD_STATUSES = ["uploading", "processing", "failed"] as const;
+export const videoUploadStatus = pgEnum("video_upload_status", VIDEO_UPLOAD_STATUSES);
+
+/**
+ * A product video that is not in the gallery yet. The admin's browser uploads the original file
+ * straight to S3 ("uploading"), AWS converts it ("processing"), then the finished video becomes an
+ * `images` row and this row is deleted. A "failed" row stays until an admin removes it.
+ */
+export const videoUploads = pgTable(
+  "video_uploads",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    /** The color the video shows, like images.variant_id; null means the whole product. */
+    variantId: integer("variant_id").references(() => variants.id, { onDelete: "set null" }),
+    alt: text("alt").notNull().default(""),
+    /** The admin's file name, shown in the admin list only. */
+    fileName: text("file_name").notNull(),
+    /** S3 key of the original upload (under uploads/videos/). */
+    sourceKey: text("source_key").notNull(),
+    status: videoUploadStatus("status").notNull().default("uploading"),
+    /** The conversion job's id once it has started. */
+    jobId: text("job_id"),
+    /** Plain-language reason shown to the admin when status is "failed". */
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("video_uploads_product_id_idx").on(t.productId)],
 ).enableRLS();
 
 /**

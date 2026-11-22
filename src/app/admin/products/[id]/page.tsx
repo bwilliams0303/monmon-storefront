@@ -11,6 +11,7 @@ import { deleteProductAction } from "@/lib/admin/catalog/product-actions";
 import { getProductForAdmin } from "@/lib/admin/catalog/products";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
+import { listVideoUploads } from "@/lib/videos/service";
 
 export const metadata: Metadata = { title: "Edit product" };
 
@@ -25,6 +26,12 @@ export default async function EditProductPage(props: PageProps<"/admin/products/
 
   const { product } = detail;
   const created = (await props.searchParams).created;
+  const pendingVideos = (await listVideoUploads(product.id)).map((v) => ({
+    id: v.id,
+    fileName: v.fileName,
+    status: v.status,
+    error: v.error,
+  }));
   const canDelete = product.status === "draft" && !detail.hasOrders;
 
   return (
@@ -74,9 +81,14 @@ export default async function EditProductPage(props: PageProps<"/admin/products/
 
       <section aria-labelledby="photos-heading">
         <h2 id="photos-heading" className="mb-3 text-lg font-semibold text-moss">
-          Photos
+          Photos and videos
         </h2>
-        <ImagesSection productId={product.id} images={detail.images} variants={detail.variants} />
+        <ImagesSection
+          productId={product.id}
+          images={detail.images}
+          variants={detail.variants}
+          pendingVideos={pendingVideos}
+        />
       </section>
 
       <section aria-labelledby="remove-heading" className={cardClass}>

@@ -146,3 +146,12 @@ export function ChevronRightIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Corner arrows pointing outwards: "this opens larger". */
+export function ExpandIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" />
+    </Svg>
+  );
+}

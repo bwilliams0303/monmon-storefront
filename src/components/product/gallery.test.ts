@@ -13,6 +13,7 @@ const image = (id: number): CatalogImage => ({
   url1600: `/img/${id}-1600.jpg`,
   width: 800,
   height: 1000,
+  videoUrl: null,
 });
 
 function markup(count: number) {
