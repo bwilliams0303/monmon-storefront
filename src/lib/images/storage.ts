@@ -24,6 +24,11 @@ function client(): S3Client {
   return cached;
 }
 
+/** The shared S3 client (also used by src/lib/videos). */
+export function s3Client(): S3Client {
+  return client();
+}
+
 /** Test helper: drops the cached client so the next call re-reads env. */
 export function resetS3Client(): void {
   cached = undefined;

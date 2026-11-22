@@ -29,6 +29,12 @@ const fields = z.object({
   /** Local S3 emulator only (path-style addressing). Leave unset for real AWS. */
   S3_ENDPOINT: z.url().optional(),
 
+  /**
+   * Product videos (src/lib/videos): the IAM role MediaConvert assumes (infra/web.ts). Not a secret.
+   * Needed only on deployed stages, where MediaConvert converts the videos.
+   */
+  VIDEO_MEDIACONVERT_ROLE_ARN: z.preprocess(blankToUndefined, z.string().optional()),
+
   // Email (SES)
   SES_FROM_EMAIL: z.string().min(1),
 
