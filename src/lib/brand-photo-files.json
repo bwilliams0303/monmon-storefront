@@ -117,6 +117,20 @@
     "alt": "A toddler seen from the side in a cream zip romper printed with navy deer and pines"
   },
   {
+    "slot": "fitFabric",
+    "index": 1,
+    "base": "/photos/fitFabric-1",
+    "widths": [
+      2249,
+      1200,
+      800
+    ],
+    "width": 2249,
+    "height": 3000,
+    "alt": "A family on a sofa by a lit Christmas tree in matching pine and deer print pajamas, navy and cream, with a baby in a cream zip romper",
+    "focus": "50% 62%"
+  },
+  {
     "slot": "story",
     "index": 1,
     "base": "/photos/story-1",

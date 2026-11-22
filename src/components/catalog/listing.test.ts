@@ -155,6 +155,17 @@ describe("Fit & fabric rows", () => {
     expect(JSON.stringify(rows)).not.toMatch(/flame/i);
   });
 
+  it("tells relaxed-fit shoppers the sets run big and to size down, but not baby or dog", () => {
+    for (const slug of ["women", "men", "kids"] as const) {
+      const fit = fitAndFabricRows(slug, ["S", "XL"]).find((r) => r.label === "Fit");
+      expect(fit?.note).toMatch(/runs a little big/);
+      expect(fit?.note).toMatch(/sizing down/);
+    }
+    for (const slug of ["baby", "dog"] as const) {
+      expect(fitAndFabricRows(slug, ["S"]).find((r) => r.label === "Fit")?.note).toBeUndefined();
+    }
+  });
+
   it("makes no flame claim for adults", () => {
     for (const slug of ["women", "men"] as const) {
       expect(JSON.stringify(fitAndFabricRows(slug, ["S", "XL"]))).not.toMatch(/flame/i);

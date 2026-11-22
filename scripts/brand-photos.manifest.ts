@@ -6,7 +6,7 @@
 // Alt text: plain words for what is visible (pajamas, print, setting). Never name people.
 //
 // Faces are allowed in the story/about photos only (DESIGN.md). Other slots should crop faces out
-// or turn them away.
+// or turn them away. The owner chose the Fit & fabric photo (fitFabric), faces included, 2026-11-22.
 
 export type ManifestEntry = {
   slot: string;
@@ -91,5 +91,13 @@ export const manifest: ManifestEntry[] = [
     index: 3,
     sourcePath: "~/Downloads/IMG_5763.jpg",
     alt: "A toddler seen from the side in a cream zip romper printed with navy deer and pines",
+  },
+  // One photo for the Fit & fabric panel on every cut page (owner, 2026-11-22).
+  {
+    slot: "fitFabric",
+    index: 1,
+    sourcePath: "~/Downloads/IMG_5754(1).jpg",
+    alt: "A family on a sofa by a lit Christmas tree in matching pine and deer print pajamas, navy and cream, with a baby in a cream zip romper",
+    focus: "50% 62%",
   },
 ];

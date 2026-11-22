@@ -1,4 +1,3 @@
-import type { BrandPhotoName } from "@/lib/brand-photos";
 import { AUDIENCES, type AudienceSlug } from "./shop";
 
 /**
@@ -13,12 +12,15 @@ import { AUDIENCES, type AudienceSlug } from "./shop";
  * Adults and dog bandanas make no flame claim.
  *
  * Fiber content is 95% viscose from bamboo, 5% spandex, from the garment label.
+ *
+ * Sizing (owner, 2026-11-22): the relaxed sets are cut to drape and run big, so between two sizes
+ * the advice is to size down. Not for baby (snug fit, true size) or the bandana.
  */
 export type AudienceContent = {
-  fitPhoto: BrandPhotoName;
-  familyPhoto: BrandPhotoName;
   /** How the item fits, before the size range. */
   fitStyle: "Relaxed through the body" | "Snug fit" | "Triangle tie bandana" | null;
+  /** Sizing advice shown under the fit line; null when there is none. */
+  fitNote: string | null;
   /**
    * Fabric content, e.g. "95% viscose from bamboo, 5% spandex". Say "viscose from bamboo", never just
    * "bamboo fabric" (FTC rule), and add no eco, antibacterial or "natural" claims.
@@ -35,40 +37,38 @@ export type AudienceContent = {
 };
 
 export const FABRIC_FEEL = "Smooth, soft and breathable: you'll feel the difference the moment you slip it on.";
+export const SIZING =
+  "Cut generously so it drapes softly over the body, which means it runs a little big. Between two sizes? We recommend sizing down.";
 const CARE = "Machine wash cold, inside out, on a gentle cycle. Hang or lay flat to dry, or tumble dry on low.";
 
 export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
   women: {
-    fitPhoto: "fitWomen",
-    familyPhoto: "familyWomen",
     fitStyle: "Relaxed through the body",
+    fitNote: SIZING,
     fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
     safety: null,
   },
   men: {
-    fitPhoto: "fitMen",
-    familyPhoto: "familyMen",
     fitStyle: "Relaxed through the body",
+    fitNote: SIZING,
     fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
     safety: null,
   },
   kids: {
-    fitPhoto: "fitKids",
-    familyPhoto: "familyKids",
     fitStyle: "Relaxed through the body",
+    fitNote: SIZING,
     fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
     safety: "Flame resistant. Made to meet US children's sleepwear safety requirements.",
   },
   baby: {
-    fitPhoto: "fitBaby",
-    familyPhoto: "familyBaby",
     fitStyle: "Snug fit",
+    fitNote: null,
     fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
@@ -77,9 +77,8 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
   },
   // Same prints and same fabric as the pajamas, so the fabric and care match. No flame claim.
   dog: {
-    fitPhoto: "fitDog",
-    familyPhoto: "familyDog",
     fitStyle: "Triangle tie bandana",
+    fitNote: null,
     fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
@@ -118,7 +117,7 @@ export function fitAndFabricRows(slug: AudienceSlug, sizes: readonly string[]): 
     rows.push({ label: "Fabric", value: FABRIC_FEEL });
   }
   const fit = [content.fitStyle, range].filter(Boolean).join(". ");
-  if (fit) rows.push({ label: "Fit", value: `${fit}.` });
+  if (fit) rows.push({ label: "Fit", value: `${fit}.`, ...(content.fitNote ? { note: content.fitNote } : {}) });
   if (content.care) rows.push({ label: "Care", value: content.care });
   if (content.safety) rows.push({ label: "Safety", value: content.safety });
   rows.push({ label: "Exchanges", value: EXCHANGES });
