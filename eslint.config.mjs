@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // SST generated platform files.
     ".sst/**",
+    // OpenNext build output.
+    ".open-next/**",
     // Claude Code agent worktrees (separate checkouts of this repo).
     ".claude/**",
   ]),
