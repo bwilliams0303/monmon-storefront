@@ -155,3 +155,30 @@ export function ExpandIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** A plain arrow pointing up: "move this earlier". */
+export function ArrowUpIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </Svg>
+  );
+}
+
+/** A plain arrow pointing down: "move this later". */
+export function ArrowDownIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 5v14M6 13l6 6 6-6" />
+    </Svg>
+  );
+}
+
+/** Two arrowheads pointing up, one above the other: "move this all the way to the top". */
+export function ArrowUpDoubleIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="m6 11 6-6 6 6M6 18l6-6 6 6" />
+    </Svg>
+  );
+}
