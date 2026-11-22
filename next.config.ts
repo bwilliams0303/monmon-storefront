@@ -40,6 +40,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Native module: loaded from node_modules at runtime, never bundled (infra/web.ts installs it for Lambda).
   serverExternalPackages: ["sharp"],
+  // The webpack build loads sharp with a dynamic import() that Next's file tracing does not follow,
+  // so the Lambda bundle lacked node_modules/sharp ("Cannot find package 'sharp'", 2026-11-22).
+  // Trace it (and its libvips platform packages) explicitly for every route.
+  outputFileTracingIncludes: {
+    "/**": ["./node_modules/sharp/**/*", "./node_modules/@img/**/*"],
+  },
   // CSP, HSTS, anti-framing and the rest: see src/lib/security-headers.ts. Read at build time.
   async headers() {
     return securityHeaderRules(process.env);

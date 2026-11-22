@@ -12,4 +12,13 @@ describe("build script", () => {
     ) as { scripts: Record<string, string> };
     expect(pkg.scripts.build).toBe("next build --webpack");
   });
+
+  it("traces sharp into every route, since the webpack build's dynamic import hides it", () => {
+    const config = readFileSync(
+      fileURLToPath(new URL("../next.config.ts", import.meta.url)),
+      "utf8",
+    );
+    expect(config).toContain('"./node_modules/sharp/**/*"');
+    expect(config).toContain('"./node_modules/@img/**/*"');
+  });
 });
