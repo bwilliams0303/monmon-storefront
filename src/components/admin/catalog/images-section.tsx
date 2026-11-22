@@ -10,6 +10,8 @@ import { ImageUploader } from "./image-uploader";
 import { VideoUploads, type PendingVideo } from "./video-uploads";
 import { ALT_HINT, cardClass, inputClass } from "./styles";
 
+const VIDEO_ALT_HINT = 'Describe the video for people who can\'t see it, e.g. "Sage kids\' pajama set, child walking toward the camera".';
+
 type Props = {
   productId: number;
   images: Image[];
@@ -55,7 +57,11 @@ export function ImagesSection({ productId, images, variants, pendingVideos = [] 
                 <div className="flex-1 space-y-3">
                   <ActionForm action={updateImageAction} className="space-y-3">
                     <input type="hidden" name="imageId" value={image.id} />
-                    <Field label="Describe the photo (required)" name="alt" hint={ALT_HINT}>
+                    <Field
+                      label={image.videoUrl ? "Describe the video (required)" : "Describe the photo (required)"}
+                      name="alt"
+                      hint={image.videoUrl ? VIDEO_ALT_HINT : ALT_HINT}
+                    >
                       <input name="alt" required maxLength={300} defaultValue={image.alt} className={inputClass} />
                     </Field>
                     <Field label="Which color is it?" name="color">

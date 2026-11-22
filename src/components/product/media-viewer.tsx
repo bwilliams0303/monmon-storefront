@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlayIcon } from "@/components/icons";
 import { ProductImage } from "@/components/product-image";
-import { mediaNoun, positionLabel } from "@/lib/catalog/alt";
+import { mediaNoun } from "@/lib/catalog/alt";
 import type { CatalogImage } from "@/lib/catalog/types";
 import { aspectRatio, neighbourIndexes, stepIndex, swipeStep } from "./media-logic";
 import { useReducedMotion } from "./use-reduced-motion";
@@ -179,7 +179,8 @@ export function MediaViewer({
       ) : null}
 
       <p className="sr-only" aria-live="polite">
-        {many ? `${positionLabel(images, index)}: ` : ""}
+        {/* The label already says "Video: ..." for a video, so the position is a bare count. */}
+        {many ? `${index + 1} of ${images.length}: ` : ""}
         {labels[index]}
       </p>
     </dialog>
