@@ -18,7 +18,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { DeleteObjectsCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { createPool } from "../src/lib/db/connect.ts";
 import * as schema from "../src/lib/db/schema.ts";
@@ -138,7 +138,13 @@ for (const [index, p] of FW26_PRODUCTS.entries()) {
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(products)
-      .values({ slug: p.slug, name: p.name, description: descriptionOf(p), status: "active" })
+      .values({
+        slug: p.slug,
+        name: p.name,
+        description: descriptionOf(p),
+        status: "active",
+        position: sql`(select coalesce(min(${products.position}), 0) - 1 from ${products})`,
+      })
       .onConflictDoUpdate({
         target: products.slug,
         set: { name: p.name, description: descriptionOf(p), status: "active", updatedAt: new Date() },
