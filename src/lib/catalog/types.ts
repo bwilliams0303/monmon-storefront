@@ -10,6 +10,8 @@ export type CatalogImage = {
   url1600: string;
   width: number;
   height: number;
+  /** Set when this gallery item is a video (a silent MP4); the url fields are then its cover picture. */
+  videoUrl: string | null;
 };
 
 export type CatalogVariant = {
