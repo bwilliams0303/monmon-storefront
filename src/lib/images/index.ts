@@ -62,7 +62,9 @@ export async function deleteProductImage(imageId: number): Promise<boolean> {
   const [row] = await db.select().from(images).where(eq(images.id, id));
   if (!row) return false;
 
-  await deleteImageObjects([row.url400, row.url800, row.url1600]);
+  await deleteImageObjects(
+    [row.url400, row.url800, row.url1600, ...(row.videoUrl ? [row.videoUrl] : [])],
+  );
   await db.delete(images).where(eq(images.id, id));
   return true;
 }

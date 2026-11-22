@@ -37,6 +37,7 @@ function image(id: number, variantId: number | null): CatalogImage {
     url1600: "c",
     width: 1600,
     height: 2000,
+    videoUrl: null,
   };
 }
 
