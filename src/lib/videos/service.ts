@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, sql } from "drizzle-orm";
 import { VIDEO_UPLOAD_ABANDON_MS, MAX_VIDEO_SOURCE_BYTES } from "@/lib/videos/limits";
 import { getDb, images, videoUploads } from "@/lib/db";
 import { processImage } from "@/lib/images/process";
@@ -181,6 +181,22 @@ export async function checkVideoUploads(
     )
     .returning({ id: videoUploads.id });
   if (abandoned.length > 0) changed = true;
+
+  // A row claimed for conversion whose job never got an id (the server stopped between the two
+  // writes in finishVideoUpload) would otherwise say "processing" forever.
+  const neverStarted = await db
+    .update(videoUploads)
+    .set({ status: "failed", error: GENERIC_FAILURE })
+    .where(
+      and(
+        eq(videoUploads.productId, productId),
+        eq(videoUploads.status, "processing"),
+        isNull(videoUploads.jobId),
+        lt(videoUploads.createdAt, new Date(Date.now() - VIDEO_UPLOAD_ABANDON_MS)),
+      ),
+    )
+    .returning({ id: videoUploads.id });
+  if (neverStarted.length > 0) changed = true;
 
   const processing = await db
     .select()

@@ -205,6 +205,26 @@ describe.skipIf(!s3Endpoint || !hasDb)("product videos (S3 emulator + Postgres)"
     await removeVideoUpload(stale.uploadId);
   });
 
+  it("fails a conversion that was claimed but never got a job id, once it is old", async () => {
+    const { uploadId } = await startVideoUpload({ productId, variantId: null, alt: "", fileName: "stuck.mp4", contentType: "video/mp4" });
+    const stuck = { status: "processing" as const, jobId: null };
+    await getDb().update(videoUploads).set(stuck).where(eq(videoUploads.id, uploadId));
+    // Fresh: it may be a conversion that is just starting, so it is left alone.
+    await checkVideoUploads(productId, waiting);
+    const [fresh] = await getDb().select().from(videoUploads).where(eq(videoUploads.id, uploadId));
+    expect(fresh.status).toBe("processing");
+
+    await getDb()
+      .update(videoUploads)
+      .set({ createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+      .where(eq(videoUploads.id, uploadId));
+    expect(await checkVideoUploads(productId, waiting)).toMatchObject({ changed: true });
+    const [old] = await getDb().select().from(videoUploads).where(eq(videoUploads.id, uploadId));
+    expect(old.status).toBe("failed");
+    expect(old.error).toBeTruthy();
+    await removeVideoUpload(uploadId);
+  });
+
   it("checks the stored size, not the browser's word, and deletes an oversize original", async () => {
     // A 500 MB PUT is too heavy for a test, so the limit is passed in (here 3 bytes).
     const { uploadId, row } = await upload(Buffer.from("too big for the limit"));

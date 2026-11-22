@@ -67,13 +67,21 @@ describe("buildJobSettings", () => {
     );
   });
 
-  it("captures exactly one JPEG frame for the cover", () => {
+  it("captures JPEG frames at 0 s and 1 s for the cover", () => {
     const frame = cover.Outputs![0];
     expect(frame.ContainerSettings?.Container).toBe("RAW");
     expect(frame.VideoDescription?.CodecSettings).toMatchObject({
       Codec: "FRAME_CAPTURE",
-      FrameCaptureSettings: { MaxCaptures: 1 },
+      FrameCaptureSettings: { FramerateNumerator: 1, FramerateDenominator: 1, MaxCaptures: 2 },
     });
+  });
+
+  it("converts HDR phone video to standard colour in both outputs", () => {
+    for (const group of [video, cover]) {
+      expect(group.Outputs![0].VideoDescription?.VideoPreprocessors).toEqual({
+        ColorCorrector: { ColorSpaceConversion: "FORCE_709" },
+      });
+    }
   });
 });
 
@@ -101,11 +109,15 @@ describe("MediaConvertTranscoder", () => {
 
   it("returns the output keys when complete", async () => {
     send.mockResolvedValue({ Job: { Status: "COMPLETE" } });
-    listKeys.mockResolvedValue([`uploads/videos/${token}/cover.0000000.jpg`]);
+    // The later frame is the cover, whatever order S3 lists them in.
+    listKeys.mockResolvedValue([
+      `uploads/videos/${token}/cover.0000001.jpg`,
+      `uploads/videos/${token}/cover.0000000.jpg`,
+    ]);
     expect(await transcoder.check("job-1", input)).toEqual({
       state: "done",
       mp4Key: `products/42/${token}.mp4`,
-      coverKey: `uploads/videos/${token}/cover.0000000.jpg`,
+      coverKey: `uploads/videos/${token}/cover.0000001.jpg`,
     });
     expect(listKeys).toHaveBeenCalledWith(`uploads/videos/${token}/cover`);
   });

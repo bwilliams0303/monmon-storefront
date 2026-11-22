@@ -21,7 +21,8 @@ Rules the admin sees up front: videos play **without sound** and are **trimmed t
 - No `AudioDescriptions` and no audio selectors anywhere: the MP4 has no audio track.
 - MP4: `Mp4Settings.MoovPlacement = PROGRESSIVE_DOWNLOAD` (moov atom first), H.264 Main, `QVBR` quality 7, `MaxBitrate` 2,500,000.
 - Size: `Width = Height = 1280` with `ScalingBehavior = FIT_NO_UPSCALE`. Per the MediaConvert docs this shrinks the picture to fit inside 1280x1280, keeps its shape, adds no padding and never enlarges. Landscape 1920x1080 becomes 1280x720; portrait 1080x1920 becomes 720x1280.
-- Cover: `FRAME_CAPTURE`, `MaxCaptures = 1`, quality 85, container `RAW`. The app finds the file by listing the `cover` prefix, so the exact frame-number suffix doesn't matter.
+- Cover: `FRAME_CAPTURE`, two frames (0 s and 1 s), quality 85, container `RAW`. The app lists the `cover` prefix and uses the later frame, because a first frame is often black.
+- Colour: both outputs use `ColorCorrector.ColorSpaceConversion = FORCE_709`, so HDR iPhone video (HLG, Dolby Vision) does not come out grey and washed. Check this with a real iPhone clip.
 - Job is created with `ClientRequestToken = <uuid>` (a retry can't create two jobs) on the default queue.
 
 ## Infra (`infra/storage.ts`, `infra/videos.ts`, `infra/web.ts`)

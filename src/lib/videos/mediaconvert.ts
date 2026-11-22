@@ -16,6 +16,9 @@ export const VIDEO_MAX_EDGE_PX = 1280;
 /** Ceiling on the video bitrate (bits per second). */
 export const VIDEO_MAX_BITRATE = 2_500_000;
 
+/** Cover frames captured, one per second from the start. The last one made is the cover. */
+export const COVER_CAPTURES = 2;
+
 const FAILED_MESSAGE = "We couldn't convert that video. Try a different file, or a shorter clip.";
 
 /**
@@ -28,13 +31,21 @@ const FAILED_MESSAGE = "We couldn't convert that video. Try a different file, or
  * - Output 1: H.264 MP4 with the moov atom first ("progressive download", plays before it has
  *   fully downloaded). Width and Height are both the max edge with FIT_NO_UPSCALE, which shrinks the
  *   picture to fit inside that square, keeps its shape, adds no black bars and never enlarges.
- * - Output 2: one JPEG frame (the first) for the cover picture.
+ * - Output 2: JPEG frames for the cover picture, at 0 s and 1 s. The later one is used when the clip
+ *   is long enough to have it, because a video's very first frame is often black or blurred.
+ * - Both outputs are converted to standard colour (see `sdr` below).
  */
 export function buildJobSettings(bucket: string, input: TranscodeInput): JobSettings {
   const fit = {
     Width: VIDEO_MAX_EDGE_PX,
     Height: VIDEO_MAX_EDGE_PX,
     ScalingBehavior: "FIT_NO_UPSCALE" as const,
+  };
+  // Recent iPhones record HDR (HLG / Dolby Vision) by default. Written into 8-bit H.264 unchanged it
+  // looks grey and washed out on ordinary screens, so every output is converted to standard colour
+  // (Rec. 709). Standard-colour sources pass through unchanged.
+  const sdr = {
+    VideoPreprocessors: { ColorCorrector: { ColorSpaceConversion: "FORCE_709" as const } },
   };
   return {
     TimecodeConfig: { Source: "ZEROBASED" },
@@ -67,6 +78,7 @@ export function buildJobSettings(bucket: string, input: TranscodeInput): JobSett
             },
             VideoDescription: {
               ...fit,
+              ...sdr,
               CodecSettings: {
                 Codec: "H_264",
                 H264Settings: {
@@ -86,7 +98,7 @@ export function buildJobSettings(bucket: string, input: TranscodeInput): JobSett
         Name: "Cover",
         OutputGroupSettings: {
           Type: "FILE_GROUP_SETTINGS",
-          // MediaConvert names the frame <destination>.0000000.jpg.
+          // MediaConvert names the frames <destination>.0000000.jpg, <destination>.0000001.jpg.
           FileGroupSettings: { Destination: `s3://${bucket}/${coverPrefixFor(input.token)}` },
         },
         Outputs: [
@@ -94,12 +106,14 @@ export function buildJobSettings(bucket: string, input: TranscodeInput): JobSett
             ContainerSettings: { Container: "RAW" },
             VideoDescription: {
               ...fit,
+              ...sdr,
               CodecSettings: {
                 Codec: "FRAME_CAPTURE",
                 FrameCaptureSettings: {
+                  // One frame a second, two at most: the frame at 0 s and the frame at 1 s.
                   FramerateNumerator: 1,
                   FramerateDenominator: 1,
-                  MaxCaptures: 1,
+                  MaxCaptures: COVER_CAPTURES,
                   Quality: 85,
                 },
               },
@@ -148,7 +162,11 @@ export class MediaConvertTranscoder implements VideoTranscoder {
     const { Job } = await this.client().send(new GetJobCommand({ Id: jobId }));
     switch (Job?.Status) {
       case "COMPLETE": {
-        const cover = (await listKeys(coverPrefixFor(input.token))).find((k) => /\.jpe?g$/i.test(k));
+        // Frames are numbered in order (cover.0000000.jpg, cover.0000001.jpg): take the latest.
+        const cover = (await listKeys(coverPrefixFor(input.token)))
+          .filter((k) => /\.jpe?g$/i.test(k))
+          .sort()
+          .at(-1);
         if (!cover) return { state: "failed", reason: FAILED_MESSAGE };
         return { state: "done", mp4Key: mp4KeyFor(input.productId, input.token), coverKey: cover };
       }
