@@ -16,6 +16,8 @@ export function welcomeOfferEmail(input: { to: string; code: string; percentOff:
       "It works once, for one order, and only when you're signed in to this account.",
     ]),
     button("Shop now", absoluteUrl("/collections/all")),
+    // New accounts join the email list (src/lib/newsletter/account.ts); say so where they will read it.
+    paragraph("You're on our email list, so you'll hear about new prints and offers. Every email has an unsubscribe link."),
     {
       html: paragraph("Need help?").html + button("Contact Us", helpUrl, "secondary").html,
       text: `Need help? Contact us: ${helpUrl}`,

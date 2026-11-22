@@ -13,6 +13,7 @@ export const imageColumns = {
   url1600: images.url1600,
   width: images.width,
   height: images.height,
+  videoUrl: images.videoUrl,
 };
 
 /** An image row (from `imageColumns`) as a CatalogImage, without the product id. */
@@ -26,5 +27,6 @@ export function toImage(row: CatalogImage & { productId: number }): CatalogImage
     url1600: row.url1600,
     width: row.width,
     height: row.height,
+    videoUrl: row.videoUrl,
   };
 }

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "audit:prod": "node scripts/audit.mjs",
@@ -27,9 +27,11 @@
   },
   "dependencies": {
     "@aws-sdk/client-cognito-identity-provider": "^3.1168.0",
+    "@aws-sdk/client-mediaconvert": "^3.1175.0",
     "@aws-sdk/client-s3": "^3.1168.0",
     "@aws-sdk/client-sesv2": "^3.1168.0",
     "@aws-sdk/client-ssm": "^3.1171.0",
+    "@aws-sdk/s3-request-presigner": "^3.1175.0",
     "@neondatabase/serverless": "^1.2.1",
     "@sentry/browser": "11.12.0",
     "@sentry/core": "11.12.0",

@@ -1,11 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/dal";
 import { guard } from "@/lib/forms/guard";
 import { getDb } from "@/lib/db";
 import { isActionState, RELOAD_STATE, revalidateCatalog } from "./action-utils";
-import { createProduct, deleteProduct, updateProduct } from "./products";
+import { createProduct, deleteProduct, moveProduct, updateProduct } from "./products";
 import { formStrings, idSchema, productSchema, zodFailure, type ActionState } from "./parse";
 
 function readProductForm(formData: FormData, overrides: Record<string, string> = {}) {
@@ -76,4 +77,26 @@ export async function deleteProductAction(
     navigation: true,
   });
   redirect("/admin/products?deleted=1");
+}
+
+const moveSchema = z.object({
+  productId: idSchema,
+  move: z.enum(["top", "up", "down", "bottom"]),
+});
+
+/** Moves a product earlier or later in the hand order that Shop All "Featured" shows. */
+export async function moveProductAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const parsed = moveSchema.safeParse(formStrings(formData));
+  if (!parsed.success) return RELOAD_STATE;
+
+  return guard(async () => {
+    const state = await moveProduct(getDb(), parsed.data.productId, parsed.data.move);
+    if (state.status === "success") revalidateCatalog({ adminPaths: ["/admin/products"] });
+    return state;
+  }, { label: "Admin action failed" });
 }

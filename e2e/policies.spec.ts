@@ -51,7 +51,7 @@ test("terms explains the dog bandana and discount codes on sale items, with no p
   for (const path of ["/policies/terms", "/policies/privacy"]) {
     await page.goto(path);
     await expect(page.getByText("Mon Mon LLC").first()).toBeVisible();
-    await expect(page.getByText("Effective November 10, 2026")).toBeVisible();
+    await expect(page.getByText("Effective November 20, 2026")).toBeVisible();
     expect(await page.getByRole("article").innerText(), path).not.toMatch(/Orem|mailing address|PO Box/i);
   }
   await page.goto("/policies/terms");

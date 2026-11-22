@@ -38,7 +38,9 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: UPLOAD_BODY_LIMIT,
   },
   poweredByHeader: false,
-  // Native module: loaded from node_modules at runtime, never bundled (infra/web.ts installs it for Lambda).
+  // Native module: loaded from node_modules at runtime, never bundled. On Lambda it comes from
+  // open-next.config.ts, which installs it into the server function. The build must be webpack
+  // (package.json): Turbopack imports it as "sharp-<hash>", a name the Lambda bundle cannot resolve.
   serverExternalPackages: ["sharp"],
   // CSP, HSTS, anti-framing and the rest: see src/lib/security-headers.ts. Read at build time.
   async headers() {

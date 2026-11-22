@@ -1,7 +1,7 @@
 // Seeds local development data. Idempotent: safe to run repeatedly.
 // Run with: npm run db:seed
 // Not a Next.js module: must not import server-only code.
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { createPool } from "../src/lib/db/connect.ts";
 import * as schema from "../src/lib/db/schema.ts";
@@ -356,6 +356,8 @@ try {
           name: p.name,
           description: p.description,
           status: p.status,
+          // A new product goes first (existing ones keep their place).
+          position: sql`(select coalesce(min(${products.position}), 0) - 1 from ${products})`,
         })
         .onConflictDoUpdate({
           target: products.slug,

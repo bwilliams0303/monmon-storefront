@@ -10,7 +10,8 @@ import { PolicyList, PolicyPage, PolicySection } from "../policy-page";
 // Every statement below was checked against the code (see the notes in each section). Keep it that
 // way: when the code changes, change the text.
 // - The vendor list must match what the site actually uses (Stripe incl. Stripe Tax, Shippo, AWS
-//   hosting/Cognito/SES/S3, Neon, Sentry error reports, Google sign-in). Update it when a vendor is
+//   hosting/Cognito/SES/S3, Neon, Sentry error reports, Google sign-in, Cloudflare Turnstile on the
+//   contact form when its keys are set: src/components/contact/turnstile.tsx). Update it when a vendor is
 //   added or removed. Sentry is described as the code behaves (src/lib/monitoring: no IP, no user,
 //   no session recording, redacted by scrub.ts); "no analytics" below stays true because it only
 //   receives errors. It is off until a DSN is set, but the policy covers the live setup.
@@ -137,6 +138,11 @@ export default function PrivacyPolicyPage() {
             site breaks, so we can fix it. The report holds the error, the page address (without anything after
             a question mark) and your browser type. We strip email addresses and sign-in details from it before
             it is sent, and we do not send your IP address or record what you do on the site.
+          </li>
+          <li>
+            <strong className={strong}>Cloudflare:</strong> only if you use our contact form. Its Turnstile
+            check makes sure a person, not a spam bot, is sending the message. To do that it looks at your
+            browser, your device and your IP address.
           </li>
           <li>
             <strong className={strong}>Google:</strong> only if you choose Sign in with Google.

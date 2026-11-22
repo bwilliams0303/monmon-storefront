@@ -192,6 +192,7 @@ describe.skipIf(!databaseUrl)("free bandana, from the database (integration)", (
       url1600: "/own-1600.jpg",
       width: 400,
       height: 500,
+      videoUrl: null,
     };
 
     const detail = await getCartDetail([{ variantId: bandana.id, quantity: 1 }], db);

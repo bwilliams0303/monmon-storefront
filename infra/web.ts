@@ -1,7 +1,8 @@
 import { sentryDsn } from "./secrets";
 import { WEB_SECRETS } from "./secret-names";
 import { secretAccess } from "./parameters";
-import { imagesBucket, imagesCdnUrl, imagesWritePath, socialWritePath } from "./storage";
+import { imagesBucket, imagesCdnUrl, imagesWritePath, socialWritePath, videoUploadsPath } from "./storage";
+import { mediaConvertPermissions, mediaConvertRoleArn } from "./videos";
 import { hostedUiDomain, userPool, webClient } from "./auth";
 import {
   sesConfigurationSetsArn,
@@ -32,9 +33,9 @@ export const site = new sst.aws.Nextjs("Web", {
   // Cost: pennies a month. Other stages keep none (staging is paused to save money).
   warm: $app.stage === "production" ? 1 : 0,
   server: {
-    // sharp is a native module (product photos, email images); SST installs it for the function's
-    // architecture, since the bundle would otherwise lack the Linux binary.
-    install: ["sharp"],
+    // sharp (product photos, email images) is NOT installed from here: `install` does nothing for
+    // this function, because OpenNext hands SST a finished bundle. open-next.config.ts installs it,
+    // for x86_64, which is this function's default architecture. Keep the two in step.
     // Default is 20 s. The Shippo calls abort at 10 s (rates) and 20 s (purchase), so a label
     // purchase always finishes or aborts first (src/lib/shipping/shippo.ts). CloudFront's origin
     // read timeout follows this value. Billed per use only, so a longer limit costs nothing extra.
@@ -45,6 +46,11 @@ export const site = new sst.aws.Nextjs("Web", {
     // `link: [imagesBucket]`, which would grant s3:* on the bucket, including changing its policy.
     // DeleteObjects (batch) is authorized per key by s3:DeleteObject.
     { actions: ["s3:PutObject", "s3:DeleteObject"], resources: [imagesWritePath, socialWritePath] },
+    // Product videos (src/lib/videos): the browser's original lands in uploads/videos/ (presigned PUT),
+    // the server reads it and the cover frame, and deletes them when done. Then the MediaConvert job
+    // permissions (infra/videos.ts).
+    { actions: ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], resources: [videoUploadsPath] },
+    ...mediaConvertPermissions,
     // Order confirmation and apology emails are sent from the server function. This allows every
     // identity in this account and region, a leftover from the SES sandbox (which also checked the
     // recipient's identity); production access was granted 2026-10-13, so it could be narrowed to
@@ -77,7 +83,11 @@ export const site = new sst.aws.Nextjs("Web", {
     // Klaviyo keeps the newsletter list (src/lib/newsletter). The list differs per stage (infra/newsletter.ts).
     KLAVIYO_LIST_ID: klaviyoListId,
     IMAGES_BUCKET: imagesBucket.name,
+    // Read at BUILD time by the CSP (src/lib/security-headers.ts) to allow the browser's video upload to
+    // the bucket's address. (AWS_REGION is reserved by Lambda and not set during the build.)
+    IMAGES_BUCKET_REGION: aws.getRegionOutput().region,
     IMAGES_CDN_URL: imagesCdnUrl,
+    VIDEO_MEDIACONVERT_ROLE_ARN: mediaConvertRoleArn,
     COGNITO_USER_POOL_ID: userPool.id,
     COGNITO_CLIENT_ID: webClient.id,
     COGNITO_DOMAIN: hostedUiDomain,

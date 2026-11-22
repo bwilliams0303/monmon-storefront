@@ -18,6 +18,15 @@ export type SecurityHeaderEnv = {
   NEXT_PUBLIC_SITE_URL?: string;
   /** Product photos are served from this CDN (S3 behind CloudFront). */
   IMAGES_CDN_URL?: string;
+  /**
+   * The admin's browser uploads product videos straight to S3 (connect-src). Deployed stages: the
+   * bucket's virtual-hosted address from the bucket name and its region. Local development: the S3
+   * emulator's origin. Neither set means no S3 origin is allowed.
+   */
+  IMAGES_BUCKET?: string;
+  IMAGES_BUCKET_REGION?: string;
+  AWS_REGION?: string;
+  S3_ENDPOINT?: string;
   /** Cognito managed login; the sign-out form redirects there. */
   COGNITO_DOMAIN?: string;
   /** The contact form's optional CAPTCHA: Cloudflare Turnstile is allowed only when BOTH keys are set. */
@@ -43,6 +52,16 @@ function originOf(url: string | undefined): string | undefined {
   }
 }
 
+/** Where the browser PUTs videos: the emulator locally, otherwise https://<bucket>.s3.<region>.amazonaws.com. */
+function s3UploadOrigin(env: SecurityHeaderEnv): string | undefined {
+  const emulator = originOf(env.S3_ENDPOINT);
+  if (emulator) return emulator;
+  const bucket = env.IMAGES_BUCKET?.trim();
+  const region = (env.IMAGES_BUCKET_REGION || env.AWS_REGION)?.trim();
+  if (!bucket || !region || !/^[a-z0-9.-]+$/.test(bucket) || !/^[a-z0-9-]+$/.test(region)) return undefined;
+  return `https://${bucket}.s3.${region}.amazonaws.com`;
+}
+
 function isHttpsSite(env: SecurityHeaderEnv): boolean {
   return originOf(env.NEXT_PUBLIC_SITE_URL)?.startsWith("https://") ?? false;
 }
@@ -64,7 +83,7 @@ export function contentSecurityPolicy(env: SecurityHeaderEnv): string {
     ["font-src", "'self'"],
     // The home hero's background video comes from the same CDN as the photos.
     ["media-src", "'self'", imagesCdn],
-    ["connect-src", "'self'", isDev && "ws:"],
+    ["connect-src", "'self'", s3UploadOrigin(env), isDev && "ws:"],
     ["frame-src", turnstile ? TURNSTILE_ORIGIN : "'none'"],
     ["object-src", "'none'"],
     ["base-uri", "'self'"],
