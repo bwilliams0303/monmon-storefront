@@ -5,10 +5,10 @@ import {
   MediaConvertClient,
   type JobSettings,
 } from "@aws-sdk/client-mediaconvert";
-import { VIDEO_CLIP_SECONDS } from "@/lib/admin/catalog/upload-limits";
+import { VIDEO_CLIP_SECONDS } from "@/lib/videos/limits";
 import { env } from "@/lib/env";
 import { coverPrefixFor, mp4KeyFor } from "./keys";
-import { listKeys } from "./storage";
+import { listKeys } from "@/lib/images/storage";
 import type { TranscodeInput, TranscodeStatus, VideoTranscoder } from "./types";
 
 /** Longest edge of the stored video. Smaller sources are never scaled up. */

@@ -8,16 +8,15 @@ import {
   finishVideoUploadAction,
   startVideoUploadAction,
 } from "@/lib/admin/catalog/video-actions";
+import { MAX_UPLOAD_FILE_BYTES, tooLargeMessage } from "@/lib/admin/catalog/upload-limits";
 import {
   isVideoFile,
-  MAX_UPLOAD_FILE_BYTES,
   MAX_VIDEO_SOURCE_BYTES,
-  tooLargeMessage,
   VIDEO_FILE_ACCEPT,
   VIDEO_NOTE,
   videoContentType,
   videoTooLargeMessage,
-} from "@/lib/admin/catalog/upload-limits";
+} from "@/lib/videos/limits";
 import { putWithProgress } from "./put-with-progress";
 import { resizeForUpload } from "./resize-image";
 import { ALT_HINT, inputClass, labelClass, primaryButtonClass } from "./styles";

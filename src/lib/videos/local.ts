@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { VIDEO_CLIP_SECONDS } from "@/lib/admin/catalog/upload-limits";
+import { VIDEO_CLIP_SECONDS } from "@/lib/videos/limits";
 import { coverPrefixFor, mp4KeyFor } from "./keys";
-import { getObjectBytes, listKeys, objectSize, putObjectBytes } from "./storage";
+import { getObjectBytes, listKeys, objectSize, putObjectBytes } from "@/lib/images/storage";
 import type { TranscodeInput, TranscodeStatus, VideoTranscoder } from "./types";
 
 const run = promisify(execFile);

@@ -62,6 +62,39 @@ describe("contentSecurityPolicy", () => {
     expect(directive(csp, "connect-src")).toEqual(["'self'", "ws:"]);
   });
 
+  it("lets the browser upload videos to the images bucket (virtual-hosted address) on deployed stages", () => {
+    const csp = contentSecurityPolicy({
+      ...production,
+      IMAGES_BUCKET: "monmon-prod-images-abc123",
+      IMAGES_BUCKET_REGION: "us-west-2",
+    });
+    expect(directive(csp, "connect-src")).toEqual([
+      "'self'",
+      "https://monmon-prod-images-abc123.s3.us-west-2.amazonaws.com",
+    ]);
+  });
+
+  it("allows the S3 emulator locally, and no S3 origin when nothing is configured", () => {
+    const local = contentSecurityPolicy({
+      NODE_ENV: "production",
+      S3_ENDPOINT: "http://localhost:9090",
+      IMAGES_BUCKET: "monmon-images",
+    });
+    expect(directive(local, "connect-src")).toEqual(["'self'", "http://localhost:9090"]);
+    expect(directive(contentSecurityPolicy({ NODE_ENV: "production", IMAGES_BUCKET: "b" }), "connect-src")).toEqual([
+      "'self'",
+    ]);
+  });
+
+  it("refuses a bucket or region that isn't a plain name", () => {
+    const csp = contentSecurityPolicy({
+      NODE_ENV: "production",
+      IMAGES_BUCKET: "evil.com/x ",
+      IMAGES_BUCKET_REGION: "us-west-2",
+    });
+    expect(directive(csp, "connect-src")).toEqual(["'self'"]);
+  });
+
   it("drops origins that are missing or not URLs", () => {
     const csp = contentSecurityPolicy({ NODE_ENV: "production", IMAGES_CDN_URL: "not a url" });
     expect(directive(csp, "img-src")).toEqual(["'self'", "blob:", "data:"]);

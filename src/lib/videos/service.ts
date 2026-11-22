@@ -1,13 +1,20 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, lt, sql } from "drizzle-orm";
-import { VIDEO_UPLOAD_ABANDON_MS, MAX_VIDEO_SOURCE_BYTES } from "@/lib/admin/catalog/upload-limits";
+import { VIDEO_UPLOAD_ABANDON_MS, MAX_VIDEO_SOURCE_BYTES } from "@/lib/videos/limits";
 import { getDb, images, videoUploads } from "@/lib/db";
 import { processImage } from "@/lib/images/process";
-import { deleteObjects, publicUrl, uploadVariants } from "@/lib/images/storage";
 import { reportError } from "@/lib/monitoring";
 import { mp4KeyFor, sourceKeyFor, tempPrefixFor, tokenFromSourceKey } from "./keys";
-import { deletePrefix, getObjectBytes, objectSize, presignedPutUrl } from "./storage";
+import {
+  deleteObjects,
+  deletePrefix,
+  getObjectBytes,
+  objectSize,
+  presignedPutUrl,
+  publicUrl,
+  uploadVariants,
+} from "@/lib/images/storage";
 import { getTranscoder, type VideoTranscoder } from "./transcoder";
 
 export type VideoUpload = typeof videoUploads.$inferSelect;
@@ -65,6 +72,7 @@ export type FinishResult =
 export async function finishVideoUpload(
   uploadId: number,
   transcoder: VideoTranscoder = getTranscoder(),
+  maxBytes: number = MAX_VIDEO_SOURCE_BYTES,
 ): Promise<FinishResult> {
   const db = getDb();
   const [claimed] = await db
@@ -83,7 +91,7 @@ export async function finishVideoUpload(
     await markFailed(claimed.id, MISSING);
     return { ok: false, message: MISSING, productId: claimed.productId };
   }
-  if (size > MAX_VIDEO_SOURCE_BYTES) {
+  if (size > maxBytes) {
     await deleteObjects([claimed.sourceKey]).catch(() => {});
     await markFailed(claimed.id, TOO_BIG);
     return { ok: false, message: TOO_BIG, productId: claimed.productId };

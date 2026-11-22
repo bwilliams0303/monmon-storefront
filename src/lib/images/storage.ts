@@ -2,9 +2,13 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import {
   DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "@/lib/env";
 import type { ProcessedImage, VariantWidth } from "./process";
 
@@ -128,4 +132,79 @@ export async function deleteObjects(keys: string[]): Promise<void> {
 /** Deletes the objects behind an image's stored URLs. */
 export async function deleteImageObjects(urls: string[]): Promise<void> {
   await deleteObjects(urls.map(keyFromUrl));
+}
+
+// ---- Product videos (src/lib/videos): the originals, covers and MP4s are plain objects too ----
+
+/** How long a browser has to START the upload after the admin picks the file. */
+export const PRESIGN_EXPIRES_SECONDS = 15 * 60;
+
+/** A URL the browser can PUT one video to. Content-Type is signed, so only that type is accepted. */
+export function presignedPutUrl(key: string, contentType: string): Promise<string> {
+  return getSignedUrl(
+    client(),
+    new PutObjectCommand({ Bucket: env().IMAGES_BUCKET, Key: key, ContentType: contentType }),
+    // signableHeaders: without it the presigner leaves Content-Type out of the signature, and the
+    // browser could then upload any type to the address.
+    { expiresIn: PRESIGN_EXPIRES_SECONDS, signableHeaders: new Set(["content-type"]) },
+  );
+}
+
+/** Size in bytes of an object, or undefined if it doesn't exist. */
+export async function objectSize(key: string): Promise<number | undefined> {
+  try {
+    const head = await client().send(
+      new HeadObjectCommand({ Bucket: env().IMAGES_BUCKET, Key: key }),
+    );
+    return head.ContentLength ?? 0;
+  } catch (error) {
+    const name = (error as { name?: string }).name;
+    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    // S3 answers 403 for a missing key when the caller can't list the bucket; infra/videos.ts allows
+    // listing, so 404 is expected, but a 403 here still means "not there" for our own uploads path.
+    if (name === "NotFound" || name === "NoSuchKey" || status === 404 || status === 403) return undefined;
+    throw error;
+  }
+}
+
+export async function getObjectBytes(key: string): Promise<Buffer> {
+  const out = await client().send(new GetObjectCommand({ Bucket: env().IMAGES_BUCKET, Key: key }));
+  if (!out.Body) throw new Error(`Empty object: ${key}`);
+  return Buffer.from(await out.Body.transformToByteArray());
+}
+
+export async function putObjectBytes(
+  key: string,
+  body: Buffer,
+  contentType: string,
+  cacheControl?: string,
+) {
+  await client().send(
+    new PutObjectCommand({
+      Bucket: env().IMAGES_BUCKET,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+      CacheControl: cacheControl,
+    }),
+  );
+}
+
+export async function listKeys(prefix: string): Promise<string[]> {
+  const out = await client().send(
+    new ListObjectsV2Command({ Bucket: env().IMAGES_BUCKET, Prefix: prefix }),
+  );
+  return (out.Contents ?? []).flatMap((o) => (o.Key ? [o.Key] : []));
+}
+
+/** Deletes every object under a prefix (one upload's temporary files). */
+export async function deletePrefix(prefix: string): Promise<void> {
+  const keys = await listKeys(prefix);
+  if (keys.length === 0) return;
+  await client().send(
+    new DeleteObjectsCommand({
+      Bucket: env().IMAGES_BUCKET,
+      Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+    }),
+  );
 }

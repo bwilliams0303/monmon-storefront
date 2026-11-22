@@ -19,7 +19,7 @@ import {
   VIDEO_CONTENT_TYPES,
   VIDEO_FORMAT_HELP,
   videoTooLargeMessage,
-} from "./upload-limits";
+} from "@/lib/videos/limits";
 
 /** Server actions can only be called with plain data; the video itself goes straight to S3. */
 export type StartVideoResult = ActionState & { uploadId?: number; url?: string };
