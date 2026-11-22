@@ -13,8 +13,8 @@ import { AUDIENCES, type AudienceSlug } from "./shop";
  *
  * Fiber content is 95% viscose from bamboo, 5% spandex, from the garment label.
  *
- * Sizing (owner, 2026-11-22): the relaxed sets are cut to drape and run big, so between two sizes
- * the advice is to size down. Not for baby (snug fit, true size) or the bandana.
+ * Sizing (owner, 2026-11-22): everything is cut to drape and runs big, so between two sizes the
+ * advice is to size down. The owner wants the same note on every cut page, baby and dog included.
  */
 export type AudienceContent = {
   /** How the item fits, before the size range. */
@@ -68,7 +68,7 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
   },
   baby: {
     fitStyle: "Snug fit",
-    fitNote: null,
+    fitNote: SIZING,
     fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
@@ -78,7 +78,7 @@ export const AUDIENCE_CONTENT: Record<AudienceSlug, AudienceContent> = {
   // Same prints and same fabric as the pajamas, so the fabric and care match. No flame claim.
   dog: {
     fitStyle: "Triangle tie bandana",
-    fitNote: null,
+    fitNote: SIZING,
     fabricContent: "95% viscose from bamboo, 5% spandex",
     fabricNote: FABRIC_FEEL,
     care: CARE,
