@@ -32,6 +32,42 @@ export type SecurityHeaderEnv = {
   /** The contact form's optional CAPTCHA: Cloudflare Turnstile is allowed only when BOTH keys are set. */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** The Google tag (src/components/google-tag.tsx) loads only on production, so only its CSP allows Google. */
+  APP_STAGE?: string;
+};
+
+/**
+ * What Google Tag Manager and the Google Ads / Analytics tags it loads need (Google's CSP guide for
+ * Tag Manager). Allowed only where the tag is rendered: production.
+ */
+const GOOGLE_TAG = {
+  script: [
+    "https://*.googletagmanager.com",
+    "https://www.googleadservices.com",
+    "https://www.google.com",
+    "https://googleads.g.doubleclick.net",
+    "https://pagead2.googlesyndication.com",
+  ],
+  img: [
+    "https://*.googletagmanager.com",
+    "https://*.google-analytics.com",
+    "https://*.g.doubleclick.net",
+    "https://www.google.com",
+    "https://google.com",
+    "https://www.googleadservices.com",
+    "https://pagead2.googlesyndication.com",
+  ],
+  connect: [
+    "https://*.googletagmanager.com",
+    "https://*.google-analytics.com",
+    "https://*.analytics.google.com",
+    "https://*.g.doubleclick.net",
+    "https://www.google.com",
+    "https://google.com",
+    "https://www.googleadservices.com",
+    "https://pagead2.googlesyndication.com",
+  ],
+  frame: ["https://www.googletagmanager.com", "https://td.doubleclick.net"],
 };
 
 /** Cloudflare Turnstile loads its script from here and renders the challenge in a frame from here. */
@@ -73,18 +109,21 @@ export function contentSecurityPolicy(env: SecurityHeaderEnv): string {
   // Same rule as captchaConfig() in src/lib/support/captcha.ts: both keys, otherwise nothing is allowed.
   const turnstile = Boolean(env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim());
 
+  const google = env.APP_STAGE === "production";
+  const frames = [turnstile && TURNSTILE_ORIGIN, ...(google ? GOOGLE_TAG.frame : [])].filter(Boolean);
+
   const directives: [string, ...(string | undefined | false)[]][] = [
     ["default-src", "'self'"],
-    ["script-src", "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'", turnstile && TURNSTILE_ORIGIN],
+    ["script-src", "'self'", "'unsafe-inline'", isDev && "'unsafe-eval'", turnstile && TURNSTILE_ORIGIN, ...(google ? GOOGLE_TAG.script : [])],
     ["style-src", "'self'", "'unsafe-inline'"],
     // blob: and data: cover photo previews in the admin and inline SVGs.
-    ["img-src", "'self'", "blob:", "data:", imagesCdn],
+    ["img-src", "'self'", "blob:", "data:", imagesCdn, ...(google ? GOOGLE_TAG.img : [])],
     // next/font serves the Google fonts from this site.
     ["font-src", "'self'"],
     // The home hero's background video comes from the same CDN as the photos.
     ["media-src", "'self'", imagesCdn],
-    ["connect-src", "'self'", s3UploadOrigin(env), isDev && "ws:"],
-    ["frame-src", turnstile ? TURNSTILE_ORIGIN : "'none'"],
+    ["connect-src", "'self'", s3UploadOrigin(env), isDev && "ws:", ...(google ? GOOGLE_TAG.connect : [])],
+    ["frame-src", ...(frames.length ? frames : ["'none'"])],
     ["object-src", "'none'"],
     ["base-uri", "'self'"],
     ["form-action", "'self'", STRIPE_CHECKOUT_ORIGIN, cognito],
