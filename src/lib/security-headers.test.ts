@@ -175,3 +175,17 @@ describe("contentSecurityPolicy and Turnstile", () => {
     expect(directive(csp, "default-src")).toEqual(["'self'"]);
   });
 });
+
+describe("Google tag", () => {
+  it("allows Google's tag hosts on production only", () => {
+    const csp = contentSecurityPolicy({ ...production, APP_STAGE: "production" });
+    expect(directive(csp, "script-src")).toContain("https://*.googletagmanager.com");
+    expect(directive(csp, "connect-src")).toContain("https://*.google-analytics.com");
+    expect(directive(csp, "img-src")).toContain("https://*.g.doubleclick.net");
+    expect(directive(csp, "frame-src")).toEqual(["https://www.googletagmanager.com", "https://td.doubleclick.net"]);
+
+    for (const stage of ["staging", "development", undefined]) {
+      expect(contentSecurityPolicy({ ...production, APP_STAGE: stage })).not.toContain("google");
+    }
+  });
+});

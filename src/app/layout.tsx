@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { AnnouncementBar } from "@/components/announcement-bar";
+import { GoogleTag } from "@/components/google-tag";
 import { JoinList } from "@/components/join-list";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -58,6 +59,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${jost.variable} ${cormorant.variable} h-full antialiased`}
     >
+      <head>
+        <GoogleTag />
+      </head>
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
