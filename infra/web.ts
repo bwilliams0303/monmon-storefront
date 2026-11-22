@@ -32,9 +32,9 @@ export const site = new sst.aws.Nextjs("Web", {
   // Cost: pennies a month. Other stages keep none (staging is paused to save money).
   warm: $app.stage === "production" ? 1 : 0,
   server: {
-    // sharp is a native module (product photos, email images); SST installs it for the function's
-    // architecture, since the bundle would otherwise lack the Linux binary.
-    install: ["sharp"],
+    // sharp (product photos, email images) is NOT installed from here: `install` does nothing for
+    // this function, because OpenNext hands SST a finished bundle. open-next.config.ts installs it,
+    // for x86_64, which is this function's default architecture. Keep the two in step.
     // Default is 20 s. The Shippo calls abort at 10 s (rates) and 20 s (purchase), so a label
     // purchase always finishes or aborts first (src/lib/shipping/shippo.ts). CloudFront's origin
     // read timeout follows this value. Billed per use only, so a longer limit costs nothing extra.

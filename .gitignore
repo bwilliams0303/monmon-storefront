@@ -60,3 +60,6 @@ next-env.d.ts
 
 # Hero video sources (served from the images CDN, never committed)
 /hero-video/
+
+# OpenNext build output (SST packages the site from here)
+.open-next
