@@ -176,16 +176,25 @@ describe("contentSecurityPolicy and Turnstile", () => {
   });
 });
 
-describe("Google tag", () => {
-  it("allows Google's tag hosts on production only", () => {
+describe("Google tag and Meta Pixel", () => {
+  it("allows Google's and Meta's hosts on production only", () => {
     const csp = contentSecurityPolicy({ ...production, APP_STAGE: "production" });
     expect(directive(csp, "script-src")).toContain("https://*.googletagmanager.com");
     expect(directive(csp, "connect-src")).toContain("https://*.google-analytics.com");
     expect(directive(csp, "img-src")).toContain("https://*.g.doubleclick.net");
-    expect(directive(csp, "frame-src")).toEqual(["https://www.googletagmanager.com", "https://td.doubleclick.net"]);
+    expect(directive(csp, "frame-src")).toEqual([
+      "https://www.googletagmanager.com",
+      "https://td.doubleclick.net",
+      "https://www.facebook.com",
+    ]);
+    expect(directive(csp, "script-src")).toContain("https://connect.facebook.net");
+    expect(directive(csp, "img-src")).toContain("https://www.facebook.com");
+    expect(directive(csp, "connect-src")).toEqual(
+      expect.arrayContaining(["https://www.facebook.com", "https://connect.facebook.net"]),
+    );
 
     for (const stage of ["staging", "development", undefined]) {
-      expect(contentSecurityPolicy({ ...production, APP_STAGE: stage })).not.toContain("google");
+      expect(contentSecurityPolicy({ ...production, APP_STAGE: stage })).not.toMatch(/google|facebook/);
     }
   });
 });
