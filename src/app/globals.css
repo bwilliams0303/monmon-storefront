@@ -750,3 +750,94 @@ body {
     transition: none;
   }
 }
+
+/* ==== Larger view of a product photo or video (src/components/product/media-viewer.tsx) ====
+ * A native modal <dialog> over a dimmed page. It fills the screen; the picture or video is sized to
+ * the largest box of its own shape that fits inside the margins (--vx and --vy), never cropped.
+ * Phones: no side margin, and the top margin leaves room for the Close button. dvh, not vh, so the
+ * browser's collapsing address bar does not push anything off screen. */
+.media-viewer {
+  --vx: 0px;
+  --vy: 64px;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-warm-white);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.media-viewer:not([open]) {
+  display: none;
+}
+.media-viewer::backdrop {
+  background: rgb(47 54 36 / 0.66);
+}
+@media (min-width: 640px) {
+  .media-viewer {
+    --vx: 80px;
+    --vy: 40px;
+  }
+}
+.viewer-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  /* Sideways swipes are ours (previous/next); vertical scrolling and pinch stay the browser's. */
+  touch-action: pan-y pinch-zoom;
+  cursor: zoom-out;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.viewer-box {
+  position: relative;
+  aspect-ratio: var(--ar);
+  width: min(
+    100vw - 2 * var(--vx) - env(safe-area-inset-left) - env(safe-area-inset-right),
+    (100dvh - 2 * var(--vy) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar)
+  );
+  cursor: default;
+}
+@keyframes viewer-glyph-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.viewer-glyph {
+  animation: viewer-glyph-out 700ms ease-out forwards;
+}
+@keyframes viewer-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+/* Like the welcome popup: it settles in with the dimmed page. With reduced motion it just appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .media-viewer::backdrop {
+    animation: welcome-fade-in var(--motion-settle) ease both;
+  }
+  .viewer-box {
+    animation: viewer-zoom-in var(--motion-settle) ease both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer-glyph {
+    animation: none;
+    opacity: 0;
+  }
+}
