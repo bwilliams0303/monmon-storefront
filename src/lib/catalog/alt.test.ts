@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeImage, looksLikeFilename } from "./alt";
+import { describeImage, looksLikeFilename, mediaNoun, positionLabel } from "./alt";
 
 const base = { productName: "Classic Tee" };
 
@@ -35,6 +35,27 @@ describe("describeImage", () => {
     expect(
       describeImage({ alt: "", variantId: null }, { ...base, position: { index: 0, total: 1 } }),
     ).toBe("Classic Tee");
+  });
+});
+
+describe("videos", () => {
+  it("announce themselves as video, with the owner's description or the fallback", () => {
+    expect(describeImage({ alt: "Walking in the tee", variantId: null, videoUrl: "/v.mp4" }, base)).toBe(
+      "Video: Walking in the tee",
+    );
+    expect(
+      describeImage({ alt: "", variantId: 1, videoUrl: "/v.mp4" }, { ...base, color: "Navy", position: { index: 2, total: 5 } }),
+    ).toBe("Video: Classic Tee in Navy, video 3 of 5");
+  });
+
+  it("names the kind of item for buttons and the position caption", () => {
+    const photo = { videoUrl: null };
+    const video = { videoUrl: "/v.mp4" };
+    expect(mediaNoun([photo, photo])).toBe("photo");
+    expect(mediaNoun([photo, video])).toBe("photo or video");
+    expect(mediaNoun([video])).toBe("video");
+    expect(positionLabel([photo, video, photo], 1)).toBe("Video 2 of 3");
+    expect(positionLabel([photo, video, photo], 2)).toBe("Photo 3 of 3");
   });
 });
 
