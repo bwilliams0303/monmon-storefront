@@ -4,6 +4,7 @@ import { listProducts, type ProductListRow } from "@/lib/admin/catalog/products"
 import { requireAdmin } from "@/lib/auth/dal";
 import { getDb } from "@/lib/db";
 import { ActionForm, SubmitButton } from "@/components/admin/catalog/action-form";
+import { ArrowDownIcon, ArrowUpDoubleIcon, ArrowUpIcon } from "@/components/icons";
 import { moveProductAction } from "@/lib/admin/catalog/product-actions";
 import {
   inputClass,
@@ -74,7 +75,7 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
       </form>
 
       <p className="mt-4 text-sm text-stone">
-        This is the order shoppers see in Shop All. Use the buttons to move a product earlier or later.
+        This is the order shoppers see in Shop All. Use the arrows to move a product earlier or later. The double arrow moves it to the top.
         {filtered ? " Clear the search to change the order." : null}
       </p>
 
@@ -112,11 +113,17 @@ export default async function AdminProductsPage(props: PageProps<"/admin/product
   );
 }
 
+// Arrows only (owner, 2026-11-22). Each button still has its full name for screen readers and as
+// a tooltip.
 const MOVES = [
-  ["top", "Move to top"],
-  ["up", "Move earlier"],
-  ["down", "Move later"],
+  ["top", "Move to top", ArrowUpDoubleIcon],
+  ["up", "Move earlier", ArrowUpIcon],
+  ["down", "Move later", ArrowDownIcon],
 ] as const;
+
+/** A square, 44px icon button in the admin's secondary colours. */
+const arrowButtonClass =
+  "flex h-11 w-11 items-center justify-center rounded-md border border-line bg-cream text-moss hover:bg-oat focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive disabled:opacity-60";
 
 function ProductRow({
   row,
@@ -148,7 +155,7 @@ function ProductRow({
         </Link>
         {/* Phones and tablets: the table scrolls sideways, so the buttons sit under the name where
             they are always in view. Wide screens show them in the last column instead. */}
-        {movable ? <MoveButtons row={row} place={place} total={total} className="mt-2 flex-col items-start lg:hidden" /> : null}
+        {movable ? <MoveButtons row={row} place={place} total={total} className="mt-2 lg:hidden" /> : null}
       </td>
       <td className="py-2 pr-3">
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusStyles[row.status]}`}>
@@ -176,16 +183,26 @@ function MoveButtons({
   className: string;
 }) {
   return (
-    <div className={`flex flex-wrap gap-2 ${className}`}>
-      {MOVES.filter(([move]) => (move === "down" ? place < total : place > 1)).map(([move, label]) => (
-        <ActionForm key={move} action={moveProductAction} quiet>
-          <input type="hidden" name="productId" value={row.id} />
-          <input type="hidden" name="move" value={move} />
-          <SubmitButton variant="secondary" pendingLabel="..." ariaLabel={`${label}: ${row.name}`}>
-            {label}
-          </SubmitButton>
-        </ActionForm>
-      ))}
+    <div className={`flex gap-2 ${className}`}>
+      {MOVES.map(([move, label, Icon]) =>
+        (move === "down" ? place < total : place > 1) ? (
+          <ActionForm key={move} action={moveProductAction} quiet>
+            <input type="hidden" name="productId" value={row.id} />
+            <input type="hidden" name="move" value={move} />
+            <SubmitButton
+              className={arrowButtonClass}
+              pendingLabel="..."
+              ariaLabel={`${label}: ${row.name}`}
+              title={label}
+            >
+              <Icon size={20} />
+            </SubmitButton>
+          </ActionForm>
+        ) : (
+          // An empty slot keeps the arrows in the same columns on the first and last rows.
+          <span key={move} className="h-11 w-11" aria-hidden="true" />
+        ),
+      )}
     </div>
   );
 }

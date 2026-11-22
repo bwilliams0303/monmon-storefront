@@ -134,6 +134,8 @@ type ButtonProps = {
   value?: string;
   className?: string;
   ariaLabel?: string;
+  /** Tooltip, for a button that shows only an icon. */
+  title?: string;
 };
 
 const variants = {
@@ -151,6 +153,7 @@ export function SubmitButton({
   value,
   className,
   ariaLabel,
+  title,
 }: ButtonProps) {
   const { pending } = useContext(Ctx);
   return (
@@ -161,6 +164,7 @@ export function SubmitButton({
       disabled={pending}
       aria-busy={pending}
       aria-label={ariaLabel}
+      title={title}
       className={className ?? variants[variant]}
       onClick={(event) => {
         if (confirm && !window.confirm(confirm)) event.preventDefault();
