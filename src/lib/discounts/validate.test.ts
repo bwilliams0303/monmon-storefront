@@ -1,5 +1,5 @@
 import { like } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { createTestDb, databaseUrl, tag } from "@/lib/catalog/test-db";
 import { customers, discountCodes, orders, type Db } from "@/lib/db";
 import type { DiscountKind } from "@/lib/db/schema";
@@ -9,6 +9,11 @@ import {
   normalizeDiscountCode,
 } from "./code";
 import { validateDiscountCode } from "./validate";
+
+// Guests may use the sitewide sale codes (./guest-codes.ts). The tests name their own codes, so the
+// list is swapped for one they can add to.
+const guestCodes = vi.hoisted(() => new Set<string>());
+vi.mock("./guest-codes", () => ({ isGuestPromoCode: (code: string) => guestCodes.has(code.toUpperCase()) }));
 
 describe("normalizeDiscountCode", () => {
   it("trims and upper-cases", () => {
@@ -246,6 +251,21 @@ describe.skipIf(!databaseUrl)("validateDiscountCode (integration)", () => {
   });
 
   describe("a promo code", () => {
+    it("works for a guest when it is a sitewide sale code, however many guest orders used it", async () => {
+      const code = await makeCode("promo", { percentOff: 35 });
+      guestCodes.add(code.code.toUpperCase());
+      await useCode(code.id, null);
+      await useCode(code.id, null);
+      const check = await validateDiscountCode(db, code.code, { customerId: null });
+      expect(check).toMatchObject({ ok: true, discount: { id: code.id, percentOff: 35 } });
+
+      // A signed-in customer keeps the once-per-account rule.
+      const customer = await makeCustomer();
+      expect((await validateDiscountCode(db, code.code, { customerId: customer })).ok).toBe(true);
+      await useCode(code.id, customer);
+      expect(await validateDiscountCode(db, code.code, { customerId: customer })).toEqual(refused);
+    });
+
     it("is refused for a customer with a paid order that used it, but not for other customers", async () => {
       const code = await makeCode("promo");
       const first = await makeCustomer();

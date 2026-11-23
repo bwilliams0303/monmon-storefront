@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { blackFridayActive } from "../src/lib/black-friday";
 import { devAuthEnabled } from "./env";
 
 // The "create an account for 10% off" popup. It opens as a centred modal about 4 seconds after load,
@@ -10,6 +11,9 @@ import { devAuthEnabled } from "./env";
 
 // The suite starts with the popup snoozed (playwright.config.ts); these tests need the real, unsnoozed behaviour.
 test.use({ storageState: { cookies: [], origins: [] } });
+
+// The Black Friday popup replaces this one while the sale runs (src/components/site-popup.tsx).
+test.skip(blackFridayActive(), "The account popup is off during the Black Friday sale.");
 
 const popup = (page: import("@playwright/test").Page) => page.getByRole("dialog", { name: /10% off/ });
 const bar = (page: import("@playwright/test").Page) => page.getByRole("region", { name: "Store notice" });

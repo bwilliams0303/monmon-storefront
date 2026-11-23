@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+import { BLACK_FRIDAY_POPUP_STORAGE_KEY } from "./src/lib/black-friday";
 import { WELCOME_POPUP_STORAGE_KEY } from "./src/lib/welcome/popup-storage";
 
 // Local runs read the same gitignored .env.local the app uses (DATABASE_URL for the DB
@@ -22,11 +23,16 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL,
-    // Every test starts with the welcome popup snoozed so it cannot cover other specs; e2e/welcome-popup.spec.ts clears this.
+    // Every test starts with the popups closed so they cannot cover other specs; e2e/welcome-popup.spec.ts
+    // and e2e/black-friday-popup.spec.ts clear this.
     storageState: {
       cookies: [],
       origins: [
-        { origin: new URL(baseURL).origin, localStorage: [{ name: WELCOME_POPUP_STORAGE_KEY, value: String(Date.now()) }] },
+        { origin: new URL(baseURL).origin, localStorage: [
+            { name: WELCOME_POPUP_STORAGE_KEY, value: String(Date.now()) },
+            { name: BLACK_FRIDAY_POPUP_STORAGE_KEY, value: String(Date.now()) },
+          ],
+        },
       ],
     },
     trace: "on-first-retry",
