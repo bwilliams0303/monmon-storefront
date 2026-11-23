@@ -16,6 +16,11 @@ vi.mock("@/lib/discounts/one-time", async (importOriginal) => ({
   issueThankYouCode: vi.fn(async () => null),
 }));
 
+// Guests may use the sitewide sale codes (./guest-codes.ts). The tests name their own codes, so the
+// list is swapped for one they can add to.
+const guestCodes = vi.hoisted(() => new Set<string>());
+vi.mock("@/lib/discounts/guest-codes", () => ({ isGuestPromoCode: (code: string) => guestCodes.has(code.toUpperCase()) }));
+
 describe("sessionPromotionCode", () => {
   it("reads the id, and the text when Stripe expanded it", () => {
     expect(sessionPromotionCode({ discounts: [{ coupon: "c", promotion_code: "promo_1" }] })).toEqual({
@@ -332,6 +337,14 @@ describe.skipIf(!databaseUrl)("recording the discount code on an order (integrat
       const second = await pay(promoUsed(code), db, customerId);
       expect(second.order.discountCodeId).toBe(code.id);
       expect(second.order.attentionReason ?? "").not.toMatch(PROMO_FLAGGED);
+    });
+
+    it("does not flag a sitewide sale code on an order with no customer", async () => {
+      const code = await makeCode("promo");
+      guestCodes.add(code.code.toUpperCase());
+      const { order } = await pay(promoUsed(code));
+      expect(order).toMatchObject({ discountCodeId: code.id, discountCode: code.code });
+      expect(order.attentionReason ?? "").not.toMatch(PROMO_FLAGGED);
     });
 
     it("flags a promo code on an order with no customer, and keeps the code", async () => {

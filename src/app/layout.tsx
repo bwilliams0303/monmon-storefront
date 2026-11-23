@@ -5,8 +5,8 @@ import { GoogleTag } from "@/components/google-tag";
 import { JoinList } from "@/components/join-list";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { SitePopup } from "@/components/site-popup";
 import { StickyTopBars } from "@/components/sticky-top-bars";
-import { WelcomeOffer } from "@/components/welcome-offer";
 import { announcementMessages } from "@/lib/announcements";
 import { hasSessionCookie } from "@/lib/auth/dal";
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/site";
@@ -76,8 +76,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           {/* Pinned with the banner above, so the navbar follows the visitor down the page. */}
           <SiteHeader />
         </StickyTopBars>
-        {/* Signed-out visitors only: the account offer popup (a modal; the banner carries the same offer afterwards). */}
-        <WelcomeOffer />
+        {/* The one popup: the Black Friday sale for everyone while it runs, otherwise the account offer for signed-out visitors. */}
+        <SitePopup />
         {/* Full width: each page sets its own width with .container-page, so sections can run edge to edge. */}
         <main id="main" tabIndex={-1} className="w-full flex-1 focus:outline-none">
           {children}

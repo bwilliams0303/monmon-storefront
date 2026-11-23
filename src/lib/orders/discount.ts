@@ -2,6 +2,7 @@ import "server-only";
 import { reportError } from "@/lib/monitoring";
 import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { discountCodes, orders, type Db } from "@/lib/db";
+import { isGuestPromoCode } from "@/lib/discounts/guest-codes";
 import { customerUsedCode } from "@/lib/discounts/validate";
 import { appendAttentionReason } from "./attention";
 import { sessionOneOffCodeId, sessionPromotionCode } from "./session";
@@ -87,7 +88,8 @@ async function recordPromoCode(db: Db, orderId: number, codeId: number, code: st
 
     let reason: string | null = null;
     if (order.customerId === null) {
-      reason = PROMO_CODE_WITHOUT_ACCOUNT_REASON;
+      // Guests may use the sitewide sale codes, so those orders are not flagged.
+      if (!isGuestPromoCode(code)) reason = PROMO_CODE_WITHOUT_ACCOUNT_REASON;
     } else {
       const [earlier] = await tx
         .select({ id: orders.id })

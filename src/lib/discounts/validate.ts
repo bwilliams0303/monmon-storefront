@@ -2,13 +2,15 @@ import { and, count, eq, ne, sql, type SQL } from "drizzle-orm";
 import { discountCodes, orders, type Db } from "@/lib/db";
 import type { DiscountKind } from "@/lib/db/schema";
 import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE, normalizeDiscountCode } from "./code";
+import { isGuestPromoCode } from "./guest-codes";
 import { codeReachesNothing, DISCOUNT_SALE_MESSAGE, type DiscountLine } from "./sale";
 
 // The one place that decides whether a customer may use a discount code. The cart's Apply button
 // and the start of checkout both call it, so a code is checked twice on the way to Stripe; the
 // Stripe webhook adds a third, last-resort check (src/lib/orders/discount.ts).
 //
-// Reusable `promo` codes need a signed-in customer and work once per account. Single-use
+// Reusable `promo` codes need a signed-in customer and work once per account, except the sitewide
+// sale codes in ./guest-codes.ts, which guests may use as well. Single-use
 // `thank_you` / `store_credit` codes are mailed to guest orders too, so guests may use them; they
 // can be redeemed once in total. A `welcome` code is single-use too, but only the signed-in account
 // it was issued to may use it.
@@ -95,7 +97,9 @@ export async function validateDiscountCode(
   if (row.kind !== "promo" && uses > 0) return invalid;
   if (row.maxRedemptions !== null && uses >= row.maxRedemptions) return invalid;
 
-  if (row.kind === "promo") {
+  // A guest may use a sitewide sale code (./guest-codes.ts); there is no account to count uses against.
+  const guestSaleCode = row.kind === "promo" && customerId === null && isGuestPromoCode(row.code);
+  if (row.kind === "promo" && !guestSaleCode) {
     if (customerId === null) return { ok: false, reason: "sign_in", message: DISCOUNT_SIGN_IN_MESSAGE };
     const [used] = await db
       .select({ id: orders.id })

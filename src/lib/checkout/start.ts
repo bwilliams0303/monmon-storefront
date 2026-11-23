@@ -83,7 +83,13 @@ export async function startCheckout(
     });
     if (!check.ok) return { ok: false, reason: "discount", message: check.message };
     codeText = check.discount.code;
-    reservation = { id: check.discount.id, kind: check.discount.kind, customerId: deps.customer?.id ?? null };
+    // A guest only gets this far with a promo code when it is a sitewide sale code
+    // (src/lib/discounts/guest-codes.ts). Guests have no once-only use to reserve, and a shared
+    // "guest" reservation would let only one guest check out with the code at a time.
+    const guestSaleCode = check.discount.kind === "promo" && !deps.customer;
+    reservation = guestSaleCode
+      ? undefined
+      : { id: check.discount.id, kind: check.discount.kind, customerId: deps.customer?.id ?? null };
     discount = {
       id: check.discount.id,
       kind: check.discount.kind,
