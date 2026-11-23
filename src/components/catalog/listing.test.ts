@@ -155,6 +155,14 @@ describe("Fit & fabric rows", () => {
     expect(JSON.stringify(rows)).not.toMatch(/flame/i);
   });
 
+  it("tells shoppers on every cut page that the fit runs big and to size down", () => {
+    for (const { slug } of AUDIENCES) {
+      const fit = fitAndFabricRows(slug, ["S", "XL"]).find((r) => r.label === "Fit");
+      expect(fit?.note).toMatch(/runs a little big/);
+      expect(fit?.note).toMatch(/sizing down/);
+    }
+  });
+
   it("makes no flame claim for adults", () => {
     for (const slug of ["women", "men"] as const) {
       expect(JSON.stringify(fitAndFabricRows(slug, ["S", "XL"]))).not.toMatch(/flame/i);

@@ -36,16 +36,7 @@ const SLOT_NOTES = {
   detailRomper: "Close-up: baby zip romper",
   madeToMatch: "Parent holding their child, both in the same print",
   story: "A family in matching sets by the tree",
-  fitWomen: "Close-up: seashell collar and fabric drape",
-  fitMen: "Close-up: notch collar and piping",
-  fitKids: "Close-up: kids' collar and relaxed fit",
-  fitBaby: "Close-up: zip and soft fabric",
-  fitDog: "Close-up: bandana tied on a dog",
-  familyWomen: "Women's seashell collar set",
-  familyMen: "Men's notch collar set",
-  familyKids: "Child in a matching kids' set",
-  familyBaby: "Baby zip romper",
-  familyDog: "Dog in a matching bandana",
+  fitFabric: "A family in matching sets, showing how the fabric drapes",
 } as const;
 
 export type BrandPhotoName = keyof typeof SLOT_NOTES;

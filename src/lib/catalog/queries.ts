@@ -14,6 +14,7 @@ import { imageColumns, toImage } from "./image-rows";
 import { lowestPoint } from "./price";
 import { AUDIENCES, orderPrints } from "./shop";
 import type {
+  CatalogImage,
   CatalogVariant,
   CollectionSummary,
   PrintSlide,
@@ -120,6 +121,30 @@ export async function getProductsInCollection(
     )
     .orderBy(asc(productCollections.position), asc(products.id));
   return toCards(rows, db);
+}
+
+/**
+ * The photo that stands for each collection: the first photo of its first active product, in the
+ * collection's order (the product shown first on its page). A product with no photos is passed
+ * over. Collections with no photo at all are left out of the map.
+ */
+export async function getCollectionCoverImages(
+  collectionIds: number[],
+  db: Queryable = getDb(),
+): Promise<Map<number, CatalogImage>> {
+  if (collectionIds.length === 0) return new Map();
+  const rows = await db
+    .select({ collectionId: productCollections.collectionId, ...imageColumns })
+    .from(productCollections)
+    .innerJoin(products, eq(products.id, productCollections.productId))
+    .innerJoin(images, eq(images.productId, products.id))
+    .where(and(inArray(productCollections.collectionId, collectionIds), eq(products.status, "active")))
+    .orderBy(asc(productCollections.position), asc(products.id), asc(images.position), asc(images.id));
+  const covers = new Map<number, CatalogImage>();
+  for (const row of rows) {
+    if (!covers.has(row.collectionId)) covers.set(row.collectionId, toImage(row));
+  }
+  return covers;
 }
 
 /** An active product with its active variants (with availability) and images; null otherwise. */

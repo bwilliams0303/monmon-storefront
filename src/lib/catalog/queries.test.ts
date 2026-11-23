@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   getActiveProducts,
   getCollectionBySlug,
+  getCollectionCoverImages,
   getListingDetails,
   getPrintSummaries,
   getProductBySlug,
@@ -192,6 +193,45 @@ describe.skipIf(!databaseUrl)("catalog queries (integration)", () => {
 
       const list = await getProductsInCollection(collection.id, tx);
       expect(list.map((p) => p.slug)).toEqual([`test-${id}-2`, `test-${id}-1`]);
+    });
+  });
+
+  it("picks each collection's cover: the first photo of its first active product that has one", async () => {
+    await inRollback(async (tx) => {
+      const id = tag();
+      const v = [{ color: "Black", size: "S", priceCents: 1000, stock: 1 }];
+      const draft = await insertProduct(tx, `${id}-draft`, { status: "draft", variants: v });
+      const noPhoto = await insertProduct(tx, `${id}-bare`, { variants: v });
+      const first = await insertProduct(tx, `${id}-1`, { variants: v });
+      const second = await insertProduct(tx, `${id}-2`, { variants: v });
+      const [withPhotos, empty] = await tx
+        .insert(collections)
+        .values([
+          { slug: `test-${id}-a`, name: `A ${id}` },
+          { slug: `test-${id}-b`, name: `B ${id}` },
+        ])
+        .returning();
+      await tx.insert(productCollections).values([
+        { productId: draft.product.id, collectionId: withPhotos.id, position: 0 },
+        { productId: noPhoto.product.id, collectionId: withPhotos.id, position: 1 },
+        { productId: first.product.id, collectionId: withPhotos.id, position: 2 },
+        { productId: second.product.id, collectionId: withPhotos.id, position: 3 },
+        { productId: noPhoto.product.id, collectionId: empty.id, position: 0 },
+      ]);
+      const inserted = await tx
+        .insert(images)
+        .values([
+          imageValues(draft.product.id, null, 0),
+          imageValues(first.product.id, null, 1),
+          imageValues(first.product.id, null, 0),
+          imageValues(second.product.id, null, 0),
+        ])
+        .returning();
+
+      const covers = await getCollectionCoverImages([withPhotos.id, empty.id], tx);
+      expect(covers.get(withPhotos.id)?.id).toBe(inserted[2].id);
+      expect(covers.has(empty.id)).toBe(false);
+      expect(await getCollectionCoverImages([], tx)).toEqual(new Map());
     });
   });
 

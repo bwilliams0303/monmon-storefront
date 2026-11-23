@@ -7,9 +7,10 @@ import { FreeBandanaNote } from "@/components/free-bandana-offer";
 import { BANDANA_CUT_SLUG } from "@/lib/cart/free-bandana";
 import { getBandanaOptions } from "@/lib/cart/free-bandana-data";
 import { metaDescription } from "@/lib/catalog/format";
-import { getCollectionBySlug, getProductsInCollection } from "@/lib/catalog/queries";
+import { getCollectionBySlug, getCollectionCoverImages, getProductsInCollection } from "@/lib/catalog/queries";
 import { parseListingSearchParams, parseSlug } from "@/lib/catalog/schemas";
 import { isAudienceSlug } from "@/lib/catalog/audience-content";
+import { AUDIENCES } from "@/lib/catalog/shop";
 import { SITE_NAME } from "@/lib/site";
 import { DEFAULT_SHARE_IMAGES } from "@/lib/share-image";
 
@@ -44,6 +45,11 @@ export default async function CollectionPage(props: PageProps<"/collections/[slu
   // The free bandana offer is only worth mentioning while a bandana can be had.
   const showOffer = collection.slug === BANDANA_CUT_SLUG && (await getBandanaOptions()).length > 0;
 
+  // "Complete the family set" tiles: each other audience's first product photo.
+  const others = audience ? AUDIENCES.flatMap((a) => (a.slug === audience ? [] : (taxonomy.collections.get(a.slug) ?? []))) : [];
+  const coverById = await getCollectionCoverImages(others.map((c) => c.id));
+  const covers = new Map(others.flatMap((c) => (coverById.has(c.id) ? [[c.slug, coverById.get(c.id)!] as const] : [])));
+
   return (
     <CatalogListing
       title={collection.name}
@@ -57,7 +63,7 @@ export default async function CollectionPage(props: PageProps<"/collections/[slu
       {audience ? (
         <>
           <FitAndFabric audience={audience} sizes={[...new Set(products.flatMap((p) => p.sizes))]} />
-          <CompleteTheSet audience={audience} available={new Set(taxonomy.collections.keys())} />
+          <CompleteTheSet audience={audience} available={new Set(taxonomy.collections.keys())} covers={covers} />
         </>
       ) : null}
     </CatalogListing>

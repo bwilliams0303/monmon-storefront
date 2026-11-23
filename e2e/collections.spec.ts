@@ -83,6 +83,8 @@ test("an audience page has Fit & fabric and links to the other audiences", async
   await page.goto("/collections/women");
   await expect(page.getByRole("heading", { level: 2, name: "Fit & fabric" })).toBeVisible();
   await expect(page.getByText("Relaxed through the body. Sizes S–XL.")).toBeVisible();
+  await expect(page.getByText(/runs a little big\. Between two sizes\? We recommend sizing down\./)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Fit & fabric" }).getByRole("img")).toHaveAttribute("src", /\/photos\/fitFabric-1-/);
   await expect(page.getByText("If the size isn't quite right, exchange it for store credit.")).toBeVisible();
   await expect(page.getByText("Care", { exact: true })).toBeVisible();
   await expect(page.getByText("Safety", { exact: true })).toHaveCount(0);
@@ -91,6 +93,8 @@ test("an audience page has Fit & fabric and links to the other audiences", async
 
   const family = page.getByRole("region", { name: "Complete the family set" });
   await expect(family.getByRole("link")).toHaveCount(4);
+  // Each tile shows a product photo from that audience.
+  await expect(family.locator("img")).toHaveCount(4);
   await expect(family.getByRole("link", { name: /Women/ })).toHaveCount(0);
   await expect(family.getByRole("link", { name: /Dog/ })).toBeVisible();
   await family.getByRole("link", { name: /Kids/ }).click();

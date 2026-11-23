@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { BrandPhoto } from "@/components/brand-photo";
-import { AUDIENCE_CONTENT, fitAndFabricRows } from "@/lib/catalog/audience-content";
+import { ProductImage } from "@/components/product-image";
+import { fitAndFabricRows } from "@/lib/catalog/audience-content";
 import { AUDIENCES, type AudienceSlug } from "@/lib/catalog/shop";
+import type { CatalogImage } from "@/lib/catalog/types";
 
 /** "Fit & fabric": a photo beside a Linen panel with labelled rows. */
 export function FitAndFabric({ audience, sizes }: { audience: AudienceSlug; sizes: string[] }) {
@@ -10,7 +12,7 @@ export function FitAndFabric({ audience, sizes }: { audience: AudienceSlug; size
     <section aria-labelledby="fit-fabric-heading" className="container-page pt-24 sm:pt-26">
       <div className="flex flex-wrap bg-linen">
         <BrandPhoto
-          name={AUDIENCE_CONTENT[audience].fitPhoto}
+          name="fitFabric"
           sizes="(min-width: 1024px) 600px, 100vw"
           className="min-h-72 flex-[1_1_460px] sm:min-h-[420px]"
         />
@@ -35,14 +37,20 @@ export function FitAndFabric({ audience, sizes }: { audience: AudienceSlug; size
   );
 }
 
-/** "Complete the family set": the other three audiences, each a square photo tile. */
+/**
+ * "Complete the family set": the other audiences, each a square tile showing the first product
+ * photo from that audience's page.
+ */
 export function CompleteTheSet({
   audience,
   available,
+  covers,
 }: {
   audience: AudienceSlug;
   /** Audience slugs that have a collection; tiles for missing ones are left out. */
   available: ReadonlySet<string>;
+  /** Each audience's photo, by slug; a tile without one shows the empty photo panel. */
+  covers: ReadonlyMap<string, CatalogImage>;
 }) {
   const others = AUDIENCES.filter((a) => a.slug !== audience && available.has(a.slug));
   if (others.length === 0) return null;
@@ -56,11 +64,15 @@ export function CompleteTheSet({
         {others.map((other) => (
           <li key={other.slug} className="flex-[1_1_260px]">
             <Link href={`/collections/${other.slug}`} className="group block">
-              <BrandPhoto
-                name={AUDIENCE_CONTENT[other.slug].familyPhoto}
-                sizes="(min-width: 1024px) 400px, 100vw"
-                className="aspect-square"
-              />
+              <div className="photo-frame aspect-square">
+                {covers.has(other.slug) ? (
+                  <ProductImage
+                    image={covers.get(other.slug)!}
+                    sizes="(min-width: 1024px) 400px, 100vw"
+                    alt="" // the label under it names the link
+                  />
+                ) : null}
+              </div>
               <span className="mt-3 flex items-baseline justify-between">
                 <span className="font-display text-[30px] font-medium leading-tight text-olive group-hover:underline">
                   {other.label}
