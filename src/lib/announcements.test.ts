@@ -6,7 +6,9 @@ const ids = (args: Parameters<typeof announcementMessages>[0]) => announcementMe
 // 2026-12-31 23:59 MST = 2027-01-01 06:59 UTC
 const LAST_MINUTE = new Date("2027-01-01T06:59:00Z");
 const AFTER = new Date("2027-01-01T07:00:00Z");
-const BEFORE = new Date("2026-11-19T12:00:00Z");
+// After Black Friday (ends with Nov 29, Mountain Time) and before the pine sale ends.
+const BEFORE = new Date("2026-12-05T12:00:00Z");
+const BLACK_FRIDAY_WEEK = new Date("2026-11-25T12:00:00Z");
 
 describe("announcementMessages", () => {
   it("ends the Pine & Ornament offer with Dec 31 in Utah", () => {
@@ -25,6 +27,23 @@ describe("announcementMessages", () => {
       prefetch: false,
     });
     expect(ids({ now: BEFORE, signedIn: true, storeClosed: false })).not.toContain("account-offer");
+  });
+
+  it("shows the Black Friday code to everyone, in place of the account offer, until the sale ends", () => {
+    for (const signedIn of [true, false]) {
+      const out = announcementMessages({ now: BLACK_FRIDAY_WEEK, signedIn, storeClosed: false });
+      expect(out.map((m) => m.id)).toEqual(["pine-sale", "free-shipping", "black-friday"]);
+      expect(out[2]).toEqual({
+        id: "black-friday",
+        text: "Black Friday Sale: 35% off all items with the code BLACK35.",
+        href: "/collections/all",
+      });
+    }
+    const lastMinute = new Date("2026-11-30T06:59:00Z");
+    const after = new Date("2026-11-30T07:00:00Z");
+    expect(ids({ now: lastMinute, signedIn: false, storeClosed: false })).toContain("black-friday");
+    expect(ids({ now: after, signedIn: false, storeClosed: false })).toEqual(["pine-sale", "free-shipping", "account-offer"]);
+    expect(ids({ now: BLACK_FRIDAY_WEEK, signedIn: false, storeClosed: true })).toEqual(["opening-soon"]);
   });
 
   it("links each message and takes the amounts from the store config", () => {

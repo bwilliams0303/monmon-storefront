@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { BLACK_FRIDAY, blackFridayActive } from "../src/lib/black-friday";
 import { devAuthEnabled } from "./env";
 
 // The rotating banner above the navbar (src/components/announcement-rotator.tsx): one message at a
@@ -8,6 +9,8 @@ import { devAuthEnabled } from "./env";
 const PINE = "Pine & Ornament is 15% off through December, with a free bandana when you buy two sets.";
 const SHIPPING = "Free standard shipping on orders of $150 or more.";
 const ACCOUNT = "Create an account to get 10% off your first order.";
+// During Black Friday week everyone gets the code reminder as the third message instead.
+const BLACK_FRIDAY_TEXT = `Black Friday Sale: ${BLACK_FRIDAY.percentOff}% off all items with the code ${BLACK_FRIDAY.code}.`;
 const ROTATES_WITHIN = 9_000;
 const SALE_ENDS = Date.parse("2027-01-01T07:00:00Z");
 
@@ -35,7 +38,11 @@ test("each message is one link to the right place", async ({ page }) => {
   await expect(links.first()).toHaveAttribute("href", "/collections/all?print=pine-and-ornament");
   await expect(links.nth(1)).toHaveText(SHIPPING);
   await expect(links.nth(1)).toHaveAttribute("href", "/policies/shipping");
-  if (devAuthEnabled) {
+  if (blackFridayActive()) {
+    await expect(links).toHaveCount(3);
+    await expect(links.nth(2)).toHaveText(BLACK_FRIDAY_TEXT);
+    await expect(links.nth(2)).toHaveAttribute("href", "/collections/all");
+  } else if (devAuthEnabled) {
     await expect(links).toHaveCount(2);
   } else {
     await expect(links).toHaveCount(3);
@@ -73,7 +80,7 @@ test("the previous and next buttons step, wrap around and announce the message p
   await previous.click();
   await expect(shown(page)).toHaveText(PINE);
   await previous.click();
-  await expect(shown(page)).toHaveText(devAuthEnabled ? SHIPPING : ACCOUNT);
+  await expect(shown(page)).toHaveText(blackFridayActive() ? BLACK_FRIDAY_TEXT : devAuthEnabled ? SHIPPING : ACCOUNT);
 });
 
 test("the controls are 44px targets and only the shown message can be tabbed to", async ({ page }) => {
