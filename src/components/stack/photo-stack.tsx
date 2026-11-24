@@ -16,6 +16,7 @@ import { flushSync } from "react-dom";
 import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from "@/components/icons";
 import { useReducedMotion, useTabVisible } from "@/lib/hooks/motion";
 import {
+  autoplayWait,
   initialView,
   jumpTo,
   moveKind,
@@ -23,6 +24,7 @@ import {
   printCount,
   rotateNext,
   rotatePrev,
+  topPhoto,
   type StackView,
 } from "./stack-order";
 
@@ -39,6 +41,8 @@ export type StackItem = {
   focus?: string;
   left?: string;
   right?: string;
+  /** Set when the photo is the cover of a silent video, which plays while its print is on top. */
+  videoUrl?: string;
   /** Where the print goes when it is clicked or tapped on top (the product, the story, ...). */
   href?: string;
 };
@@ -48,8 +52,7 @@ export type StackHandle = {
   goTo: (photo: number, announcement?: string) => void;
 };
 
-/** How long each print stays on top, and how far a finger has to travel sideways to count as a swipe. */
-const SLIDE_MS = 4500;
+/** How far a finger has to travel sideways to count as a swipe. */
 const SWIPE_PX = 40;
 /** The front print slides out to the side (next) or the back print is pulled out (previous). */
 const OUT_NEXT = "translate(78%, -7%) rotate(11deg)";
@@ -104,6 +107,11 @@ const noSubscription = () => () => {};
  * reduced motion it never plays by itself and the prints reorder at once. A print with one photo
  * has no controls. Moves use the Web Animations API on transform only. The polite status line is
  * silent during autoplay and reads `describe(photo)` after a person's press.
+ *
+ * A print whose photo is a video's cover plays the video, silently and once, each time it comes to
+ * the front (owner, 2026-11-24). Autoplay waits for it to finish and then moves on as usual. The
+ * video pauses with the pause button, off screen and in a background tab, and never plays by itself
+ * with reduced motion (the cover photo shows instead).
  */
 export function PhotoStack({
   items,
@@ -144,6 +152,9 @@ export function PhotoStack({
   const [resumed, setResumed] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  // The video photo that has finished playing on top, and the ones that could not play.
+  const [endedVideo, setEndedVideo] = useState<number | null>(null);
+  const [failedVideos, setFailedVideos] = useState<ReadonlySet<number>>(() => new Set());
 
   const reducedMotion = useReducedMotion();
   const tabVisible = useTabVisible();
@@ -270,6 +281,7 @@ export function PhotoStack({
   function setTopPhoto(photo: number) {
     topRef.current = photo;
     setTop(photo);
+    setEndedVideo(null);
     onTopChange?.(photo);
   }
 
@@ -300,13 +312,15 @@ export function PhotoStack({
 
   useEffect(() => {
     if (!running) return;
-    const wait = SLIDE_MS + (firstChange.current ? stagger : 0);
+    const wait =
+      autoplayWait({ isVideo: Boolean(items[top]?.videoUrl), videoFailed: failedVideos.has(top), videoEnded: endedVideo === top }) +
+      (firstChange.current ? stagger : 0);
     firstChange.current = false;
     const timer = setTimeout(() => step(1, false), wait);
     return () => clearTimeout(timer);
     // step reads refs only, so it is not a dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running, top, stagger]);
+  }, [running, top, stagger, endedVideo, failedVideos, items]);
 
   function setHover(value: boolean) {
     setHovered(value);
@@ -343,6 +357,9 @@ export function PhotoStack({
   }
 
   const k = printCount(count);
+  // Hovering does not stop a video, only the pause button, leaving the screen or a hidden tab.
+  const videosPlay = !reducedMotion && !userPaused && onScreen && tabVisible;
+  const shownOnTop = topPhoto(view);
   const position = (slot: number) => view.order.indexOf(slot);
 
   return (
@@ -409,18 +426,34 @@ export function PhotoStack({
                   if (swiped.current) e.preventDefault();
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- files are already resized WebP; next/image would re-optimize them */}
-                <img
-                  src={item.src}
-                  srcSet={item.srcSet}
-                  sizes={PHOTO_SIZES}
-                  width={item.width}
-                  height={item.height}
-                  alt={at === 0 ? item.alt : ""}
-                  loading="lazy"
-                  draggable={false}
-                  style={item.focus ? { objectPosition: item.focus } : undefined}
-                />
+                {/* Always wrapped, video or not, so React never rebuilds the <img> when a print is handed another photo. */}
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- files are already resized WebP; next/image would re-optimize them */}
+                  <img
+                    src={item.src}
+                    srcSet={item.srcSet}
+                    sizes={PHOTO_SIZES}
+                    width={item.width}
+                    height={item.height}
+                    alt={at === 0 ? item.alt : ""}
+                    loading="lazy"
+                    draggable={false}
+                    style={item.focus ? { objectPosition: item.focus } : undefined}
+                  />
+                  {item.videoUrl && !reducedMotion ? (
+                    <PrintVideo
+                      key={item.videoUrl}
+                      src={item.videoUrl}
+                      onTop={at === 0}
+                      near={at === 1}
+                      play={videosPlay}
+                      loop={!many}
+                      focus={item.focus}
+                      onEnded={() => setEndedVideo(shownOnTop)}
+                      onFailed={() => setFailedVideos((failed) => new Set(failed).add(shownOnTop))}
+                    />
+                  ) : null}
+                </div>
                 <figcaption>
                   <span className="text-moss">{item.left}</span>
                   <span>{item.right}</span>
@@ -460,6 +493,82 @@ export function PhotoStack({
         {announcement}
       </p>
     </div>
+  );
+}
+
+/**
+ * The silent video over a print's cover photo. It starts from the beginning each time its print
+ * comes to the front and fades in once it is really playing, so a slow download shows the cover
+ * rather than an empty frame. Clicks pass through it to the print (the link, or a shuffle).
+ */
+function PrintVideo({
+  src,
+  onTop,
+  near,
+  play,
+  loop,
+  focus,
+  onEnded,
+  onFailed,
+}: {
+  src: string;
+  onTop: boolean;
+  /** Next in line: fetch its first details so it can start quickly. */
+  near: boolean;
+  /** False while paused, off screen or in a background tab. */
+  play: boolean;
+  loop: boolean;
+  focus?: string;
+  onEnded: () => void;
+  onFailed: () => void;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+  const failed = useRef(onFailed);
+  useEffect(() => {
+    failed.current = onFailed;
+  });
+
+  // Leaving the front: back to the cover photo and the first frame, ready for next time.
+  useEffect(() => {
+    if (onTop) return;
+    const video = ref.current;
+    if (!video) return;
+    video.pause();
+    setStarted(false);
+    if (video.readyState > 0) video.currentTime = 0;
+  }, [onTop]);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !onTop) return;
+    if (!play) {
+      video.pause();
+      return;
+    }
+    if (video.ended) return;
+    video.muted = true;
+    // Some phones refuse to start a video by themselves (low power mode); the cover photo stays.
+    video.play().catch(() => failed.current());
+  }, [onTop, play]);
+
+  return (
+    <video
+      ref={ref}
+      src={src}
+      muted
+      playsInline
+      loop={loop}
+      preload={onTop ? "auto" : near ? "metadata" : "none"}
+      aria-hidden="true"
+      tabIndex={-1}
+      disablePictureInPicture
+      onPlaying={() => setStarted(true)}
+      onEnded={onEnded}
+      onError={onFailed}
+      className={`photo-print-video ${started && onTop ? "opacity-100" : "opacity-0"}`}
+      style={focus ? { objectPosition: focus } : undefined}
+    />
   );
 }
 

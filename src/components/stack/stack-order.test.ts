@@ -116,3 +116,23 @@ describe("stack order", () => {
     expect(pose(9)).toBe(pose(4));
   });
 });
+
+describe("autoplayWait", () => {
+  it("gives a photo the normal time on top", async () => {
+    const { autoplayWait, SLIDE_MS } = await import("./stack-order");
+    expect(autoplayWait({ isVideo: false, videoFailed: false, videoEnded: false })).toBe(SLIDE_MS);
+  });
+
+  it("waits for a video to finish, then moves on almost at once", async () => {
+    const { autoplayWait, AFTER_VIDEO_MS, SLIDE_MS, VIDEO_WAIT_LIMIT_MS } = await import("./stack-order");
+    expect(autoplayWait({ isVideo: true, videoFailed: false, videoEnded: false })).toBe(VIDEO_WAIT_LIMIT_MS);
+    expect(VIDEO_WAIT_LIMIT_MS).toBeGreaterThan(60_000);
+    expect(autoplayWait({ isVideo: true, videoFailed: false, videoEnded: true })).toBe(AFTER_VIDEO_MS);
+    expect(AFTER_VIDEO_MS).toBeLessThan(SLIDE_MS);
+  });
+
+  it("treats a video that cannot play as a photo", async () => {
+    const { autoplayWait, SLIDE_MS } = await import("./stack-order");
+    expect(autoplayWait({ isVideo: true, videoFailed: true, videoEnded: false })).toBe(SLIDE_MS);
+  });
+});
