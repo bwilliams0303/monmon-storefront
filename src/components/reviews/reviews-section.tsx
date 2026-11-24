@@ -36,8 +36,28 @@ function pageHref(page: number): string {
 
 /** Approved reviews plus the write/edit entry. User text is rendered as plain text. */
 export function ReviewsSection({ productId, slug, summary, reviews, page, hasMore, viewer }: Props) {
-  // Nothing to read and no way to add to it: no empty section.
-  if (summary.count === 0 && reviews.length === 0 && page <= 1 && viewer.kind !== "eligible") return null;
+  // Until a product has an approved review there is no review section at all (owner, 2026-11-23:
+  // customers shouldn't see an empty space). A customer who bought it gets one quiet line that
+  // opens the form, so reviews can still come in.
+  if (summary.count === 0 && reviews.length === 0 && page <= 1) {
+    if (viewer.kind !== "eligible") return null;
+    return (
+      <section id="reviews" aria-label="Your review" className="mt-12 scroll-mt-6 sm:mt-16">
+        <details className="text-small" open={viewer.existing !== null}>
+          <summary className="link-inline-loose inline-block min-h-6 cursor-pointer text-stone">
+            {viewer.existing ? "Edit your review" : "Bought this? Write a review"}
+          </summary>
+          {/* The order page links to #write-review; a link to something inside a closed <details> opens it. */}
+          <div id="write-review" className="mt-4 max-w-2xl scroll-mt-6">
+            {viewer.existing ? (
+              <p className="mb-2 text-small text-stone">{STATUS_NOTES[viewer.existing.status]}</p>
+            ) : null}
+            <ReviewForm productId={productId} existing={viewer.existing} />
+          </div>
+        </details>
+      </section>
+    );
+  }
   return (
     <section
       id="reviews"

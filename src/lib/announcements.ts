@@ -3,6 +3,7 @@
  * Pure, so the dates and the signed-in / store-closed rules are unit-tested. The layout is rendered
  * per request, so a message that has ended disappears on its own after its last day without a deploy.
  */
+import { BLACK_FRIDAY, blackFridayActive } from "@/lib/black-friday";
 import { formatPriceShort } from "@/lib/catalog/format";
 import { utahDate } from "@/lib/holiday-shipping";
 import { GIFT_GUIDE_LINK } from "@/lib/nav";
@@ -55,7 +56,15 @@ export function announcementMessages({
     text: `Free standard shipping on orders of ${formatPriceShort(STORE_CONFIG.freeShippingThresholdCents)} or more.`,
     href: "/policies/shipping",
   });
-  if (!signedIn) {
+  // Black Friday week (owner, 2026-11-23): the code reminder takes the account offer's place, for
+  // everyone. The account offer comes back by itself when the sale ends.
+  if (blackFridayActive(now)) {
+    messages.push({
+      id: "black-friday",
+      text: `Black Friday Sale: ${BLACK_FRIDAY.percentOff}% off all items with the code ${BLACK_FRIDAY.code}.`,
+      href: "/collections/all",
+    });
+  } else if (!signedIn) {
     messages.push({
       id: "account-offer",
       text: `Create an account to get ${STORE_CONFIG.welcomeOfferPercentOff}% off your first order.`,
