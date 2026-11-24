@@ -91,3 +91,20 @@ export function pose(position: number): string {
   const [x, y, deg] = POSES[Math.min(position, POSES.length - 1)];
   return `translate(${x}px, ${y}px) rotate(${deg}deg)`;
 }
+
+/** How long each print stays on top during autoplay. */
+export const SLIDE_MS = 4500;
+/** How soon the stack moves on once a video on top has finished. */
+export const AFTER_VIDEO_MS = 700;
+/** Longest the stack waits for a video to finish (videos are trimmed to 60 seconds; a stalled one must not stop the stack for good). */
+export const VIDEO_WAIT_LIMIT_MS = 75_000;
+
+/**
+ * How long autoplay waits before the next print, for the photo on top. A photo waits SLIDE_MS. A
+ * video plays through first: the stack waits for it to finish (up to a limit), then moves on almost
+ * at once. A video that cannot play (blocked, broken file) is treated as its cover photo.
+ */
+export function autoplayWait(top: { isVideo: boolean; videoFailed: boolean; videoEnded: boolean }): number {
+  if (!top.isVideo || top.videoFailed) return SLIDE_MS;
+  return top.videoEnded ? AFTER_VIDEO_MS : VIDEO_WAIT_LIMIT_MS;
+}

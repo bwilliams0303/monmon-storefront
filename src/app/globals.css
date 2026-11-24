@@ -632,6 +632,16 @@ body {
     user-select: none;
     -webkit-user-drag: none;
   }
+  /* A video over its cover photo (photo-stack.tsx): same box and crop, and clicks go to the print. */
+  .photo-print-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    transition: opacity 200ms linear;
+  }
   .photo-print figcaption {
     display: flex;
     justify-content: space-between;

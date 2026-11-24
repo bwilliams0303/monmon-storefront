@@ -75,6 +75,7 @@ export function PrintCarousel({
         width: slide.image.width,
         height: slide.image.height,
         alt: slide.image.alt,
+        videoUrl: slide.image.videoUrl ?? undefined,
         left: cutCaption(slide),
         right: print.name,
         href: slide.href || undefined,
