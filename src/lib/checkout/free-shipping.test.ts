@@ -1,5 +1,38 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { freeShippingMessage, itemsTotalAfterDiscount, qualifiesForFreeShipping } from "./free-shipping";
+
+// The usual rules, as they are after the Black Friday free-shipping promotion ends.
+const AFTER_PROMO = new Date("2026-12-05T12:00:00Z");
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(AFTER_PROMO);
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
+
+describe("Black Friday: every order ships free until the sale ends", () => {
+  const during = new Date("2026-11-27T12:00:00Z");
+  const lastMinute = new Date("2026-11-30T06:59:00Z");
+  const after = new Date("2026-11-30T07:00:00Z");
+
+  it("qualifies any total during the promotion and goes back to $150 afterwards", () => {
+    for (const total of [0, 100, 3200, 14999, 15000]) {
+      expect(qualifiesForFreeShipping(total, during)).toBe(true);
+      expect(qualifiesForFreeShipping(total, lastMinute)).toBe(true);
+    }
+    expect(qualifiesForFreeShipping(14999, after)).toBe(false);
+    expect(qualifiesForFreeShipping(15000, after)).toBe(true);
+  });
+
+  it("says so in the cart, with or without a code", () => {
+    const message = "Standard shipping is free on every order through Sunday, November 29.";
+    expect(freeShippingMessage(3200, false, during)).toBe(message);
+    expect(freeShippingMessage(3200, true, during)).toBe(message);
+    expect(freeShippingMessage(20000, false, during)).toBe(message);
+    expect(freeShippingMessage(3200, false, after)).toBe("Add $118.00 more for free standard shipping.");
+  });
+});
 
 const percent = (p: number) => ({ percentOff: p, amountOffCents: null });
 const amount = (c: number) => ({ percentOff: null, amountOffCents: c });

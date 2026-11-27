@@ -43,6 +43,23 @@ export function announcementMessages({
     ];
   }
 
+  // Black Friday weekend (owner, 2026-11-26): only these two messages, for everyone. The usual
+  // messages below come back by themselves when the sale ends (Monday, November 30).
+  if (blackFridayActive(now)) {
+    return [
+      {
+        id: "black-friday",
+        text: `${BLACK_FRIDAY.percentOff}% off everything · Code ${BLACK_FRIDAY.code}`,
+        href: "/collections/all",
+      },
+      {
+        id: "black-friday-shipping",
+        text: "Free shipping on all orders · Ends Sunday",
+        href: "/policies/shipping",
+      },
+    ];
+  }
+
   const messages: Announcement[] = [];
   if (utahDate(now) <= PINE_SALE_ENDS) {
     messages.push({
@@ -56,15 +73,7 @@ export function announcementMessages({
     text: `Free standard shipping on orders of ${formatPriceShort(STORE_CONFIG.freeShippingThresholdCents)} or more.`,
     href: "/policies/shipping",
   });
-  // Black Friday week (owner, 2026-11-23): the code reminder takes the account offer's place, for
-  // everyone. The account offer comes back by itself when the sale ends.
-  if (blackFridayActive(now)) {
-    messages.push({
-      id: "black-friday",
-      text: `Black Friday Sale: ${BLACK_FRIDAY.percentOff}% off all items with the code ${BLACK_FRIDAY.code}.`,
-      href: "/collections/all",
-    });
-  } else if (!signedIn) {
+  if (!signedIn) {
     messages.push({
       id: "account-offer",
       text: `Create an account to get ${STORE_CONFIG.welcomeOfferPercentOff}% off your first order.`,

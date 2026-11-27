@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { setStock, variantBySku } from "./db";
+import { freeShippingForAllActive } from "../src/lib/black-friday";
+// Black Friday: until the sale ends every order ships free, so the $150 messages are replaced by one line.
+const FREE_FOR_ALL = freeShippingForAllActive();
+const FREE_FOR_ALL_TEXT = "Standard shipping is free on every order through Sunday, November 29.";
 
 // The cart page answers a click at once: the edited line shows its new quantity and own total (or
 // disappears), while everything that depends on a server rule waits for the server. Each test
@@ -30,7 +34,8 @@ const summaryOf = (page: Page) => page.getByRole("complementary", { name: "Order
 test("a quantity change shows at once; the summary waits for the server", async ({ page }) => {
   await addToCart(page, "/products/pocket-tee?color=Navy&size=M");
   await page.goto("/cart");
-  await expect(summaryOf(page).getByText(/Add \$118\.00 more for free standard shipping/)).toBeVisible();
+  const before = FREE_FOR_ALL ? FREE_FOR_ALL_TEXT : /Add \$118\.00 more for free standard shipping/;
+  await expect(summaryOf(page).getByText(before)).toBeVisible();
   const release = await holdActions(page);
 
   await page.getByLabel("Quantity").selectOption("5");
@@ -46,7 +51,7 @@ test("a quantity change shows at once; the summary waits for the server", async 
   await expect(subtotalRow).toContainText("Updating...");
   // innerText leaves out the invisible old figure, which keeps the row's size.
   expect(await subtotalRow.evaluate((el) => (el as HTMLElement).innerText)).not.toContain("$32.00");
-  await expect(summaryOf(page).getByText(/Add \$118\.00 more for free standard shipping/)).toBeHidden();
+  await expect(summaryOf(page).getByText(before)).toBeHidden();
   // Only the fixed prices of the static paragraph remain readable.
   const readable = await summaryOf(page).evaluate((el) => (el as HTMLElement).innerText);
   const amounts = (readable.match(/\$\d+\.\d{2}/g) ?? []).filter((a) => !["$8.00", "$150.00", "$15.00"].includes(a));
@@ -54,7 +59,9 @@ test("a quantity change shows at once; the summary waits for the server", async 
 
   release();
 
-  await expect(summaryOf(page).getByText("Your order qualifies for free standard shipping.")).toBeVisible();
+  await expect(
+    summaryOf(page).getByText(FREE_FOR_ALL ? FREE_FOR_ALL_TEXT : "Your order qualifies for free standard shipping."),
+  ).toBeVisible();
   await expect(summaryOf(page).getByText("$160.00").first()).toBeVisible();
   await expect(summaryOf(page).getByText("Updating...")).toHaveCount(0);
   await expect(summaryOf(page)).toHaveAttribute("aria-busy", "false");

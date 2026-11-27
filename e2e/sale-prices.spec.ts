@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deleteTestDiscountCode, insertTestDiscountCode } from "./db";
 import { devAuthEnabled } from "./env";
+import { freeShippingForAllActive } from "../src/lib/black-friday";
+// Black Friday: until the sale ends every order ships free, so the $150 messages are replaced by one line.
+const FREE_FOR_ALL = freeShippingForAllActive();
+const FREE_FOR_ALL_TEXT = "Standard shipping is free on every order through Sunday, November 29.";
 
 // Seed data (scripts/seed.ts): the Pine & Ornament Women's Set is on sale ($91.80, was $108) and
 // every product in that print is too; the Pocket Tee is $32 and not on sale.
@@ -240,7 +244,9 @@ test.describe("discount codes and sale items", () => {
     await addToCart(page, TEE);
     await page.goto("/cart");
     // $91.80 sale + 2 x $32.00 tee = $155.80, free standard shipping.
-    await expect(summary(page).getByText("Your order qualifies for free standard shipping.")).toBeVisible();
+    await expect(
+      summary(page).getByText(FREE_FOR_ALL ? FREE_FOR_ALL_TEXT : "Your order qualifies for free standard shipping."),
+    ).toBeVisible();
 
     await apply(page, code);
     await expect(summary(page).getByText(`${code}: 15% off`)).toBeVisible();
@@ -249,8 +255,12 @@ test.describe("discount codes and sale items", () => {
     const discountRow = summary(page).locator("div", { has: page.getByText("Discount", { exact: true }) }).last();
     await expect(discountRow).toContainText("-$23.37");
     // $155.80 - $23.37 = $132.43: under the $150 line, so standard shipping is charged and the message says so.
-    await expect(summary(page).getByText(/Standard shipping is \$8\.00/)).toBeVisible();
-    await expect(summary(page).getByText(/You're \$17\.57 away/)).toBeVisible();
+    if (FREE_FOR_ALL) {
+      await expect(summary(page).getByText(FREE_FOR_ALL_TEXT)).toBeVisible();
+    } else {
+      await expect(summary(page).getByText(/Standard shipping is \$8\.00/)).toBeVisible();
+      await expect(summary(page).getByText(/You're \$17\.57 away/)).toBeVisible();
+    }
   });
 
   test("a store credit code still covers the whole cart, sale items included", async ({ page }) => {

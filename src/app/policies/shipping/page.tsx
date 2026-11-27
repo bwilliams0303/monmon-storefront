@@ -1,3 +1,4 @@
+import { BLACK_FRIDAY, freeShippingForAllActive } from "@/lib/black-friday";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { formatPrice } from "@/lib/catalog/format";
@@ -51,6 +52,12 @@ export default function ShippingPolicyPage() {
           under {threshold}, standard shipping is {standardRate}. Express shipping is always {expressRate},
           even when standard shipping is free.
         </p>
+        {freeShippingForAllActive() ? (
+          <p>
+            <strong className="font-medium">Black Friday:</strong> through {BLACK_FRIDAY.endsLabel}, standard
+            shipping is free on every order, whatever its total. Express shipping is still {expressRate}.
+          </p>
+        ) : null}
         <p>
           Both prices are shown at checkout before you pay. Sales tax is calculated at checkout from your
           shipping address.

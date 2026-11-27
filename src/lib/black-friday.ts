@@ -20,5 +20,15 @@ export function blackFridayActive(now: Date = new Date()): boolean {
   return now.getTime() < BLACK_FRIDAY.endsAt.getTime();
 }
 
+/**
+ * Black Friday free shipping (owner, 2026-11-26): until the sale ends, standard shipping is free on
+ * every order, whatever its total. Express still costs its flat rate. The $150 rule comes back by
+ * itself when the sale ends. Read by the checkout's shipping options, the cart, the product page,
+ * the policy pages and the banner, so they can never disagree.
+ */
+export function freeShippingForAllActive(now: Date = new Date()): boolean {
+  return blackFridayActive(now);
+}
+
 /** The localStorage key holding when the Black Friday popup was closed (shared with the e2e tests). */
 export const BLACK_FRIDAY_POPUP_STORAGE_KEY = "monmon:black-friday-2026-dismissed-at";

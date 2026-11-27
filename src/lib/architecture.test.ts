@@ -163,7 +163,13 @@ const KERNEL = [
 const KERNEL_SET = new Set(KERNEL);
 
 // Tiny pure helpers a kernel file may also use (they import nothing internal themselves).
-const KERNEL_ALLOWED_DEPS = ["src/lib/store-config.ts", "src/lib/site.ts", "src/lib/catalog/format.ts"];
+const KERNEL_ALLOWED_DEPS = [
+  "src/lib/store-config.ts",
+  "src/lib/site.ts",
+  "src/lib/catalog/format.ts",
+  // The Black Friday dates: free-shipping.ts reads them for the every-order-ships-free promotion.
+  "src/lib/black-friday.ts",
+];
 
 // ---------------------------------------------------------------------------------------
 // Rules

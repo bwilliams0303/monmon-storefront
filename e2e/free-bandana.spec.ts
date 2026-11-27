@@ -1,5 +1,9 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { variantBySku } from "./db";
+import { freeShippingForAllActive } from "../src/lib/black-friday";
+// Black Friday: until the sale ends every order ships free, so the $150 messages are replaced by one line.
+const FREE_FOR_ALL = freeShippingForAllActive();
+const FREE_FOR_ALL_TEXT = "Standard shipping is free on every order through Sunday, November 29.";
 
 // Seed data (scripts/seed.ts): the Notch Collar Set is a $68 set in the Men cut; the Alpine Deer Dog
 // Bandana is $18 and the Pine & Ornament Dog Bandana is on sale at $15.30 (was $18), both in the Dog cut.
@@ -217,7 +221,9 @@ test.describe("the cart", () => {
     await page.goto("/cart");
     await expect(line(page, "Alpine Deer Dog Bandana").getByText("Free with two sets")).toBeVisible();
     // $64 charged: not free shipping, $86 away.
-    await expect(summary(page).getByText(/Add \$86\.00 more for free standard shipping/)).toBeVisible();
+    await expect(
+      summary(page).getByText(FREE_FOR_ALL ? FREE_FOR_ALL_TEXT : /Add \$86\.00 more for free standard shipping/),
+    ).toBeVisible();
   });
 });
 
