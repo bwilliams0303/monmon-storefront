@@ -80,8 +80,8 @@ function shippingOption(service: ShippingService, displayName: string, amountCen
  * cart page shows the same rule. Both are flat prices because Stripe needs the options before the
  * shopper types an address; the label service is matched when the label is bought.
  */
-export function buildShippingOptions(itemsTotalAfterDiscountCents: number): ShippingOption[] {
-  const free = qualifiesForFreeShipping(itemsTotalAfterDiscountCents);
+export function buildShippingOptions(itemsTotalAfterDiscountCents: number, now: Date = new Date()): ShippingOption[] {
+  const free = qualifiesForFreeShipping(itemsTotalAfterDiscountCents, now);
   return [
     free
       ? shippingOption("standard", "Free standard shipping", 0)

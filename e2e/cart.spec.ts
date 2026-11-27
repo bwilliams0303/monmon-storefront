@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { freeShippingForAllActive } from "../src/lib/black-friday";
+// Black Friday: until the sale ends every order ships free, so the $150 messages are replaced by one line.
+const FREE_FOR_ALL = freeShippingForAllActive();
+const FREE_FOR_ALL_TEXT = "Standard shipping is free on every order through Sunday, November 29.";
 
 // Each test gets a fresh browser context, so the cart cookie never leaks between tests and
 // nothing in the database changes (the cart lives in a cookie).
@@ -48,9 +52,14 @@ test("the cart shows subtotal, shipping and tax up front, with policy links by C
   await expect(summary.getByText("$32.00").first()).toBeVisible();
   await expect(summary.locator("dt", { hasText: "Shipping" })).toBeVisible();
   await expect(summary.getByText("Chosen at checkout")).toBeVisible();
-  await expect(summary.getByText(/Standard shipping is \$8\.00, free when your items total is \$150\.00 or more/)).toBeVisible();
+  if (FREE_FOR_ALL) {
+    await expect(summary.getByText(FREE_FOR_ALL_TEXT)).toBeVisible();
+    await expect(summary.getByText(/Standard shipping is free on this order\. Express is \$15\.00/)).toBeVisible();
+  } else {
+    await expect(summary.getByText(/Standard shipping is \$8\.00, free when your items total is \$150\.00 or more/)).toBeVisible();
+    await expect(summary.getByText(/Add \$118\.00 more for free standard shipping/)).toBeVisible();
+  }
   await expect(summary.getByText(/Express is \$15\.00\. You choose at checkout/)).toBeVisible();
-  await expect(summary.getByText(/Add \$118\.00 more for free standard shipping/)).toBeVisible();
   await expect(summary.locator("dt", { hasText: "Sales tax" })).toBeVisible();
   await expect(summary.getByText("Calculated at checkout")).toBeVisible();
   await expect(summary.getByRole("link", { name: "Shipping", exact: true })).toHaveAttribute("href", "/policies/shipping");
@@ -59,7 +68,9 @@ test("the cart shows subtotal, shipping and tax up front, with policy links by C
   // Five tees ($160) pass the $150 threshold, so standard shipping is free (express still costs $15).
   await page.getByLabel("Quantity").selectOption("5");
   await page.getByRole("button", { name: "Update" }).click();
-  await expect(summary.getByText("Your order qualifies for free standard shipping.")).toBeVisible();
+  await expect(
+    summary.getByText(FREE_FOR_ALL ? FREE_FOR_ALL_TEXT : "Your order qualifies for free standard shipping."),
+  ).toBeVisible();
   await expect(summary.getByText(/Standard shipping is free on this order\. Express is \$15\.00/)).toBeVisible();
 });
 

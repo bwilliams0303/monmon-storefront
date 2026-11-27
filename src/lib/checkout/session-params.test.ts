@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cancelWindowText } from "@/lib/orders/cancel-window";
 import { STORE_CONFIG } from "@/lib/store-config";
 import {
@@ -20,6 +20,15 @@ const item = (overrides: Partial<CheckoutItem> = {}): CheckoutItem => ({
   quantity: 2,
   stripeTaxCode: "txcd_30011000",
   ...overrides,
+});
+
+// The usual rules, as they are after the Black Friday free-shipping promotion ends.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 const EXPRESS = STORE_CONFIG.expressShippingRateCents;
@@ -98,6 +107,18 @@ describe("buildLineItems", () => {
 
 describe("buildShippingOptions", () => {
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
+
+  it("makes standard free on every order during Black Friday, with express still charged", () => {
+    const during = new Date("2026-11-27T12:00:00Z");
+    for (const total of [0, 3200, threshold - 1, threshold]) {
+      const options = buildShippingOptions(total, during);
+      expect(shippingAmount(options)).toEqual([0, EXPRESS]);
+      expect(names(options)).toEqual(["Free standard shipping", "Express shipping"]);
+      expect(options[0].shipping_rate_data?.metadata).toEqual({ service: "standard" });
+    }
+    const after = new Date("2026-11-30T07:00:00Z");
+    expect(shippingAmount(buildShippingOptions(threshold - 1, after))).toEqual([STORE_CONFIG.shippingFlatRateCents, EXPRESS]);
+  });
 
   it("charges the flat rate below the threshold", () => {
     const options = buildShippingOptions(threshold - 1);

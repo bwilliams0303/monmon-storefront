@@ -1,3 +1,4 @@
+import { BLACK_FRIDAY, freeShippingForAllActive } from "@/lib/black-friday";
 import { formatPrice } from "@/lib/catalog/format";
 import { STORE_CONFIG } from "@/lib/store-config";
 
@@ -35,19 +36,26 @@ export function itemsTotalAfterDiscount(
  * Free standard shipping when the items total, already after any discount code and before tax,
  * is at or above the threshold. Express is always charged. The one rule behind Stripe's shipping
  * price, the cart's message and the cart page.
+ *
+ * During the Black Friday promotion every order qualifies (freeShippingForAllActive).
  */
-export function qualifiesForFreeShipping(itemsTotalCents: number): boolean {
+export function qualifiesForFreeShipping(itemsTotalCents: number, now: Date = new Date()): boolean {
+  if (freeShippingForAllActive(now)) return true;
   return itemsTotalCents >= STORE_CONFIG.freeShippingThresholdCents;
 }
+
+/** The cart's line while every order ships free. */
+export const FREE_SHIPPING_FOR_ALL_MESSAGE = `Standard shipping is free on every order through ${BLACK_FRIDAY.endsLabel}.`;
 
 /**
  * The cart's free-standard-shipping line. `itemsTotalCents` is already after the discount; with a code
  * applied the wording says the threshold counts after discounts, so a shopper whose code took them
  * under it understands why.
  */
-export function freeShippingMessage(itemsTotalCents: number, hasDiscount: boolean): string {
+export function freeShippingMessage(itemsTotalCents: number, hasDiscount: boolean, now: Date = new Date()): string {
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
-  if (qualifiesForFreeShipping(itemsTotalCents)) return "Your order qualifies for free standard shipping.";
+  if (freeShippingForAllActive(now)) return FREE_SHIPPING_FOR_ALL_MESSAGE;
+  if (qualifiesForFreeShipping(itemsTotalCents, now)) return "Your order qualifies for free standard shipping.";
   const away = formatPrice(threshold - itemsTotalCents);
   return hasDiscount
     ? `Free standard shipping starts at ${formatPrice(threshold)} after discounts. You're ${away} away.`

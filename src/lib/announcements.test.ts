@@ -29,19 +29,17 @@ describe("announcementMessages", () => {
     expect(ids({ now: BEFORE, signedIn: true, storeClosed: false })).not.toContain("account-offer");
   });
 
-  it("shows the Black Friday code to everyone, in place of the account offer, until the sale ends", () => {
+  it("shows only the two Black Friday messages to everyone until the sale ends, then the usual ones", () => {
     for (const signedIn of [true, false]) {
       const out = announcementMessages({ now: BLACK_FRIDAY_WEEK, signedIn, storeClosed: false });
-      expect(out.map((m) => m.id)).toEqual(["pine-sale", "free-shipping", "black-friday"]);
-      expect(out[2]).toEqual({
-        id: "black-friday",
-        text: "Black Friday Sale: 35% off all items with the code BLACK35.",
-        href: "/collections/all",
-      });
+      expect(out).toEqual([
+        { id: "black-friday", text: "35% off everything · Code BLACK35", href: "/collections/all" },
+        { id: "black-friday-shipping", text: "Free shipping on all orders · Ends Sunday", href: "/policies/shipping" },
+      ]);
     }
     const lastMinute = new Date("2026-11-30T06:59:00Z");
     const after = new Date("2026-11-30T07:00:00Z");
-    expect(ids({ now: lastMinute, signedIn: false, storeClosed: false })).toContain("black-friday");
+    expect(ids({ now: lastMinute, signedIn: false, storeClosed: false })).toEqual(["black-friday", "black-friday-shipping"]);
     expect(ids({ now: after, signedIn: false, storeClosed: false })).toEqual(["pine-sale", "free-shipping", "account-offer"]);
     expect(ids({ now: BLACK_FRIDAY_WEEK, signedIn: false, storeClosed: true })).toEqual(["opening-soon"]);
   });

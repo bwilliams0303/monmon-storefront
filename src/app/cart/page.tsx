@@ -164,7 +164,7 @@ export default async function CartPage(props: PageProps<"/cart">) {
   const threshold = STORE_CONFIG.freeShippingThresholdCents;
   const itemsAfterDiscount = itemsTotalAfterCode(discountLines, discount?.terms);
   const shipsFree = qualifiesForFreeShipping(itemsAfterDiscount);
-  const progress = Math.max(0, Math.min(100, Math.round((itemsAfterDiscount / threshold) * 100)));
+  const progress = shipsFree ? 100 : Math.max(0, Math.min(100, Math.round((itemsAfterDiscount / threshold) * 100)));
 
   return (
     <>

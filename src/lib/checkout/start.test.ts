@@ -14,9 +14,14 @@ import {
 import { customers, discountCodes, orders, type Db } from "@/lib/db";
 import { DISCOUNT_INVALID_MESSAGE, DISCOUNT_SIGN_IN_MESSAGE } from "@/lib/discounts/code";
 import { MAX_HELD_UNITS_PER_CLIENT } from "@/lib/rate-limit/limits";
+import { freeShippingForAllActive } from "@/lib/black-friday";
 import { STORE_CONFIG } from "@/lib/store-config";
 import { reserveStock } from "./holds";
 import { abandonCheckoutSession, startCheckout, type CheckoutStripe } from "./start";
+
+// What standard shipping costs under the $150 line. These tests run on the real clock (the holds
+// need it), so during the Black Friday promotion it is free and afterwards the flat rate again.
+const STANDARD_UNDER_THRESHOLD = freeShippingForAllActive() ? 0 : STORE_CONFIG.shippingFlatRateCents;
 
 // These tests commit real rows (concurrent transactions cannot share a rolled-back
 // one), so everything is tagged and deleted again in afterAll.
@@ -278,7 +283,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         { db, stripe: under.stripe, baseUrl, stage: "development" },
       );
       expect(paramsOf(under.create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(
-        STORE_CONFIG.shippingFlatRateCents,
+        STANDARD_UNDER_THRESHOLD,
       );
       // A second bandana at the regular price ($18) tips it over: $166.
       const over = fakeStripe();
@@ -363,7 +368,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         expect(couponCreate).not.toHaveBeenCalled();
         expect(paramsOf(create).discounts).toEqual([{ promotion_code: code.stripePromotionCodeId }]);
         expect(paramsOf(create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(
-          STORE_CONFIG.shippingFlatRateCents,
+          STANDARD_UNDER_THRESHOLD,
         );
       });
 
@@ -526,7 +531,7 @@ describe.skipIf(!databaseUrl)("checkout stock holds (integration)", () => {
         const charged = fakeStripe();
         await startCheckout(cart, { db, stripe: charged.stripe, baseUrl, stage: "development", customer: await makeCustomer(), discountCode: thirtyOff.code });
         expect(sessionParams(charged.create).shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(
-          STORE_CONFIG.shippingFlatRateCents,
+          STANDARD_UNDER_THRESHOLD,
         );
       });
 
