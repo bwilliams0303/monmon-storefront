@@ -189,11 +189,5 @@ The hardest question in the project was: what happens when two things happen at 
 - **Third-party code is pinned and audited.** Every GitHub Action is pinned to a commit hash, CI runs with read-only permissions, and CI fails on a known high-severity vulnerability in a production dependency.
 - **Staging is private.** The test copy of the store sits behind a password checked at the CDN, before any request reaches the app.
 
-## Honest limits
-
-- One AWS region, with no standby. A regional outage would take the store down until AWS recovers.
-- No automatic rollback of a bad deploy.
-- Page HTML isn't cached at the CDN, so a very large spike would be limited by database connections.
-- Load tests cover browsing, not checkout.
 
 For a store of our size these are the right trade-offs today, and each one has a clear next step if the business outgrows it.
